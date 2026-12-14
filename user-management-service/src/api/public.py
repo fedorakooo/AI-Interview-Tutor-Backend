@@ -4,7 +4,6 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, EmailStr, Field
-from shared_models.assessment.contracts import InvitationStatus
 from shared_models.feature_flags.flags import feature_enabled
 
 from src.api.dependencies.assessment import get_invitation_token_handler
