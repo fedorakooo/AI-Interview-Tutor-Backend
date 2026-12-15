@@ -1,330 +1,159 @@
-# AI Interview Tutor — Backend
+# AI Interview Tutor
 
-Backend services for an AI-assisted technical interview platform: REST authentication and user APIs, a real-time interview agent over WebSockets, asynchronous CV analysis (PDF from object storage through an LLM into MongoDB), and email notifications driven by RabbitMQ. The repository is structured as a **production-ready** polyglot backend—environment-driven configuration, durable messaging with separate job and result routes for CV analysis, layered domain/application/infrastructure code in each service, and Compose-based local stacks that mirror deployment boundaries.
+**A personal AI interview tutor for developers preparing for their next role.** The private beta aims to help candidates find out what they can demonstrate independently, practice a specific weakness, and verify their improvement in a later interview.
 
----
+[![Python 3.12](https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white)](pyproject.toml)
+[![Next.js](https://img.shields.io/badge/Frontend-Next.js-000000?logo=nextdotjs)](https://github.com/fedorakooo/AI-Interview-Tutor-Frontend)
+[![Docker Compose](https://img.shields.io/badge/Local%20stack-Docker%20Compose-2496ED?logo=docker&logoColor=white)](docker-compose.yaml)
+[![License: Apache 2.0](https://img.shields.io/badge/License-Apache%202.0-blue)](LICENSE)
 
-## Table of contents
-
-- [Overview](#overview)
-- [Architecture](#architecture)
-- [Repository layout](#repository-layout)
-- [Root tooling and repository hygiene](#root-tooling-and-repository-hygiene)
-- [Shared library: `jwt_handler`](#shared-library-jwt_handler)
-- [Services](#services)
-  - [User Management](#user-management-service)
-  - [Interview](#interview-service)
-  - [Analyze](#analyze-service)
-  - [Notification](#notification-service)
-- [Observability, billing, privacy](#observability-billing-privacy)
-- [Data stores](#data-stores)
-- [Prerequisites](#prerequisites)
-- [Quick start](#quick-start)
-- [Development](#development)
-- [License](#license)
+<p align="center">
+  <a href="#private-beta-goals"><strong>Private beta goals</strong></a> &nbsp;·&nbsp;
+  <a href="#quick-start"><strong>Run locally</strong></a> &nbsp;·&nbsp;
+  <a href="https://github.com/fedorakooo/AI-Interview-Tutor-Frontend"><strong>Frontend</strong></a> &nbsp;·&nbsp;
+  <a href="#architecture"><strong>Architecture</strong></a> &nbsp;·&nbsp;
+  <a href="https://github.com/fedorakooo/AI-Interview-Tutor/issues"><strong>Issues</strong></a>
+</p>
 
 ---
 
-## Overview
+## Private beta goals
 
-| Component | Type | Responsibility |
-|-----------|------|----------------|
-| [user-management-service](user-management-service) | HTTP (FastAPI) | Users, JWT auth (RS256), OAuth (Google/GitHub), billing entitlements, GDPR export/delete, refresh-token rotation with Redis, CV upload + RabbitMQ jobs |
-| [interview-service](interview-service) | HTTP + WebSocket | Pydantic AI interviews by a recruiter specification: event-journal sessions, reports with drill-down, candidate feedback, template drafts, data erasure |
-| [analyze-service](analyze-service) | Worker | Consume **`cv-analyze-stream`** → S3 PDF → **Docling** extract → LLM → `CVData` → MongoDB → **`cv-analysis-results`** |
-| [notification-service](notification-service) | Worker | Transactional email via AWS SES (reset password, verify email, plan ready, digests) |
-| [libs/jwt_handler](libs/jwt_handler) | Python package | JWT encode/decode, token DTOs |
-| [libs/shared_models](libs/shared_models) | Python package | Shared CV/interview/practice/billing/JD DTOs and messaging contracts |
-| [libs/observability](libs/observability) | Python package | Correlation IDs, metrics, rate limits, PII redaction, Langfuse/Sentry hooks |
+The beta is designed for junior and mid-level developers targeting **Python Backend Engineer**, **AI Engineer**, **ML Engineer**, or **Data Scientist** roles. Python is the programming language for the beta, and English is used for the interface, interviews, feedback, and learning materials.
 
----
+| Stage | Planned candidate experience |
+| --- | --- |
+| Set a goal | Join with a beta registration code, select a role and seniority, and optionally add a CV or a target job description. Keep a separate roadmap for each goal and carry relevant skill evidence across goals. |
+| Take an interview | Start with a spoken diagnostic. Return for a one-click Smart Interview, configure a Custom Interview, or use a job description for a Vacancy Interview. Choose Strict, Flexible, or Guided mode to control when the tutor can offer help. Voice sessions aim to support hands-free turn-taking, thinking pauses, and the ability to interrupt the tutor. |
+| Review the evidence | See the questions, answers, and help received alongside the evaluation. The report gives a session score. Each goal has a separate readiness verdict based on skill coverage, independent answers, and consistency across sessions. |
+| Practice a gap | Follow a recommended learning module with references and exercises, or choose a topic to practice independently. |
+| Confirm improvement | Answer a fresh question without assistance. Use the resulting evidence to update the shared knowledge profile and the next action for each goal. |
 
-## Architecture
+For example, a backend candidate asks for a hint about database transactions during a flexible interview. The report records the hint and suggests an exercise. In a later interview, the tutor presents a different transaction scenario so the candidate can demonstrate the skill independently.
 
-High-level view of the platform (API gateway, services, RabbitMQ, databases, and S3). This repository ships **User Management**, **Interview**, **Analyze**, and **Notification** backends; the frontend lives in a separate Next.js repo.
+The beta plans to retain transcripts and reports for review and discard audio after live processing.
 
-![Architecture overview](docs/architecture-overview.png)
+The pilot will test whether candidates voluntarily return for another interview after targeted practice. It will also track first-interview completion, feedback usefulness, practice uptake, and unaided improvement.
 
-**Synchronous paths.** Clients talk HTTP to **User Management** and HTTP/WebSocket to **Interview** (nginx sticky sessions for WS).
+## What the backend provides today
 
-**Asynchronous paths.** **Analyze** consumes **`cv-analyze-stream`** (Docling + LLM). **Notification** consumes email streams. **Interview** publishes **`assessment-completed`**, consumed by user-management.
-
-| Kind | Service | Typical command | Role |
-|------|---------|-----------------|------|
-| HTTP | [user-management-service](user-management-service) | `uvicorn src.main:app` | Auth, users, billing, privacy |
-| HTTP | [interview-service](interview-service) | `uvicorn src.main:app` | Candidate interview WebSocket + internal report, feedback, draft and erasure APIs |
-| Worker | [analyze-service](analyze-service) | `python -m src.main` | CV analysis pipeline (Docling) |
-| Worker | [notification-service](notification-service) | `python -m src.main` | Transactional email |
-
----
-
-## Observability, billing, privacy
-
-- Correlation ID + Prometheus-style `/metrics` + in-process rate limits via `libs/observability`.
-- Optional Sentry (`SENTRY_DSN`), Langfuse (`LANGFUSE_*`), OTEL (`OTEL_EXPORTER_OTLP_ENDPOINT`).
-- Billing: `GET /api/v1/billing/entitlements`, `POST /api/v1/billing/checkout-session` (Stripe when `FEATURE_STRIPE_BILLING` + keys set).
-- Privacy: `GET /api/v1/privacy/export`, hardened `DELETE /api/v1/user/me/`.
-- Runbooks: [docs/runbooks/](docs/runbooks/).
-
----
-
-## Repository layout
-
-| Path | Role |
-|------|------|
-| [user-management-service/](user-management-service/) | FastAPI app, domain/application/infrastructure layers, Alembic migrations, aio-pika producer for **`cv-analyze-stream`** and **`reset-password-stream`**, Redis refresh-token rotation and reuse detection |
-| [interview-service/](interview-service/) | FastAPI app, deterministic [`InterviewEngine`](interview-service/src/domain/interview/engine.py), Pydantic AI agents in [`infrastructure/ai`](interview-service/src/infrastructure/ai), Mongo event journal |
-| [analyze-service/](analyze-service/) | [`dependency-injector`](analyze-service/src/containers/container.py) composition root, aio-pika consumer on **`cv-analyze-stream`**, producer to **`cv-analysis-results`**, S3 + Mongo + LangChain CV parser |
-| [notification-service/](notification-service/) | Blocking **pika** consumer on **`reset-password-stream`**, [`ResetPasswordUseCase`](notification-service/src/application/use_cases/reset_password_use_case.py), Mongo repository + SES adapter |
-| [libs/jwt_handler/](libs/jwt_handler/) | Reusable JWT handling consumed by user-management ([`pyproject.toml`](user-management-service/pyproject.toml) Git or path dependency) |
-| [pyproject.toml](pyproject.toml) / [poetry.lock](poetry.lock) | Repository-root Poetry project: pins shared dev tooling and locks root dependency versions |
-| [.pre-commit-config.yaml](.pre-commit-config.yaml) | Hooks run Black, Ruff, and scoped mypy |
-| [.gitignore](.gitignore) | Ignores `.env`, virtualenvs, IDE metadata, bytecode |
-
----
-
-## Root tooling and repository hygiene
-
-### [`pyproject.toml`](pyproject.toml) (root)
-
-- Declares **`python = "^3.12"`**.
-- Root **`[tool.poetry.dependencies]`** includes shared packages such as [`motor`](https://motor.readthedocs.io/) where scripts or future shared tooling need MongoDB async access alongside service-local stacks.
-- **Dev dependencies:** `pre-commit`, `black`, `mypy`, `ruff`.
-- **[tool.black]** — `line-length = 120`.
-- **[tool.ruff]** — `target-version = "py312"`, `line-length = 120`, excludes Alembic migrations under user-management and prompt directories under analyze/interview.
-
-### [`.pre-commit-config.yaml`](.pre-commit-config.yaml)
-
-| Hook | Scope / notes |
-|------|----------------|
-| `trailing-whitespace`, `end-of-file-fixer`, `check-added-large-files` | Whole repo |
-| **Black** `25.1.0`, `language_version: python3.12` | Whole repo |
-| **Ruff** via `ruff-pre-commit` | Whole repo |
-| **mypy** `v1.15.0`, hook entries | Files under `^user-management-service/` and `^interview-service/`; `additional_dependencies: [types-PyYAML]` |
-
-Additional services can opt into the same hooks by extending the configuration as the codebase grows.
-
-### [`.gitignore`](.gitignore)
-
-Ignores `.env`, `venv/`, `.idea/`, `__pycache__/`. Service-specific artifacts (for example Compose volumes) are not globally ignored—prefer keeping machine-local paths out of commits manually.
-
----
-
-## Shared library: [`jwt_handler`](libs/jwt_handler)
-
-**Purpose.** Centralize RS256 JWT creation and verification for microservices that share RSA keys.
-
-**Package metadata.** [`libs/jwt_handler/pyproject.toml`](libs/jwt_handler/pyproject.toml) — package name `jwt_handler`, Python **`>=3.9`** (services use 3.12).
-
-**Core types.**
-
-- [`JWTTokenHandler`](libs/jwt_handler/jwt_handler/handlers/token_handler.py) — `encode_jwt` / `decode_jwt` using PyJWT; maps PyJWT exceptions to library-specific errors.
-- Defaults for **`algorithm`** (`RS256`) and token TTL fields live on [`JWTSettings`](libs/jwt_handler/jwt_handler/config.py). Optional YAML under key `jwt_handler` via `load_from_yaml()` complements environment-first configuration for local profiles.
-
-**Consumption in user-management.** [`user-management-service/pyproject.toml`](user-management-service/pyproject.toml) pulls `jwt-handler` from Git (`branch = dev`, `subdirectory = libs/jwt_handler`). For forks or offline work, switch to a **`path`** dependency pointing at [`libs/jwt_handler`](libs/jwt_handler).
-
-**Imports.** Prefer explicit submodule imports (`jwt_handler.models`, `jwt_handler.value_objects`, etc.). The package [`__init__.py`](libs/jwt_handler/jwt_handler/__init__.py) does not re-export the public API.
-
----
-
-## Services
-
-### User Management Service
-
-**Entrypoints.** [`src/main.py`](user-management-service/src/main.py) builds FastAPI with [`lifespan`](user-management-service/src/lifespan.py): obtains Redis and async SQLAlchemy engine via dependency helpers, **waits for RabbitMQ readiness** (`wait_for_rabbitmq`), then serves requests; on shutdown closes Redis and the engine.
-
-**Configuration.** [`src/config.py`](user-management-service/src/config.py) via `pydantic-settings`:
-
-| Group | Env prefix / keys | Purpose |
-|-------|-------------------|---------|
-| Postgres | `POSTGRES_*` | Async URL `postgresql+asyncpg://…` |
-| SQLAlchemy | (defaults on `SQLAlchemySettings`) | Pool size, echo |
-| Redis | `REDIS_*` | Host, port, passwords, `decode_responses` |
-| JWT RSA | `PUBLIC_KEY`, `PRIVATE_KEY` | PEM strings for RS256 |
-| RabbitMQ | `RABBITMQ_*` | URL builder; `cv_analyzer_queue_name` defaults to **`cv-analyze-stream`**; connection wait **`timeout`** |
-
-**Layering.**
-
-- **Domain** — entities such as [`User`](user-management-service/src/domain/entities/user.py) (`UserRole`, timestamps), repository interfaces, Redis/RabbitMQ ports.
-- **Application** — use cases (registration, login, refresh, CRUD, delete me, password reset). [`RefreshTokenUseCase`](user-management-service/src/application/use_cases/auth/refresh_token_use_case.py): decode refresh JWT, verify `TokenType.REFRESH`, load user, reject blocked users, **reject reuse** if `refresh-key:{token}` already exists in Redis, otherwise issue new access + refresh pair and **`SETEX` the old refresh token key** so it cannot be reused until expiry window ends.
-- **API** — FastAPI routers under [`api/v1`](user-management-service/src/api/v1/router.py), global exception wiring [`exception_handler`](user-management-service/src/api/exception_handler.py), OAuth2 scheme [`security.py`](user-management-service/src/api/security.py) with `tokenUrl="/api/v1/auth/token"`.
-
-**Messaging.** [`RabbitMQProducer`](user-management-service/src/infrastructure/rabbitmq/rabbitmq_producer.py) implements [`IRabbitMQProducer`](user-management-service/src/domain/interfaces/rabbitmq/rabbitmq_producer.py): **aio-pika**, durable queues, persistent messages on the default exchange with `routing_key = queue_name`. Application use cases publish CV analysis jobs to **`cv-analyze-stream`** and password-reset payloads to **`reset-password-stream`** as users progress through signup, profile updates, and account recovery.
-
-**Auth HTTP surface** includes `POST /api/v1/auth/signup`, `POST /api/v1/auth/token`, `POST /api/v1/auth/refresh`, `POST /api/v1/auth/reset-password`, and `POST /api/v1/auth/reset-password/{token}`. Integration tests cover this surface under [`test_reset_password.py`](user-management-service/tests/integration_tests/auth/test_reset_password.py).
-
-**Persistence.** Alembic under [`src/migrations`](user-management-service/src/migrations); initial [`users`](user-management-service/src/migrations/versions/0167f6ba46f8_add_users_table.py) table with unique email/username/phone constraints.
-
-**Containers.** [`docker-compose.yaml`](user-management-service/docker-compose.yaml): Postgres 12, Redis 8 with ACL file, RabbitMQ 4.1 management image. [`Dockerfile`](user-management-service/Dockerfile): multi-stage Poetry install, `uvicorn src.main:app`.
-
----
-
-### Interview Service
-
-The service runs recruiter interviews from an interview specification (the vacancy template, version 2) and builds a report per focus area. Order and budgets are decided by code; models are used only for language.
-
-**Entrypoints.** [`src/main.py`](interview-service/src/main.py) mounts the candidate WebSocket and the internal APIs; `/health` and `/health/ready` (Redis and MongoDB checks) serve probes.
-
-**Candidate interview.** WebSocket **`/api/v1/interview/ws`** ([`endpoints.py`](interview-service/src/api/v1/endpoints/interview.py), protocol in [`protocol.py`](interview-service/src/api/v1/schemas/interview_protocol.py)).
-
-- The first client message is `hello` with `protocol_version`, the candidate interview `token` (issued by user-management for a ready attempt) and an optional `last_event_id` for resuming.
-- Client messages: `hello`, `candidate_message`, `ping`. Server messages: `ready`, `transcript_entry`, `interviewer_message_started` / `_delta` / `_completed`, `session_completed`, `pong`, `error`.
-- The attempt id comes from the token. The context is read from user-management (`/api/internal/assessment-attempts/{id}/context`).
-
-**Engine.** [`InterviewEngine`](interview-service/src/domain/interview/engine.py) picks the next focus area from evidence gaps and the question and time budgets (paused time excluded). An `evaluator` agent returns structured evidence whose quotes are verified in code, an `interviewer` agent streams the next message. Sessions are an append-only Mongo journal (`interview_events`) guarded by a Redis lock with idempotent turn ids; completion is stored in an outbox and published as `AssessmentCompleted`.
-
-**Reports.** Verdicts and confidence are computed in code ([`scoring.py`](libs/shared_models/shared_models/assessment/scoring.py)); an assessment agent writes only the texts. Internal APIs under `/api/internal/` (guarded by `X-Internal-Service-Token`, never exposed by the gateway): `reports`, `feedback`, `spec-drafts`, `erasure`.
-
-**Configuration.** [`src/config.py`](interview-service/src/config.py). Models per role are `provider:model` lists: `INTERVIEW_EVALUATOR_MODELS`, `INTERVIEW_INTERVIEWER_MODELS`, `INTERVIEW_REPORT_MODELS`, `INTERVIEW_SPEC_MODELS`, `INTERVIEW_FEEDBACK_MODELS` (the provider key, for example `OPENAI_API_KEY`, is read from the environment). See [`.env.example`](interview-service/.env.example).
-
-**Dependencies.** [`interview-service/pyproject.toml`](interview-service/pyproject.toml): FastAPI, Pydantic AI, Motor, Redis, aio-pika, httpx, pydantic-settings.
-
----
-
-### Analyze Service
-
-**Entrypoints.** [`src/main.py`](analyze-service/src/main.py): wires [`Container`](analyze-service/src/containers/container.py), waits for RabbitMQ, runs **`await rabbitmq_consumer.process_messages()`** (async forever).
-
-**Configuration.** [`src/config.py`](analyze-service/src/config.py): **`S3_*`**, **`RABBITMQ_*`** (inbound **`cv-analyze-stream`**, results **`cv-analysis-results`**), **`MONGODB_*`** (includes **`cv_analysis_collection_name`**), and shared LLM settings (`LLM_PROVIDER`, provider-specific keys/models, **`ANALYZE_LLM__TEMPERATURE`** default `0.2`). Logging can be driven from [`config.yaml`](analyze-service/config.yaml) via the container’s `dictConfig` resource.
-
-**LLM wiring.** [`src/agent/llm.py`](analyze-service/src/agent/llm.py): `LLMFactory.create_llm()` uses the `LLM_PROVIDER` switch; [`CVAnalyzer`](analyze-service/src/agent/services/cv_analyzer.py) calls structured output via `with_structured_output(CVData)`.
-
-**Pipeline.** [`RabbitMQConsumer`](analyze-service/src/adapters/inbound/rabbitmq_consumer.py):
-
-- **aio-pika** `connect_robust`, **`prefetch_count=5`**, durable subscription on **`cv-analyze-stream`**.
-- On message: JSON decode; if **`routing_key`** equals configured analyzer queue name → [`CVAnalyzeUseCase`](analyze-service/src/use_cases/cv_analyze_use_case.py).
-
-[`CVAnalyzeUseCase`](analyze-service/src/use_cases/cv_analyze_use_case.py):
-
-1. Parse [`CVInitialAnalysisMessage`](analyze-service/src/domain/models/cv_analyze_messages.py).
-2. Download PDF bytes from S3 using message **`url`** ([`IS3Client`](analyze-service/src/domain/adapters/outbound/s3.py)).
-3. Extract text in a thread ([`IPDFLoader`](analyze-service/src/domain/adapters/outbound/pdf_loader.py), PyPDF-based implementation).
-4. Run [`CVAnalyzer`](analyze-service/src/agent/services/cv_analyzer.py): LangChain structured output into [`CVData`](analyze-service/src/domain/models/cv_data.py).
-5. `insert_one` document into Mongo ([`IMongoRepository`](analyze-service/src/domain/adapters/outbound/mongo.py)).
-6. Publish [`CVResultAnalysisMessage`](analyze-service/src/domain/models/cv_analyze_messages.py) as JSON via [`RabbitMQProducer`](analyze-service/src/adapters/outbound/rabbitmq_producer.py) to **`cv-analysis-results`**.
-
-**Docker.** [`docker-compose.yaml`](analyze-service/docker-compose.yaml): app service depends on RabbitMQ, MongoDB (Bitnami 5.0), LocalStack for S3. [`Dockerfile`](analyze-service/Dockerfile): worker-oriented image running **`python3 -m src.main`** (the default runtime is the async consumer, not an HTTP server).
-
----
-
-### Notification Service
-
-**Entrypoints.** [`src/main.py`](notification-service/src/main.py): synchronous **`main()`** — waits for RabbitMQ, starts blocking consumer, closes Mongo on exit.
-
-**Packaging.** [`pyproject.toml`](notification-service/pyproject.toml) uses PEP 621 **`[project]`** metadata while retaining **`poetry-core`** as the build backend; dependencies include **pika**, **pymongo**, **boto3**, **dependency-injector**.
-
-**Configuration.** [`src/config.py`](notification-service/src/config.py):
-
-| Group | Env prefix | Notes |
-|-------|------------|--------|
-| RabbitMQ | `RABBITMQ_*` | Defaults: host `rabbitmq`, port `5672` |
-| MongoDB | `MONGODB_*` | Defaults: host `mongodb`, port `27017`; URI construction supports **`authSource`** and related cluster settings |
-| SES | `SES_*` | `AWS_ACCESS_KEY`, `AWS_SECRET_ACCESS_KEY`, region, sender |
-
-**Pipeline.** [`RabbitMQConsumer`](notification-service/src/adapters/inbound/rabbitmq_consumer.py): **blocking pika**, durable queue **`reset-password-stream`**, **`prefetch_count=5`**. Successful handling **`basic_ack`**; failures **`basic_nack(..., requeue=False)`** after logging.
-
-[`ResetPasswordUseCase`](notification-service/src/application/use_cases/reset_password_use_case.py): validates [`ResetPasswordMessageModel`](notification-service/src/models/reset_password_message.py), inserts into Mongo via repository context manager, retries SES send up to **five** times; raises [`NotSentError`](notification-service/src/domain/exceptions/not_sent_error.py) if every attempt fails.
-
-**Outbound wiring.** [`OutboundAdaptersContainer`](notification-service/src/containers/outbound_adapters.py): singleton `MongoClient`, factory `SESClient` wrapping boto3 SES.
-
-There is **no** `.env.example` in this service; infer required variables from [`config.py`](notification-service/src/config.py).
-
----
-
-## Data stores
-
-| Technology | Service | Usage |
-|------------|---------|--------|
-| **PostgreSQL** | user-management | `users` table · Alembic revision [`0167f6ba46f8`](user-management-service/src/migrations/versions/0167f6ba46f8_add_users_table.py) |
-| **Redis** | user-management | Refresh-token reuse prevention / rotation bookkeeping (`refresh-key:{token}`) |
-| **MongoDB** | analyze-service | CV analysis documents in `MONGODB_CV_ANALYSIS_COLLECTION_NAME` |
-| **MongoDB** | notification-service | Outbound message records in `MONGODB_MESSAGES_COLLECTION_NAME` |
-| **S3** | analyze-service | CV PDF objects (LocalStack or AWS) · vars `S3_*` |
-| **AWS SES** | notification-service | Email delivery · `SES_*` + boto3 client |
-
----
-
-## Prerequisites
-
-- **Python 3.12** for all runnable services
-- **[Poetry](https://python-poetry.org/)** — install per service directory
-- **Docker / Docker Compose** — optional but practical for Postgres, Redis, RabbitMQ, MongoDB, LocalStack
+- **Employer assessment interviews.** Recruiter-defined assessments use invitation links and a text WebSocket protocol. The interview engine tracks topic coverage, question limits, and time, and stores conversation events for replay.
+- **Assessment reports.** The reporting pipeline extracts evidence from candidate answers, verifies quotes against the transcript, and uses structured evidence to compute assessment scores.
+- **PDF CV analysis.** A background worker fetches uploaded PDFs from S3-compatible storage, extracts text with Docling, and stores structured CV data in MongoDB.
+- **Accounts and notifications.** User management handles authentication and assessment invitations. Transactional emails are delivered asynchronously through AWS SES.
 
 ---
 
 ## Quick start
 
-### 1. Clone and repository hooks
+### Backend with Docker Compose
+
+Install Git and Docker with the Compose plugin. Have an API key available for your configured LLM provider.
 
 ```bash
 git clone https://github.com/fedorakooo/AI-Interview-Tutor.git
 cd AI-Interview-Tutor
-
-poetry install
-poetry run pre-commit install
+cp .env.example .env
 ```
 
-### 2. User Management
+Set `PUBLIC_KEY` and `PRIVATE_KEY` in `.env` to a matching RSA PEM key pair for JWT signing, using quoted values for multiline PEMs. Add the LLM provider key, such as `OPENAI_API_KEY` for the default configuration. Set `ASSESSMENT_INTERNAL_SERVICE_TOKEN` to a shared secret for the assessment services. Configure `SES_*` to exercise email delivery. See the [backend environment template](.env.example) and [interview model settings](interview-service/.env.example).
 
-Infra: [`user-management-service/docker-compose.yaml`](user-management-service/docker-compose.yaml).
+Start the application services and their dependencies from the backend repository root. The [direct-access override](docker-compose.dev-direct.yaml) publishes User Management on port 8000 and Interview on port 8001.
 
 ```bash
-cd user-management-service
-cp .env.example .env   # fill values (Postgres, Redis, JWT keys, RabbitMQ, ...)
-poetry install
-poetry run alembic upgrade head
-poetry run uvicorn src.main:app --reload --host 0.0.0.0 --port 8000
+docker compose -f docker-compose.yaml -f docker-compose.dev-direct.yaml up --build -d \
+  user-management interview-service analyze-service notification-service
+
+docker compose ps
+curl --fail http://localhost:8000/health
+curl --fail http://localhost:8001/health/ready
 ```
 
-### 3. Interview service
+User Management applies its database migrations [on startup](infra/user-management/entrypoint.sh).
+
+### Web app
+
+With the backend running, use Node.js 20.9 or later and run these commands from the **parent directory** of the backend checkout.
 
 ```bash
-cd interview-service
-cp .env.example .env   # set LLM_PROVIDER and the matching API key (e.g. OPENAI_API_KEY)
-poetry install
-poetry run uvicorn src.main:app --reload --host 0.0.0.0 --port 8000
+git clone https://github.com/fedorakooo/AI-Interview-Tutor-Frontend.git
+cd AI-Interview-Tutor-Frontend
+cp .env.local.example .env.local
+npm ci
 ```
 
-Open **`http://localhost:8000/static/interview_client.html`** (or your chosen host/port).
+For the direct-access setup, set these values in `.env.local` before running `npm run dev`:
 
-### 4. Workers
-
-```bash
-cd analyze-service && poetry install && poetry run python -m src.main
+```dotenv
+NEXT_PUBLIC_API_BASE_URL=http://localhost:8000
+NEXT_PUBLIC_WS_BASE_URL=ws://localhost:8001
 ```
 
-```bash
-cd notification-service && poetry install && poetry run python -m src.main
-```
-
-Local infra for analyze (RabbitMQ, MongoDB, LocalStack): [`analyze-service/docker-compose.yaml`](analyze-service/docker-compose.yaml).
+Run `npm run dev` and open [localhost:3000](http://localhost:3000). The current backend interview socket serves employer assessment attempts. The candidate beta workflow described above is a product goal.
 
 ---
 
-## Development
+## Architecture
 
-### Formatting, lint, types
+The Next.js frontend uses REST for API requests and WebSocket for interview sessions. A configured gateway can route both through one address. RabbitMQ carries background work and events between services.
 
-From the repository root after `poetry install`:
+| Component | Responsibility |
+| --- | --- |
+| [User Management](user-management-service/) | Authentication, accounts, organizations, assessment invitations and attempts, and CV uploads |
+| [Interview](interview-service/) | Live interviews, session recovery, transcript evidence, and assessment reports |
+| [Analyze](analyze-service/) | PDF text extraction and structured CV analysis |
+| [Notification](notification-service/) | Transactional email delivery |
+| [Shared libraries](libs/) | JWT handling, shared data and message contracts, and observability helpers |
+
+For CV analysis, User Management places the PDF in object storage and publishes a job to `cv-analyze-stream`. Analyze processes the PDF and publishes a result on `cv-analysis-results`. Interview completion is propagated separately through the `assessment-completed` event.
+
+## Tech stack
+
+| Layer | Technologies |
+| --- | --- |
+| Web | Next.js, React, TypeScript |
+| Backend | Python 3.12, FastAPI, Pydantic |
+| AI and document processing | Pydantic AI, LangChain, Docling |
+| Persistence | PostgreSQL, MongoDB, Redis, S3-compatible object storage |
+| Messaging and email | RabbitMQ, AWS SES |
+| Local development | Docker Compose |
+
+The [production Compose overlay](docker-compose.prod.yaml) hides infrastructure ports. Starting the `nginx` service also requires a gateway configuration at the paths mounted by the [base Compose file](docker-compose.yaml).
+
+## API access
+
+These routes belong to the current backend. The live interview route serves employer assessment attempts.
+
+| Interface | Entry point |
+| --- | --- |
+| User Management health | `GET /health` |
+| Interview readiness | `GET /health/ready` |
+| Authentication | `POST /api/v1/auth/token` |
+| Candidate invitation | `GET /api/public/invitations/{token}` |
+| Live interview | `/api/v1/interview/ws` |
+
+The interview socket starts with a `hello` message carrying an assessment attempt's interview token. See the [WebSocket protocol models](interview-service/src/api/v1/schemas/interview_protocol.py) for message types.
+
+## Contributing
+
+For backend development, use Python 3.12 and Poetry. From the backend root:
 
 ```bash
+poetry install
+poetry run pre-commit install
 poetry run pre-commit run --all-files
 ```
 
-### Tests
+Run tests from the service directory. For example, the following commands run User Management's unit tests.
 
 ```bash
 cd user-management-service
 poetry install
-poetry run pytest
+poetry run pytest tests/unit_tests
 ```
 
-Tests live under [`user-management-service/tests/`](user-management-service/tests/) (unit + integration; integration may require Compose — see [`docker-compose.test.yaml`](user-management-service/docker-compose.test.yaml)).
-
----
+See the [CI workflow](.github/workflows/ci.yml) and [local integration test dependencies](user-management-service/docker-compose.test.yaml).
 
 ## License
 
-This project is licensed under the Apache License 2.0 — see [LICENSE](LICENSE).
-
----
+The backend is licensed under the [Apache License 2.0](LICENSE).
