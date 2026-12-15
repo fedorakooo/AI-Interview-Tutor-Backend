@@ -15,6 +15,14 @@ black = "25.1.0"
 mypy = "^1.15.0"
 ruff = "^0.12.7"
 
+[tool.poetry.group.e2e]
+optional = true
+
+[tool.poetry.group.e2e.dependencies]
+pytest = "^8.4.2"
+httpx = "^0.28.1"
+websockets = "^15.0.1"
+
 [tool.black]
 line-length = 120
 

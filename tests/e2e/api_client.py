@@ -1,0 +1,73 @@
+import re
+import time
+from collections.abc import Callable
+from typing import Any
+from uuid import uuid4
+
+import httpx
+
+USER_MANAGEMENT_URL = "http://user-management:8000"
+INTERVIEW_URL = "http://interview-service:8001"
+INTERVIEW_WS_URL = "ws://interview-service:8001/api/v1/interview/ws"
+FAKE_LLM_URL = "http://fake-llm:8080"
+FAKE_SES_URL = "http://fake-ses:8080"
+
+PASSWORD = "E2e-Passw0rd"
+
+
+class ApiClient:
+    """HTTP client that fails the test on any status other than the expected one."""
+
+    def __init__(self, http: httpx.Client) -> None:
+        self._http = http
+
+    def call(self, method: str, url: str, *, expect: int = 200, token: str | None = None, **kwargs: Any) -> Any:
+        headers = {"Authorization": f"Bearer {token}"} if token else {}
+        response = self._http.request(method, url, headers=headers, **kwargs)
+        route = f"{method} {response.url.host}{response.url.path}"
+        assert response.status_code == expect, f"{route}: {response.status_code}, expected {expect}: {response.text}"
+        return response.json()
+
+    def sign_up(self) -> dict[str, Any]:
+        suffix = uuid4().hex[:12]
+        return self.call(
+            "POST",
+            "/api/v1/auth/signup",
+            expect=201,
+            json={
+                "first_name": "Robin",
+                "second_name": "Sample",
+                "username": f"e2e{suffix}",
+                "phone_number": f"+1{uuid4().int % 10**10:010d}",
+                "password": PASSWORD,
+                "email": f"e2e-{suffix}@example.com",
+            },
+        )
+
+    def log_in(self, username: str) -> dict[str, str]:
+        return self.call("POST", "/api/v1/auth/token", data={"username": username, "password": PASSWORD})
+
+    def wait_for_email_token(self, email: str) -> str:
+        """Read the token from the link in the email that notification-service sent to the test sink."""
+        messages = wait_until(
+            lambda: self.call("GET", f"{FAKE_SES_URL}/messages", params={"to": email}),
+            description="the verification email",
+            timeout=60,
+        )
+        assert len(messages) == 1, f"Expected one email, got {len(messages)}"
+        match = re.search(r"[?&]token=(\S+)", messages[0]["text"])
+        assert match, "The verification email has no token link"
+        return match[1]
+
+    def assert_llm_requests_expected(self) -> None:
+        assert self.call("GET", f"{FAKE_LLM_URL}/unexpected") == []
+
+
+def wait_until[T](check: Callable[[], T], *, description: str, timeout: float) -> T:
+    """Poll until the check returns a truthy value and fail when the timeout expires."""
+    deadline = time.monotonic() + timeout
+    while not (result := check()):
+        if time.monotonic() >= deadline:
+            raise AssertionError(f"Timed out after {timeout:.0f} s waiting for {description}")
+        time.sleep(0.5)
+    return result
