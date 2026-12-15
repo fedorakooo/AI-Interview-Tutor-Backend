@@ -12,6 +12,7 @@ from src.domain.interfaces.auth.password_handler import IPasswordHandler
 from src.domain.interfaces.database.repositories.user_repository import IUserRepository
 from src.domain.interfaces.database.uow import IUnitOfWork
 from src.domain.value_objects.user_role import UserRole
+
 from tests.conftest import faker
 
 

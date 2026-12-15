@@ -1,3 +1,5 @@
+import logging
+
 from jwt_handler.dtos import TokenInfoDTO
 from jwt_handler.interfaces import (
     IAccessTokenGenerator,
@@ -13,6 +15,8 @@ from src.domain.exceptions.login_errors import (
 from src.domain.exceptions.user_errors import UserBlockedError
 from src.domain.interfaces.auth.password_handler import IPasswordHandler
 from src.domain.interfaces.database.uow import IUnitOfWork
+
+logger = logging.getLogger(__name__)
 
 
 class LoginUserUseCase:
@@ -44,6 +48,7 @@ class LoginUserUseCase:
         )
 
         if not is_password_correct:
+            logger.warning("Login rejected: invalid password for user_id=%s", user.id)
             raise InvalidPasswordError()
 
         if user.is_blocked:
