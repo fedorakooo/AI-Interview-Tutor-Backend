@@ -12,7 +12,9 @@ class CreateOrganizationUseCase:
         self._uow = uow
 
     async def __call__(self, owner_user_id: UUID, name: str) -> Organization:
-        organization = Organization(id=uuid4(), name=name.strip(), owner_user_id=owner_user_id, plan="free", retention_days=365)
+        organization = Organization(
+            id=uuid4(), name=name.strip(), owner_user_id=owner_user_id, plan="free", retention_days=365
+        )
         async with self._uow:
             created = await self._uow.organization_repository.create(organization)
             await self._uow.organization_repository.create_member(
@@ -34,13 +36,11 @@ class AddOrganizationMemberUseCase:
     def __init__(self, uow: IUnitOfWork):
         self._uow = uow
 
-    async def __call__(self, organization_id: UUID, actor_user_id: UUID, member_email: str, role: OrganizationRole) -> OrganizationMember:
+    async def __call__(
+        self, organization_id: UUID, actor_user_id: UUID, member_email: str, role: OrganizationRole
+    ) -> OrganizationMember:
         async with self._uow:
-            actor = await self._uow.organization_repository.get_member(organization_id, actor_user_id)
-            if actor is None:
-                raise NotFoundError("Organization not found")
-            if actor.status != "active" or actor.role != OrganizationRole.ADMIN:
-                raise OrganizationAccessError()
+            await _require_active_admin(self._uow, organization_id, actor_user_id)
             user = await self._uow.user_repository.get_by_email(member_email.lower())
             if user is None:
                 raise NotFoundError("User not found")

@@ -89,9 +89,9 @@ async def list_my_orgs(
     ]
 
 
-@router.post("/{org_id}/members", response_model=OrgMemberView, status_code=status.HTTP_201_CREATED)
+@router.post("/{organization_id}/members", response_model=OrgMemberView, status_code=status.HTTP_201_CREATED)
 async def add_member(
-    org_id: UUID,
+    organization_id: UUID,
     body: OrgMemberCreate,
     payload: Annotated[AccessTokenPayload, Depends(require_authenticated)],
     uow: Annotated[IUnitOfWork, Depends(get_unit_of_work)],
@@ -99,7 +99,7 @@ async def add_member(
 ) -> OrgMemberView:
     _require_feature()
     member = await AddOrganizationMemberUseCase(uow)(
-        organization_id=org_id,
+        organization_id=organization_id,
         actor_user_id=UUID(payload["id"]),
         member_email=str(body.email),
         role=body.role,
@@ -107,9 +107,9 @@ async def add_member(
     return OrgMemberView(user_id=member.user_id, role=member.role)
 
 
-@router.patch("/{org_id}/members/{member_user_id}", response_model=OrgMemberView)
+@router.patch("/{organization_id}/members/{member_user_id}", response_model=OrgMemberView)
 async def change_member_role(
-    org_id: UUID,
+    organization_id: UUID,
     member_user_id: UUID,
     body: OrgMemberRoleUpdate,
     payload: Annotated[AccessTokenPayload, Depends(require_authenticated)],
@@ -118,19 +118,19 @@ async def change_member_role(
 ) -> OrgMemberView:
     _require_feature()
     member = await ChangeOrganizationMemberRoleUseCase(uow)(
-        org_id, UUID(payload["id"]), member_user_id, body.role
+        organization_id, UUID(payload["id"]), member_user_id, body.role
     )
     return OrgMemberView(user_id=member.user_id, role=member.role)
 
 
-@router.delete("/{org_id}/members/{member_user_id}", response_model=OrgMemberView)
+@router.delete("/{organization_id}/members/{member_user_id}", response_model=OrgMemberView)
 async def deactivate_member(
-    org_id: UUID,
+    organization_id: UUID,
     member_user_id: UUID,
     payload: Annotated[AccessTokenPayload, Depends(require_authenticated)],
     uow: Annotated[IUnitOfWork, Depends(get_unit_of_work)],
     _: Annotated[OrganizationMember, Depends(require_org_role(OrganizationRole.ADMIN))],
 ) -> OrgMemberView:
     _require_feature()
-    member = await DeactivateOrganizationMemberUseCase(uow)(org_id, UUID(payload["id"]), member_user_id)
+    member = await DeactivateOrganizationMemberUseCase(uow)(organization_id, UUID(payload["id"]), member_user_id)
     return OrgMemberView(user_id=member.user_id, role=member.role)
