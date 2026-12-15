@@ -14,7 +14,10 @@ class VacancyPostgresRepository(IVacancyRepository):
 
     async def create(self, vacancy: Vacancy, template: AssessmentTemplate) -> Vacancy:
         orm = VacancyORM.from_entity(vacancy)
-        self._session.add_all([orm, AssessmentTemplateORM.from_entity(template)])
+        self._session.add(orm)
+        # The template references the vacancy, and without an ORM relationship the insert order is not guaranteed.
+        await self._session.flush()
+        self._session.add(AssessmentTemplateORM.from_entity(template))
         await self._session.flush()
         await self._session.refresh(orm)
         return orm.to_entity()
