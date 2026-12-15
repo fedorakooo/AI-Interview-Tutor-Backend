@@ -1,11 +1,11 @@
 """Billing entitlements models."""
 
 from shared_models.billing.entitlements import (
+    TIER_LIMITS,
     CheckoutSessionRequest,
     CheckoutSessionResponse,
     Entitlements,
     SubscriptionTier,
-    TIER_LIMITS,
 )
 
 __all__ = [

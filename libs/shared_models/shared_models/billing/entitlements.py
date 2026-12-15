@@ -50,6 +50,6 @@ class Entitlements(BaseModel):
     usage: dict[str, int] = Field(default_factory=dict)
 
     @classmethod
-    def for_tier(cls, tier: SubscriptionTier | str) -> "Entitlements":
+    def for_tier(cls, tier: SubscriptionTier | str) -> Entitlements:
         tier_value = SubscriptionTier(tier) if not isinstance(tier, SubscriptionTier) else tier
         return cls(tier=tier_value, limits=dict(TIER_LIMITS[tier_value]), usage={})
