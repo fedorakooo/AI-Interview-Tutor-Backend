@@ -5,7 +5,7 @@ description = ""
 authors = ["Aliaksandr Fedaraka <fedorakooo@gmain.com>"]
 
 [tool.poetry.dependencies]
-python = "^3.12"
+python = ">=3.12,<4.0,!=3.14.1"
 langchain = "^0.3.27"
 langchain-google-genai = "^2.1.9"
 langchain-openai = "^0.3.31"
@@ -17,12 +17,20 @@ motor = "^3.7.1"
 dependency-injector = "^4.48.1"
 aio-pika = "^9.5.7"
 pydantic-settings = "^2.10.1"
+# Docling needs these. The default PyPI build for Linux pulls in the proprietary NVIDIA CUDA packages.
+torch = { version = "~2.12.1", source = "pytorch-cpu" }
+torchvision = { version = "~0.27.1", source = "pytorch-cpu" }
 shared-models = { path = "../libs/shared_models", develop = true }
 
 [tool.poetry.group.dev.dependencies]
 pytest = "^8.4.2"
 pytest-mock = "^3.15.1"
 pytest-asyncio = "^1.2.0"
+
+[[tool.poetry.source]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+priority = "explicit"
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"

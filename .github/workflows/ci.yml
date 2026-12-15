@@ -221,7 +221,7 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      # The analyze image is 9.4 GB because of the CUDA build of torch, and its build stage needs about as much again.
+      # The analyze image is 2.8 GB, and its build stage needs about as much again.
       # The preinstalled SDKs below are not used here and take the space that the build needs.
       - name: Free disk space
         run: |
