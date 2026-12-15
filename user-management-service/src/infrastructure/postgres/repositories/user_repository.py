@@ -14,6 +14,9 @@ from src.infrastructure.postgres.exceptions.database_errors import (
 )
 from src.infrastructure.postgres.schemas.user import UserORM
 
+# foreign_key_violation, and restrict_violation, which PostgreSQL 18 reports for ON DELETE RESTRICT.
+REFERENCED_ROW_SQLSTATES = frozenset({"23503", "23001"})
+
 
 class UserPostgresRepository(IUserRepository):
     def __init__(self, session: AsyncSession):
@@ -91,7 +94,7 @@ class UserPostgresRepository(IUserRepository):
         try:
             result = await self._session.execute(query)
         except sqlalchemy.exc.IntegrityError as exc:
-            if getattr(exc.orig, "sqlstate", None) == "23503":
+            if getattr(exc.orig, "sqlstate", None) in REFERENCED_ROW_SQLSTATES:
                 raise UserDeletionConflictError() from exc
             raise
         await self._session.flush()
