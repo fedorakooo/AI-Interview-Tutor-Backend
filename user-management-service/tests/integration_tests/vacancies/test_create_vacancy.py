@@ -18,6 +18,7 @@ def employer_feature_enabled(monkeypatch):
     feature_enabled.cache_clear()
 
 
+@pytest.mark.asyncio
 async def test_create_vacancy_stores_vacancy_before_its_template(test_client):
     user = {
         "email": "recruiter@example.com",
