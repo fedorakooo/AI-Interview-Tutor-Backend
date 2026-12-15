@@ -7,7 +7,10 @@ def render_email_html(*, title: str, body_text: str, cta_url: str | None = None,
     paragraphs = "".join(f"<p>{escape(part.strip())}</p>" for part in body_text.split("\n") if part.strip())
     cta = ""
     if cta_url:
-        cta = f'<p><a href="{escape(cta_url)}" style="display:inline-block;padding:10px 16px;background:#2563eb;color:#fff;text-decoration:none;border-radius:6px;">{escape(cta_label)}</a></p>'
+        cta = (
+            f'<p><a href="{escape(cta_url)}" style="display:inline-block;padding:10px 16px;background:#2563eb;'
+            f'color:#fff;text-decoration:none;border-radius:6px;">{escape(cta_label)}</a></p>'
+        )
     return f"""<!DOCTYPE html>
 <html><body style="font-family:Arial,sans-serif;line-height:1.5;color:#111;">
   <h2>{escape(title)}</h2>

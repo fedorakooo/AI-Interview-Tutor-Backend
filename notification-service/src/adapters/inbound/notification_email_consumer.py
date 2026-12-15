@@ -1,7 +1,6 @@
 import asyncio
 import json
 import logging
-from collections.abc import Callable
 
 from aio_pika import IncomingMessage, connect_robust
 from aio_pika.abc import AbstractChannel, AbstractQueue, AbstractRobustConnection
