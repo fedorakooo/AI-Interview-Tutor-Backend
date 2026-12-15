@@ -66,7 +66,7 @@ jobs:
       matrix:
         include:
           - name: shared-models
-            working-directory: libs/shared_models
+            working-directory: libs/contracts
             pytest-args: tests
           - name: jwt-handler
             working-directory: libs/jwt_handler
@@ -75,13 +75,13 @@ jobs:
             working-directory: user-management-service
             pytest-args: tests/unit_tests
           - name: interview
-            working-directory: interview-service
+            working-directory: apps/interview-runtime
             pytest-args: tests/unit_tests
           - name: analyze
-            working-directory: analyze-service
+            working-directory: workers/cv-analysis
             pytest-args: tests/unit_tests
           - name: notification
-            working-directory: notification-service
+            working-directory: workers/notification
             pytest-args: tests/unit_tests
     defaults:
       run:
@@ -257,11 +257,15 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        service:
-          - user-management-service
-          - interview-service
-          - analyze-service
-          - notification-service
+        include:
+          - service: user-management-service
+            directory: user-management-service
+          - service: interview-service
+            directory: apps/interview-runtime
+          - service: analyze-service
+            directory: workers/cv-analysis
+          - service: notification-service
+            directory: workers/notification
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -273,7 +277,7 @@ jobs:
         uses: docker/build-push-action@v6
         with:
           context: .
-          file: ${{ matrix.service }}/Dockerfile
+          file: ${{ matrix.directory }}/Dockerfile
           push: false
           tags: ai-interview-tutor/${{ matrix.service }}:ci
           # Per-service scope avoids cross-matrix cache collisions; ignore-error

@@ -12,8 +12,8 @@ RUN apt-get update && \
 RUN pip install --no-cache-dir poetry==2.1.3
 
 COPY libs/jwt_handler /libs/jwt_handler
-COPY libs/shared_models /libs/shared_models
-COPY interview-service/poetry.lock interview-service/pyproject.toml ./
+COPY libs/contracts /libs/contracts
+COPY apps/interview-runtime/poetry.lock apps/interview-runtime/pyproject.toml ./
 
 RUN poetry config virtualenvs.create false \
     && poetry install --no-root --no-interaction --no-ansi
@@ -29,10 +29,10 @@ RUN apt-get update && \
 COPY --from=builder /usr/local/lib/python3.12 /usr/local/lib/python3.12
 COPY --from=builder /usr/local/bin /usr/local/bin
 COPY --from=builder /libs/jwt_handler /libs/jwt_handler
-COPY --from=builder /libs/shared_models /libs/shared_models
+COPY --from=builder /libs/contracts /libs/contracts
 
-COPY interview-service/config.yaml ./
-COPY interview-service/src ./src
+COPY apps/interview-runtime/config.yaml ./
+COPY apps/interview-runtime/src ./src
 
 EXPOSE 8001
 

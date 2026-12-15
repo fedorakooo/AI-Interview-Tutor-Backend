@@ -20,7 +20,7 @@ pydantic-settings = "^2.10.1"
 # Docling needs these. The default PyPI build for Linux pulls in the proprietary NVIDIA CUDA packages.
 torch = { version = "~2.12.1", source = "pytorch-cpu" }
 torchvision = { version = "~0.27.1", source = "pytorch-cpu" }
-shared-models = { path = "../libs/shared_models", develop = true }
+shared-models = { path = "../../libs/contracts", develop = true }
 
 [tool.poetry.group.dev.dependencies]
 pytest = "^8.4.2"

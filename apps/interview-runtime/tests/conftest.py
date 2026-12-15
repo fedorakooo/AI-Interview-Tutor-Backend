@@ -4,7 +4,7 @@ from uuid import uuid4
 
 import pytest
 
-_FIXTURES_DIR = Path(__file__).resolve().parents[2] / "tests" / "fixtures"
+_FIXTURES_DIR = Path(__file__).resolve().parents[3] / "tests" / "fixtures"
 
 
 def _fixture_pem(name: str) -> str:

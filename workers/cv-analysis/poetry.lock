@@ -4464,7 +4464,7 @@ pydantic = "^2.11.7"
 
 [package.source]
 type = "directory"
-url = "../libs/shared_models"
+url = "../../libs/contracts"
 
 [[package]]
 name = "shellingham"
@@ -5707,4 +5707,4 @@ cffi = ["cffi (>=1.17) ; python_version >= \"3.13\" and platform_python_implemen
 [metadata]
 lock-version = "2.1"
 python-versions = ">=3.12,<4.0,!=3.14.1"
-content-hash = "b4dde2d273d6b5bf5f323e3c27d3d94eb906b1c8a628431b2381e997593d8beb"
+content-hash = "86b24eebce2791addc962cdc155187e240f93892cb04387bd009ee204c987385"

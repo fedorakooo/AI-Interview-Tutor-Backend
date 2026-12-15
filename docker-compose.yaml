@@ -174,7 +174,7 @@ services:
   interview-service:
     build:
       context: .
-      dockerfile: interview-service/Dockerfile
+      dockerfile: apps/interview-runtime/Dockerfile
     restart: unless-stopped
     init: true
     logging: *default-logging
@@ -213,7 +213,7 @@ services:
   analyze-service:
     build:
       context: .
-      dockerfile: analyze-service/Dockerfile
+      dockerfile: workers/cv-analysis/Dockerfile
     hostname: analyze-service
     restart: unless-stopped
     init: true
@@ -243,7 +243,7 @@ services:
   notification-service:
     build:
       context: .
-      dockerfile: notification-service/Dockerfile
+      dockerfile: workers/notification/Dockerfile
     hostname: notification-service
     restart: unless-stopped
     init: true
