@@ -70,24 +70,19 @@ class InterviewSessionService(IInterviewSessionService):
         self, connection: InterviewConnection, last_event_id: UUID | None
     ) -> list[TranscriptEntry | SessionFinished]:
         events = await self._event_repository.list_events(str(connection.attempt_id))
-        known = {event.event_id for event in events}
-        skipping = last_event_id is not None and last_event_id in known
-        entries: list[TranscriptEntry | SessionFinished] = []
-        for event in events:
-            if skipping:
-                skipping = event.event_id != last_event_id
-                continue
-            entry = SessionOutputMapper.transcript_entry(event)
-            if entry is not None:
-                entries.append(entry)
-        return entries
+        return self._entries_after(events, last_event_id)
 
-    async def open_session(self, connection: InterviewConnection) -> AsyncIterator[SessionOutput]:
+    async def open_session(
+        self, connection: InterviewConnection, last_event_id: UUID | None
+    ) -> AsyncIterator[SessionOutput]:
         session_id = str(connection.attempt_id)
         async with self._lock.hold(session_id):
             events = await self._event_repository.list_events(session_id)
             if not events:
                 events = [await self._start(connection, session_id)]
+            # A previous connection may have stored messages after the transcript was read and before the lock was free.
+            for entry in self._entries_after(events, last_event_id):
+                yield entry
             state = JournalFolder.fold(events)
             if state.status == SessionStatus.COMPLETED:
                 await self._completion_publisher.publish(connection, session_id)
@@ -171,6 +166,22 @@ class InterviewSessionService(IInterviewSessionService):
         )
         await self._event_repository.append(started)
         return started
+
+    @staticmethod
+    def _entries_after(
+        events: list[SessionEvent], last_event_id: UUID | None
+    ) -> list[TranscriptEntry | SessionFinished]:
+        known = {event.event_id for event in events}
+        skipping = last_event_id is not None and last_event_id in known
+        entries: list[TranscriptEntry | SessionFinished] = []
+        for event in events:
+            if skipping:
+                skipping = event.event_id != last_event_id
+                continue
+            entry = SessionOutputMapper.transcript_entry(event)
+            if entry is not None:
+                entries.append(entry)
+        return entries
 
     @staticmethod
     def _find_answer(events: list[SessionEvent], turn_id: UUID) -> CandidateMessage | None:

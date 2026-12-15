@@ -165,6 +165,37 @@ def test_reconnect_with_last_event_id_replays_only_newer_events(context: Assessm
     assert [m["role"] for m in replayed] == ["candidate", "interviewer"]
 
 
+def test_reconnect_delivers_a_reply_stored_after_the_replay_once(
+    context: AssessmentContext, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    backend = Backend(context)
+    token = mint_interview_token(context.attempt_id)
+    with backend.client().websocket_connect(URL) as websocket:
+        websocket.send_json(hello(token))
+        first = receive_until(websocket, "interviewer_message_completed")[-1]
+        websocket.send_json({"type": "candidate_message", "turn_id": str(uuid4()), "text": "my answer"})
+        reply = receive_until(websocket, "interviewer_message_completed")[-1]
+
+    list_events = backend.journal.list_events
+    reads = 0
+
+    async def list_events_before_reply_on_first_read(session_id: str) -> list:
+        nonlocal reads
+        reads += 1
+        events = await list_events(session_id)
+        return [event for event in events if event.seq < reply["seq"]] if reads == 1 else events
+
+    monkeypatch.setattr(backend.journal, "list_events", list_events_before_reply_on_first_read)
+    with backend.client().websocket_connect(URL) as websocket:
+        websocket.send_json(hello(token, last_event_id=first["event_id"]))
+        websocket.receive_json()
+        websocket.send_json({"type": "ping"})
+        received = receive_until(websocket, "pong")[:-1]
+
+    assert [(m["role"], m["text"]) for m in received] == [("candidate", "my answer"), ("interviewer", reply["text"])]
+    assert received[-1]["event_id"] == reply["event_id"]
+
+
 def expect_rejection(client: TestClient, first_message: dict[str, object] | str) -> tuple[str, int]:
     with client.websocket_connect(URL) as websocket:
         if isinstance(first_message, str):

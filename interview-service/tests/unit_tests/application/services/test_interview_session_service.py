@@ -1,6 +1,6 @@
 from dataclasses import replace
 from datetime import timedelta
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 import pytest
 from src.application.dtos.message_completed import MessageCompleted
@@ -67,8 +67,14 @@ class Harness:
     def session_id(self) -> str:
         return str(self.connection.attempt_id)
 
-    async def open(self) -> list:
-        return [output async for output in self.container.interview_session_service.open_session(self.connection)]
+    async def open(self, last_event_id: UUID | None = None) -> list:
+        """Open the session as a client that has the whole transcript, unless its last event is given."""
+        events = self.journal.events.get(self.session_id)
+        last_event_id = last_event_id or (events[-1].event_id if events else None)
+        return [
+            output
+            async for output in self.container.interview_session_service.open_session(self.connection, last_event_id)
+        ]
 
     async def answer(self, text: str = "I would profile the query first", turn_id=None) -> list:
         turn_id = turn_id or uuid4()
@@ -109,6 +115,17 @@ async def test_open_is_idempotent_while_a_question_is_pending() -> None:
 
     assert await harness.open() == []
     assert len(harness.interviewer.requests) == 1
+
+
+async def test_open_delivers_messages_stored_after_the_transcript_was_read() -> None:
+    harness = Harness()
+    question = (await harness.open())[-1]
+    reply = (await harness.answer("my answer"))[-1]
+
+    outputs = await harness.open(last_event_id=question.event_id)
+
+    assert [(o.role, o.text) for o in outputs] == [("candidate", "my answer"), ("interviewer", reply.text)]
+    assert outputs[-1].event_id == reply.event_id
 
 
 async def test_no_cv_policy_starts_with_an_uncounted_intro() -> None:

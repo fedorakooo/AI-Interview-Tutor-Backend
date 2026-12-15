@@ -98,21 +98,20 @@ async def _open_connection(
         return None
 
 
-async def _replay(websocket: WebSocket, entries: list[TranscriptEntry | SessionFinished]) -> None:
-    for entry in entries:
-        if isinstance(entry, TranscriptEntry):
-            await _send(
-                websocket,
-                ServerTranscriptEntry(
-                    event_id=entry.event_id,
-                    seq=entry.seq,
-                    role=entry.role,
-                    text=entry.text,
-                    occurred_at=entry.occurred_at,
-                ),
-            )
-        else:
-            await _send(websocket, ServerSessionCompleted(event_id=entry.event_id, seq=entry.seq))
+async def _send_entry(websocket: WebSocket, entry: TranscriptEntry | SessionFinished) -> None:
+    if isinstance(entry, TranscriptEntry):
+        await _send(
+            websocket,
+            ServerTranscriptEntry(
+                event_id=entry.event_id,
+                seq=entry.seq,
+                role=entry.role,
+                text=entry.text,
+                occurred_at=entry.occurred_at,
+            ),
+        )
+    else:
+        await _send(websocket, ServerSessionCompleted(event_id=entry.event_id, seq=entry.seq))
 
 
 async def _stream(websocket: WebSocket, outputs: AsyncIterator[SessionOutput]) -> None:
@@ -139,8 +138,8 @@ async def _stream(websocket: WebSocket, outputs: AsyncIterator[SessionOutput]) -
                     text=output.text,
                 ),
             )
-        elif isinstance(output, SessionFinished):
-            await _send(websocket, ServerSessionCompleted(event_id=output.event_id, seq=output.seq))
+        else:
+            await _send_entry(websocket, output)
 
 
 async def _stream_guarded(websocket: WebSocket, outputs: AsyncIterator[SessionOutput]) -> bool:
@@ -185,8 +184,12 @@ async def interview_ws(websocket: WebSocket) -> None:
     presence_token: str | None = None
     try:
         presence_token = await container.interview_session_service.register_connection(connection)
-        await _replay(websocket, await container.interview_session_service.transcript(connection, hello.last_event_id))
-        if not await _stream_guarded(websocket, container.interview_session_service.open_session(connection)):
+        last_event_id = hello.last_event_id
+        for entry in await container.interview_session_service.transcript(connection, last_event_id):
+            await _send_entry(websocket, entry)
+            last_event_id = entry.event_id
+        outputs = container.interview_session_service.open_session(connection, last_event_id)
+        if not await _stream_guarded(websocket, outputs):
             return
         while True:
             message = _parse_client_message(await websocket.receive_text())

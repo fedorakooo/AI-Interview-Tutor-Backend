@@ -26,8 +26,8 @@ class IInterviewSessionService(ABC):
         """Return the visible transcript entries that follow the last event the client already has."""
 
     @abstractmethod
-    def open_session(self, connection: InterviewConnection) -> AsyncIterator[SessionOutput]:
-        """Start or resume the session and stream the next interviewer output."""
+    def open_session(self, connection: InterviewConnection, last_event_id: UUID | None) -> AsyncIterator[SessionOutput]:
+        """Start or resume the session and stream what follows the last event sent to the client."""
 
     @abstractmethod
     def answer(self, connection: InterviewConnection, turn_id: UUID, text: str) -> AsyncIterator[SessionOutput]:
