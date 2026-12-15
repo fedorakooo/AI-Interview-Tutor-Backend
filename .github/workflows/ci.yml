@@ -213,6 +213,44 @@ jobs:
           fi
           poetry run pytest tests/integration_tests -q
 
+  e2e-tests:
+    name: End-to-end tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      # The analyze image is 9.4 GB because of the CUDA build of torch, and its build stage needs about as much again.
+      # The preinstalled SDKs below are not used here and take the space that the build needs.
+      - name: Free disk space
+        run: |
+          df -h /
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL
+          df -h /
+
+      - name: Build images
+        run: bash scripts/run_e2e.sh --build-only
+
+      - name: Remove build stages
+        run: |
+          df -h /
+          docker builder prune --all --force | tail -n 1
+          df -h /
+
+      - name: Run the suite three times from empty volumes
+        run: bash scripts/run_e2e.sh --no-build --runs 3
+
+      # The script has already replaced keys, tokens, passwords and email addresses in these files.
+      - name: Upload container logs
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-logs
+          path: e2e-logs/
+          if-no-files-found: ignore
+          retention-days: 7
+
   docker-build:
     name: Docker build (${{ matrix.service }})
     runs-on: ubuntu-latest
