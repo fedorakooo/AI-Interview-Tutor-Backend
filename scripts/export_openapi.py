@@ -15,7 +15,6 @@ OUT.mkdir(parents=True, exist_ok=True)
 COMMON_PATHS = [
     ROOT / "libs" / "jwt_handler",
     ROOT / "libs" / "shared_models",
-    ROOT / "libs" / "observability",
 ]
 
 
@@ -39,7 +38,6 @@ def main() -> None:
     targets = [
         (ROOT / "user-management-service", "src.main", "user-management"),
         (ROOT / "interview-service", "src.main", "interview"),
-        (ROOT / "practice-service", "src.main", "practice"),
     ]
     for service_dir, module, label in targets:
         result = _try_import_app(service_dir, module, label)
