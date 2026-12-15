@@ -11,6 +11,9 @@ pydantic-settings = "2.10.1"
 pydantic = "^2.11.7"
 pyyaml = "^6.0.2"
 
+[tool.poetry.group.dev.dependencies]
+pytest = "^8.4.2"
+
 [build-system]
 requires = ["poetry-core"]
 build-backend = "poetry.core.masonry.api"
