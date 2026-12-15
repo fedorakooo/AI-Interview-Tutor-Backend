@@ -1,4 +1,4 @@
-"""Billing & entitlements API (Stripe-ready; works in mock mode without Stripe keys)."""
+"""Billing & entitlements API (Stripe-ready; checkout is unavailable without Stripe keys)."""
 
 from __future__ import annotations
 
@@ -15,12 +15,14 @@ from shared_models.billing.entitlements import (
     SubscriptionTier,
 )
 
-from src.api.security import require_authenticated, require_roles
 from src.api.dependencies.database import get_unit_of_work
+from src.api.security import require_authenticated, require_roles
+from src.domain.exceptions.billing_errors import BillingUnavailableError
 from src.domain.interfaces.database.uow import IUnitOfWork
 from src.domain.value_objects.user_role import UserRole
 
 router = APIRouter(prefix="/billing", tags=["Billing"])
+
 
 def _stripe_enabled() -> bool:
     return bool(os.getenv("STRIPE_SECRET_KEY")) and os.getenv("FEATURE_STRIPE_BILLING", "false").lower() in {
@@ -44,11 +46,16 @@ async def get_entitlements(
     return Entitlements.for_tier(user.subscription_tier)
 
 
-@router.post("/checkout-session", response_model=CheckoutSessionResponse)
+@router.post(
+    "/checkout-session",
+    response_model=CheckoutSessionResponse,
+    responses={
+        status.HTTP_503_SERVICE_UNAVAILABLE: {"description": "Billing is unavailable (BILLING_UNAVAILABLE)"},
+    },
+)
 async def create_checkout_session(
     body: CheckoutSessionRequest,
     payload: Annotated[AccessTokenPayload, Depends(require_authenticated)],
-    uow: Annotated[IUnitOfWork, Depends(get_unit_of_work)],
 ) -> CheckoutSessionResponse:
     user_id = payload["id"]
 
@@ -78,20 +85,7 @@ async def create_checkout_session(
         except Exception as exc:
             raise HTTPException(status_code=502, detail=f"Stripe error: {exc}") from exc
 
-    # Local demo checkout intentionally has no external provider, but it is
-    # still durable and therefore behaves correctly across a process restart.
-    import uuid
-    session_id = f"cs_mock_{uuid.uuid4().hex}"
-    async with uow:
-        user = await uow.user_repository.get_by_id(UUID(user_id), for_update=True)
-        if user is None:
-            raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Account unavailable")
-        user.subscription_tier = body.tier.value
-        await uow.user_repository.update(user)
-    return CheckoutSessionResponse(
-        checkout_url=f"{body.success_url}?session_id={session_id}&tier={body.tier.value}",
-        session_id=session_id,
-    )
+    raise BillingUnavailableError()
 
 
 @router.post("/webhook")

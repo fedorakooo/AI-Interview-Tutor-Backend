@@ -2,6 +2,7 @@ from fastapi import FastAPI, Request, status
 from fastapi.responses import JSONResponse
 from jwt_handler.exceptions.token_errors import TokenError
 
+from src.domain.exceptions.billing_errors import BillingUnavailableError
 from src.domain.exceptions.cv_upload_errors import CVUploadError
 from src.domain.exceptions.login_errors import LoginError
 from src.domain.exceptions.not_found_error import NotFoundError
@@ -21,6 +22,13 @@ def exception_container(app: FastAPI) -> None:
         return JSONResponse(
             status_code=exc.http_status,
             content={"detail": exc.message, "error_code": exc.error_code},
+        )
+
+    @app.exception_handler(BillingUnavailableError)
+    async def billing_unavailable_exception_handler(request: Request, exc: BillingUnavailableError):
+        return JSONResponse(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            content={"detail": str(exc), "error_code": exc.error_code},
         )
 
     @app.exception_handler(LoginError)
