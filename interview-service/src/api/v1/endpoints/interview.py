@@ -1,156 +1,208 @@
-import json
-from typing import Annotated
+import asyncio
+import logging
+from collections.abc import AsyncIterator
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, Query, WebSocket, WebSocketDisconnect
-from jwt_handler.value_objects import AccessTokenPayload
-from shared_models.interview.mode import InterviewMode, InterviewStartConfig
-
-from src.api.dependencies.entitlements import check_interview_quota_for_user, record_interview_started
-from src.api.dependencies.interview import InterviewManagerDep
-from src.api.dependencies.mongo import get_cv_analysis_repository
-from src.api.security import verify_ws_token
-from src.domain.exceptions.cv_not_ready_error import CVNotReadyError
-from src.domain.interfaces.mongo import IMongoRepository
-from src.domain.models.user_profile import UserProfile
-from src.logger import app_logger
+from fastapi import APIRouter, WebSocket, WebSocketDisconnect, status
+from pydantic import ValidationError
 from shared_models.feature_flags.flags import feature_enabled
-from src.services.cv_data_resolver import CVDataResolver
-from src.services.voice import build_voice_stack
+
+from src.api.dependencies.container import ApiContainer
+from src.api.errors.error_mapping import ErrorSpec, resolve_error_spec
+from src.api.v1.schemas.interview_protocol import (
+    PROTOCOL_VERSION,
+    ClientCandidateMessage,
+    ClientHello,
+    ClientMessageAdapter,
+    ClientPing,
+    ErrorCode,
+    ServerError,
+    ServerInterviewerMessageCompleted,
+    ServerInterviewerMessageDelta,
+    ServerInterviewerMessageStarted,
+    ServerMessage,
+    ServerPong,
+    ServerReady,
+    ServerSessionCompleted,
+    ServerTranscriptEntry,
+)
+from src.application.dtos.message_completed import MessageCompleted
+from src.application.dtos.message_delta import MessageDelta
+from src.application.dtos.session_finished import SessionFinished
+from src.application.dtos.session_output import SessionOutput
+from src.application.dtos.transcript_entry import TranscriptEntry
+from src.config import settings
+from src.domain.entities.interview_connection import InterviewConnection
+from src.domain.exceptions.interview_service_error import InterviewServiceError
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/interview", tags=["Interview"])
 
-CV_NOT_READY_CLOSE_CODE = 4001
+
+async def _send(websocket: WebSocket, message: ServerMessage) -> None:
+    await websocket.send_text(message.model_dump_json())
 
 
-def get_cv_data_resolver(
-    mongo_repository: Annotated[IMongoRepository, Depends(get_cv_analysis_repository)],
-) -> CVDataResolver:
-    return CVDataResolver(mongo_repository=mongo_repository)
+async def _reject(websocket: WebSocket, code: ErrorCode, message: str, close_code: int) -> None:
+    await _send(websocket, ServerError(code=code, message=message))
+    await websocket.close(code=close_code)
 
 
-@router.websocket("/ws/{user_id}")
-async def websocket_endpoint(
-    websocket: WebSocket,
-    user_id: UUID,
-    interview_manager: InterviewManagerDep,
-    _: Annotated[AccessTokenPayload, Depends(verify_ws_token)],
-    cv_data_resolver: Annotated[CVDataResolver, Depends(get_cv_data_resolver)],
-    mode: str = Query(default="mixed"),
-    resume_session_id: str | None = Query(default=None),
-    company_preset: str | None = Query(default=None),
-    role_track: str | None = Query(default=None),
-    language: str = Query(default="en"),
-    voice_enabled: bool = Query(default=False),
-) -> None:
-    user = UserProfile(id=user_id)
-    user_id_str = str(user.id)
-
+def _parse_client_message(raw: str) -> ClientHello | ClientCandidateMessage | ClientPing | None:
     try:
-        await check_interview_quota_for_user(user_id_str)
-    except HTTPException as exc:
-        await websocket.accept()
-        await websocket.send_text(json.dumps({"type": "error", "code": "INTERVIEW_QUOTA_EXCEEDED", "message": exc.detail}))
-        await websocket.close(code=4402)
-        return
+        return ClientMessageAdapter.validate_json(raw)
+    except ValidationError:
+        return None
 
+
+async def _receive_hello(websocket: WebSocket) -> ClientHello | None:
     try:
-        resolution = await cv_data_resolver.resolve(user_id_str)
-    except CVNotReadyError as exc:
-        await websocket.accept()
-        await websocket.send_text(
-            json.dumps(
-                {
-                    "type": "error",
-                    "code": "CV_NOT_READY",
-                    "message": exc.message,
-                }
-            )
+        raw = await asyncio.wait_for(websocket.receive_text(), timeout=settings.interview_hello_timeout_seconds)
+    except TimeoutError:
+        await _reject(websocket, ErrorCode.INVALID_MESSAGE, "Hello message timed out", status.WS_1008_POLICY_VIOLATION)
+        return None
+
+    message = _parse_client_message(raw)
+    if not isinstance(message, ClientHello):
+        await _reject(websocket, ErrorCode.INVALID_MESSAGE, "Expected a hello message", status.WS_1008_POLICY_VIOLATION)
+        return None
+    if message.protocol_version != PROTOCOL_VERSION:
+        await _reject(
+            websocket,
+            ErrorCode.UNSUPPORTED_PROTOCOL_VERSION,
+            f"Supported protocol version is {PROTOCOL_VERSION}",
+            status.WS_1008_POLICY_VIOLATION,
         )
-        await websocket.close(code=CV_NOT_READY_CLOSE_CODE)
-        return
+        return None
+    return message
 
-    if voice_enabled and not feature_enabled("VOICE_INTERVIEW", False):
-        voice_enabled = False
 
-    try:
-        interview_mode = InterviewMode(mode)
-    except ValueError:
-        interview_mode = InterviewMode.MIXED
-
-    _stt, _tts = build_voice_stack()
-
-    start_config = InterviewStartConfig(
-        mode=interview_mode,
-        company_preset=company_preset,
-        role_track=role_track,
-        language=language,
-        voice_enabled=voice_enabled,
-    )
-
-    session_id = await interview_manager.start_interview(
+async def _send_error(websocket: WebSocket, exc: BaseException) -> ErrorSpec:
+    spec = resolve_error_spec(exc)
+    await _send(
         websocket,
-        user,
-        resolution.cv_data,
-        cv_correlation_id=resolution.correlation_id,
-        start_config=start_config,
-        resume_session_id=resume_session_id,
+        ServerError(code=spec.ws_code or ErrorCode.INTERNAL_ERROR, message=spec.detail, retryable=spec.retryable),
     )
-    await record_interview_started(user_id)
+    return spec
 
-    await websocket.send_text(
-        json.dumps(
-            {
-                "type": "interview_started",
-                "user_id": user_id_str,
-                "session_id": session_id,
-                "cv_source": resolution.source,
-                "correlation_id": resolution.correlation_id,
-                "mode": interview_mode.value,
-                "voice_enabled": voice_enabled,
-            }
-        )
-    )
 
+async def _open_connection(
+    websocket: WebSocket, hello: ClientHello, container: ApiContainer
+) -> InterviewConnection | None:
     try:
-        while True:
-            data = await websocket.receive_text()
+        return await container.interview_session_service.open_connection(hello.token)
+    except InterviewServiceError as exc:
+        spec = await _send_error(websocket, exc)
+        await websocket.close(code=spec.ws_close_code or status.WS_1011_INTERNAL_ERROR)
+        return None
 
-            message_data = json.loads(data)
-            message_type = message_data.get("type", "message")
 
-            if message_type == "user_message":
-                content = message_data.get("content", "")
-                if content:
-                    await interview_manager.handle_user_message(session_id, content)
-                else:
-                    await websocket.send_text(json.dumps({"type": "error", "message": "Message content is required"}))
+async def _replay(websocket: WebSocket, entries: list[TranscriptEntry | SessionFinished]) -> None:
+    for entry in entries:
+        if isinstance(entry, TranscriptEntry):
+            await _send(
+                websocket,
+                ServerTranscriptEntry(
+                    event_id=entry.event_id,
+                    seq=entry.seq,
+                    role=entry.role,
+                    text=entry.text,
+                    occurred_at=entry.occurred_at,
+                ),
+            )
+        else:
+            await _send(websocket, ServerSessionCompleted(event_id=entry.event_id, seq=entry.seq))
 
-            elif message_type == "start_config":
-                # Allow late JD attachment for personalization context.
-                jd = message_data.get("job_description")
-                if jd and hasattr(interview_manager, "attach_job_description"):
-                    await interview_manager.attach_job_description(session_id, jd)
 
-            elif message_type == "voice_chunk":
-                # Voice STT bridge: client sends transcribed text or base64 audio metadata.
-                transcript = message_data.get("transcript") or message_data.get("content", "")
-                if transcript:
-                    await interview_manager.handle_user_message(session_id, transcript)
+async def _stream(websocket: WebSocket, outputs: AsyncIterator[SessionOutput]) -> None:
+    started: set[UUID] = set()
+    async for output in outputs:
+        if isinstance(output, MessageDelta):
+            if output.message_id not in started:
+                started.add(output.message_id)
+                await _send(
+                    websocket, ServerInterviewerMessageStarted(turn_id=output.turn_id, message_id=output.message_id)
+                )
+            await _send(
+                websocket,
+                ServerInterviewerMessageDelta(turn_id=output.turn_id, message_id=output.message_id, delta=output.delta),
+            )
+        elif isinstance(output, MessageCompleted):
+            await _send(
+                websocket,
+                ServerInterviewerMessageCompleted(
+                    turn_id=output.turn_id,
+                    message_id=output.event_id,
+                    event_id=output.event_id,
+                    seq=output.seq,
+                    text=output.text,
+                ),
+            )
+        elif isinstance(output, SessionFinished):
+            await _send(websocket, ServerSessionCompleted(event_id=output.event_id, seq=output.seq))
 
-            elif message_type == "end_interview":
-                await interview_manager.end_interview(session_id)
-                break
 
-            elif message_type == "get_status":
-                status_payload = interview_manager.get_interview_status(session_id)
-                if status_payload:
-                    await websocket.send_text(json.dumps({"type": "interview_status", "status": status_payload}))
-
-            else:
-                content = message_data.get("content", data)
-                await interview_manager.handle_user_message(session_id, content)
-
+async def _stream_guarded(websocket: WebSocket, outputs: AsyncIterator[SessionOutput]) -> bool:
+    try:
+        await _stream(websocket, outputs)
     except WebSocketDisconnect:
-        app_logger.info("WebSocket disconnected for session %s", session_id)
-        await interview_manager.disconnect_user(session_id)
+        raise
+    except Exception as exc:
+        spec = await _send_error(websocket, exc)
+        if spec.ws_close_code is not None:
+            await websocket.close(code=spec.ws_close_code)
+            return False
+    return True
+
+
+@router.websocket("/ws")
+async def interview_ws(websocket: WebSocket) -> None:
+    if not feature_enabled("EMPLOYER_ASSESSMENT_DEMO", False):
+        await websocket.close(code=status.WS_1008_POLICY_VIOLATION)
+        return
+
+    container: ApiContainer = websocket.app.state.container
+    await websocket.accept()
+    hello = await _receive_hello(websocket)
+    if hello is None:
+        return
+    connection = await _open_connection(websocket, hello, container)
+    if connection is None:
+        return
+
+    await _send(
+        websocket,
+        ServerReady(
+            attempt_id=connection.attempt_id,
+            language=connection.language,
+            question_count=connection.question_count,
+            duration_minutes=connection.duration_minutes,
+            last_event_id=hello.last_event_id,
+        ),
+    )
+
+    presence_token: str | None = None
+    try:
+        presence_token = await container.interview_session_service.register_connection(connection)
+        await _replay(websocket, await container.interview_session_service.transcript(connection, hello.last_event_id))
+        if not await _stream_guarded(websocket, container.interview_session_service.open_session(connection)):
+            return
+        while True:
+            message = _parse_client_message(await websocket.receive_text())
+            if isinstance(message, ClientPing):
+                await _send(websocket, ServerPong())
+            elif isinstance(message, ClientCandidateMessage):
+                outputs = container.interview_session_service.answer(connection, message.turn_id, message.text)
+                if not await _stream_guarded(websocket, outputs):
+                    return
+            else:
+                await _send(websocket, ServerError(code=ErrorCode.INVALID_MESSAGE, message="Unexpected message"))
+    except WebSocketDisconnect:
+        pass
+    finally:
+        try:
+            if presence_token is not None:
+                await container.interview_session_service.pause(connection, presence_token)
+        except Exception:
+            logger.exception("Pausing the interview session failed for attempt %s", connection.attempt_id)

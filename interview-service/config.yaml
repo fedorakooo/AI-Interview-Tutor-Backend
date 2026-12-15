@@ -1,5 +1,6 @@
 logger:
   version: 1
+  disable_existing_loggers: false
   formatters:
     standard:
       format: "%(asctime)s - %(name)s - %(levelname)s - %(message)s"
@@ -12,10 +13,6 @@ logger:
       stream: ext://sys.stdout
   loggers:
     app:
-      level: DEBUG
-      handlers: [console]
-      propagate: false
-    agent:
       level: DEBUG
       handlers: [console]
       propagate: false
