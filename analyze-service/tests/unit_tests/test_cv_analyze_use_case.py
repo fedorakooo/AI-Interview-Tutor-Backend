@@ -4,22 +4,23 @@ from unittest.mock import AsyncMock, Mock
 import pytest
 from shared_models.cv.cv_data import CVData
 from shared_models.messaging.cv_analysis import CVAnalysisJobMessage
-from src.agent.errors.cv_parser import ModelOutputParsingException
-from src.domain.errors.cv_analysis import ExtractionQualityError, LLMParseError, LLMRateLimitError, S3DownloadError
+from src.agent.errors import ModelOutputParsingException
+from src.domain.errors.cv_analysis import EmptyExtractionError, LLMParseError, LLMRateLimitError, S3DownloadError
 from src.domain.models.pdf_extraction_result import PDFExtractionResult
 from src.use_cases.cv_analyze_use_case import CVAnalyzeUseCase
 
 
 @pytest.mark.asyncio
-async def test_publishes_failed_result_on_quality_gate(job_message: CVAnalysisJobMessage) -> None:
+@pytest.mark.parametrize("text", ["", " \n\t "])
+async def test_publishes_failed_result_on_empty_extraction(job_message: CVAnalysisJobMessage, text: str) -> None:
     s3_client = AsyncMock()
     s3_client.get_file.return_value = BytesIO(b"%PDF-1.4\ncontent")
 
     pdf_loader = Mock()
     pdf_loader.load_with_metadata.return_value = PDFExtractionResult(
-        text="short",
+        text=text,
         page_count=1,
-        char_count=5,
+        char_count=len(text),
     )
 
     cv_analyzer = AsyncMock()
@@ -34,7 +35,7 @@ async def test_publishes_failed_result_on_quality_gate(job_message: CVAnalysisJo
         rabbitmq_producer=rabbitmq_producer,
     )
 
-    with pytest.raises(ExtractionQualityError):
+    with pytest.raises(EmptyExtractionError):
         await use_case(job_message.model_dump(mode="json"))
 
     rabbitmq_producer.send_message.assert_awaited_once()
@@ -46,15 +47,23 @@ async def test_publishes_failed_result_on_quality_gate(job_message: CVAnalysisJo
 
 
 @pytest.mark.asyncio
-async def test_upserts_and_publishes_success(job_message: CVAnalysisJobMessage) -> None:
+@pytest.mark.parametrize(
+    "text",
+    [
+        pytest.param("x" * 250, id="long-text"),
+        pytest.param("abc", id="short-unstructured-text"),
+        pytest.param("Contact: john.doe@example.com\nExperience: backend developer", id="short-text-with-email"),
+    ],
+)
+async def test_upserts_and_publishes_success(job_message: CVAnalysisJobMessage, text: str) -> None:
     s3_client = AsyncMock()
     s3_client.get_file.return_value = BytesIO(b"%PDF-1.4\ncontent")
 
     pdf_loader = Mock()
     pdf_loader.load_with_metadata.return_value = PDFExtractionResult(
-        text="x" * 250,
+        text=text,
         page_count=2,
-        char_count=250,
+        char_count=len(text),
     )
 
     cv_analyzer = AsyncMock()
@@ -75,6 +84,7 @@ async def test_upserts_and_publishes_success(job_message: CVAnalysisJobMessage) 
 
     await use_case(job_message.model_dump(mode="json"))
 
+    cv_analyzer.analyze.assert_awaited_once_with(content=text)
     mongo_repository.upsert_by_correlation_id.assert_awaited_once()
     rabbitmq_producer.send_message.assert_awaited_once()
     payload = rabbitmq_producer.send_message.await_args.args[0]

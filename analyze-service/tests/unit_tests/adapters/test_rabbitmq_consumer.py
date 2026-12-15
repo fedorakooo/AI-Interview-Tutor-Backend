@@ -8,7 +8,7 @@ from pydantic import ValidationError
 from shared_models.messaging.cv_analysis import CVAnalysisJobMessage
 from shared_models.messaging.retry_policy import MessageRetryPolicy
 from src.adapters.inbound.rabbitmq_consumer import RabbitMQConsumer
-from src.domain.errors.cv_analysis import ExtractionQualityError, S3DownloadError
+from src.domain.errors.cv_analysis import EmptyExtractionError, S3DownloadError
 
 
 @pytest.fixture
@@ -164,7 +164,7 @@ async def test_acks_non_retryable_cv_analysis_error(
     job_message: CVAnalysisJobMessage,
 ) -> None:
     message = _build_message(json.dumps(job_message.model_dump(mode="json")).encode())
-    cv_analyze_use_case.side_effect = ExtractionQualityError("too short")
+    cv_analyze_use_case.side_effect = EmptyExtractionError("no text")
 
     await consumer._process_message(message, channel, dlq)
 
