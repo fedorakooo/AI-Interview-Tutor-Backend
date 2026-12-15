@@ -45,7 +45,7 @@ High-level view of the platform (API gateway, services, RabbitMQ, databases, and
 
 ![Architecture overview](docs/architecture-overview.png)
 
-**Synchronous paths.** Clients talk HTTP to **User Management** and HTTP/WebSocket to **Interview** (nginx sticky sessions for WS).
+**Synchronous paths.** Clients talk HTTP to **User Management** and HTTP/WebSocket to **Interview**.
 
 **Asynchronous paths.** **Analyze** consumes **`cv-analyze-stream`** (Docling + LLM). **Notification** consumes email streams. **Interview** publishes **`assessment-completed`**, consumed by user-management.
 
@@ -253,6 +253,16 @@ There is **no** `.env.example` in this service; infer required variables from [`
 ---
 
 ## Quick start
+
+For the gateway and frontend integration, see [Interview Tutor Infra](https://github.com/fedorakooo/AI-Interview-Tutor-Infra).
+
+For direct access to the backend with Docker Compose, copy `.env.example` to `.env` at the repository root and fill in the required settings before starting the services.
+
+```bash
+docker compose -f docker-compose.yaml -f docker-compose.dev-direct.yaml up -d --build
+```
+
+By default, User Management is available on port `8000` and Interview on port `8001`.
 
 ### 1. Clone and repository hooks
 
