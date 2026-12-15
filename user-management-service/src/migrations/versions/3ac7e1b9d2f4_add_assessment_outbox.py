@@ -29,7 +29,9 @@ def upgrade() -> None:
         sa.Column("locked_until", sa.DateTime(timezone=True), nullable=True),
         sa.Column("last_error", sa.String(512), nullable=True),
         sa.Column("published_at", sa.DateTime(timezone=True), nullable=True),
-        sa.Column("created_at", sa.DateTime(timezone=True), nullable=False, server_default=sa.text("TIMEZONE('utc', now())")),
+        sa.Column(
+            "created_at", sa.DateTime(timezone=True), nullable=False, server_default=sa.text("TIMEZONE('utc', now())")
+        ),
         sa.CheckConstraint("status IN ('pending', 'dispatching', 'published')", name="ck_assessment_outbox_status"),
         sa.UniqueConstraint("event_type", "event_id", name="uq_assessment_outbox_event"),
     )

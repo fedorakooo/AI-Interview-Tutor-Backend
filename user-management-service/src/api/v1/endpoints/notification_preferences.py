@@ -9,12 +9,13 @@ from fastapi import APIRouter, Depends
 from jwt_handler.value_objects import AccessTokenPayload
 from pydantic import BaseModel, Field
 
-from src.api.security import require_authenticated
 from src.api.dependencies.database import get_unit_of_work
+from src.api.security import require_authenticated
 from src.domain.interfaces.database.uow import IUnitOfWork
 from src.infrastructure.postgres.schemas.notification_preference import NotificationPreferenceORM
 
 router = APIRouter(prefix="/user/me/notification-preferences", tags=["Privacy"])
+
 
 class NotificationPreferences(BaseModel):
     email_product: bool = True

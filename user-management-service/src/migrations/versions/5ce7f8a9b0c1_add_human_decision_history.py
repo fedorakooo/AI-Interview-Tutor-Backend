@@ -21,8 +21,12 @@ def upgrade() -> None:
         sa.Column("private_note", sa.Text(), nullable=True),
         sa.Column("actor_user_id", sa.Uuid(), nullable=False),
         sa.Column("version", sa.Integer(), nullable=False),
-        sa.Column("created_at", sa.DateTime(timezone=True), nullable=False, server_default=sa.text("TIMEZONE('utc', now())")),
-        sa.CheckConstraint("decision IN ('advance', 'hold', 'reject', 'needs_review')", name="ck_human_decision_history_decision"),
+        sa.Column(
+            "created_at", sa.DateTime(timezone=True), nullable=False, server_default=sa.text("TIMEZONE('utc', now())")
+        ),
+        sa.CheckConstraint(
+            "decision IN ('advance', 'hold', 'reject', 'needs_review')", name="ck_human_decision_history_decision"
+        ),
         sa.ForeignKeyConstraint(["attempt_id"], ["candidate_attempts.id"], ondelete="CASCADE"),
         sa.ForeignKeyConstraint(["actor_user_id"], ["users.id"], ondelete="RESTRICT"),
         sa.PrimaryKeyConstraint("id"),

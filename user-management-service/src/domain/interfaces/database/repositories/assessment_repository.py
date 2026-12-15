@@ -1,7 +1,15 @@
 from abc import ABC, abstractmethod
 from uuid import UUID
 
-from src.infrastructure.postgres.schemas.assessment_flow import AssessmentCVUploadORM, AssessmentOutboxORM, AuditLogORM, CandidateAttemptORM, CandidateInvitationORM, HumanDecisionHistoryORM, HumanDecisionORM
+from src.infrastructure.postgres.schemas.assessment_flow import (
+    AssessmentCVUploadORM,
+    AssessmentOutboxORM,
+    AuditLogORM,
+    CandidateAttemptORM,
+    CandidateInvitationORM,
+    HumanDecisionHistoryORM,
+    HumanDecisionORM,
+)
 
 
 class IAssessmentRepository(ABC):
@@ -27,7 +35,9 @@ class IAssessmentRepository(ABC):
     async def get_attempt(self, attempt_id: UUID) -> CandidateAttemptORM | None: ...
 
     @abstractmethod
-    async def get_attempt_with_invitation(self, attempt_id: UUID) -> tuple[CandidateAttemptORM, CandidateInvitationORM] | None: ...
+    async def get_attempt_with_invitation(
+        self, attempt_id: UUID
+    ) -> tuple[CandidateAttemptORM, CandidateInvitationORM] | None: ...
 
     @abstractmethod
     async def claim_event(self, consumer_name: str, event_id: UUID) -> bool: ...
@@ -57,22 +67,30 @@ class IAssessmentRepository(ABC):
     async def get_cv_upload_by_correlation_id(self, correlation_id: UUID) -> AssessmentCVUploadORM | None: ...
 
     @abstractmethod
-    async def get_attempt_for_organization(self, organization_id: UUID, attempt_id: UUID) -> CandidateAttemptORM | None: ...
+    async def get_attempt_for_organization(
+        self, organization_id: UUID, attempt_id: UUID
+    ) -> CandidateAttemptORM | None: ...
 
     @abstractmethod
-    async def list_attempts_for_vacancy(self, organization_id: UUID, vacancy_id: UUID, limit: int, offset: int) -> list[CandidateAttemptORM]: ...
+    async def list_attempts_for_vacancy(
+        self, organization_id: UUID, vacancy_id: UUID, limit: int, offset: int
+    ) -> list[CandidateAttemptORM]: ...
 
     @abstractmethod
     async def get_decision(self, attempt_id: UUID) -> HumanDecisionORM | None: ...
 
     @abstractmethod
-    async def upsert_decision(self, attempt_id: UUID, decision: str, private_note: str | None, actor_user_id: UUID) -> HumanDecisionORM: ...
+    async def upsert_decision(
+        self, attempt_id: UUID, decision: str, private_note: str | None, actor_user_id: UUID
+    ) -> HumanDecisionORM: ...
 
     @abstractmethod
     async def list_decision_history(self, attempt_id: UUID) -> list[HumanDecisionHistoryORM]: ...
 
     @abstractmethod
-    async def list_attempts_due_for_erasure(self, limit: int) -> list[tuple[CandidateAttemptORM, CandidateInvitationORM]]: ...
+    async def list_attempts_due_for_erasure(
+        self, limit: int
+    ) -> list[tuple[CandidateAttemptORM, CandidateInvitationORM]]: ...
 
     @abstractmethod
     async def list_invitations_due_for_erasure(self, limit: int) -> list[CandidateInvitationORM]: ...

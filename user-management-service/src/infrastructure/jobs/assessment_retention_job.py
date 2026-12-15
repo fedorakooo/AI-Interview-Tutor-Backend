@@ -55,9 +55,7 @@ class AssessmentRetentionJob:
         await self._engine.dispose()
 
     async def run_once(self) -> int:
-        purge = PurgeExpiredAssessmentDataUseCase(
-            self._uow, get_interview_data_eraser(), get_s3_client(), self.logger
-        )
+        purge = PurgeExpiredAssessmentDataUseCase(self._uow, get_interview_data_eraser(), get_s3_client(), self.logger)
         return await purge(settings.assessment_settings.retention_batch_size)
 
     async def _run(self) -> None:

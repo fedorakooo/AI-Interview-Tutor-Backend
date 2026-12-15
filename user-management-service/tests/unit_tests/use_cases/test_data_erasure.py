@@ -21,6 +21,7 @@ from src.domain.interfaces.reports.interview_data_eraser import IInterviewDataEr
 from src.domain.interfaces.storage.s3_client import IS3Client
 from src.infrastructure.interview_service.erasure_client import InterviewServiceErasureClient
 from src.infrastructure.postgres.repositories.assessment_repository import AssessmentPostgresRepository
+from src.infrastructure.postgres.schemas.assessment_flow import AuditLogORM
 
 
 class FakeEraser(IInterviewDataEraser):
@@ -50,7 +51,7 @@ class FakeRepository:
     def __init__(self, *records) -> None:
         self.records = list(records)
         self.notes_cleared: list[UUID] = []
-        self.audit_entries = []
+        self.audit_entries: list[AuditLogORM] = []
 
     def _find(self, attempt_id):
         return next((r for r in self.records if r[0].id == attempt_id), None)

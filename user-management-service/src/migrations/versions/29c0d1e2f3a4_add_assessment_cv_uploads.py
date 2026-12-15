@@ -1,4 +1,5 @@
 """Store CV uploads that belong to anonymous assessment attempts."""
+
 from typing import Sequence, Union
 
 import sqlalchemy as sa
@@ -19,10 +20,15 @@ def upgrade() -> None:
         sa.Column("s3_object_key", sa.String(512), nullable=False),
         sa.Column("original_filename", sa.String(255)),
         sa.Column("status", sa.String(32), nullable=False, server_default="pending"),
-        sa.Column("error_code", sa.String(64)), sa.Column("error_message", sa.Text()),
+        sa.Column("error_code", sa.String(64)),
+        sa.Column("error_message", sa.Text()),
         sa.Column("mongo_document_id", sa.String(64)),
-        sa.Column("created_at", sa.DateTime(timezone=True), nullable=False, server_default=sa.text("TIMEZONE('utc', now())")),
-        sa.Column("updated_at", sa.DateTime(timezone=True), nullable=False, server_default=sa.text("TIMEZONE('utc', now())")),
+        sa.Column(
+            "created_at", sa.DateTime(timezone=True), nullable=False, server_default=sa.text("TIMEZONE('utc', now())")
+        ),
+        sa.Column(
+            "updated_at", sa.DateTime(timezone=True), nullable=False, server_default=sa.text("TIMEZONE('utc', now())")
+        ),
         sa.ForeignKeyConstraint(["attempt_id"], ["candidate_attempts.id"], ondelete="CASCADE"),
     )
     op.create_index("ix_assessment_cv_uploads_attempt_id", "assessment_cv_uploads", ["attempt_id"])

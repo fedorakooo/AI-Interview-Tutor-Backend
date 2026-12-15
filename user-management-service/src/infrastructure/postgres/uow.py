@@ -1,11 +1,13 @@
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.domain.interfaces.database.repositories.user_cv_upload_repository import IUserCVUploadRepository
-from src.domain.interfaces.database.repositories.organization_repository import IOrganizationRepository
-from src.domain.interfaces.database.repositories.vacancy_repository import IVacancyRepository
-from src.domain.interfaces.database.repositories.user_repository import IUserRepository
 from src.domain.interfaces.database.repositories.assessment_repository import IAssessmentRepository
-from src.domain.interfaces.database.repositories.notification_preference_repository import INotificationPreferenceRepository
+from src.domain.interfaces.database.repositories.notification_preference_repository import (
+    INotificationPreferenceRepository,
+)
+from src.domain.interfaces.database.repositories.organization_repository import IOrganizationRepository
+from src.domain.interfaces.database.repositories.user_cv_upload_repository import IUserCVUploadRepository
+from src.domain.interfaces.database.repositories.user_repository import IUserRepository
+from src.domain.interfaces.database.repositories.vacancy_repository import IVacancyRepository
 from src.domain.interfaces.database.uow import IUnitOfWork
 
 

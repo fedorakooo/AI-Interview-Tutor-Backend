@@ -10,7 +10,9 @@ from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from src.application.use_cases.assessments import RegisterAssessmentCompletionUseCase
 from src.config import settings
 from src.infrastructure.postgres.repositories.assessment_repository import AssessmentPostgresRepository
-from src.infrastructure.postgres.repositories.notification_preference_repository import NotificationPreferencePostgresRepository
+from src.infrastructure.postgres.repositories.notification_preference_repository import (
+    NotificationPreferencePostgresRepository,
+)
 from src.infrastructure.postgres.repositories.organization_repository import OrganizationPostgresRepository
 from src.infrastructure.postgres.repositories.user_cv_upload_repository import UserCVUploadPostgresRepository
 from src.infrastructure.postgres.repositories.user_repository import UserPostgresRepository

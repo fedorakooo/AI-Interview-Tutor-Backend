@@ -23,6 +23,7 @@ from src.domain.exceptions.interview_report_errors import (
 from src.domain.exceptions.not_found_error import NotFoundError
 from src.domain.interfaces.reports.interview_feedback_client import IInterviewFeedbackClient
 from src.infrastructure.interview_service.feedback_client import InterviewServiceFeedbackClient
+from src.infrastructure.postgres.schemas.assessment_flow import AssessmentOutboxORM, AuditLogORM
 
 NOW = datetime(2026, 11, 3, tzinfo=UTC)
 
@@ -50,8 +51,8 @@ class FakeFeedbackClient(IInterviewFeedbackClient):
 class FakeAssessmentRepository:
     def __init__(self, attempt, invitation) -> None:
         self.attempt, self.invitation = attempt, invitation
-        self.outbox = []
-        self.audit_entries = []
+        self.outbox: list[AssessmentOutboxORM] = []
+        self.audit_entries: list[AuditLogORM] = []
 
     async def get_attempt_for_organization(self, organization_id, attempt_id):
         ok = attempt_id == self.attempt.id and organization_id == self.invitation.organization_id

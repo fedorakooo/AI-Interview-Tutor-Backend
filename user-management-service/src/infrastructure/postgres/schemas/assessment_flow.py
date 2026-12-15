@@ -11,7 +11,10 @@ from src.infrastructure.postgres.database import Base
 class CandidateInvitationORM(Base):
     __tablename__ = "candidate_invitations"
     __table_args__ = (
-        CheckConstraint("status IN ('created', 'opened', 'in_progress', 'completed', 'revoked', 'expired')", name="ck_candidate_invitations_status"),
+        CheckConstraint(
+            "status IN ('created', 'opened', 'in_progress', 'completed', 'revoked', 'expired')",
+            name="ck_candidate_invitations_status",
+        ),
     )
 
     id: Mapped[UUID] = mapped_column(primary_key=True)
@@ -34,7 +37,10 @@ class CandidateInvitationORM(Base):
 class CandidateAttemptORM(Base):
     __tablename__ = "candidate_attempts"
     __table_args__ = (
-        CheckConstraint("status IN ('created', 'cv_processing', 'ready', 'in_progress', 'completed', 'failed', 'abandoned')", name="ck_candidate_attempts_status"),
+        CheckConstraint(
+            "status IN ('created', 'cv_processing', 'ready', 'in_progress', 'completed', 'failed', 'abandoned')",
+            name="ck_candidate_attempts_status",
+        ),
     )
 
     id: Mapped[UUID] = mapped_column(primary_key=True)
@@ -80,7 +86,12 @@ class AssessmentCVUploadORM(Base):
 
 class HumanDecisionORM(Base):
     __tablename__ = "human_decisions"
-    __table_args__ = (UniqueConstraint("attempt_id", name="uq_human_decisions_attempt"), CheckConstraint("decision IN ('advance', 'hold', 'reject', 'needs_review')", name="ck_human_decisions_decision"))
+    __table_args__ = (
+        UniqueConstraint("attempt_id", name="uq_human_decisions_attempt"),
+        CheckConstraint(
+            "decision IN ('advance', 'hold', 'reject', 'needs_review')", name="ck_human_decisions_decision"
+        ),
+    )
     id: Mapped[UUID] = mapped_column(primary_key=True)
     attempt_id: Mapped[UUID] = mapped_column(ForeignKey("candidate_attempts.id", ondelete="CASCADE"))
     decision: Mapped[str] = mapped_column(String(24))
@@ -88,7 +99,9 @@ class HumanDecisionORM(Base):
     actor_user_id: Mapped[UUID] = mapped_column(ForeignKey("users.id", ondelete="RESTRICT"))
     version: Mapped[int] = mapped_column(Integer, default=1)
     created_at: Mapped[datetime] = mapped_column(server_default=text("TIMEZONE('utc', now())"))
-    updated_at: Mapped[datetime] = mapped_column(server_default=text("TIMEZONE('utc', now())"), onupdate=text("TIMEZONE('utc', now())"))
+    updated_at: Mapped[datetime] = mapped_column(
+        server_default=text("TIMEZONE('utc', now())"), onupdate=text("TIMEZONE('utc', now())")
+    )
 
 
 class HumanDecisionHistoryORM(Base):

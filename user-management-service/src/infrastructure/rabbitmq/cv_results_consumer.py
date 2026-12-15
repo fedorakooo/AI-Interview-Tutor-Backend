@@ -2,19 +2,21 @@ import asyncio
 import logging
 
 import aio_pika
+from shared_models.assessment.contracts import AttemptStatus
+from shared_models.messaging.common import AnalysisStatus
 from shared_models.messaging.cv_analysis import CVAnalysisResultMessage
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
 from src.config import settings
 from src.domain.entities.user_cv_upload import UserCVUpload
+from src.infrastructure.postgres.repositories.assessment_repository import AssessmentPostgresRepository
+from src.infrastructure.postgres.repositories.notification_preference_repository import (
+    NotificationPreferencePostgresRepository,
+)
+from src.infrastructure.postgres.repositories.organization_repository import OrganizationPostgresRepository
 from src.infrastructure.postgres.repositories.user_cv_upload_repository import UserCVUploadPostgresRepository
 from src.infrastructure.postgres.repositories.user_repository import UserPostgresRepository
-from src.infrastructure.postgres.repositories.organization_repository import OrganizationPostgresRepository
 from src.infrastructure.postgres.repositories.vacancy_repository import VacancyPostgresRepository
-from src.infrastructure.postgres.repositories.assessment_repository import AssessmentPostgresRepository
-from src.infrastructure.postgres.repositories.notification_preference_repository import NotificationPreferencePostgresRepository
-from shared_models.assessment.contracts import AttemptStatus
-from shared_models.messaging.common import AnalysisStatus
 from src.infrastructure.postgres.uow import SqlAlchemyUnitOfWork
 
 
@@ -70,7 +72,9 @@ class CVResultsConsumer:
             async with uow:
                 existing = await uow.user_cv_upload_repository.get_by_correlation_id(result.correlation_id)
                 if existing is None:
-                    assessment_upload = await uow.assessment_repository.get_cv_upload_by_correlation_id(result.correlation_id)
+                    assessment_upload = await uow.assessment_repository.get_cv_upload_by_correlation_id(
+                        result.correlation_id
+                    )
                     if assessment_upload is None:
                         self.logger.warning("Received CV result for unknown correlation_id=%s", result.correlation_id)
                         return
@@ -83,8 +87,15 @@ class CVResultsConsumer:
                         if result.status == AnalysisStatus.COMPLETED:
                             attempt.status, attempt.failure_code = AttemptStatus.READY.value, None
                         elif result.status == AnalysisStatus.FAILED:
-                            attempt.status, attempt.failure_code = AttemptStatus.FAILED.value, result.error_code or "CV_ANALYSIS_FAILED"
-                    self.logger.info("Updated assessment CV status correlation_id=%s status=%s", result.correlation_id, result.status.value)
+                            attempt.status, attempt.failure_code = (
+                                AttemptStatus.FAILED.value,
+                                result.error_code or "CV_ANALYSIS_FAILED",
+                            )
+                    self.logger.info(
+                        "Updated assessment CV status correlation_id=%s status=%s",
+                        result.correlation_id,
+                        result.status.value,
+                    )
                     return
 
                 updated = UserCVUpload(

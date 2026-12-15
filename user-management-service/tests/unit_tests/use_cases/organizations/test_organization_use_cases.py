@@ -2,7 +2,6 @@ from types import SimpleNamespace
 from uuid import uuid4
 
 import pytest
-
 from src.application.use_cases.organizations import (
     AddOrganizationMemberUseCase,
     ChangeOrganizationMemberRoleUseCase,
@@ -106,8 +105,6 @@ async def test_admin_cannot_remove_or_demote_themself():
     uow = FakeUow(organizations, FakeUserRepository({}))
 
     with pytest.raises(OrganizationAccessError):
-        await ChangeOrganizationMemberRoleUseCase(uow)(
-            organization_id, admin_id, admin_id, OrganizationRole.RECRUITER
-        )
+        await ChangeOrganizationMemberRoleUseCase(uow)(organization_id, admin_id, admin_id, OrganizationRole.RECRUITER)
     with pytest.raises(OrganizationAccessError):
         await DeactivateOrganizationMemberUseCase(uow)(organization_id, admin_id, admin_id)

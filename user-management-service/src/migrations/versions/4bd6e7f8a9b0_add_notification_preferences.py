@@ -24,9 +24,16 @@ def upgrade() -> None:
         sa.Column("in_app", sa.Boolean(), nullable=False, server_default=sa.text("true")),
         sa.Column("quiet_hours_start", sa.Integer(), nullable=True),
         sa.Column("quiet_hours_end", sa.Integer(), nullable=True),
-        sa.Column("created_at", sa.DateTime(timezone=True), nullable=False, server_default=sa.text("TIMEZONE('utc', now())")),
-        sa.Column("updated_at", sa.DateTime(timezone=True), nullable=False, server_default=sa.text("TIMEZONE('utc', now())")),
-        sa.CheckConstraint("quiet_hours_start IS NULL OR quiet_hours_end IS NULL OR quiet_hours_start <> quiet_hours_end", name="ck_notification_preferences_quiet_hours_not_equal"),
+        sa.Column(
+            "created_at", sa.DateTime(timezone=True), nullable=False, server_default=sa.text("TIMEZONE('utc', now())")
+        ),
+        sa.Column(
+            "updated_at", sa.DateTime(timezone=True), nullable=False, server_default=sa.text("TIMEZONE('utc', now())")
+        ),
+        sa.CheckConstraint(
+            "quiet_hours_start IS NULL OR quiet_hours_end IS NULL OR quiet_hours_start <> quiet_hours_end",
+            name="ck_notification_preferences_quiet_hours_not_equal",
+        ),
         sa.ForeignKeyConstraint(["user_id"], ["users.id"], ondelete="CASCADE"),
         sa.PrimaryKeyConstraint("user_id"),
     )

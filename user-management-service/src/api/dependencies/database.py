@@ -10,21 +10,25 @@ from sqlalchemy.ext.asyncio import (
 )
 
 from src.config import settings
+from src.domain.interfaces.database.repositories.assessment_repository import IAssessmentRepository
+from src.domain.interfaces.database.repositories.notification_preference_repository import (
+    INotificationPreferenceRepository,
+)
+from src.domain.interfaces.database.repositories.organization_repository import IOrganizationRepository
 from src.domain.interfaces.database.repositories.user_cv_upload_repository import IUserCVUploadRepository
 from src.domain.interfaces.database.repositories.user_repository import IUserRepository
-from src.domain.interfaces.database.repositories.organization_repository import IOrganizationRepository
 from src.domain.interfaces.database.repositories.vacancy_repository import IVacancyRepository
 from src.domain.interfaces.database.uow import IUnitOfWork
+from src.infrastructure.postgres.repositories.assessment_repository import AssessmentPostgresRepository
+from src.infrastructure.postgres.repositories.notification_preference_repository import (
+    NotificationPreferencePostgresRepository,
+)
+from src.infrastructure.postgres.repositories.organization_repository import OrganizationPostgresRepository
 from src.infrastructure.postgres.repositories.user_cv_upload_repository import UserCVUploadPostgresRepository
 from src.infrastructure.postgres.repositories.user_repository import (
     UserPostgresRepository,
 )
-from src.infrastructure.postgres.repositories.organization_repository import OrganizationPostgresRepository
 from src.infrastructure.postgres.repositories.vacancy_repository import VacancyPostgresRepository
-from src.domain.interfaces.database.repositories.assessment_repository import IAssessmentRepository
-from src.infrastructure.postgres.repositories.assessment_repository import AssessmentPostgresRepository
-from src.domain.interfaces.database.repositories.notification_preference_repository import INotificationPreferenceRepository
-from src.infrastructure.postgres.repositories.notification_preference_repository import NotificationPreferencePostgresRepository
 from src.infrastructure.postgres.uow import SqlAlchemyUnitOfWork
 
 

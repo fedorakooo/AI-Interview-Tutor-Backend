@@ -2,7 +2,9 @@ from uuid import UUID
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.domain.interfaces.database.repositories.notification_preference_repository import INotificationPreferenceRepository
+from src.domain.interfaces.database.repositories.notification_preference_repository import (
+    INotificationPreferenceRepository,
+)
 from src.infrastructure.postgres.schemas.notification_preference import NotificationPreferenceORM
 
 
