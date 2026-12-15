@@ -1,39 +1,23 @@
-# AI Interview Tutor
+# AI Interview Tutor Backend
 
-**A personal AI interview tutor for developers preparing for their next role.** The private beta aims to help candidates find out what they can demonstrate independently, practice a specific weakness, and verify their improvement in a later interview.
+**Python services for AI-assisted technical interviews.** This repository contains the authentication and assessment APIs, the interview engine, PDF CV analysis, and transactional email delivery.
 
 [![Python 3.12](https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white)](pyproject.toml)
-[![Next.js](https://img.shields.io/badge/Frontend-Next.js-000000?logo=nextdotjs)](https://github.com/fedorakooo/AI-Interview-Tutor-Frontend)
 [![Docker Compose](https://img.shields.io/badge/Local%20stack-Docker%20Compose-2496ED?logo=docker&logoColor=white)](docker-compose.yaml)
 [![License: Apache 2.0](https://img.shields.io/badge/License-Apache%202.0-blue)](LICENSE)
 
 <p align="center">
-  <a href="#private-beta-goals"><strong>Private beta goals</strong></a> &nbsp;·&nbsp;
+  <a href="#private-beta-goals"><strong>Backend goals</strong></a> &nbsp;·&nbsp;
   <a href="#quick-start"><strong>Run locally</strong></a> &nbsp;·&nbsp;
-  <a href="https://github.com/fedorakooo/AI-Interview-Tutor-Frontend"><strong>Frontend</strong></a> &nbsp;·&nbsp;
   <a href="#architecture"><strong>Architecture</strong></a> &nbsp;·&nbsp;
-  <a href="https://github.com/fedorakooo/AI-Interview-Tutor/issues"><strong>Issues</strong></a>
+  <a href="https://github.com/fedorakooo/AI-Interview-Tutor-Backend/issues"><strong>Issues</strong></a>
 </p>
 
 ---
 
 ## Private beta goals
 
-The beta is designed for junior and mid-level developers targeting **Python Backend Engineer**, **AI Engineer**, **ML Engineer**, or **Data Scientist** roles. Python is the programming language for the beta, and English is used for the interface, interviews, feedback, and learning materials.
-
-| Stage | Planned candidate experience |
-| --- | --- |
-| Set a goal | Join with a beta registration code, select a role and seniority, and optionally add a CV or a target job description. Keep a separate roadmap for each goal and carry relevant skill evidence across goals. |
-| Take an interview | Start with a spoken diagnostic. Return for a one-click Smart Interview, configure a Custom Interview, or use a job description for a Vacancy Interview. Choose Strict, Flexible, or Guided mode to control when the tutor can offer help. Voice sessions aim to support hands-free turn-taking, thinking pauses, and the ability to interrupt the tutor. |
-| Review the evidence | See the questions, answers, and help received alongside the evaluation. The report gives a session score. Each goal has a separate readiness verdict based on skill coverage, independent answers, and consistency across sessions. |
-| Practice a gap | Follow a recommended learning module with references and exercises, or choose a topic to practice independently. |
-| Confirm improvement | Answer a fresh question without assistance. Use the resulting evidence to update the shared knowledge profile and the next action for each goal. |
-
-For example, a backend candidate asks for a hint about database transactions during a flexible interview. The report records the hint and suggests an exercise. In a later interview, the tutor presents a different transaction scenario so the candidate can demonstrate the skill independently.
-
-The beta plans to retain transcripts and reports for review and discard audio after live processing.
-
-The pilot will test whether candidates voluntarily return for another interview after targeted practice. It will also track first-interview completion, feedback usefulness, practice uptake, and unaided improvement.
+The candidate beta needs backend support for voice interviews, evidence-based feedback, and progress across sessions. The planned assessment flow records when a candidate receives help, recommends practice based on demonstrated gaps, and uses fresh, unaided answers to update readiness for each target role.
 
 ## What the backend provides today
 
@@ -51,8 +35,8 @@ The pilot will test whether candidates voluntarily return for another interview 
 Install Git and Docker with the Compose plugin. Have an API key available for your configured LLM provider.
 
 ```bash
-git clone https://github.com/fedorakooo/AI-Interview-Tutor.git
-cd AI-Interview-Tutor
+git clone https://github.com/fedorakooo/AI-Interview-Tutor-Backend.git
+cd AI-Interview-Tutor-Backend
 cp .env.example .env
 ```
 
@@ -71,31 +55,11 @@ curl --fail http://localhost:8001/health/ready
 
 User Management applies its database migrations [on startup](infra/user-management/entrypoint.sh).
 
-### Web app
-
-With the backend running, use Node.js 20.9 or later and run these commands from the **parent directory** of the backend checkout.
-
-```bash
-git clone https://github.com/fedorakooo/AI-Interview-Tutor-Frontend.git
-cd AI-Interview-Tutor-Frontend
-cp .env.local.example .env.local
-npm ci
-```
-
-For the direct-access setup, set these values in `.env.local` before running `npm run dev`:
-
-```dotenv
-NEXT_PUBLIC_API_BASE_URL=http://localhost:8000
-NEXT_PUBLIC_WS_BASE_URL=ws://localhost:8001
-```
-
-Run `npm run dev` and open [localhost:3000](http://localhost:3000). The current backend interview socket serves employer assessment attempts. The candidate beta workflow described above is a product goal.
-
 ---
 
 ## Architecture
 
-The Next.js frontend uses REST for API requests and WebSocket for interview sessions. A configured gateway can route both through one address. RabbitMQ carries background work and events between services.
+User Management exposes the REST API, and Interview streams interview sessions over WebSocket. RabbitMQ carries background jobs and events between services.
 
 | Component | Responsibility |
 | --- | --- |
@@ -111,14 +75,13 @@ For CV analysis, User Management places the PDF in object storage and publishes 
 
 | Layer | Technologies |
 | --- | --- |
-| Web | Next.js, React, TypeScript |
 | Backend | Python 3.12, FastAPI, Pydantic |
 | AI and document processing | Pydantic AI, LangChain, Docling |
 | Persistence | PostgreSQL, MongoDB, Redis, S3-compatible object storage |
 | Messaging and email | RabbitMQ, AWS SES |
 | Local development | Docker Compose |
 
-The [production Compose overlay](docker-compose.prod.yaml) hides infrastructure ports. Starting the `nginx` service also requires a gateway configuration at the paths mounted by the [base Compose file](docker-compose.yaml).
+The [production Compose overlay](docker-compose.prod.yaml) hides infrastructure ports. The direct-access setup above starts the backend without a gateway.
 
 ## API access
 
