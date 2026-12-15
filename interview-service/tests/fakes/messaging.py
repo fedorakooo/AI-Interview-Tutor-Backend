@@ -11,3 +11,6 @@ class RecordingPublisher(IAssessmentCompletedPublisher):
         if self.fail:
             raise ConnectionError("broker down")
         self.events.append(event)
+
+    async def close(self) -> None:
+        return None

@@ -9,3 +9,7 @@ class IAssessmentCompletedPublisher(ABC):
     @abstractmethod
     async def publish(self, event: AssessmentCompleted) -> None:
         """Publish the completion notification of a finished assessment."""
+
+    @abstractmethod
+    async def close(self) -> None:
+        """Release the broker connection."""

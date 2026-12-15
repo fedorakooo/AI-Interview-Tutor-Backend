@@ -48,11 +48,11 @@ class TestEvidenceVerifier:
 
     def test_journal_with_forged_evidence_cannot_be_folded(self, policy: CvPolicy) -> None:
         events = build_events(policy)
-        index = next(i for i, event in enumerate(events) if isinstance(event, EvidenceRecorded))
-        original = events[index].evidence
+        index, recorded = next((i, event) for i, event in enumerate(events) if isinstance(event, EvidenceRecorded))
+        original = recorded.evidence
         quote = original.quotes[0]
         forged = QuoteRef(event_seq=quote.event_seq, start=quote.start + 1, end=quote.end + 1, text=quote.text)
-        events[index] = replace(events[index], evidence=replace(original, quotes=(forged,)))
+        events[index] = replace(recorded, evidence=replace(original, quotes=(forged,)))
 
         with pytest.raises(InconsistentJournalError, match="does not match"):
             JournalFolder.fold(events)

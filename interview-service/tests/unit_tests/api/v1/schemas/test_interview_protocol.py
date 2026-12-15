@@ -2,7 +2,7 @@ from datetime import UTC, datetime
 from uuid import uuid4
 
 import pytest
-from pydantic import ValidationError
+from pydantic import BaseModel, ValidationError
 from src.api.v1.schemas.interview_protocol import (
     PROTOCOL_VERSION,
     ClientCandidateMessage,
@@ -30,7 +30,7 @@ from src.api.v1.schemas.interview_protocol import (
         ClientPing(),
     ],
 )
-def test_client_messages_round_trip_through_the_union(message: object) -> None:
+def test_client_messages_round_trip_through_the_union(message: BaseModel) -> None:
     raw = message.model_dump_json()
 
     assert ClientMessageAdapter.validate_json(raw) == message
@@ -53,7 +53,7 @@ def test_invalid_client_messages_are_rejected(raw: str) -> None:
 
 def test_server_messages_round_trip_through_the_union() -> None:
     turn_id, message_id = uuid4(), uuid4()
-    messages = [
+    messages: list[BaseModel] = [
         ServerReady(attempt_id=uuid4(), language="en", question_count=9, duration_minutes=45),
         ServerTranscriptEntry(
             event_id=uuid4(), seq=2, role="interviewer", text="Hi", occurred_at=datetime(2026, 11, 2, tzinfo=UTC)

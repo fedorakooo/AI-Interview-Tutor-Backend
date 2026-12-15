@@ -1,4 +1,5 @@
 from dataclasses import replace
+from typing import Any
 from uuid import uuid4
 
 import pytest
@@ -13,7 +14,7 @@ from tests.fakes.builders import build_assessment, build_events, build_template
 POLICIES = [CvPolicy.REQUIRED, CvPolicy.NONE]
 
 
-def with_focus(assessment: Assessment, index: int, **changes: object) -> Assessment:
+def with_focus(assessment: Assessment, index: int, **changes: Any) -> Assessment:
     focus = list(assessment.focus)
     focus[index] = replace(focus[index], **changes)
     return replace(assessment, focus=tuple(focus))

@@ -50,8 +50,7 @@ class InterviewerTurn:
         template = connection.context.template
         state = JournalFolder.fold(events)
         action = InterviewPlanner(template).next_action(state, state.active_elapsed(self._clock()))
-        closing = self._unfinished_closing(events) if isinstance(action, Complete) else None
-        if closing is not None:
+        if isinstance(action, Complete) and (closing := self._unfinished_closing(events)) is not None:
             yield SessionOutputMapper.message_completed(closing)
             async for output in self._complete(connection, events, state.session_id, action):
                 yield output
@@ -105,7 +104,7 @@ class InterviewerTurn:
     @staticmethod
     def _unfinished_closing(events: list[SessionEvent]) -> InterviewerMessage | None:
         last_message = next(
-            (event for event in reversed(events) if isinstance(event, (InterviewerMessage, CandidateMessage))), None
+            (event for event in reversed(events) if isinstance(event, InterviewerMessage | CandidateMessage)), None
         )
         if isinstance(last_message, InterviewerMessage) and last_message.kind == MessageKind.CLOSING:
             return last_message

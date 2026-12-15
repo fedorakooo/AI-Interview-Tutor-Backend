@@ -1,3 +1,5 @@
+from typing import Literal
+
 from src.application.dtos.message_completed import MessageCompleted
 from src.application.dtos.session_finished import SessionFinished
 from src.application.dtos.transcript_entry import TranscriptEntry
@@ -19,7 +21,9 @@ class SessionOutputMapper:
     @staticmethod
     def transcript_entry(event: SessionEvent) -> TranscriptEntry | SessionFinished | None:
         if isinstance(event, InterviewerMessage | CandidateMessage):
-            role = "interviewer" if isinstance(event, InterviewerMessage) else "candidate"
+            role: Literal["interviewer", "candidate"] = (
+                "interviewer" if isinstance(event, InterviewerMessage) else "candidate"
+            )
             return TranscriptEntry(
                 event_id=event.event_id, seq=event.seq, role=role, text=event.text, occurred_at=event.occurred_at
             )

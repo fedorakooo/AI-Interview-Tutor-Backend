@@ -83,7 +83,7 @@ class EvidenceRecorder:
             status, count, covered = planner.coverage_after_answer(
                 state, focus_id, topics if focus_id == focus.id else ()
             )
-            event = FocusCoverageChanged(
+            coverage_event = FocusCoverageChanged(
                 event_id=uuid4(),
                 session_id=answer.session_id,
                 seq=events[-1].seq + 1,
@@ -93,5 +93,5 @@ class EvidenceRecorder:
                 evidence_count=count,
                 covered_must_cover=covered,
             )
-            await self._event_repository.append(event)
-            events.append(event)
+            await self._event_repository.append(coverage_event)
+            events.append(coverage_event)

@@ -1,4 +1,5 @@
 from collections.abc import Iterator
+from typing import Any
 from uuid import uuid4
 
 import pytest
@@ -134,7 +135,7 @@ def test_disconnect_pauses_and_reconnect_replays_the_transcript(context: Assessm
     with backend.client().websocket_connect(URL) as websocket:
         websocket.send_json(hello(token))
         ready = websocket.receive_json()
-        transcript = []
+        transcript: list[dict[str, Any]] = []
         while len(transcript) < 3:
             transcript.append(websocket.receive_json())
 

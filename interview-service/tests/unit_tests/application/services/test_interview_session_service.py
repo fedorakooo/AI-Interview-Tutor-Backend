@@ -6,6 +6,7 @@ import pytest
 from src.application.dtos.message_completed import MessageCompleted
 from src.application.dtos.message_delta import MessageDelta
 from src.application.dtos.session_finished import SessionFinished
+from src.application.dtos.transcript_entry import TranscriptEntry
 from src.domain.entities.interview_connection import InterviewConnection
 from src.domain.enums.completion_reason import CompletionReason
 from src.domain.enums.cv_policy import CvPolicy
@@ -43,11 +44,11 @@ class Harness:
     ) -> None:
         self.context: AssessmentContext = build_context(policy)
         self.connection = InterviewConnection(attempt_id=self.context.attempt_id, context=self.context)
-        self.stack = FakeStack(context=self.context, cv=cv, evaluator=evaluator)
+        self.evaluator = evaluator or ScriptedEvaluator()
+        self.stack = FakeStack(context=self.context, cv=cv, evaluator=self.evaluator)
         self.container = self.stack.container
         self.journal = self.stack.event_repository
         self.lock = self.stack.lock
-        self.evaluator = self.stack.evaluator
         self.interviewer = self.stack.interviewer
         self.cv_provider = self.stack.cv_repository
         self.publisher = self.stack.publisher
@@ -76,7 +77,11 @@ class Harness:
         ]
 
     def message_event(self, output: MessageCompleted) -> InterviewerMessage:
-        return next(e for e in self.journal.events[self.session_id] if e.event_id == output.event_id)
+        return next(
+            e
+            for e in self.journal.events[self.session_id]
+            if isinstance(e, InterviewerMessage) and e.event_id == output.event_id
+        )
 
     async def state(self):
         return JournalFolder.fold(self.journal.events[self.session_id])
@@ -451,7 +456,7 @@ async def test_completion_is_stored_durably_before_publishing_and_survives_a_bro
 
     await run_to_completion(harness)
 
-    [event] = harness.outbox.list_pending.__self__.events.values()
+    [event] = harness.outbox.events.values()
     assert harness.outbox.published == set() and harness.publisher.events == []
     assert [e.event_id for e in await harness.outbox.list_pending(10)] == [event.event_id]
 
@@ -497,7 +502,8 @@ async def test_transcript_lists_visible_entries_after_the_last_known_event() -> 
     entries = await service.transcript(harness.connection, None)
     later = await service.transcript(harness.connection, first.event_id)
 
-    assert [entry.role for entry in entries] == ["interviewer", "candidate", "interviewer"]
+    roles = [entry.role if isinstance(entry, TranscriptEntry) else None for entry in entries]
+    assert roles == ["interviewer", "candidate", "interviewer"]
     assert later == []
     assert await service.transcript(harness.connection, uuid4()) == entries
 

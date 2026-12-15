@@ -12,7 +12,6 @@ from src.domain.exceptions.assessment_context_errors import (
 from src.domain.exceptions.attempt_token_error import InvalidAttemptTokenError
 from src.domain.exceptions.dependency_errors import DependencyUnavailableError
 from src.domain.exceptions.feedback_errors import FeedbackDisabledError, FeedbackLeakError
-from src.domain.exceptions.interview_service_error import InterviewServiceError
 from src.domain.exceptions.invalid_value_errors import InvalidDomainValueError
 from src.domain.exceptions.report_errors import (
     FocusNotFoundError,
@@ -49,7 +48,7 @@ INTERNAL_ERROR_SPEC = ErrorSpec(
     retryable=True,
 )
 
-ERROR_MAPPING: dict[type[InterviewServiceError], ErrorSpec] = {
+ERROR_MAPPING: dict[type[BaseException], ErrorSpec] = {
     InvalidAttemptTokenError: ErrorSpec(
         status.HTTP_401_UNAUTHORIZED, "Invalid interview token", ErrorCode.UNAUTHORIZED, status.WS_1008_POLICY_VIOLATION
     ),

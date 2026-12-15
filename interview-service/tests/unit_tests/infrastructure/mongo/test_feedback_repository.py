@@ -50,5 +50,7 @@ async def test_mongo_feedback_store_keeps_versions_and_returns_the_newest() -> N
     assert not await store.append(first)
     assert await store.append(replace(first, version=2, text="v2", source="edited"))
 
-    assert (await store.latest(ATTEMPT_ID)).text == "v2"
+    latest = await store.latest(ATTEMPT_ID)
+    assert latest is not None
+    assert latest.text == "v2"
     assert await store.latest(uuid4()) is None

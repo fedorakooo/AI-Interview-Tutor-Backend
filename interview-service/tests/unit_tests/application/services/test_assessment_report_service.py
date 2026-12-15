@@ -27,17 +27,17 @@ class Harness:
     def __init__(
         self, writer_texts: AssessmentTexts | None = None, complete: bool = True, context_error: Exception | None = None
     ) -> None:
+        self.writer = ScriptedTextWriter(writer_texts)
         self.stack = FakeStack(
             context=build_context(POLICY),
             context_error=context_error,
             now=NOW,
-            text_writer=ScriptedTextWriter(writer_texts),
+            text_writer=self.writer,
         )
         self.container = self.stack.container
         self.service = self.container.assessment_report_service
         self.journal = self.stack.event_repository
         self.store = self.stack.assessment_repository
-        self.writer = self.stack.text_writer
         session_id = str(ATTEMPT_ID)
         source = build_events(POLICY) if complete else build_events(POLICY)[:-2]
         self.journal.events[session_id] = [self._rebind(event, session_id) for event in source]

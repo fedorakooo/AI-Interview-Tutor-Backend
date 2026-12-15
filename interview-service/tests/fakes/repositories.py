@@ -81,7 +81,8 @@ class InMemoryFeedbackRepository(IFeedbackRepository):
         self.versions: list[FeedbackEntry] = []
 
     async def latest(self, attempt_id: UUID) -> FeedbackEntry | None:
-        return max((v for v in self.versions if v.attempt_id == attempt_id), key=lambda v: v.version, default=None)
+        versions = [v for v in self.versions if v.attempt_id == attempt_id]
+        return max(versions, key=lambda v: v.version) if versions else None
 
     async def append(self, feedback: FeedbackEntry) -> bool:
         if any(v.attempt_id == feedback.attempt_id and v.version == feedback.version for v in self.versions):
