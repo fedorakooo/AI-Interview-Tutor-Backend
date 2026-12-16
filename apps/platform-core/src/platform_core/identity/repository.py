@@ -1,3 +1,4 @@
+from collections.abc import Iterable
 from uuid import UUID
 
 from sqlalchemy import asc, delete, desc, func, or_, select
@@ -38,6 +39,10 @@ class UserRepository(IUserRepository):
             query = query.with_for_update().execution_options(populate_existing=True)
         row = await self._session.scalar(query)
         return _to_user(row) if row else None
+
+    async def get_many(self, user_ids: Iterable[UUID]) -> list[User]:
+        rows = await self._session.scalars(select(UserORM).where(UserORM.id.in_(list(user_ids))))
+        return [_to_user(row) for row in rows]
 
     async def get_by_username(self, username: str) -> User | None:
         row = await self._session.scalar(select(UserORM).where(UserORM.username == username))

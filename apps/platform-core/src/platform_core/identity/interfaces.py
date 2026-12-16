@@ -1,4 +1,5 @@
 from abc import ABC, abstractmethod
+from collections.abc import Iterable
 from uuid import UUID
 
 from platform_core.identity.entities import NewUser, User, UserFilter
@@ -10,6 +11,9 @@ from platform_core.platform.messaging.interfaces import IOutbox
 class IUserRepository(ABC):
     @abstractmethod
     async def get(self, user_id: UUID, *, for_update: bool = False) -> User | None: ...
+
+    @abstractmethod
+    async def get_many(self, user_ids: Iterable[UUID]) -> list[User]: ...
 
     @abstractmethod
     async def get_by_username(self, username: str) -> User | None: ...

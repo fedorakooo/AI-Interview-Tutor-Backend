@@ -1,4 +1,5 @@
 from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from typing import Any
 from uuid import UUID
@@ -95,15 +96,24 @@ async def clear(engine: AsyncEngine) -> None:
         await connection.execute(text("TRUNCATE users, outbox_messages, audit_records CASCADE"))
 
 
-@pytest_asyncio.fixture
-async def identity(settings: Settings, engine: AsyncEngine) -> AsyncIterator[Identity]:
+@asynccontextmanager
+async def running_identity(
+    settings: Settings, engine: AsyncEngine, *, raise_app_exceptions: bool = True
+) -> AsyncIterator[Identity]:
     """The application without its background tasks, so the emails stay in the outbox."""
     await clear(engine)
     app = create_app(settings)
-    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://core") as client:
+    transport = httpx.ASGITransport(app=app, raise_app_exceptions=raise_app_exceptions)
+    async with httpx.AsyncClient(transport=transport, base_url="http://core") as client:
         yield Identity(client, engine)
     await app.state.container.close()
     await clear(engine)
+
+
+@pytest_asyncio.fixture
+async def identity(settings: Settings, engine: AsyncEngine) -> AsyncIterator[Identity]:
+    async with running_identity(settings, engine) as identity:
+        yield identity
 
 
 @pytest.fixture

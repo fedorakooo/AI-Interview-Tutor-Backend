@@ -16,6 +16,8 @@ from platform_core.platform.db.base import Base
 from platform_core.platform.db.legacy_tables import LEGACY_TABLES
 from platform_core.platform.extensions import load_extensions
 from platform_core.platform.messaging import models as messaging_models  # noqa: F401
+from platform_core.workspaces import models as workspaces_models  # noqa: F401
+from platform_core.workspaces.legacy_orgs import models as legacy_organization_models  # noqa: F401
 
 if context.config.config_file_name is not None:
     fileConfig(context.config.config_file_name, disable_existing_loggers=False)

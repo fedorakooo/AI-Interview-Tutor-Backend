@@ -16,6 +16,7 @@ from tests.integration_tests.conftest import empty_database, execute
 
 # The last revision that user-management-service applied itself.
 LAST_USER_MANAGEMENT_REVISION = "6df8a9b0c1d2"
+BEFORE_WORKSPACES, WORKSPACES = "a1c2e3f4a5b6", "b4d6f8a0c2e4"
 HISTORY = [
     "0167f6ba46f8",
     "a1b2c3d4e5f6",
@@ -114,6 +115,96 @@ def test_moderators_become_ordinary_users(clean_database: None, alembic_config: 
     command.upgrade(alembic_config, "head")
     roles = query("SELECT username, role::text FROM users ORDER BY username")
     assert roles == [("ADMIN", "ADMIN"), ("MODERATOR", "USER"), ("USER", "USER")]
+
+
+def insert_user(user_id: str, name: str) -> str:
+    return (
+        "INSERT INTO users (id, first_name, second_name, username, hashed_password, phone_number, email, role,"
+        f" is_blocked) VALUES ('{user_id}', 'Robin', 'Sample', '{name}', 'hash', '{name}', '{name}@example.com',"
+        " 'USER', false)"
+    )
+
+
+def insert_organization(organization_id: str, name: str, owner: str) -> str:
+    return (
+        "INSERT INTO organizations (id, name, owner_user_id, plan, retention_days)"
+        f" VALUES ('{organization_id}', '{name}', '{owner}', 'team', 90)"
+    )
+
+
+def insert_member(organization_id: str, user_id: str, role: str, status: str = "active") -> str:
+    return (
+        "INSERT INTO organization_members (organization_id, user_id, role, status)"
+        f" VALUES ('{organization_id}', '{user_id}', '{role}', '{status}')"
+    )
+
+
+def rows_as_text(statement: str) -> list[tuple[str, ...]]:
+    return [tuple(map(str, row)) for row in query(statement)]
+
+
+ALICE, BORIS, CLARA, DENIS = (f"00000000-0000-4000-8000-00000000000{number}" for number in range(1, 5))
+ACME, OLD_OWNER, CLOSED = (f"00000000-0000-4000-8000-0000000000a{number}" for number in range(1, 4))
+WORKSPACES_WITH_MEMBERS = (
+    "SELECT w.id, w.kind, w.name, w.owner_user_id, w.retention_days, w.status, m.user_id, m.role, m.status,"
+    " m.left_at IS NULL FROM workspaces w JOIN workspace_members m ON m.workspace_id = w.id"
+    " ORDER BY w.kind, w.id, m.user_id"
+)
+LEGACY_MEMBERS = "SELECT organization_id, user_id, role, status FROM organization_members ORDER BY 1, 2"
+
+
+def test_users_and_organizations_become_workspaces(clean_database: None, alembic_config: Config) -> None:
+    command.upgrade(alembic_config, BEFORE_WORKSPACES)
+    users = ((ALICE, "alice"), (BORIS, "boris"), (CLARA, "clara"), (DENIS, "denis"))
+    asyncio.run(
+        execute(
+            *(insert_user(*user) for user in users),
+            insert_organization(ACME, "Acme", ALICE),
+            insert_member(ACME, ALICE, "admin"),
+            insert_member(ACME, BORIS, "admin"),
+            insert_member(ACME, CLARA, "recruiter"),
+            insert_member(ACME, DENIS, "hiring_manager", "inactive"),
+            # The old service let another admin switch the owner off.
+            insert_organization(OLD_OWNER, "Old owner", BORIS),
+            insert_member(OLD_OWNER, BORIS, "recruiter", "inactive"),
+            insert_member(OLD_OWNER, DENIS, "hiring_manager"),
+            # This is how a closed organization looks in the copy after a downgrade.
+            insert_organization(CLOSED, "Closed", CLARA),
+            insert_member(CLOSED, CLARA, "admin", "inactive"),
+        )
+    )
+    command.upgrade(alembic_config, "head")
+
+    state = rows_as_text(WORKSPACES_WITH_MEMBERS)
+    organizations = [row for row in state if row[1] == "organization"]
+    assert [(row[0], row[5], *row[6:]) for row in organizations] == [
+        (ACME, "active", ALICE, "owner", "active", "True"),
+        (ACME, "active", BORIS, "admin", "active", "True"),
+        (ACME, "active", CLARA, "member", "active", "True"),
+        (ACME, "active", DENIS, "member", "inactive", "False"),
+        (OLD_OWNER, "active", BORIS, "owner", "active", "True"),
+        (OLD_OWNER, "active", DENIS, "member", "active", "True"),
+        (CLOSED, "closed", CLARA, "owner", "active", "True"),
+    ]
+    assert {row[2:5] for row in organizations if row[0] == ACME} == {("Acme", ALICE, "90")}
+    personal = [(row[3], row[6], row[7]) for row in state if row[1] == "personal"]
+    assert sorted(personal) == [(user, user, "owner") for user, _ in users]
+    # The hiring flow keeps its detailed roles, and the owner is an active admin there too.
+    legacy = rows_as_text(LEGACY_MEMBERS)
+    assert {(OLD_OWNER, BORIS, "admin", "active"), (OLD_OWNER, DENIS, "hiring_manager", "active")} <= set(legacy)
+
+    # A repeated migration adds nothing, and neither do its statements when they run again.
+    command.upgrade(alembic_config, "head")
+    asyncio.run(execute(*ScriptDirectory.from_config(alembic_config).get_revision(WORKSPACES).module.FILL))
+    assert rows_as_text(WORKSPACES_WITH_MEMBERS) == state
+
+    # A rollback keeps what the hiring flow reads, and the next upgrade restores the organizations from it.
+    command.downgrade(alembic_config, BEFORE_WORKSPACES)
+    assert rows_as_text(LEGACY_MEMBERS) == legacy
+    command.upgrade(alembic_config, "head")
+    restored = rows_as_text(WORKSPACES_WITH_MEMBERS)
+    assert [row for row in restored if row[1] == "organization"] == organizations
+    start_and_check_readiness()
 
 
 def test_repeated_upgrade_changes_nothing(clean_database: None, alembic_config: Config) -> None:

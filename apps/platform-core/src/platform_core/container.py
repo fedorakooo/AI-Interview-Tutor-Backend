@@ -8,7 +8,6 @@ from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 
 from platform_core.config import Settings
 from platform_core.identity.module import IdentityModule, build_identity
-from platform_core.identity.public import IRegistrationStep
 from platform_core.platform.background import BackgroundTask
 from platform_core.platform.db.engine import create_engine, create_session_factory
 from platform_core.platform.db.unit_of_work import SqlAlchemyUnitOfWork
@@ -24,6 +23,7 @@ from platform_core.platform.messaging.broker import BrokerConnection
 from platform_core.platform.messaging.cleanup import OutboxCleanup
 from platform_core.platform.messaging.consumer import EventConsumer, Subscription
 from platform_core.platform.messaging.dispatcher import OutboxDispatcher
+from platform_core.workspaces.module import WorkspacesModule, build_workspaces
 
 
 @dataclass(frozen=True)
@@ -36,6 +36,7 @@ class Container:
     redis: Redis
     broker: BrokerConnection
     identity: IdentityModule
+    workspaces: WorkspacesModule
     subscriptions: Sequence[Subscription]
     registrations: Sequence[Registration] = ()
     extension_dependencies: Mapping[type[Any], object] = field(default_factory=dict)
@@ -79,7 +80,6 @@ def build_container(
     settings: Settings,
     subscriptions: Sequence[Subscription] = (),
     extensions: Sequence[Extension] = (),
-    registration_steps: Sequence[IRegistrationStep] = (),
 ) -> Container:
     engine = create_engine(settings.postgres)
     session_factory = create_session_factory(engine)
@@ -94,13 +94,17 @@ def build_container(
         password=settings.redis.password.get_secret_value(),
         decode_responses=True,
     )
+    workspaces = build_workspaces(session_factory)
     return Container(
         settings=settings,
         engine=engine,
         session_factory=session_factory,
         redis=redis,
         broker=BrokerConnection(settings.rabbitmq),
-        identity=build_identity(settings, session_factory, redis, registration_steps),
+        identity=build_identity(
+            settings, session_factory, redis, [workspaces.registration_step], [workspaces.deletion_step]
+        ),
+        workspaces=workspaces,
         subscriptions=subscriptions,
         registrations=registrations,
         extension_dependencies=merge_dependencies(registrations),

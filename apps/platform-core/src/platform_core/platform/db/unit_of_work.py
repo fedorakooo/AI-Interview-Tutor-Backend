@@ -13,6 +13,13 @@ class SqlAlchemyUnitOfWork(IUnitOfWork):
         self._session_factory = session_factory
         self._session: AsyncSession | None = None
 
+    @classmethod
+    def sharing(cls, other: "SqlAlchemyUnitOfWork") -> Self:
+        """Open the transaction of another module with the repositories of this class. Only ``other`` ends it."""
+        unit_of_work = cls(other._session_factory)
+        unit_of_work._session = other.session
+        return unit_of_work
+
     @property
     def session(self) -> AsyncSession:
         if self._session is None:

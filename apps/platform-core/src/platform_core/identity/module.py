@@ -24,6 +24,7 @@ from platform_core.identity.oauth.use_cases import CompleteOAuth, StartOAuth
 from platform_core.identity.passwords.routes import create_passwords_router
 from platform_core.identity.passwords.use_cases import ChangePassword, RequestPasswordReset, ResetPassword
 from platform_core.identity.profile.routes import create_profile_router
+from platform_core.identity.profile.steps import IAccountDeletionStep
 from platform_core.identity.profile.use_cases import DeleteAccount, GetProfile, UpdateProfile
 from platform_core.identity.redis_stores import RedisOAuthStateStore, RedisRefreshTokenStore
 from platform_core.identity.registration.register_user import RegisterUser
@@ -49,6 +50,7 @@ def build_identity(
     session_factory: async_sessionmaker[AsyncSession],
     redis: Redis,
     registration_steps: Sequence[IRegistrationStep] = (),
+    deletion_steps: Sequence[IAccountDeletionStep] = (),
 ) -> IdentityModule:
     def unit_of_work() -> IdentityUnitOfWork:
         return IdentityUnitOfWork(session_factory)
@@ -86,7 +88,7 @@ def build_identity(
         create_profile_router(
             GetProfile(unit_of_work),
             UpdateProfile(unit_of_work),
-            DeleteAccount(unit_of_work, settings.rabbitmq.user_deleted_queue_name),
+            DeleteAccount(unit_of_work, settings.rabbitmq.user_deleted_queue_name, deletion_steps),
         ),
         create_administration_router(
             GetUser(unit_of_work), FindUsers(unit_of_work), UpdateUser(unit_of_work), SetSubscriptionTier(unit_of_work)

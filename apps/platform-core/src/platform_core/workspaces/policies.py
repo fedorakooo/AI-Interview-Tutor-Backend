@@ -1,0 +1,43 @@
+"""Who may do what in a workspace. A module that needs a new right adds it here."""
+
+from datetime import timedelta
+from enum import StrEnum, auto
+
+from platform_core.workspaces.entities import WorkspaceKind, WorkspaceRole
+
+INVITATION_LIFETIME = timedelta(days=7)
+DEFAULT_RETENTION_DAYS = 365
+PERSONAL_WORKSPACE_NAME = "Personal"
+
+
+class Permission(StrEnum):
+    VIEW = auto()
+    MANAGE_SETTINGS = auto()
+    VIEW_MEMBERS = auto()
+    # Invite and remove people with the role "member".
+    MANAGE_MEMBERS = auto()
+    # Grant and take away the role "admin", and invite and remove admins.
+    MANAGE_ADMINS = auto()
+    # Transfer the ownership and close the organization.
+    OWN_ORGANIZATION = auto()
+
+
+_PERMISSIONS = {
+    (WorkspaceKind.PERSONAL, WorkspaceRole.OWNER): frozenset(
+        {Permission.VIEW, Permission.MANAGE_SETTINGS, Permission.VIEW_MEMBERS}
+    ),
+    (WorkspaceKind.ORGANIZATION, WorkspaceRole.OWNER): frozenset(Permission),
+    (WorkspaceKind.ORGANIZATION, WorkspaceRole.ADMIN): frozenset(
+        {Permission.VIEW, Permission.MANAGE_SETTINGS, Permission.VIEW_MEMBERS, Permission.MANAGE_MEMBERS}
+    ),
+    (WorkspaceKind.ORGANIZATION, WorkspaceRole.MEMBER): frozenset({Permission.VIEW}),
+}
+
+
+def is_allowed(kind: WorkspaceKind, role: WorkspaceRole, permission: Permission) -> bool:
+    return permission in _PERMISSIONS.get((kind, role), frozenset())
+
+
+def permission_over(role: WorkspaceRole) -> Permission:
+    """The right that is needed to invite or remove a person with this role."""
+    return Permission.MANAGE_MEMBERS if role == WorkspaceRole.MEMBER else Permission.MANAGE_ADMINS
