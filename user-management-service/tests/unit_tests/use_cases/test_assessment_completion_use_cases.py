@@ -11,7 +11,6 @@ from shared_models.assessment.contracts import (
     CvPolicy,
     RubricCriterion,
 )
-from src.domain.exceptions.not_found_error import NotFoundError
 from src.application.use_cases.assessments import (
     AssessmentFlowError,
     EnsureInterviewAccessUseCase,
@@ -19,6 +18,7 @@ from src.application.use_cases.assessments import (
     RegisterAssessmentCompletionUseCase,
     SkipAttemptCVUseCase,
 )
+from src.domain.exceptions.not_found_error import NotFoundError
 
 
 class _AssessmentRepository:

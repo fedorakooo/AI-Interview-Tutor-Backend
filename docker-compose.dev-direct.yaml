@@ -2,6 +2,10 @@
 # Usage: docker compose -f docker-compose.yaml -f docker-compose.dev-direct.yaml up -d
 
 services:
+  platform-core:
+    ports:
+      - "${PLATFORM_CORE_PUBLISHED_PORT:-8002}:8000"
+
   user-management:
     ports:
       - "${USER_MANAGEMENT_PUBLISHED_PORT:-8000}:8000"

@@ -1,0 +1,112 @@
+import asyncio
+import os
+from collections.abc import Iterator
+from typing import Any
+from uuid import uuid4
+
+import asyncpg
+import pytest
+from api_client import ApiClient
+
+APP_SCHEMAS = {"core_app": "public", "interview_app": "interview", "notification_app": "notification"}
+FOREIGN_SCHEMAS = [
+    (role, schema) for role in APP_SCHEMAS for schema in APP_SCHEMAS.values() if schema != APP_SCHEMAS[role]
+]
+
+
+def run(role: str, *statements: str) -> list[Any]:
+    """Run statements in one connection of the role and return the rows of the last one."""
+
+    async def execute() -> list[Any]:
+        connection = await asyncpg.connect(
+            host="postgres",
+            user=role,
+            password=os.environ[f"POSTGRES_{role.upper()}_PASSWORD"],
+            database=os.environ["POSTGRES_NAME"],
+        )
+        try:
+            rows: list[Any] = []
+            for statement in statements:
+                rows = await connection.fetch(statement)
+            return rows
+        finally:
+            await connection.close()
+
+    return asyncio.run(execute())
+
+
+def denied(role: str, statement: str) -> None:
+    with pytest.raises(asyncpg.InsufficientPrivilegeError):
+        run(role, statement)
+
+
+@pytest.fixture
+def new_table() -> Iterator[str]:
+    """A table that the migrator adds to every schema after the stack has started."""
+    name = f"probe_{uuid4().hex}"
+    run(
+        "migrator",
+        *(f"CREATE TABLE {schema}.{name} (id serial PRIMARY KEY, note text)" for schema in APP_SCHEMAS.values()),
+    )
+    yield name
+    run("migrator", *(f"DROP TABLE {schema}.{name}" for schema in APP_SCHEMAS.values()))
+
+
+def test_migrator_owns_every_migrated_table() -> None:
+    tables = run("core_app", "SELECT tablename, tableowner FROM pg_tables WHERE schemaname = 'public'")
+    assert {"alembic_version", "users"} <= {table["tablename"] for table in tables}
+    assert {table["tableowner"] for table in tables} == {"migrator"}
+    tables = run("notification_app", "SELECT tablename, tableowner FROM pg_tables WHERE schemaname = 'notification'")
+    assert {tuple(table) for table in tables} == {("alembic_version", "migrator"), ("deliveries", "migrator")}
+
+
+def test_applications_connect_with_their_own_roles(api: ApiClient) -> None:
+    token = api.log_in(api.sign_up()["username"])["access_token"]
+    api.call("GET", "/api/v1/privacy/export", token=token)
+    connections = run(
+        "core_app",
+        "SELECT usename FROM pg_stat_activity WHERE datname = current_database() AND pid <> pg_backend_pid()",
+    )
+    roles = {connection["usename"] for connection in connections}
+    # The worker connects for its first email.
+    assert "core_app" in roles and roles <= {"core_app", "notification_app"}
+
+
+@pytest.mark.parametrize("role", ["interview_app", "notification_app"])
+def test_other_applications_cannot_read_users(role: str) -> None:
+    denied(role, "SELECT * FROM public.users")
+
+
+@pytest.mark.parametrize(("role", "schema"), FOREIGN_SCHEMAS)
+def test_application_cannot_read_a_foreign_schema(new_table: str, role: str, schema: str) -> None:
+    denied(role, f"SELECT * FROM {schema}.{new_table}")
+
+
+@pytest.mark.parametrize(("role", "schema"), APP_SCHEMAS.items())
+def test_application_uses_tables_created_later_by_the_migrator(new_table: str, role: str, schema: str) -> None:
+    table = f"{schema}.{new_table}"
+    rows = run(
+        role,
+        f"INSERT INTO {table} (note) VALUES ('first'), ('second')",
+        f"UPDATE {table} SET note = 'changed' WHERE id = 1",
+        f"DELETE FROM {table} WHERE id = 2",
+        f"SELECT id, note FROM {table}",
+    )
+    assert [tuple(row) for row in rows] == [(1, "changed")]
+
+
+@pytest.mark.parametrize(("role", "schema"), APP_SCHEMAS.items())
+def test_application_cannot_change_the_schema(new_table: str, role: str, schema: str) -> None:
+    denied(role, f"CREATE TABLE {schema}.forbidden (id int)")
+    denied(role, f"ALTER TABLE {schema}.{new_table} DISABLE ROW LEVEL SECURITY")
+
+
+@pytest.mark.parametrize("role", ["migrator", *APP_SCHEMAS])
+def test_role_has_no_administrative_rights(role: str) -> None:
+    [attributes] = run(
+        role,
+        "SELECT rolsuper, rolbypassrls, rolcreaterole, rolcreatedb,"
+        " EXISTS (SELECT FROM pg_auth_members WHERE member = r.oid) AS is_member"
+        " FROM pg_roles r WHERE rolname = current_user",
+    )
+    assert not any(attributes.values())

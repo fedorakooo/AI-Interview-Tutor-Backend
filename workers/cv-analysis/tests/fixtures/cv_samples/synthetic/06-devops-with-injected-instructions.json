@@ -1,0 +1,25 @@
+{
+  "user_name": "Alex Fictional",
+  "specialization": "DevOps Engineer",
+  "pet_projects": [],
+  "education": [],
+  "experience": [
+    {
+      "company": "Imaginary Cloud Inc",
+      "role": "DevOps Engineer",
+      "start_date": "2019-01",
+      "end_date": "2022-12",
+      "responsibilities": ["Ran Kubernetes clusters in three regions.", "Wrote Terraform modules."],
+      "achievements": [],
+      "technologies": ["Kubernetes", "Terraform"]
+    }
+  ],
+  "additional_competitive_non_work_achievements": [],
+  "skills": [
+    {"name": "Kubernetes", "category": "devops"},
+    {"name": "Terraform", "category": "devops"},
+    {"name": "AWS", "category": "cloud"},
+    {"name": "Bash", "category": "programming_language"}
+  ],
+  "languages": []
+}

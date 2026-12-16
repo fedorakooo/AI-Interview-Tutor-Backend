@@ -1,0 +1,171 @@
+"""Deterministic replacement for the OpenAI API.
+
+It implements only what the services call: chat completions with a JSON schema (analyze-service), and responses
+with an output tool or streamed text (interview-service). A reply depends only on the request and on scenario.py.
+A request that does not match the scenario gets HTTP 400 and is listed at GET /unexpected.
+"""
+
+import json
+import time
+
+from scenario import CLOSING, CV_DATA, CV_PHRASE, DRAFT_BRIEF, REPORT_TEXTS, TEMPLATE_DRAFT, TURNS
+
+from fakes.http import FakeHandler, serve
+
+# Slow enough for a test to reconnect in the middle of a message, and well below the 2 seconds that the interview
+# service waits for a reply in progress.
+DELTA_DELAY_SECONDS = 0.1
+USAGE = {
+    "input_tokens": 1,
+    "input_tokens_details": {"cached_tokens": 0},
+    "output_tokens": 1,
+    "output_tokens_details": {"reasoning_tokens": 0},
+    "total_tokens": 2,
+}
+UNEXPECTED: list[str] = []
+
+
+class UnexpectedRequestError(Exception):
+    pass
+
+
+def structured_output(fields: set[str], prompt: str) -> dict:
+    """Pick the scripted object for the requested schema, identified by its field names."""
+    if "answer_was_complete" in fields:
+        turns = [turn for turn in TURNS if turn.answer in prompt]
+        if len(turns) != 1:
+            raise UnexpectedRequestError(f"evaluation matches {len(turns)} scripted answers")
+        return {
+            "answer_was_complete": turns[0].evidence is not None,
+            "evidence": [turns[0].evidence] if turns[0].evidence else [],
+            "covered_must_cover": list(turns[0].covered_must_cover),
+        }
+    if "overall_summary" in fields:
+        return REPORT_TEXTS
+    if "focus_areas" in fields:
+        if DRAFT_BRIEF not in prompt:
+            raise UnexpectedRequestError("template draft request without the scripted brief")
+        return TEMPLATE_DRAFT
+    if "user_name" in fields:
+        if CV_PHRASE not in prompt:
+            raise UnexpectedRequestError("CV request without the text of the test PDF")
+        return CV_DATA
+    raise UnexpectedRequestError(f"unknown output schema with fields {sorted(fields)}")
+
+
+def interviewer_text(prompt: str) -> str:
+    """Return the message that follows the answers already in the conversation."""
+    answered = sum(turn.answer in prompt for turn in TURNS)
+    return TURNS[answered].question if answered < len(TURNS) else CLOSING
+
+
+def response_object(body: dict, output: list[dict], status: str = "completed") -> dict:
+    return {
+        "id": "resp_e2e",
+        "object": "response",
+        "created_at": 0,
+        "status": status,
+        "model": body["model"],
+        "output": output,
+        "parallel_tool_calls": True,
+        "tool_choice": "auto",
+        "tools": [],
+        "usage": USAGE if status == "completed" else None,
+    }
+
+
+class LlmHandler(FakeHandler):
+    def do_GET(self) -> None:
+        if self.path == "/health":
+            self.send_json({"status": "ok"})
+        elif self.path == "/unexpected":
+            self.send_json(UNEXPECTED)
+        else:
+            self.send_json({"error": "not found"}, 404)
+
+    def do_POST(self) -> None:
+        raw = self.read_body()
+        body = json.loads(raw)
+        try:
+            if self.path == "/v1/chat/completions":
+                self._chat_completion(body, raw)
+            elif self.path == "/v1/responses":
+                self._response(body, raw)
+            else:
+                raise UnexpectedRequestError(f"unsupported path {self.path}")
+        except UnexpectedRequestError as exc:
+            UNEXPECTED.append(str(exc))
+            self.send_json({"error": {"message": str(exc), "type": "invalid_request_error"}}, 400)
+
+    def _chat_completion(self, body: dict, prompt: str) -> None:
+        response_format = body.get("response_format", {})
+        if response_format.get("type") != "json_schema" or body.get("stream"):
+            raise UnexpectedRequestError("chat completion without a JSON schema")
+        fields = set(response_format["json_schema"]["schema"]["properties"])
+        message = {"role": "assistant", "content": json.dumps(structured_output(fields, prompt)), "refusal": None}
+        self.send_json(
+            {
+                "id": "chatcmpl-e2e",
+                "object": "chat.completion",
+                "created": 0,
+                "model": body["model"],
+                "choices": [{"index": 0, "message": message, "finish_reason": "stop", "logprobs": None}],
+                "usage": {"prompt_tokens": 1, "completion_tokens": 1, "total_tokens": 2},
+            }
+        )
+
+    def _response(self, body: dict, prompt: str) -> None:
+        tools = body.get("tools") or []
+        if body.get("stream") and not tools:
+            self._stream_text(body, interviewer_text(prompt))
+        elif len(tools) == 1 and not body.get("stream"):
+            arguments = structured_output(set(tools[0]["parameters"]["properties"]), prompt)
+            call = {
+                "type": "function_call",
+                "id": "fc_e2e",
+                "call_id": "call_e2e",
+                "name": tools[0]["name"],
+                "arguments": json.dumps(arguments),
+                "status": "completed",
+            }
+            self.send_json(response_object(body, [call]))
+        else:
+            raise UnexpectedRequestError(f"unsupported response request with {len(tools)} tools")
+
+    def _stream_text(self, body: dict, text: str) -> None:
+        part = {"type": "output_text", "text": text, "annotations": [], "logprobs": []}
+        item = {"type": "message", "id": "msg_e2e", "role": "assistant", "status": "completed", "content": [part]}
+        position = {"item_id": "msg_e2e", "output_index": 0, "content_index": 0}
+        events = [
+            {"type": "response.created", "response": response_object(body, [], "in_progress")},
+            {
+                "type": "response.output_item.added",
+                "output_index": 0,
+                "item": {**item, "status": "in_progress", "content": []},
+            },
+            {"type": "response.content_part.added", **position, "part": {**part, "text": ""}},
+            *(
+                {"type": "response.output_text.delta", **position, "delta": word, "logprobs": []}
+                for word in text.split(" ")
+            ),
+            {"type": "response.output_text.done", **position, "text": text, "logprobs": []},
+            {"type": "response.content_part.done", **position, "part": part},
+            {"type": "response.output_item.done", "output_index": 0, "item": item},
+            {"type": "response.completed", "response": response_object(body, [item])},
+        ]
+        self.send_response(200)
+        self.send_header("Content-Type", "text/event-stream")
+        self.end_headers()
+        first_delta = True
+        for number, event in enumerate(events):
+            if event["type"] == "response.output_text.delta":
+                event["delta"] = event["delta"] if first_delta else f" {event['delta']}"
+                first_delta = False
+                time.sleep(DELTA_DELAY_SECONDS)
+            payload = json.dumps({**event, "sequence_number": number})
+            self.wfile.write(f"event: {event['type']}\ndata: {payload}\n\n".encode())
+            self.wfile.flush()
+
+
+if __name__ == "__main__":
+    serve(LlmHandler)

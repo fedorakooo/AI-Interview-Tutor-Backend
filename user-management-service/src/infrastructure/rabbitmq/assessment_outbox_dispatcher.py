@@ -1,11 +1,12 @@
-"""Publish completion notifications from the durable assessment outbox."""
+"""Publish the messages of the durable assessment outbox."""
 
 import asyncio
-import json
 import logging
-from datetime import UTC, datetime
 from uuid import UUID
 
+from shared_models.assessment.contracts import EmployerNotificationRequested
+from shared_models.messaging.hiring_events import CandidateAssessmentCompleted, CandidateAssessmentCompletedPayload
+from shared_models.messaging.send_email import SendEmailRequested
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
 from src.application.mappers.candidate_feedback_email import (
@@ -14,13 +15,12 @@ from src.application.mappers.candidate_feedback_email import (
 )
 from src.config import settings
 from src.infrastructure.postgres.repositories.assessment_repository import AssessmentPostgresRepository
-from src.infrastructure.postgres.repositories.notification_preference_repository import NotificationPreferencePostgresRepository
 from src.infrastructure.postgres.repositories.organization_repository import OrganizationPostgresRepository
-from src.infrastructure.postgres.repositories.user_cv_upload_repository import UserCVUploadPostgresRepository
 from src.infrastructure.postgres.repositories.user_repository import UserPostgresRepository
 from src.infrastructure.postgres.repositories.vacancy_repository import VacancyPostgresRepository
+from src.infrastructure.postgres.schemas.assessment_flow import AssessmentOutboxORM
 from src.infrastructure.postgres.uow import SqlAlchemyUnitOfWork
-from src.infrastructure.rabbitmq.rabbitmq_producer import RabbitMQProducer
+from src.infrastructure.rabbitmq.outbox_publisher import OutboxPublisher
 
 
 class AssessmentOutboxDispatcher:
@@ -32,24 +32,15 @@ class AssessmentOutboxDispatcher:
         self._task: asyncio.Task | None = None
         self._engine = create_async_engine(settings.postgres_settings.url)
         self._session_factory = async_sessionmaker(bind=self._engine, expire_on_commit=False)
-        self._producer = RabbitMQProducer(
-            amqp_url=settings.rabbitmq_settings.url,
-            queue_name=settings.rabbitmq_settings.employer_notification_queue_name,
-        )
-        self._notification_producer = RabbitMQProducer(
-            amqp_url=settings.rabbitmq_settings.url,
-            queue_name=settings.rabbitmq_settings.notifications_queue_name,
-        )
+        self._publisher = OutboxPublisher(settings.rabbitmq_settings.url)
 
     def _uow(self, session: AsyncSession) -> SqlAlchemyUnitOfWork:
         return SqlAlchemyUnitOfWork(
             session=session,
             user_repository=UserPostgresRepository(session),
-            user_cv_upload_repository=UserCVUploadPostgresRepository(session),
             organization_repository=OrganizationPostgresRepository(session),
             vacancy_repository=VacancyPostgresRepository(session),
             assessment_repository=AssessmentPostgresRepository(session),
-            notification_preference_repository=NotificationPreferencePostgresRepository(session),
         )
 
     async def start(self) -> None:
@@ -76,21 +67,34 @@ class AssessmentOutboxDispatcher:
                 self.logger.exception("Assessment outbox dispatch failed")
             await asyncio.sleep(self._poll_interval_seconds)
 
-    async def _publish(self, message) -> None:
+    async def _publish(self, message: AssessmentOutboxORM) -> None:
         if message.event_type == CANDIDATE_FEEDBACK_EVENT_TYPE:
-            body = await self._candidate_feedback_body(message.payload)
-            await self._notification_producer.send_message(body)
-            return
-        await self._producer.send_message(json.dumps(message.payload, separators=(",", ":")))
+            await self._publisher.publish_task(
+                settings.rabbitmq_settings.send_email_queue_name, await self._candidate_feedback_email(message)
+            )
+        else:
+            # The only other type is employer_notification_requested.v1. Platform Core decides whom to notify.
+            request = EmployerNotificationRequested.model_validate(message.payload)
+            await self._publisher.publish_event(
+                CandidateAssessmentCompleted(
+                    event_id=request.event_id,
+                    occurred_at=request.occurred_at,
+                    correlation_id=request.correlation_id,
+                    workspace_id=request.organization_id,
+                    payload=CandidateAssessmentCompletedPayload(
+                        organization_id=request.organization_id, attempt_id=request.attempt_id
+                    ),
+                )
+            )
 
-    async def _candidate_feedback_body(self, payload: dict) -> str:
+    async def _candidate_feedback_email(self, message: AssessmentOutboxORM) -> SendEmailRequested:
         async with self._session_factory() as session:
             uow = self._uow(session)
             async with uow:
-                attempt = await uow.assessment_repository.get_attempt(UUID(payload["attempt_id"]))
+                attempt = await uow.assessment_repository.get_attempt(UUID(message.payload["attempt_id"]))
         if attempt is None:
             raise LookupError("attempt_missing")
-        return build_candidate_feedback_email(payload, attempt.candidate_email_normalized, datetime.now(UTC))
+        return build_candidate_feedback_email(message.event_id, message.payload, attempt.candidate_email_normalized)
 
     async def dispatch_once(self) -> int:
         async with self._session_factory() as session:

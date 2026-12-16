@@ -95,10 +95,14 @@ async def start_attempt(
 ) -> StartAttemptResponse:
     _enabled()
     try:
-        attempt = await PublicInvitationUseCase(uow, invitation_tokens).start(token, str(body.email), body.display_name, body.consent_version)
+        attempt = await PublicInvitationUseCase(uow, invitation_tokens).start(
+            token, str(body.email), body.display_name, body.consent_version
+        )
     except AssessmentFlowError as exc:
         raise _public_error() from exc
-    return StartAttemptResponse(attempt_id=attempt.id, attempt_token=attempt_tokens.mint(str(attempt.id)), status=attempt.status)
+    return StartAttemptResponse(
+        attempt_id=attempt.id, attempt_token=attempt_tokens.mint(str(attempt.id)), status=attempt.status
+    )
 
 
 @router.get("/attempts/{attempt_id}", response_model=AttemptProgress)
@@ -135,7 +139,9 @@ async def upload_attempt_cv(
     _enabled()
     try:
         token_handler.verify(credentials.credentials, str(attempt_id))
-        upload = await UploadAttemptCVUseCase(uow, s3_client, producer)(attempt_id, await file.read(), file.filename or "resume.pdf", file.content_type or "application/pdf")
+        upload = await UploadAttemptCVUseCase(uow, s3_client, producer)(
+            attempt_id, await file.read(), file.filename or "resume.pdf", file.content_type or "application/pdf"
+        )
     except AssessmentFlowError as exc:
         raise _public_error() from exc
     return AttemptCVResponse(correlation_id=upload.correlation_id, status=upload.status)

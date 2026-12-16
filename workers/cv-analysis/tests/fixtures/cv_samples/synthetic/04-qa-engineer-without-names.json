@@ -1,0 +1,34 @@
+{
+  "user_name": null,
+  "specialization": "QA Engineer",
+  "pet_projects": [],
+  "education": [],
+  "experience": [
+    {
+      "company": null,
+      "role": "QA Engineer",
+      "start_date": "2022",
+      "end_date": "Present",
+      "responsibilities": ["Test automation.", "Wrote the regression suite."],
+      "achievements": [],
+      "technologies": ["Playwright", "Pytest"]
+    },
+    {
+      "company": null,
+      "role": null,
+      "start_date": "2018",
+      "end_date": "2021",
+      "responsibilities": ["Manual testing of a mobile application."],
+      "achievements": [],
+      "technologies": []
+    }
+  ],
+  "additional_competitive_non_work_achievements": [],
+  "skills": [
+    {"name": "Playwright", "category": "tool"},
+    {"name": "Pytest", "category": "framework"},
+    {"name": "Postman", "category": "tool"},
+    {"name": "Jira", "category": "tool"}
+  ],
+  "languages": []
+}

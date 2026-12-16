@@ -1,0 +1,12 @@
+{
+  "event_id": "00000000-0000-4000-8000-000000000001",
+  "event_type": "cv_analysis.failed",
+  "schema_version": 1,
+  "occurred_at": "2026-12-16T10:00:00Z",
+  "correlation_id": "00000000-0000-4000-8000-000000000002",
+  "workspace_id": null,
+  "payload": {
+    "correlation_id": "00000000-0000-4000-8000-000000000002",
+    "error_code": "EXTRACTION_EMPTY"
+  }
+}

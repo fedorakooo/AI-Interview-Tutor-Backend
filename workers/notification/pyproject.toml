@@ -1,0 +1,29 @@
+[tool.poetry]
+name = "src"
+version = "0.1.0"
+description = ""
+authors = ["Aliaksander Fedaraka <fedorakooo@gmail.com>"]
+package-mode = false
+
+[tool.poetry.dependencies]
+python = "^3.12"
+aio-pika = "^9.5.7"
+asyncpg = "^0.30.0"
+pydantic = "^2.11.5"
+pydantic-settings = "^2.9.1"
+boto3 = "^1.38.36"
+shared-models = { path = "../../libs/contracts", develop = true }
+
+[tool.poetry.group.dev.dependencies]
+# The migration job runs in the image of Platform Core, so the worker itself does not need Alembic.
+alembic = "^1.16.4"
+sqlalchemy = { extras = ["asyncio"], version = "~2.0.42" }
+pytest = "^8.4.2"
+pytest-asyncio = "^1.2.0"
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+
+[build-system]
+requires = ["poetry-core>=2.0.0,<3.0.0"]
+build-backend = "poetry.core.masonry.api"

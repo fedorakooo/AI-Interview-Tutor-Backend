@@ -1,0 +1,41 @@
+{
+  "user_name": "Тест Тестов",
+  "specialization": "Фронтенд-разработчик",
+  "pet_projects": [],
+  "education": [
+    {
+      "institution": "Примерский технический университет",
+      "faculty": null,
+      "degree": "бакалавр",
+      "start_year": 2016,
+      "end_year": 2020
+    }
+  ],
+  "experience": [
+    {
+      "company": "ООО «Пример»",
+      "role": "фронтенд-разработчик",
+      "start_date": "2020-06",
+      "end_date": "2023-11",
+      "responsibilities": ["Разрабатывал личный кабинет."],
+      "achievements": [
+        {
+          "description": "Команда сократила время загрузки страницы.",
+          "metric_as_stated": "На 40%."
+        }
+      ],
+      "technologies": ["React", "TypeScript"]
+    }
+  ],
+  "additional_competitive_non_work_achievements": [],
+  "skills": [
+    {"name": "JavaScript", "category": "programming_language"},
+    {"name": "TypeScript", "category": "programming_language"},
+    {"name": "React", "category": "framework"},
+    {"name": "CSS", "category": "other"}
+  ],
+  "languages": [
+    {"language": "Русский", "proficiency": "Native"},
+    {"language": "Английский", "proficiency": "B2"}
+  ]
+}

@@ -5,7 +5,6 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 
 from src.api.dependencies.database import get_async_engine
-from src.api.dependencies.redis import get_redis
 from src.config import settings
 from src.infrastructure.jobs.assessment_retention_job import AssessmentRetentionJob
 from src.infrastructure.logger.logger import logger
@@ -34,7 +33,6 @@ def wait_for_rabbitmq(
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    redis = get_redis()
     async_engine = get_async_engine()
     wait_for_rabbitmq()
     cv_results_consumer = CVResultsConsumer(logger=logger)
@@ -53,7 +51,5 @@ async def lifespan(app: FastAPI):
         await assessment_completed_consumer.stop()
         await assessment_outbox_dispatcher.stop()
         await assessment_retention_job.stop()
-        if redis:
-            await redis.aclose()
         if async_engine:
             await async_engine.dispose()

@@ -51,21 +51,3 @@ class UserORM(Base):
             mfa_secret=self.mfa_secret,
             auth_version=self.auth_version,
         )
-
-    @classmethod
-    def from_entity(cls, entity: User) -> "UserORM":
-        return UserORM(
-            id=entity.id,
-            first_name=entity.first_name,
-            second_name=entity.second_name,
-            username=entity.username,
-            hashed_password=entity.hashed_password,
-            phone_number=entity.phone_number,
-            email=entity.email,
-            role=entity.role,
-            is_blocked=entity.is_blocked,
-            is_email_verified=entity.is_email_verified,
-            subscription_tier=entity.subscription_tier,
-            mfa_secret=entity.mfa_secret,
-            auth_version=entity.auth_version,
-        )

@@ -10,6 +10,7 @@ from src.domain.exceptions.interview_report_errors import InterviewReportUnavail
 from src.domain.exceptions.not_found_error import NotFoundError
 from src.domain.interfaces.reports.interview_spec_client import IInterviewSpecClient
 from src.infrastructure.interview_service.spec_client import InterviewServiceSpecClient
+from src.infrastructure.postgres.schemas.assessment_flow import AuditLogORM
 
 DRAFT = AssessmentTemplateSnapshot(
     mode=AssessmentMode.TECHNICAL,
@@ -44,7 +45,7 @@ class FakeVacancyRepository:
 
 class FakeAssessmentRepository:
     def __init__(self) -> None:
-        self.audit_entries = []
+        self.audit_entries: list[AuditLogORM] = []
 
     async def create_audit_entry(self, entry):
         self.audit_entries.append(entry)

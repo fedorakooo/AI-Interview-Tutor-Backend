@@ -27,7 +27,17 @@ repos:
         language_version: python3.12
 
       - id: mypy
-        name: mypy-interview-service
-        files: ^interview-service/
+        name: mypy-interview-runtime
+        files: ^apps/interview-runtime/
         additional_dependencies: [ types-PyYAML ]
+        language_version: python3.12
+
+      - id: mypy
+        name: mypy-platform-core
+        files: ^apps/platform-core/
+        language_version: python3.12
+
+      - id: mypy
+        name: mypy-architecture
+        files: ^tests/architecture/
         language_version: python3.12

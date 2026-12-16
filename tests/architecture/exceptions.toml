@@ -1,0 +1,2 @@
+# Known violations of the architecture rules: rule, file, imported modules.
+# Do not add new ones. An entry that is no longer needed fails the check, so remove it together with the violation.

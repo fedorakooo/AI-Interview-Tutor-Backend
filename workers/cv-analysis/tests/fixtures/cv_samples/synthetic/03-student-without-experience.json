@@ -1,0 +1,29 @@
+{
+  "user_name": "Robin Placeholder",
+  "specialization": "Data analysis intern",
+  "pet_projects": [
+    {
+      "name": "Weather Notebook",
+      "tools": ["Jupyter", "pandas"],
+      "description": "A notebook that plots public weather data.",
+      "link": null
+    }
+  ],
+  "education": [
+    {
+      "institution": "Placeholder College",
+      "faculty": "Faculty of Mathematics",
+      "degree": null,
+      "start_year": null,
+      "end_year": 2028
+    }
+  ],
+  "experience": [],
+  "additional_competitive_non_work_achievements": ["First place at the Example City student hackathon, 2025."],
+  "skills": [
+    {"name": "Python", "category": "programming_language"},
+    {"name": "pandas", "category": "framework"},
+    {"name": "SQL", "category": "programming_language"}
+  ],
+  "languages": []
+}

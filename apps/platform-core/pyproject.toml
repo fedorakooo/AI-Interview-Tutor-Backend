@@ -1,0 +1,36 @@
+[tool.poetry]
+name = "platform-core"
+version = "0.1.0"
+description = "Modular monolith that owns users, workspaces, billing, training and assessments"
+authors = ["Aliaksandr Fedaraka <fedorakooo@gmail.com>"]
+packages = [{ include = "platform_core", from = "src" }]
+
+[tool.poetry.dependencies]
+python = "^3.12"
+fastapi = ">=0.116.1,<0.117.0"
+uvicorn = ">=0.35.0,<0.36.0"
+pydantic = { extras = ["email"], version = "^2.11.7" }
+pydantic-settings = "^2.10.1"
+sqlalchemy = { extras = ["asyncio"], version = "~2.0.42" }
+asyncpg = "^0.30.0"
+alembic = "^1.16.4"
+redis = "^6.2.0"
+aio-pika = "^9.5.7"
+aioboto3 = "^15.1.0"
+bcrypt = "^4.3.0"
+httpx = "^0.28.1"
+python-multipart = "^0.0.20"
+jwt-handler = { path = "../../libs/jwt_handler", develop = true }
+shared-models = { path = "../../libs/contracts", develop = true }
+
+[tool.poetry.group.dev.dependencies]
+pytest = "^8.4.2"
+pytest-asyncio = "^1.2.0"
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+pythonpath = ["src", ".", "tests/extensions"]
+
+[build-system]
+requires = ["poetry-core>=2.0.0,<3.0.0"]
+build-backend = "poetry.core.masonry.api"

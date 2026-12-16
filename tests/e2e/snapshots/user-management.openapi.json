@@ -1,0 +1,3560 @@
+{
+  "components": {
+    "schemas": {
+      "AssessmentContext": {
+        "description": "Minimal trusted context handed to Interview Service for one attempt.",
+        "properties": {
+          "attempt_id": {
+            "format": "uuid",
+            "title": "Attempt Id",
+            "type": "string"
+          },
+          "brief": {
+            "anyOf": [
+              {
+                "maxLength": 8000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Brief"
+          },
+          "candidate_display_name": {
+            "anyOf": [
+              {
+                "maxLength": 160,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Candidate Display Name"
+          },
+          "cv_correlation_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cv Correlation Id"
+          },
+          "cv_policy": {
+            "$ref": "#/components/schemas/CvPolicy",
+            "default": "required"
+          },
+          "invitation_id": {
+            "format": "uuid",
+            "title": "Invitation Id",
+            "type": "string"
+          },
+          "job_description": {
+            "anyOf": [
+              {
+                "maxLength": 20000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Job Description"
+          },
+          "organization_id": {
+            "format": "uuid",
+            "title": "Organization Id",
+            "type": "string"
+          },
+          "schema_version": {
+            "default": 2,
+            "minimum": 1.0,
+            "title": "Schema Version",
+            "type": "integer"
+          },
+          "template": {
+            "$ref": "#/components/schemas/AssessmentTemplateSnapshot-Output"
+          },
+          "template_version": {
+            "minimum": 1.0,
+            "title": "Template Version",
+            "type": "integer"
+          },
+          "vacancy_id": {
+            "format": "uuid",
+            "title": "Vacancy Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "attempt_id",
+          "organization_id",
+          "vacancy_id",
+          "invitation_id",
+          "template_version",
+          "template"
+        ],
+        "title": "AssessmentContext",
+        "type": "object"
+      },
+      "AssessmentCoverageView": {
+        "properties": {
+          "focus_assessed": {
+            "minimum": 0.0,
+            "title": "Focus Assessed",
+            "type": "integer"
+          },
+          "focus_total": {
+            "minimum": 1.0,
+            "title": "Focus Total",
+            "type": "integer"
+          },
+          "questions_asked": {
+            "minimum": 0.0,
+            "title": "Questions Asked",
+            "type": "integer"
+          },
+          "required_assessed": {
+            "minimum": 0.0,
+            "title": "Required Assessed",
+            "type": "integer"
+          },
+          "required_total": {
+            "minimum": 1.0,
+            "title": "Required Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "focus_total",
+          "focus_assessed",
+          "required_total",
+          "required_assessed",
+          "questions_asked"
+        ],
+        "title": "AssessmentCoverageView",
+        "type": "object"
+      },
+      "AssessmentMode": {
+        "enum": [
+          "technical",
+          "behavioral",
+          "mixed"
+        ],
+        "title": "AssessmentMode",
+        "type": "string"
+      },
+      "AssessmentOverview": {
+        "properties": {
+          "assessment_id": {
+            "format": "uuid",
+            "title": "Assessment Id",
+            "type": "string"
+          },
+          "attempt_id": {
+            "format": "uuid",
+            "title": "Attempt Id",
+            "type": "string"
+          },
+          "coverage": {
+            "$ref": "#/components/schemas/AssessmentCoverageView"
+          },
+          "focus": {
+            "items": {
+              "$ref": "#/components/schemas/FocusOverview"
+            },
+            "title": "Focus",
+            "type": "array"
+          },
+          "generated_at": {
+            "format": "date-time",
+            "title": "Generated At",
+            "type": "string"
+          },
+          "generator_version": {
+            "title": "Generator Version",
+            "type": "string"
+          },
+          "overall_summary": {
+            "title": "Overall Summary",
+            "type": "string"
+          },
+          "red_flags": {
+            "items": {
+              "$ref": "#/components/schemas/RedFlagOverview"
+            },
+            "title": "Red Flags",
+            "type": "array"
+          },
+          "report_version": {
+            "title": "Report Version",
+            "type": "integer"
+          },
+          "template_version": {
+            "title": "Template Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "assessment_id",
+          "attempt_id",
+          "template_version",
+          "report_version",
+          "generator_version",
+          "generated_at",
+          "coverage",
+          "overall_summary",
+          "focus",
+          "red_flags"
+        ],
+        "title": "AssessmentOverview",
+        "type": "object"
+      },
+      "AssessmentTemplateSnapshot-Input": {
+        "description": "Interview specification that upcasts version 1 payloads on validation.",
+        "properties": {
+          "attempt_limit": {
+            "maximum": 5.0,
+            "minimum": 1.0,
+            "title": "Attempt Limit",
+            "type": "integer"
+          },
+          "brief": {
+            "default": "",
+            "maxLength": 8000,
+            "title": "Brief",
+            "type": "string"
+          },
+          "candidate_feedback": {
+            "default": false,
+            "title": "Candidate Feedback",
+            "type": "boolean"
+          },
+          "criteria": {
+            "items": {
+              "$ref": "#/components/schemas/FocusArea"
+            },
+            "minItems": 1,
+            "title": "Criteria",
+            "type": "array"
+          },
+          "custom_questions": {
+            "items": {
+              "$ref": "#/components/schemas/CustomQuestion"
+            },
+            "maxItems": 20,
+            "title": "Custom Questions",
+            "type": "array"
+          },
+          "cv_policy": {
+            "$ref": "#/components/schemas/CvPolicy",
+            "default": "required"
+          },
+          "duration_minutes": {
+            "maximum": 180.0,
+            "minimum": 5.0,
+            "title": "Duration Minutes",
+            "type": "integer"
+          },
+          "language": {
+            "default": "en",
+            "pattern": "^[a-z]{2,3}(-[A-Za-z]{2,4})?$",
+            "title": "Language",
+            "type": "string"
+          },
+          "mode": {
+            "$ref": "#/components/schemas/AssessmentMode"
+          },
+          "question_count": {
+            "maximum": 30.0,
+            "minimum": 1.0,
+            "title": "Question Count",
+            "type": "integer"
+          },
+          "red_flags": {
+            "items": {
+              "maxLength": 300,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 20,
+            "title": "Red Flags",
+            "type": "array"
+          },
+          "schema_version": {
+            "const": 2,
+            "default": 2,
+            "title": "Schema Version",
+            "type": "integer"
+          },
+          "skip": {
+            "items": {
+              "maxLength": 300,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 20,
+            "title": "Skip",
+            "type": "array"
+          }
+        },
+        "required": [
+          "mode",
+          "question_count",
+          "duration_minutes",
+          "attempt_limit",
+          "criteria"
+        ],
+        "title": "AssessmentTemplateSnapshot",
+        "type": "object"
+      },
+      "AssessmentTemplateSnapshot-Output": {
+        "description": "Interview specification that upcasts version 1 payloads on validation.",
+        "properties": {
+          "attempt_limit": {
+            "maximum": 5.0,
+            "minimum": 1.0,
+            "title": "Attempt Limit",
+            "type": "integer"
+          },
+          "brief": {
+            "default": "",
+            "maxLength": 8000,
+            "title": "Brief",
+            "type": "string"
+          },
+          "candidate_feedback": {
+            "default": false,
+            "title": "Candidate Feedback",
+            "type": "boolean"
+          },
+          "criteria": {
+            "items": {
+              "$ref": "#/components/schemas/FocusArea"
+            },
+            "minItems": 1,
+            "title": "Criteria",
+            "type": "array"
+          },
+          "custom_questions": {
+            "items": {
+              "$ref": "#/components/schemas/CustomQuestion"
+            },
+            "maxItems": 20,
+            "title": "Custom Questions",
+            "type": "array"
+          },
+          "cv_policy": {
+            "$ref": "#/components/schemas/CvPolicy",
+            "default": "required"
+          },
+          "duration_minutes": {
+            "maximum": 180.0,
+            "minimum": 5.0,
+            "title": "Duration Minutes",
+            "type": "integer"
+          },
+          "language": {
+            "default": "en",
+            "pattern": "^[a-z]{2,3}(-[A-Za-z]{2,4})?$",
+            "title": "Language",
+            "type": "string"
+          },
+          "mode": {
+            "$ref": "#/components/schemas/AssessmentMode"
+          },
+          "question_count": {
+            "maximum": 30.0,
+            "minimum": 1.0,
+            "title": "Question Count",
+            "type": "integer"
+          },
+          "red_flags": {
+            "items": {
+              "maxLength": 300,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 20,
+            "title": "Red Flags",
+            "type": "array"
+          },
+          "schema_version": {
+            "const": 2,
+            "default": 2,
+            "title": "Schema Version",
+            "type": "integer"
+          },
+          "skip": {
+            "items": {
+              "maxLength": 300,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 20,
+            "title": "Skip",
+            "type": "array"
+          }
+        },
+        "required": [
+          "mode",
+          "question_count",
+          "duration_minutes",
+          "attempt_limit",
+          "criteria"
+        ],
+        "title": "AssessmentTemplateSnapshot",
+        "type": "object"
+      },
+      "AttemptCVResponse": {
+        "properties": {
+          "correlation_id": {
+            "format": "uuid",
+            "title": "Correlation Id",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "correlation_id",
+          "status"
+        ],
+        "title": "AttemptCVResponse",
+        "type": "object"
+      },
+      "AttemptProgress": {
+        "properties": {
+          "cv_status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cv Status"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "title": "AttemptProgress",
+        "type": "object"
+      },
+      "Body_upload_attempt_cv_api_public_attempts__attempt_id__cv_post": {
+        "properties": {
+          "file": {
+            "format": "binary",
+            "title": "File",
+            "type": "string"
+          }
+        },
+        "required": [
+          "file"
+        ],
+        "title": "Body_upload_attempt_cv_api_public_attempts__attempt_id__cv_post",
+        "type": "object"
+      },
+      "CandidateAttemptView": {
+        "properties": {
+          "completed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Completed At"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "report_available": {
+            "title": "Report Available",
+            "type": "boolean"
+          },
+          "started_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Started At"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "started_at",
+          "completed_at",
+          "report_available"
+        ],
+        "title": "CandidateAttemptView",
+        "type": "object"
+      },
+      "CustomQuestion": {
+        "properties": {
+          "focus_id": {
+            "pattern": "^[a-z0-9][a-z0-9_-]{0,63}$",
+            "title": "Focus Id",
+            "type": "string"
+          },
+          "reference_answer": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reference Answer"
+          },
+          "required": {
+            "default": false,
+            "title": "Required",
+            "type": "boolean"
+          },
+          "text": {
+            "maxLength": 1000,
+            "minLength": 1,
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "focus_id",
+          "text"
+        ],
+        "title": "CustomQuestion",
+        "type": "object"
+      },
+      "CvPolicy": {
+        "enum": [
+          "required",
+          "optional",
+          "none"
+        ],
+        "title": "CvPolicy",
+        "type": "string"
+      },
+      "EvidenceLevel": {
+        "enum": [
+          "strong",
+          "adequate",
+          "weak"
+        ],
+        "title": "EvidenceLevel",
+        "type": "string"
+      },
+      "EvidenceView": {
+        "properties": {
+          "answer_seq": {
+            "minimum": 1.0,
+            "title": "Answer Seq",
+            "type": "integer"
+          },
+          "evidence_id": {
+            "format": "uuid",
+            "title": "Evidence Id",
+            "type": "string"
+          },
+          "focus_id": {
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Focus Id",
+            "type": "string"
+          },
+          "level": {
+            "$ref": "#/components/schemas/EvidenceLevel"
+          },
+          "matched_signals": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 10,
+            "title": "Matched Signals",
+            "type": "array"
+          },
+          "question_seq": {
+            "minimum": 1.0,
+            "title": "Question Seq",
+            "type": "integer"
+          },
+          "quotes": {
+            "items": {
+              "$ref": "#/components/schemas/QuoteView"
+            },
+            "maxItems": 5,
+            "minItems": 1,
+            "title": "Quotes",
+            "type": "array"
+          },
+          "reasoning": {
+            "maxLength": 1000,
+            "minLength": 1,
+            "title": "Reasoning",
+            "type": "string"
+          }
+        },
+        "required": [
+          "evidence_id",
+          "focus_id",
+          "question_seq",
+          "answer_seq",
+          "level",
+          "quotes",
+          "reasoning"
+        ],
+        "title": "EvidenceView",
+        "type": "object"
+      },
+      "FeedbackApprovalView": {
+        "properties": {
+          "queued": {
+            "title": "Queued",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "queued"
+        ],
+        "title": "FeedbackApprovalView",
+        "type": "object"
+      },
+      "FeedbackApproveBody": {
+        "properties": {
+          "version": {
+            "minimum": 1.0,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version"
+        ],
+        "title": "FeedbackApproveBody",
+        "type": "object"
+      },
+      "FeedbackEditBody": {
+        "properties": {
+          "text": {
+            "maxLength": 4000,
+            "minLength": 1,
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "title": "FeedbackEditBody",
+        "type": "object"
+      },
+      "FeedbackView": {
+        "properties": {
+          "attempt_id": {
+            "format": "uuid",
+            "title": "Attempt Id",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "editor_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Editor Id"
+          },
+          "source": {
+            "enum": [
+              "generated",
+              "edited"
+            ],
+            "title": "Source",
+            "type": "string"
+          },
+          "text": {
+            "maxLength": 4000,
+            "minLength": 1,
+            "title": "Text",
+            "type": "string"
+          },
+          "version": {
+            "minimum": 1.0,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "attempt_id",
+          "version",
+          "text",
+          "source",
+          "created_at"
+        ],
+        "title": "FeedbackView",
+        "type": "object"
+      },
+      "FocusArea": {
+        "description": "One thing the recruiter wants to learn, with an id stable across template versions.",
+        "properties": {
+          "expected_level": {
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Expected Level",
+            "type": "string"
+          },
+          "guidance": {
+            "default": "",
+            "maxLength": 1000,
+            "title": "Guidance",
+            "type": "string"
+          },
+          "id": {
+            "pattern": "^[a-z0-9][a-z0-9_-]{0,63}$",
+            "title": "Id",
+            "type": "string"
+          },
+          "max_questions": {
+            "default": 3,
+            "maximum": 10.0,
+            "minimum": 1.0,
+            "title": "Max Questions",
+            "type": "integer"
+          },
+          "method": {
+            "$ref": "#/components/schemas/FocusMethod",
+            "default": "questions"
+          },
+          "min_evidence": {
+            "default": 1,
+            "maximum": 5.0,
+            "minimum": 1.0,
+            "title": "Min Evidence",
+            "type": "integer"
+          },
+          "must_cover": {
+            "items": {
+              "maxLength": 300,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 10,
+            "title": "Must Cover",
+            "type": "array"
+          },
+          "required": {
+            "title": "Required",
+            "type": "boolean"
+          },
+          "skill": {
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Skill",
+            "type": "string"
+          },
+          "strong_signals": {
+            "items": {
+              "maxLength": 300,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 10,
+            "title": "Strong Signals",
+            "type": "array"
+          },
+          "weak_signals": {
+            "items": {
+              "maxLength": 300,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 10,
+            "title": "Weak Signals",
+            "type": "array"
+          },
+          "weight": {
+            "maximum": 100.0,
+            "minimum": 1.0,
+            "title": "Weight",
+            "type": "integer"
+          },
+          "what_to_learn": {
+            "default": "",
+            "maxLength": 1000,
+            "title": "What To Learn",
+            "type": "string"
+          }
+        },
+        "required": [
+          "skill",
+          "required",
+          "weight",
+          "expected_level",
+          "id"
+        ],
+        "title": "FocusArea",
+        "type": "object"
+      },
+      "FocusAssessmentView": {
+        "properties": {
+          "confidence": {
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Confidence",
+            "type": "number"
+          },
+          "covered_must_cover": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Covered Must Cover",
+            "type": "array"
+          },
+          "evidence": {
+            "items": {
+              "$ref": "#/components/schemas/EvidenceView"
+            },
+            "title": "Evidence",
+            "type": "array"
+          },
+          "final_verdict": {
+            "$ref": "#/components/schemas/Verdict",
+            "readOnly": true
+          },
+          "focus_id": {
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Focus Id",
+            "type": "string"
+          },
+          "missed_must_cover": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Missed Must Cover",
+            "type": "array"
+          },
+          "rationale": {
+            "maxLength": 3000,
+            "minLength": 1,
+            "title": "Rationale",
+            "type": "string"
+          },
+          "reference_comparison": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reference Comparison"
+          },
+          "review": {
+            "items": {
+              "$ref": "#/components/schemas/ReviewEntryView"
+            },
+            "title": "Review",
+            "type": "array"
+          },
+          "summary_short": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Summary Short",
+            "type": "string"
+          },
+          "verdict": {
+            "$ref": "#/components/schemas/Verdict"
+          }
+        },
+        "required": [
+          "focus_id",
+          "verdict",
+          "confidence",
+          "summary_short",
+          "rationale",
+          "final_verdict"
+        ],
+        "title": "FocusAssessmentView",
+        "type": "object"
+      },
+      "FocusDetail": {
+        "properties": {
+          "expected_level": {
+            "title": "Expected Level",
+            "type": "string"
+          },
+          "focus": {
+            "$ref": "#/components/schemas/FocusAssessmentView"
+          },
+          "reference_answer": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reference Answer"
+          },
+          "required": {
+            "title": "Required",
+            "type": "boolean"
+          },
+          "skill": {
+            "title": "Skill",
+            "type": "string"
+          },
+          "timeline": {
+            "items": {
+              "$ref": "#/components/schemas/TimelineEntry"
+            },
+            "title": "Timeline",
+            "type": "array"
+          },
+          "weight": {
+            "title": "Weight",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "focus",
+          "skill",
+          "required",
+          "weight",
+          "expected_level",
+          "timeline"
+        ],
+        "title": "FocusDetail",
+        "type": "object"
+      },
+      "FocusMethod": {
+        "enum": [
+          "questions",
+          "probe",
+          "star"
+        ],
+        "title": "FocusMethod",
+        "type": "string"
+      },
+      "FocusOverview": {
+        "properties": {
+          "confidence": {
+            "title": "Confidence",
+            "type": "number"
+          },
+          "covered_must_cover": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Covered Must Cover",
+            "type": "array"
+          },
+          "evidence_count": {
+            "title": "Evidence Count",
+            "type": "integer"
+          },
+          "final_verdict": {
+            "$ref": "#/components/schemas/Verdict"
+          },
+          "focus_id": {
+            "title": "Focus Id",
+            "type": "string"
+          },
+          "matched_strong_signals": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Matched Strong Signals",
+            "type": "array"
+          },
+          "matched_weak_signals": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Matched Weak Signals",
+            "type": "array"
+          },
+          "missed_must_cover": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Missed Must Cover",
+            "type": "array"
+          },
+          "required": {
+            "title": "Required",
+            "type": "boolean"
+          },
+          "reviewed": {
+            "title": "Reviewed",
+            "type": "boolean"
+          },
+          "skill": {
+            "title": "Skill",
+            "type": "string"
+          },
+          "summary_short": {
+            "title": "Summary Short",
+            "type": "string"
+          },
+          "verdict": {
+            "$ref": "#/components/schemas/Verdict"
+          },
+          "weight": {
+            "title": "Weight",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "focus_id",
+          "skill",
+          "required",
+          "weight",
+          "verdict",
+          "final_verdict",
+          "confidence",
+          "summary_short",
+          "evidence_count",
+          "reviewed"
+        ],
+        "title": "FocusOverview",
+        "type": "object"
+      },
+      "FocusReviewRequest": {
+        "properties": {
+          "comment": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Comment",
+            "type": "string"
+          },
+          "manual_verdict": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Verdict"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "comment"
+        ],
+        "title": "FocusReviewRequest",
+        "type": "object"
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "title": "Detail",
+            "type": "array"
+          }
+        },
+        "title": "HTTPValidationError",
+        "type": "object"
+      },
+      "HumanDecisionHistoryView": {
+        "properties": {
+          "actor_user_id": {
+            "format": "uuid",
+            "title": "Actor User Id",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "decision": {
+            "$ref": "#/components/schemas/HumanDecisionType"
+          },
+          "private_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Private Note"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "decision",
+          "version",
+          "actor_user_id",
+          "private_note",
+          "created_at"
+        ],
+        "title": "HumanDecisionHistoryView",
+        "type": "object"
+      },
+      "HumanDecisionRequest": {
+        "properties": {
+          "decision": {
+            "$ref": "#/components/schemas/HumanDecisionType"
+          },
+          "private_note": {
+            "anyOf": [
+              {
+                "maxLength": 4000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Private Note"
+          }
+        },
+        "required": [
+          "decision"
+        ],
+        "title": "HumanDecisionRequest",
+        "type": "object"
+      },
+      "HumanDecisionType": {
+        "enum": [
+          "advance",
+          "hold",
+          "reject",
+          "needs_review"
+        ],
+        "title": "HumanDecisionType",
+        "type": "string"
+      },
+      "HumanDecisionView": {
+        "properties": {
+          "decision": {
+            "$ref": "#/components/schemas/HumanDecisionType"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "decision",
+          "version"
+        ],
+        "title": "HumanDecisionView",
+        "type": "object"
+      },
+      "InterviewTokenResponse": {
+        "properties": {
+          "interview_token": {
+            "title": "Interview Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "interview_token"
+        ],
+        "title": "InterviewTokenResponse",
+        "type": "object"
+      },
+      "InvitationCreate": {
+        "properties": {
+          "email": {
+            "maxLength": 320,
+            "minLength": 3,
+            "title": "Email",
+            "type": "string"
+          }
+        },
+        "required": [
+          "email"
+        ],
+        "title": "InvitationCreate",
+        "type": "object"
+      },
+      "InvitationPreflight": {
+        "properties": {
+          "consent_required": {
+            "default": true,
+            "title": "Consent Required",
+            "type": "boolean"
+          },
+          "expires_at": {
+            "title": "Expires At",
+            "type": "string"
+          },
+          "vacancy_name": {
+            "title": "Vacancy Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "vacancy_name",
+          "expires_at"
+        ],
+        "title": "InvitationPreflight",
+        "type": "object"
+      },
+      "InvitationView": {
+        "properties": {
+          "attempts_started": {
+            "title": "Attempts Started",
+            "type": "integer"
+          },
+          "expires_at": {
+            "format": "date-time",
+            "title": "Expires At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "expires_at",
+          "attempts_started"
+        ],
+        "title": "InvitationView",
+        "type": "object"
+      },
+      "QuoteView": {
+        "properties": {
+          "end": {
+            "minimum": 1.0,
+            "title": "End",
+            "type": "integer"
+          },
+          "event_seq": {
+            "minimum": 1.0,
+            "title": "Event Seq",
+            "type": "integer"
+          },
+          "start": {
+            "minimum": 0.0,
+            "title": "Start",
+            "type": "integer"
+          },
+          "text": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "event_seq",
+          "start",
+          "end",
+          "text"
+        ],
+        "title": "QuoteView",
+        "type": "object"
+      },
+      "RedFlagOverview": {
+        "properties": {
+          "flag": {
+            "title": "Flag",
+            "type": "string"
+          },
+          "reasoning": {
+            "title": "Reasoning",
+            "type": "string"
+          }
+        },
+        "required": [
+          "flag",
+          "reasoning"
+        ],
+        "title": "RedFlagOverview",
+        "type": "object"
+      },
+      "ReportView": {
+        "properties": {
+          "attempt_id": {
+            "format": "uuid",
+            "title": "Attempt Id",
+            "type": "string"
+          },
+          "report_reference": {
+            "title": "Report Reference",
+            "type": "string"
+          },
+          "report_version": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Report Version"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "attempt_id",
+          "status",
+          "report_reference",
+          "report_version"
+        ],
+        "title": "ReportView",
+        "type": "object"
+      },
+      "ReviewEntryView": {
+        "properties": {
+          "author_id": {
+            "format": "uuid",
+            "title": "Author Id",
+            "type": "string"
+          },
+          "comment": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Comment",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "manual_verdict": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Verdict"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "review_id": {
+            "format": "uuid",
+            "title": "Review Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "review_id",
+          "author_id",
+          "created_at",
+          "comment"
+        ],
+        "title": "ReviewEntryView",
+        "type": "object"
+      },
+      "StartAttemptRequest": {
+        "properties": {
+          "consent_version": {
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Consent Version",
+            "type": "string"
+          },
+          "display_name": {
+            "anyOf": [
+              {
+                "maxLength": 160,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Display Name"
+          },
+          "email": {
+            "format": "email",
+            "title": "Email",
+            "type": "string"
+          }
+        },
+        "required": [
+          "email",
+          "consent_version"
+        ],
+        "title": "StartAttemptRequest",
+        "type": "object"
+      },
+      "StartAttemptResponse": {
+        "properties": {
+          "attempt_id": {
+            "format": "uuid",
+            "title": "Attempt Id",
+            "type": "string"
+          },
+          "attempt_token": {
+            "title": "Attempt Token",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "attempt_id",
+          "attempt_token",
+          "status"
+        ],
+        "title": "StartAttemptResponse",
+        "type": "object"
+      },
+      "TemplateDraftBody": {
+        "properties": {
+          "brief": {
+            "maxLength": 8000,
+            "minLength": 1,
+            "title": "Brief",
+            "type": "string"
+          },
+          "candidate_feedback": {
+            "default": false,
+            "title": "Candidate Feedback",
+            "type": "boolean"
+          },
+          "cv_policy": {
+            "$ref": "#/components/schemas/CvPolicy",
+            "default": "required"
+          },
+          "language": {
+            "anyOf": [
+              {
+                "pattern": "^[a-z]{2,3}(-[A-Za-z]{2,4})?$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Language"
+          }
+        },
+        "required": [
+          "brief"
+        ],
+        "title": "TemplateDraftBody",
+        "type": "object"
+      },
+      "TimelineEntry": {
+        "properties": {
+          "answer_seq": {
+            "title": "Answer Seq",
+            "type": "integer"
+          },
+          "answer_text": {
+            "title": "Answer Text",
+            "type": "string"
+          },
+          "custom_question": {
+            "title": "Custom Question",
+            "type": "boolean"
+          },
+          "evidence": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EvidenceView"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "question_seq": {
+            "title": "Question Seq",
+            "type": "integer"
+          },
+          "question_text": {
+            "title": "Question Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "question_seq",
+          "question_text",
+          "answer_seq",
+          "answer_text",
+          "custom_question"
+        ],
+        "title": "TimelineEntry",
+        "type": "object"
+      },
+      "VacancyCreate": {
+        "properties": {
+          "job_description": {
+            "maxLength": 20000,
+            "minLength": 1,
+            "title": "Job Description",
+            "type": "string"
+          },
+          "language": {
+            "maxLength": 16,
+            "minLength": 2,
+            "title": "Language",
+            "type": "string"
+          },
+          "seniority": {
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Seniority",
+            "type": "string"
+          },
+          "template": {
+            "$ref": "#/components/schemas/AssessmentTemplateSnapshot-Input"
+          },
+          "title": {
+            "maxLength": 160,
+            "minLength": 1,
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "job_description",
+          "seniority",
+          "language",
+          "template"
+        ],
+        "title": "VacancyCreate",
+        "type": "object"
+      },
+      "VacancyStatus": {
+        "enum": [
+          "draft",
+          "active",
+          "paused",
+          "closed"
+        ],
+        "title": "VacancyStatus",
+        "type": "string"
+      },
+      "VacancyUpdate": {
+        "properties": {
+          "job_description": {
+            "anyOf": [
+              {
+                "maxLength": 20000,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Job Description"
+          },
+          "language": {
+            "anyOf": [
+              {
+                "maxLength": 16,
+                "minLength": 2,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Language"
+          },
+          "seniority": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Seniority"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "maxLength": 160,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          }
+        },
+        "title": "VacancyUpdate",
+        "type": "object"
+      },
+      "VacancyView": {
+        "properties": {
+          "active_template_version": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Active Template Version"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "organization_id": {
+            "format": "uuid",
+            "title": "Organization Id",
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/VacancyStatus"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "organization_id",
+          "title",
+          "status",
+          "active_template_version"
+        ],
+        "title": "VacancyView",
+        "type": "object"
+      },
+      "ValidationError": {
+        "properties": {
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "title": "Location",
+            "type": "array"
+          },
+          "msg": {
+            "title": "Message",
+            "type": "string"
+          },
+          "type": {
+            "title": "Error Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError",
+        "type": "object"
+      },
+      "Verdict": {
+        "enum": [
+          "strong",
+          "adequate",
+          "weak",
+          "not_assessed"
+        ],
+        "title": "Verdict",
+        "type": "string"
+      }
+    },
+    "securitySchemes": {
+      "HTTPBearer": {
+        "scheme": "bearer",
+        "type": "http"
+      },
+      "OAuth2PasswordBearer": {
+        "flows": {
+          "password": {
+            "scopes": {},
+            "tokenUrl": "/api/v1/auth/token"
+          }
+        },
+        "type": "oauth2"
+      }
+    }
+  },
+  "info": {
+    "title": "FastAPI",
+    "version": "0.1.0"
+  },
+  "openapi": "3.1.0",
+  "paths": {
+    "/api/internal/assessment-attempts/{attempt_id}/context": {
+      "get": {
+        "operationId": "get_assessment_context_api_internal_assessment_attempts__attempt_id__context_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "attempt_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Attempt Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Internal-Service-Token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Internal-Service-Token"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssessmentContext"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Assessment Context",
+        "tags": [
+          "Internal assessment"
+        ]
+      }
+    },
+    "/api/public/attempts/{attempt_id}": {
+      "get": {
+        "operationId": "get_attempt_progress_api_public_attempts__attempt_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "attempt_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Attempt Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AttemptProgress"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Attempt Progress",
+        "tags": [
+          "Candidate assessment"
+        ]
+      }
+    },
+    "/api/public/attempts/{attempt_id}/cv": {
+      "post": {
+        "operationId": "upload_attempt_cv_api_public_attempts__attempt_id__cv_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "attempt_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Attempt Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_upload_attempt_cv_api_public_attempts__attempt_id__cv_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AttemptCVResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Upload Attempt Cv",
+        "tags": [
+          "Candidate assessment"
+        ]
+      }
+    },
+    "/api/public/attempts/{attempt_id}/cv/skip": {
+      "post": {
+        "operationId": "skip_attempt_cv_api_public_attempts__attempt_id__cv_skip_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "attempt_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Attempt Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AttemptProgress"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Skip Attempt Cv",
+        "tags": [
+          "Candidate assessment"
+        ]
+      }
+    },
+    "/api/public/attempts/{attempt_id}/interview-token": {
+      "post": {
+        "operationId": "issue_interview_token_api_public_attempts__attempt_id__interview_token_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "attempt_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Attempt Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InterviewTokenResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Issue Interview Token",
+        "tags": [
+          "Candidate assessment"
+        ]
+      }
+    },
+    "/api/public/invitations/{token}": {
+      "get": {
+        "operationId": "preflight_invitation_api_public_invitations__token__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "token",
+            "required": true,
+            "schema": {
+              "title": "Token",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvitationPreflight"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Preflight Invitation",
+        "tags": [
+          "Candidate assessment"
+        ]
+      }
+    },
+    "/api/public/invitations/{token}/start": {
+      "post": {
+        "operationId": "start_attempt_api_public_invitations__token__start_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "token",
+            "required": true,
+            "schema": {
+              "title": "Token",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StartAttemptRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StartAttemptResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Start Attempt",
+        "tags": [
+          "Candidate assessment"
+        ]
+      }
+    },
+    "/api/v1/admin/ops/feature-flags": {
+      "get": {
+        "operationId": "list_feature_flags_api_v1_admin_ops_feature_flags_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "type": "boolean"
+                  },
+                  "title": "Response List Feature Flags Api V1 Admin Ops Feature Flags Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "List Feature Flags",
+        "tags": [
+          "Admin Ops"
+        ]
+      }
+    },
+    "/api/v1/admin/ops/health-summary": {
+      "get": {
+        "operationId": "health_summary_api_v1_admin_ops_health_summary_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Health Summary Api V1 Admin Ops Health Summary Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Health Summary",
+        "tags": [
+          "Admin Ops"
+        ]
+      }
+    },
+    "/api/v1/organizations/{organization_id}/attempts/{attempt_id}/data": {
+      "delete": {
+        "operationId": "erase_attempt_data_api_v1_organizations__organization_id__attempts__attempt_id__data_delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "organization_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Organization Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "attempt_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Attempt Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Erase Attempt Data",
+        "tags": [
+          "Assessments"
+        ]
+      }
+    },
+    "/api/v1/organizations/{organization_id}/attempts/{attempt_id}/decision": {
+      "post": {
+        "operationId": "record_decision_api_v1_organizations__organization_id__attempts__attempt_id__decision_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "organization_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Organization Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "attempt_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Attempt Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HumanDecisionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HumanDecisionView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Record Decision",
+        "tags": [
+          "Assessments"
+        ]
+      }
+    },
+    "/api/v1/organizations/{organization_id}/attempts/{attempt_id}/decision-history": {
+      "get": {
+        "operationId": "get_decision_history_api_v1_organizations__organization_id__attempts__attempt_id__decision_history_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "organization_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Organization Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "attempt_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Attempt Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/HumanDecisionHistoryView"
+                  },
+                  "title": "Response Get Decision History Api V1 Organizations  Organization Id  Attempts  Attempt Id  Decision History Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Get Decision History",
+        "tags": [
+          "Assessments"
+        ]
+      }
+    },
+    "/api/v1/organizations/{organization_id}/attempts/{attempt_id}/feedback": {
+      "get": {
+        "operationId": "get_candidate_feedback_api_v1_organizations__organization_id__attempts__attempt_id__feedback_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "organization_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Organization Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "attempt_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Attempt Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FeedbackView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Get Candidate Feedback",
+        "tags": [
+          "Assessments"
+        ]
+      },
+      "put": {
+        "operationId": "edit_candidate_feedback_api_v1_organizations__organization_id__attempts__attempt_id__feedback_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "organization_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Organization Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "attempt_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Attempt Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FeedbackEditBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FeedbackView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Edit Candidate Feedback",
+        "tags": [
+          "Assessments"
+        ]
+      }
+    },
+    "/api/v1/organizations/{organization_id}/attempts/{attempt_id}/feedback/approve": {
+      "post": {
+        "operationId": "approve_candidate_feedback_api_v1_organizations__organization_id__attempts__attempt_id__feedback_approve_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "organization_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Organization Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "attempt_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Attempt Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FeedbackApproveBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FeedbackApprovalView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Approve Candidate Feedback",
+        "tags": [
+          "Assessments"
+        ]
+      }
+    },
+    "/api/v1/organizations/{organization_id}/attempts/{attempt_id}/report": {
+      "get": {
+        "operationId": "get_report_api_v1_organizations__organization_id__attempts__attempt_id__report_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "organization_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Organization Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "attempt_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Attempt Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Get Report",
+        "tags": [
+          "Assessments"
+        ]
+      }
+    },
+    "/api/v1/organizations/{organization_id}/attempts/{attempt_id}/report/focus/{focus_id}": {
+      "get": {
+        "operationId": "get_report_focus_detail_api_v1_organizations__organization_id__attempts__attempt_id__report_focus__focus_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "organization_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Organization Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "attempt_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Attempt Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "focus_id",
+            "required": true,
+            "schema": {
+              "title": "Focus Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FocusDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Get Report Focus Detail",
+        "tags": [
+          "Assessments"
+        ]
+      }
+    },
+    "/api/v1/organizations/{organization_id}/attempts/{attempt_id}/report/focus/{focus_id}/reviews": {
+      "post": {
+        "operationId": "add_report_focus_review_api_v1_organizations__organization_id__attempts__attempt_id__report_focus__focus_id__reviews_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "organization_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Organization Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "attempt_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Attempt Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "focus_id",
+            "required": true,
+            "schema": {
+              "title": "Focus Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FocusReviewRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FocusDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Add Report Focus Review",
+        "tags": [
+          "Assessments"
+        ]
+      }
+    },
+    "/api/v1/organizations/{organization_id}/attempts/{attempt_id}/report/overview": {
+      "get": {
+        "operationId": "get_report_overview_api_v1_organizations__organization_id__attempts__attempt_id__report_overview_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "organization_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Organization Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "attempt_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Attempt Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssessmentOverview"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Get Report Overview",
+        "tags": [
+          "Assessments"
+        ]
+      }
+    },
+    "/api/v1/organizations/{organization_id}/vacancies": {
+      "get": {
+        "operationId": "list_vacancies_api_v1_organizations__organization_id__vacancies_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "organization_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Organization Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/VacancyView"
+                  },
+                  "title": "Response List Vacancies Api V1 Organizations  Organization Id  Vacancies Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "List Vacancies",
+        "tags": [
+          "Vacancies"
+        ]
+      },
+      "post": {
+        "operationId": "create_vacancy_api_v1_organizations__organization_id__vacancies_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "organization_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Organization Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VacancyCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VacancyView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Create Vacancy",
+        "tags": [
+          "Vacancies"
+        ]
+      }
+    },
+    "/api/v1/organizations/{organization_id}/vacancies/{vacancy_id}": {
+      "get": {
+        "operationId": "get_vacancy_api_v1_organizations__organization_id__vacancies__vacancy_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "organization_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Organization Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "vacancy_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Vacancy Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VacancyView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Get Vacancy",
+        "tags": [
+          "Vacancies"
+        ]
+      },
+      "patch": {
+        "operationId": "update_vacancy_api_v1_organizations__organization_id__vacancies__vacancy_id__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "organization_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Organization Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "vacancy_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Vacancy Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VacancyUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VacancyView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Update Vacancy",
+        "tags": [
+          "Vacancies"
+        ]
+      }
+    },
+    "/api/v1/organizations/{organization_id}/vacancies/{vacancy_id}/activate": {
+      "post": {
+        "operationId": "activate_vacancy_api_v1_organizations__organization_id__vacancies__vacancy_id__activate_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "organization_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Organization Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "vacancy_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Vacancy Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VacancyView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Activate Vacancy",
+        "tags": [
+          "Vacancies"
+        ]
+      }
+    },
+    "/api/v1/organizations/{organization_id}/vacancies/{vacancy_id}/candidates": {
+      "get": {
+        "operationId": "list_candidates_api_v1_organizations__organization_id__vacancies__vacancy_id__candidates_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "organization_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Organization Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "vacancy_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Vacancy Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/CandidateAttemptView"
+                  },
+                  "title": "Response List Candidates Api V1 Organizations  Organization Id  Vacancies  Vacancy Id  Candidates Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "List Candidates",
+        "tags": [
+          "Vacancies"
+        ]
+      }
+    },
+    "/api/v1/organizations/{organization_id}/vacancies/{vacancy_id}/invitations": {
+      "get": {
+        "operationId": "list_invitations_api_v1_organizations__organization_id__vacancies__vacancy_id__invitations_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "organization_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Organization Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "vacancy_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Vacancy Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/InvitationView"
+                  },
+                  "title": "Response List Invitations Api V1 Organizations  Organization Id  Vacancies  Vacancy Id  Invitations Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "List Invitations",
+        "tags": [
+          "Vacancies"
+        ]
+      },
+      "post": {
+        "operationId": "create_invitation_api_v1_organizations__organization_id__vacancies__vacancy_id__invitations_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "organization_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Organization Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "vacancy_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Vacancy Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InvitationCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Create Invitation Api V1 Organizations  Organization Id  Vacancies  Vacancy Id  Invitations Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Create Invitation",
+        "tags": [
+          "Vacancies"
+        ]
+      }
+    },
+    "/api/v1/organizations/{organization_id}/vacancies/{vacancy_id}/invitations/{invitation_id}/revoke": {
+      "post": {
+        "operationId": "revoke_invitation_api_v1_organizations__organization_id__vacancies__vacancy_id__invitations__invitation_id__revoke_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "organization_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Organization Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "vacancy_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Vacancy Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "invitation_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Invitation Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvitationView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Revoke Invitation",
+        "tags": [
+          "Vacancies"
+        ]
+      }
+    },
+    "/api/v1/organizations/{organization_id}/vacancies/{vacancy_id}/template": {
+      "put": {
+        "operationId": "replace_template_api_v1_organizations__organization_id__vacancies__vacancy_id__template_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "organization_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Organization Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "vacancy_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Vacancy Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AssessmentTemplateSnapshot-Input"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VacancyView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Replace Template",
+        "tags": [
+          "Vacancies"
+        ]
+      }
+    },
+    "/api/v1/organizations/{organization_id}/vacancies/{vacancy_id}/template/draft": {
+      "post": {
+        "operationId": "create_template_draft_api_v1_organizations__organization_id__vacancies__vacancy_id__template_draft_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "organization_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Organization Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "vacancy_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Vacancy Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TemplateDraftBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssessmentTemplateSnapshot-Output"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Create Template Draft",
+        "tags": [
+          "Vacancies"
+        ]
+      }
+    },
+    "/api/v1/privacy/export": {
+      "get": {
+        "operationId": "export_my_data_api_v1_privacy_export_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Export My Data Api V1 Privacy Export Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Export My Data",
+        "tags": [
+          "Privacy"
+        ]
+      }
+    },
+    "/health": {
+      "get": {
+        "operationId": "health_health_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "type": "string"
+                  },
+                  "title": "Response Health Health Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Health"
+      }
+    }
+  }
+}

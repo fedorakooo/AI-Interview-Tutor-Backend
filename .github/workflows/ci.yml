@@ -55,6 +55,9 @@ jobs:
       - name: Install root dev dependencies
         run: poetry install --no-interaction --no-ansi
 
+      - name: Run architecture tests
+        run: poetry run pytest tests/architecture -q
+
       - name: Run pre-commit
         run: poetry run pre-commit run --all-files
 
@@ -66,23 +69,29 @@ jobs:
       matrix:
         include:
           - name: shared-models
-            working-directory: libs/shared_models
+            working-directory: libs/contracts
             pytest-args: tests
           - name: jwt-handler
             working-directory: libs/jwt_handler
             pytest-args: tests
+          - name: platform-core
+            working-directory: apps/platform-core
+            pytest-args: tests/unit_tests
           - name: user-management
             working-directory: user-management-service
             pytest-args: tests/unit_tests
           - name: interview
-            working-directory: interview-service
+            working-directory: apps/interview-runtime
             pytest-args: tests/unit_tests
           - name: analyze
-            working-directory: analyze-service
+            working-directory: workers/cv-analysis
             pytest-args: tests/unit_tests
           - name: notification
-            working-directory: notification-service
+            working-directory: workers/notification
             pytest-args: tests/unit_tests
+          - name: ai-providers
+            working-directory: libs/ai_providers
+            pytest-args: tests
     defaults:
       run:
         working-directory: ${{ matrix.working-directory }}
@@ -123,19 +132,35 @@ jobs:
           poetry run pytest ${{ matrix.pytest-args }} -q
 
   integration-tests:
-    name: Integration tests (user-management)
+    name: Integration tests (${{ matrix.name }})
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: platform-core
+            working-directory: apps/platform-core
+            database: platform_core_test
+          - name: user-management
+            working-directory: user-management-service
+            database: user_management_test
+          - name: analyze
+            working-directory: workers/cv-analysis
+            database: cv_analysis_test
+          - name: notification
+            working-directory: workers/notification
+            database: notification_test
     services:
       postgres:
-        image: postgres:12
+        image: postgres:18.7
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
-          POSTGRES_DB: user_management
+          POSTGRES_DB: ${{ matrix.database }}
         ports:
           - 5432:5432
         options: >-
-          --health-cmd "pg_isready -U postgres -d user_management"
+          --health-cmd "pg_isready -U postgres -d ${{ matrix.database }}"
           --health-interval 5s
           --health-timeout 5s
           --health-retries 10
@@ -160,9 +185,20 @@ jobs:
           --health-interval 5s
           --health-timeout 5s
           --health-retries 10
+      localstack:
+        image: localstack/localstack:2.1
+        env:
+          SERVICES: s3
+        ports:
+          - 4566:4566
+        options: >-
+          --health-cmd "curl -f http://localhost:4566/_localstack/health"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
     defaults:
       run:
-        working-directory: user-management-service
+        working-directory: ${{ matrix.working-directory }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -180,10 +216,10 @@ jobs:
         with:
           path: |
             ~/.cache/pypoetry
-            user-management-service/.venv
-          key: poetry-user-management-integration-${{ hashFiles('user-management-service/poetry.lock') }}
+            ${{ matrix.working-directory }}/.venv
+          key: poetry-${{ matrix.name }}-integration-${{ hashFiles(format('{0}/poetry.lock', matrix.working-directory)) }}
           restore-keys: |
-            poetry-user-management-integration-
+            poetry-${{ matrix.name }}-integration-
 
       - name: Install dependencies
         run: poetry install --no-interaction --no-ansi
@@ -194,7 +230,7 @@ jobs:
           POSTGRES_PORT: 5432
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
-          POSTGRES_NAME: user_management
+          POSTGRES_NAME: ${{ matrix.database }}
           REDIS_HOST: localhost
           REDIS_PORT: 6379
           REDIS_PASSWORD: ""
@@ -204,6 +240,9 @@ jobs:
           RABBITMQ_PORT: 5672
           RABBITMQ_USER: guest
           RABBITMQ_PASSWORD: guest
+          S3_ENDPOINT_URL: http://localhost:4566
+          S3_ACCESS_KEY: test
+          S3_SECRET_ACCESS_KEY: test
           PUBLIC_KEY: ${{ secrets.CI_PUBLIC_KEY }}
           PRIVATE_KEY: ${{ secrets.CI_PRIVATE_KEY }}
         run: |
@@ -213,17 +252,61 @@ jobs:
           fi
           poetry run pytest tests/integration_tests -q
 
+  e2e-tests:
+    name: End-to-end tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      # The analyze image is 2.8 GB, and its build stage needs about as much again.
+      # The preinstalled SDKs below are not used here and take the space that the build needs.
+      - name: Free disk space
+        run: |
+          df -h /
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL
+          df -h /
+
+      - name: Build images
+        run: bash scripts/run_e2e.sh --build-only
+
+      - name: Remove build stages
+        run: |
+          df -h /
+          docker builder prune --all --force | tail -n 1
+          df -h /
+
+      - name: Run the suite three times from empty volumes
+        run: bash scripts/run_e2e.sh --no-build --runs 3
+
+      # The script has already replaced keys, tokens, passwords and email addresses in these files.
+      - name: Upload container logs
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-logs
+          path: e2e-logs/
+          if-no-files-found: ignore
+          retention-days: 7
+
   docker-build:
     name: Docker build (${{ matrix.service }})
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        service:
-          - user-management-service
-          - interview-service
-          - analyze-service
-          - notification-service
+        include:
+          - service: platform-core
+            directory: apps/platform-core
+          - service: user-management-service
+            directory: user-management-service
+          - service: interview-service
+            directory: apps/interview-runtime
+          - service: analyze-service
+            directory: workers/cv-analysis
+          - service: notification-service
+            directory: workers/notification
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -235,7 +318,7 @@ jobs:
         uses: docker/build-push-action@v6
         with:
           context: .
-          file: ${{ matrix.service }}/Dockerfile
+          file: ${{ matrix.directory }}/Dockerfile
           push: false
           tags: ai-interview-tutor/${{ matrix.service }}:ci
           # Per-service scope avoids cross-matrix cache collisions; ignore-error

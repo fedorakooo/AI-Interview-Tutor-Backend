@@ -6,11 +6,7 @@ import httpx
 import pytest
 from shared_models.assessment import FeedbackEditRequest, FeedbackView
 from shared_models.assessment.contracts import AttemptStatus
-from shared_models.messaging.notifications import NotificationEmailMessage
-from src.application.mappers.candidate_feedback_email import (
-    CANDIDATE_FEEDBACK_EVENT_TYPE,
-    build_candidate_feedback_email,
-)
+from src.application.mappers.candidate_feedback_email import CANDIDATE_FEEDBACK_EVENT_TYPE
 from src.application.use_cases.candidate_feedback import (
     ApproveCandidateFeedbackUseCase,
     FeedbackNotAvailableError,
@@ -23,6 +19,7 @@ from src.domain.exceptions.interview_report_errors import (
 from src.domain.exceptions.not_found_error import NotFoundError
 from src.domain.interfaces.reports.interview_feedback_client import IInterviewFeedbackClient
 from src.infrastructure.interview_service.feedback_client import InterviewServiceFeedbackClient
+from src.infrastructure.postgres.schemas.assessment_flow import AssessmentOutboxORM, AuditLogORM
 
 NOW = datetime(2026, 11, 3, tzinfo=UTC)
 
@@ -50,8 +47,8 @@ class FakeFeedbackClient(IInterviewFeedbackClient):
 class FakeAssessmentRepository:
     def __init__(self, attempt, invitation) -> None:
         self.attempt, self.invitation = attempt, invitation
-        self.outbox = []
-        self.audit_entries = []
+        self.outbox: list[AssessmentOutboxORM] = []
+        self.audit_entries: list[AuditLogORM] = []
 
     async def get_attempt_for_organization(self, organization_id, attempt_id):
         ok = attempt_id == self.attempt.id and organization_id == self.invitation.organization_id
@@ -140,28 +137,6 @@ async def test_unfinished_foreign_and_missing_feedback_are_rejected():
             FakeUow(repository), FakeFeedbackClient(feedback(attempt.id), InterviewReportNotFoundError())
         )(invitation.organization_id, attempt.id, uuid4(), 2)
     assert repository.outbox == []
-
-
-def test_email_message_joins_the_address_at_dispatch_time():
-    attempt_id = uuid4()
-    payload = {
-        "attempt_id": str(attempt_id),
-        "subject": "Feedback on your interview",
-        "body": "Well done",
-        "version": 1,
-    }
-
-    message = NotificationEmailMessage.model_validate_json(
-        build_candidate_feedback_email(payload, "ada@example.com", NOW)
-    )
-
-    assert (message.email, message.email_type, message.user_id, message.body) == (
-        "ada@example.com",
-        "candidate_feedback",
-        str(attempt_id),
-        "Well done",
-    )
-    assert message.published_at == NOW.isoformat()
 
 
 @pytest.mark.asyncio
