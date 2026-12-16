@@ -8,7 +8,7 @@ from src.api.exception_handler import exception_container
 from src.api.internal.router import router as internal_router
 from src.config import settings
 from src.domain.enums.cv_policy import CvPolicy
-from src.domain.exceptions.assessment_context_errors import AssessmentContextNotFoundError, AssessmentNotReadyError
+from src.domain.exceptions.interview_context_errors import InterviewContextNotFoundError, InterviewNotReadyError
 
 from tests.fakes.ai import ScriptedTextWriter
 from tests.fakes.builders import build_context, build_events, build_template, build_texts
@@ -93,7 +93,7 @@ def test_internal_api_is_disabled_without_a_configured_token(monkeypatch: pytest
 
 @pytest.mark.parametrize(
     ("error", "status_code"),
-    [(AssessmentContextNotFoundError(), 404), (AssessmentNotReadyError(), 409)],
+    [(InterviewContextNotFoundError(), 404), (InterviewNotReadyError(), 409)],
 )
 def test_internal_api_maps_context_errors(error: Exception, status_code: int) -> None:
     assert api(stack(context_error=error)).get(f"/api/internal/reports/{SESSION_ID}").status_code == status_code

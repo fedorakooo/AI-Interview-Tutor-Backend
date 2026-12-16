@@ -34,7 +34,7 @@ DRIVERS = {"motor", "pymongo", "bson", "redis", "aio_pika", "aiormq", "httpx"}
 WEB = {"fastapi", "starlette", "uvicorn"}
 AI_SDK = {"pydantic_ai"}
 AI = {"ai_providers"} | AI_SDK
-INTERNAL_LIBS = {"jwt_handler"}
+INTERNAL_LIBS = {"jwt_handler", "jwt"}
 FORBIDDEN_THIRD_PARTY: dict[str, set[str]] = {
     "application": DRIVERS | WEB | AI | INTERNAL_LIBS,
     "infrastructure": WEB | AI,
@@ -158,3 +158,15 @@ def test_no_new_import_violations() -> None:
 def test_allowlist_has_no_stale_entries() -> None:
     stale = sorted(ALLOWED_VIOLATIONS - set(collect_violations()))
     assert not stale, "Remove fixed violations from architecture_allowlist.py:\n" + "\n".join(stale)
+
+
+def test_engine_does_not_know_who_ordered_the_interview() -> None:
+    words = ("vacanc", "invitation", "organization", "organisation")
+    found = [
+        f"{path.relative_to(SRC).as_posix()}:{number}"
+        for layer in ("domain", "application")
+        for path in sorted((SRC / layer).rglob("*.py"))
+        for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), start=1)
+        if any(word in line.lower() for word in words)
+    ]
+    assert not found, "Keep the words of the old path in infrastructure:\n" + "\n".join(found)

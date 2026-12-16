@@ -4,13 +4,13 @@ from dataclasses import dataclass
 from fastapi import status
 
 from src.api.v1.schemas.interview_protocol import ErrorCode
-from src.domain.exceptions.assessment_context_errors import (
-    AssessmentContextNotFoundError,
-    AssessmentContextUnavailableError,
-    AssessmentNotReadyError,
-)
 from src.domain.exceptions.dependency_errors import DependencyUnavailableError
 from src.domain.exceptions.feedback_errors import FeedbackDisabledError, FeedbackLeakError
+from src.domain.exceptions.interview_context_errors import (
+    InterviewContextNotFoundError,
+    InterviewContextUnavailableError,
+    InterviewNotReadyError,
+)
 from src.domain.exceptions.invalid_value_errors import InvalidDomainValueError
 from src.domain.exceptions.report_errors import (
     FocusNotFoundError,
@@ -52,16 +52,16 @@ ERROR_MAPPING: dict[type[BaseException], ErrorSpec] = {
     InvalidSessionTokenError: ErrorSpec(
         status.HTTP_401_UNAUTHORIZED, "Invalid interview token", ErrorCode.UNAUTHORIZED, status.WS_1008_POLICY_VIOLATION
     ),
-    AssessmentContextNotFoundError: ErrorSpec(
+    InterviewContextNotFoundError: ErrorSpec(
         status.HTTP_404_NOT_FOUND, "Attempt not found", ErrorCode.ASSESSMENT_UNAVAILABLE, status.WS_1011_INTERNAL_ERROR
     ),
-    AssessmentNotReadyError: ErrorSpec(
+    InterviewNotReadyError: ErrorSpec(
         status.HTTP_409_CONFLICT,
         "Assessment is not ready",
         ErrorCode.ASSESSMENT_NOT_READY,
         status.WS_1008_POLICY_VIOLATION,
     ),
-    AssessmentContextUnavailableError: ErrorSpec(
+    InterviewContextUnavailableError: ErrorSpec(
         status.HTTP_502_BAD_GATEWAY,
         "Context unavailable",
         ErrorCode.ASSESSMENT_UNAVAILABLE,

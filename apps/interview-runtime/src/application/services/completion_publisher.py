@@ -25,15 +25,17 @@ class CompletionPublisher:
         self._clock = clock
 
     async def publish(self, connection: InterviewConnection) -> None:
-        context, session_id = connection.context, connection.session_id
+        session_id = connection.session_id
+        source_reference = connection.context.source_reference
+        if source_reference is None:
+            # TEMP(step-5.12): only the old path has a consumer. Sessions of Core get their own events in step 5.4.
+            return
         event = AssessmentCompleted(
             event_id=uuid5(COMPLETION_NAMESPACE, f"{session_id}/completed"),
             occurred_at=self._clock(),
             correlation_id=uuid5(COMPLETION_NAMESPACE, str(session_id)),
-            organization_id=context.organization_id,
-            vacancy_id=context.vacancy_id,
-            invitation_id=context.invitation_id,
             session_id=session_id,
+            source_reference=source_reference,
             report_reference=f"interview-report:{session_id}",
             report_version=1,
         )

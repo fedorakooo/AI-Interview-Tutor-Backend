@@ -1,13 +1,16 @@
+import json
 from dataclasses import replace
 
 import pytest
 from pymongo.errors import DuplicateKeyError, PyMongoError
 from src.domain.enums.cv_policy import CvPolicy
+from src.domain.events.session_started import SessionStarted
 from src.domain.exceptions.dependency_errors import DependencyUnavailableError
 from src.domain.exceptions.session_errors import EventSeqConflictError
 from src.infrastructure.mongo.repositories.interview_event_repository import InterviewEventRepository
 
-from tests.fakes.builders import build_events
+from tests.fakes.builders import build_context, build_events
+from tests.fakes.harness import TEST_CV
 
 
 class FakeCursor:
@@ -77,3 +80,31 @@ async def test_journal_creates_unique_indexes() -> None:
 async def test_storage_failure_becomes_a_dependency_error() -> None:
     with pytest.raises(DependencyUnavailableError):
         await InterviewEventRepository(BrokenCollection()).append(build_events(CvPolicy.REQUIRED)[0])
+
+
+@pytest.mark.parametrize("kind", ["personal", "corporate", "legacy"])
+async def test_journal_returns_the_context_that_the_session_started_with(kind: str) -> None:
+    collection = FakeCollection()
+    journal = InterviewEventRepository(collection)
+    context = replace(build_context(CvPolicy.REQUIRED, kind, TEST_CV), cv=TEST_CV, cv_reference=None)
+    started = build_events(CvPolicy.REQUIRED)[0]
+    assert isinstance(started, SessionStarted)
+    event = replace(started, session_id=context.session_id, context=context)
+
+    await journal.append(event)
+
+    assert await journal.list_events(context.session_id) == [event]
+    [document] = collection.documents
+    assert document["attempt_id"] == document["session_id"] == str(context.session_id)
+    assert set(document["context"]["cv"]) == {"specialization", "skills", "experience"}
+    assert "Alex Candidate" not in json.dumps(document["context"])
+
+
+async def test_journal_reads_a_start_event_stored_before_the_context_was_added() -> None:
+    collection = FakeCollection()
+    journal = InterviewEventRepository(collection)
+    event = build_events(CvPolicy.REQUIRED)[0]
+    await journal.append(event)
+    del collection.documents[0]["context"]
+
+    assert await journal.list_events(event.session_id) == [event]

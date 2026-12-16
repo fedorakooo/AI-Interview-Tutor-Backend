@@ -1,5 +1,6 @@
 from collections.abc import AsyncGenerator, Callable
 from contextlib import aclosing
+from dataclasses import replace
 from datetime import datetime
 from uuid import UUID, uuid4
 
@@ -9,6 +10,7 @@ from src.application.dtos.transcript_entry import TranscriptEntry
 from src.application.interfaces.interview_session_service import IInterviewSessionService
 from src.application.mappers.session_output_mapper import SessionOutputMapper
 from src.application.services.completion_publisher import CompletionPublisher
+from src.application.services.context_loader import ContextLoader
 from src.application.services.cv_loader import CvLoader
 from src.application.services.evidence_recorder import EvidenceRecorder
 from src.application.services.interviewer_turn import InterviewerTurn
@@ -21,10 +23,7 @@ from src.domain.events.session_completed import SessionCompleted
 from src.domain.events.session_event import SessionEvent
 from src.domain.events.session_paused import SessionPaused
 from src.domain.events.session_started import SessionStarted
-from src.domain.exceptions.assessment_context_errors import AssessmentContextUnavailableError
 from src.domain.exceptions.session_errors import NoPendingQuestionError, SessionCompletedError
-from src.domain.interfaces.clients.assessment_context_client import IAssessmentContextClient
-from src.domain.interfaces.clients.session_token_verifier import ISessionTokenVerifier
 from src.domain.interfaces.repositories.interview_event_repository import IInterviewEventRepository
 from src.domain.interfaces.session.session_lock import ISessionLock
 from src.domain.interfaces.session.session_presence import ISessionPresence
@@ -35,8 +34,7 @@ from src.domain.services.journal_folder import JournalFolder
 class InterviewSessionService(IInterviewSessionService):
     def __init__(
         self,
-        token_verifier: ISessionTokenVerifier,
-        context_client: IAssessmentContextClient,
+        context_loader: ContextLoader,
         lock: ISessionLock,
         presence: ISessionPresence,
         event_repository: IInterviewEventRepository,
@@ -46,8 +44,7 @@ class InterviewSessionService(IInterviewSessionService):
         completion_publisher: CompletionPublisher,
         clock: Callable[[], datetime],
     ) -> None:
-        self._token_verifier = token_verifier
-        self._context_client = context_client
+        self._context_loader = context_loader
         self._lock = lock
         self._presence = presence
         self._event_repository = event_repository
@@ -58,11 +55,10 @@ class InterviewSessionService(IInterviewSessionService):
         self._clock = clock
 
     async def open_connection(self, token: str) -> InterviewConnection:
-        session_id = self._token_verifier.verify(token)
-        context = await self._context_client.get_context(session_id)
-        if context.session_id != session_id:
-            raise AssessmentContextUnavailableError()
-        return InterviewConnection(session_id=session_id, context=context)
+        # The source is asked on every connection because it decides whether the interview is still allowed.
+        context = await self._context_loader.load(token)
+        connection = InterviewConnection(session_id=context.session_id, context=context)
+        return self._pinned(connection, await self._event_repository.list_events(connection.session_id))
 
     async def register_connection(self, connection: InterviewConnection) -> str:
         return await self._presence.claim(connection.session_id)
@@ -81,6 +77,7 @@ class InterviewSessionService(IInterviewSessionService):
             events = await self._event_repository.list_events(session_id)
             if not events:
                 events = [await self._start(connection)]
+            connection = self._pinned(connection, events)
             # A previous connection may have stored messages after the transcript was read and before the lock was free.
             for entry in self._entries_after(events, last_event_id):
                 yield entry
@@ -110,6 +107,7 @@ class InterviewSessionService(IInterviewSessionService):
             events = await self._event_repository.list_events(session_id)
             if not events:
                 raise NoPendingQuestionError()
+            connection = self._pinned(connection, events)
             state = JournalFolder.fold(events)
             if state.status == SessionStatus.COMPLETED:
                 raise SessionCompletedError()
@@ -159,7 +157,7 @@ class InterviewSessionService(IInterviewSessionService):
             )
 
     async def _start(self, connection: InterviewConnection) -> SessionStarted:
-        cv = await self._cv_loader.load(connection)
+        cv = await self._cv_loader.load(connection.context)
         started = SessionStarted(
             event_id=uuid4(),
             session_id=connection.session_id,
@@ -167,9 +165,15 @@ class InterviewSessionService(IInterviewSessionService):
             occurred_at=self._clock(),
             template_version=connection.context.template_version,
             cv_attached=cv is not None,
+            context=replace(connection.context, cv=cv, cv_reference=None),
         )
         await self._event_repository.append(started)
         return started
+
+    @staticmethod
+    def _pinned(connection: InterviewConnection, events: list[SessionEvent]) -> InterviewConnection:
+        stored = JournalFolder.stored_context(events)
+        return connection if stored is None else replace(connection, context=stored)
 
     @staticmethod
     def _entries_after(

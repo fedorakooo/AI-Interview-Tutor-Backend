@@ -5,7 +5,6 @@ from datetime import UTC, datetime
 import httpx
 from ai_providers import AiModels
 from jwt_handler.handlers import CandidateInterviewTokenVerifier
-from jwt_handler.interfaces import ICandidateInterviewTokenVerifier
 from motor.motor_asyncio import AsyncIOMotorClient, AsyncIOMotorCollection
 from redis.asyncio import Redis
 from src.agents.answer_evaluator.agent import AnswerEvaluator
@@ -22,6 +21,7 @@ from src.application.services.assessment_report_service import AssessmentReportS
 from src.application.services.candidate_feedback_service import CandidateFeedbackService
 from src.application.services.completion_outbox_dispatcher import CompletionOutboxDispatcher
 from src.application.services.completion_publisher import CompletionPublisher
+from src.application.services.context_loader import ContextLoader, ContextSource
 from src.application.services.cv_loader import CvLoader
 from src.application.services.data_erasure_service import DataErasureService
 from src.application.services.evidence_recorder import EvidenceRecorder
@@ -35,7 +35,7 @@ from src.domain.interfaces.ai.assessment_text_writer import IAssessmentTextWrite
 from src.domain.interfaces.ai.feedback_writer import IFeedbackWriter
 from src.domain.interfaces.ai.interviewer_agent import IInterviewerAgent
 from src.domain.interfaces.ai.spec_drafter import ISpecDrafter
-from src.domain.interfaces.clients.assessment_context_client import IAssessmentContextClient
+from src.domain.interfaces.clients.interview_context_client import IInterviewContextClient
 from src.domain.interfaces.messaging.assessment_completed_publisher import IAssessmentCompletedPublisher
 from src.domain.interfaces.repositories.assessment_repository import IAssessmentRepository
 from src.domain.interfaces.repositories.candidate_cv_repository import ICandidateCvRepository
@@ -45,6 +45,7 @@ from src.domain.interfaces.repositories.interview_event_repository import IInter
 from src.domain.interfaces.repositories.session_data_repository import ISessionDataRepository
 from src.domain.interfaces.session.session_lock import ISessionLock
 from src.domain.interfaces.session.session_presence import ISessionPresence
+from src.infrastructure.jwt.core_session_token_verifier import CoreSessionTokenVerifier
 from src.infrastructure.jwt.legacy_attempt_token_verifier import LegacyAttemptTokenVerifier
 from src.infrastructure.mongo.repositories.assessment_repository import AssessmentRepository
 from src.infrastructure.mongo.repositories.completion_outbox_repository import CompletionOutboxRepository
@@ -52,10 +53,11 @@ from src.infrastructure.mongo.repositories.feedback_repository import FeedbackRe
 from src.infrastructure.mongo.repositories.interview_event_repository import InterviewEventRepository
 from src.infrastructure.mongo.repositories.session_data_repository import SessionDataRepository
 from src.infrastructure.platform_core.candidate_cv_client import CandidateCvClient
+from src.infrastructure.platform_core.interview_context_client import CoreInterviewContextClient
 from src.infrastructure.rabbitmq.assessment_completed_publisher import AssessmentCompletedPublisher
 from src.infrastructure.redis.session_lock import SessionLock
 from src.infrastructure.redis.session_presence import SessionPresence
-from src.infrastructure.user_management.assessment_context_client import AssessmentContextClient
+from src.infrastructure.user_management.legacy_assessment_context_client import LegacyAssessmentContextClient
 
 
 @dataclass
@@ -89,8 +91,8 @@ def build_container(
     feedback_writer: IFeedbackWriter | None = None,
     spec_drafter: ISpecDrafter | None = None,
     completed_publisher: IAssessmentCompletedPublisher | None = None,
-    context_client: IAssessmentContextClient | None = None,
-    token_verifier: ICandidateInterviewTokenVerifier | None = None,
+    core_context_client: IInterviewContextClient | None = None,
+    legacy_context_client: IInterviewContextClient | None = None,
     clock: Callable[[], datetime] = lambda: datetime.now(UTC),
 ) -> AppContainer:
     mongo_settings = settings.mongo_settings
@@ -146,21 +148,33 @@ def build_container(
         queue_name=settings.rabbitmq_settings.assessment_completed_queue_name,
     )
     user_management = settings.user_management_settings
-    context_client = context_client or AssessmentContextClient(
+    core_context_client = core_context_client or CoreInterviewContextClient(
+        client=http_client, base_url=platform_core.url, service_token=platform_core.internal_service_token
+    )
+    legacy_context_client = legacy_context_client or LegacyAssessmentContextClient(
         client=http_client,
         base_url=user_management.url,
         service_token=user_management.internal_service_token,
     )
-    token_verifier = token_verifier or CandidateInterviewTokenVerifier(public_key=settings.jwt_settings.public_key)
+    public_key = settings.jwt_settings.public_key
+    legacy_token_verifier = LegacyAttemptTokenVerifier(CandidateInterviewTokenVerifier(public_key=public_key))
+    context_loader = ContextLoader(
+        [
+            ContextSource(CoreSessionTokenVerifier(public_key), core_context_client),
+            ContextSource(legacy_token_verifier, legacy_context_client),
+        ]
+    )
 
     completion_publisher = CompletionPublisher(completion_outbox_repository, completed_publisher, clock)
     cv_loader = CvLoader(cv_repository)
-    report_loader = ReportLoader(event_repository, assessment_repository, assessment_text_writer, clock)
+    # Reports and feedback are read only by user management, so they always belong to the old path.
+    report_loader = ReportLoader(
+        legacy_context_client, event_repository, assessment_repository, assessment_text_writer, clock
+    )
 
     return AppContainer(
         interview_session_service=InterviewSessionService(
-            LegacyAttemptTokenVerifier(token_verifier),
-            context_client,
+            context_loader,
             lock,
             presence,
             event_repository,
@@ -170,10 +184,8 @@ def build_container(
             completion_publisher,
             clock,
         ),
-        assessment_report_service=AssessmentReportService(report_loader, assessment_repository, context_client, clock),
-        candidate_feedback_service=CandidateFeedbackService(
-            report_loader, feedback_repository, feedback_writer, context_client, clock
-        ),
+        assessment_report_service=AssessmentReportService(report_loader, assessment_repository, clock),
+        candidate_feedback_service=CandidateFeedbackService(report_loader, feedback_repository, feedback_writer, clock),
         template_draft_service=TemplateDraftService(spec_drafter),
         data_erasure_service=DataErasureService(lock, session_data_repository),
         completion_dispatcher=CompletionOutboxDispatcher(completion_outbox_repository, completed_publisher),

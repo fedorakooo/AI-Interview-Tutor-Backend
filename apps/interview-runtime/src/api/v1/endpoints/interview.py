@@ -6,7 +6,6 @@ from uuid import UUID
 
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect, status
 from pydantic import ValidationError
-from shared_models.feature_flags.flags import feature_enabled
 
 from src.api.dependencies.container import ApiContainer
 from src.api.errors.error_mapping import ErrorSpec, resolve_error_spec
@@ -162,10 +161,6 @@ async def _stream_guarded(websocket: WebSocket, outputs: AsyncGenerator[SessionO
 
 @router.websocket("/ws")
 async def interview_ws(websocket: WebSocket) -> None:
-    if not feature_enabled("EMPLOYER_ASSESSMENT_DEMO", False):
-        await websocket.close(code=status.WS_1008_POLICY_VIOLATION)
-        return
-
     container: ApiContainer = websocket.app.state.container
     await websocket.accept()
     hello = await _receive_hello(websocket)

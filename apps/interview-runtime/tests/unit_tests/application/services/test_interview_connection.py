@@ -1,77 +1,130 @@
-from uuid import uuid4
+from collections.abc import Callable, Iterator
+from dataclasses import replace
+from datetime import UTC, datetime, timedelta
+from uuid import UUID, uuid4
 
 import pytest
-from jwt_handler.handlers import CandidateInterviewTokenVerifier
-from jwt_handler.value_objects import TokenType, candidate_interview_scope
+from jwt_handler.value_objects import CANDIDATE_INTERVIEW_AUDIENCE, TokenType, candidate_interview_scope
+from shared_models.feature_flags.flags import feature_enabled
+from shared_models.interview import INTERVIEW_SESSION_AUDIENCE
+from src.config import settings
 from src.domain.enums.cv_policy import CvPolicy
-from src.domain.exceptions.assessment_context_errors import (
-    AssessmentContextUnavailableError,
-    AssessmentNotReadyError,
+from src.domain.exceptions.interview_context_errors import (
+    InterviewContextNotFoundError,
+    InterviewContextUnavailableError,
+    InterviewNotReadyError,
 )
 from src.domain.exceptions.session_token_error import InvalidSessionTokenError
 
 from tests.conftest import PUBLIC_KEY
 from tests.fakes.builders import build_context
 from tests.fakes.stack import FakeStack
-from tests.fakes.tokens import mint_interview_token
+from tests.fakes.tokens import mint_core_token, mint_interview_token
+
+TOKENS: dict[str, Callable[..., str]] = {
+    "personal": mint_core_token,
+    "corporate": mint_core_token,
+    "legacy": mint_interview_token,
+}
+KINDS = list(TOKENS)
 
 
-def build_stack(error: Exception | None = None, policy: CvPolicy = CvPolicy.NONE) -> FakeStack:
-    return FakeStack(
-        context=build_context(policy),
-        context_error=error,
-        token_verifier=CandidateInterviewTokenVerifier(public_key=PUBLIC_KEY),
-    )
+@pytest.fixture(autouse=True)
+def enabled_flag(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
+    monkeypatch.setenv("FEATURE_EMPLOYER_ASSESSMENT_DEMO", "true")
+    monkeypatch.setattr(settings.jwt_settings, "public_key", PUBLIC_KEY)
+    feature_enabled.cache_clear()
+    yield
+    feature_enabled.cache_clear()
 
 
-async def test_session_id_comes_from_the_token() -> None:
-    stack = build_stack()
-    context = stack.context
-
-    connection = await stack.container.interview_session_service.open_connection(
-        mint_interview_token(context.session_id)
-    )
-
-    assert connection.session_id == context.session_id
-    assert connection.context == context
-    assert stack.context_client.requested == [context.session_id]
+def build_stack(kind: str = "legacy", error: Exception | None = None, policy: CvPolicy = CvPolicy.NONE) -> FakeStack:
+    return FakeStack(context=build_context(policy, kind), context_error=error)
 
 
+def requested(stack: FakeStack) -> tuple[list[UUID], list[UUID]]:
+    return stack.context_client.requested, stack.other_context_client.requested
+
+
+@pytest.mark.parametrize("kind", KINDS)
+async def test_token_type_selects_the_source_and_gives_the_session_id(kind: str) -> None:
+    stack = build_stack(kind)
+    session_id = stack.context.session_id
+
+    connection = await stack.container.interview_session_service.open_connection(TOKENS[kind](session_id))
+
+    assert (connection.session_id, connection.context) == (session_id, stack.context)
+    assert requested(stack) == ([session_id], [])
+
+
+@pytest.mark.parametrize(("kind", "mint"), [("legacy", mint_core_token), ("personal", mint_interview_token)])
+async def test_token_of_one_type_never_reaches_the_source_of_the_other(kind: str, mint: Callable[..., str]) -> None:
+    stack = build_stack(kind)
+
+    with pytest.raises(InterviewContextNotFoundError):
+        await stack.container.interview_session_service.open_connection(mint(stack.context.session_id))
+
+    # The source of the token does not know the session, and the source that knows it is not asked.
+    assert requested(stack) == ([], [stack.context.session_id])
+
+
+@pytest.mark.parametrize("kind", KINDS)
 @pytest.mark.parametrize("token", ["not-a-jwt", ""])
-async def test_garbage_token_is_rejected_without_calling_user_management(token: str) -> None:
-    stack = build_stack()
+async def test_garbage_token_is_rejected_without_calling_a_source(kind: str, token: str) -> None:
+    stack = build_stack(kind)
 
     with pytest.raises(InvalidSessionTokenError):
         await stack.container.interview_session_service.open_connection(token)
 
-    assert stack.context_client.requested == []
+    assert requested(stack) == ([], [])
 
 
-async def test_token_of_another_type_is_rejected() -> None:
-    stack = build_stack()
-    token = mint_interview_token(stack.context.session_id, type=TokenType.ACCESS)
+@pytest.mark.parametrize(
+    ("kind", "claims"),
+    [
+        ("legacy", {"type": TokenType.ACCESS}),
+        ("legacy", {"sub": "attempt-1", "scope": candidate_interview_scope("attempt-1")}),
+        ("legacy", {"aud": "another-service"}),
+        ("personal", {"sub": "session-1"}),
+        ("personal", {"aud": "another-service"}),
+        ("personal", {"aud": [INTERVIEW_SESSION_AUDIENCE, CANDIDATE_INTERVIEW_AUDIENCE]}),
+        ("personal", {"exp": datetime.now(UTC) - timedelta(minutes=1)}),
+    ],
+)
+async def test_token_with_wrong_claims_is_rejected(kind: str, claims: dict[str, object]) -> None:
+    stack = build_stack(kind)
 
     with pytest.raises(InvalidSessionTokenError):
-        await stack.container.interview_session_service.open_connection(token)
+        await stack.container.interview_session_service.open_connection(TOKENS[kind](uuid4(), **claims))
+
+    assert requested(stack) == ([], [])
 
 
-async def test_non_uuid_subject_is_rejected() -> None:
-    stack = build_stack()
-    token = mint_interview_token(uuid4(), sub="attempt-1", scope=candidate_interview_scope("attempt-1"))
-
-    with pytest.raises(InvalidSessionTokenError):
-        await stack.container.interview_session_service.open_connection(token)
+@pytest.mark.parametrize("kind", KINDS)
+async def test_context_for_another_session_is_rejected(kind: str) -> None:
+    with pytest.raises(InterviewContextUnavailableError):
+        await build_stack(kind).container.interview_session_service.open_connection(TOKENS[kind](uuid4()))
 
 
-async def test_context_for_another_session_is_rejected() -> None:
-    stack = build_stack()
+@pytest.mark.parametrize("kind", KINDS)
+async def test_context_errors_propagate(kind: str) -> None:
+    stack = build_stack(kind, InterviewNotReadyError())
 
-    with pytest.raises(AssessmentContextUnavailableError):
-        await stack.container.interview_session_service.open_connection(mint_interview_token(uuid4()))
+    with pytest.raises(InterviewNotReadyError):
+        await stack.container.interview_session_service.open_connection(TOKENS[kind](stack.context.session_id))
 
 
-async def test_context_errors_propagate() -> None:
-    stack = build_stack(AssessmentNotReadyError())
+@pytest.mark.parametrize("kind", KINDS)
+async def test_reconnect_keeps_the_context_that_the_session_started_with(kind: str) -> None:
+    stack = build_stack(kind)
+    service = stack.container.interview_session_service
+    token = TOKENS[kind](stack.context.session_id)
+    connection = await service.open_connection(token)
+    assert [output async for output in service.open_session(connection, None)]
+    template = replace(stack.context.template, question_count=stack.context.template.question_count + 1)
+    stack.context_client.context = replace(stack.context, template=template, template_version=99)
 
-    with pytest.raises(AssessmentNotReadyError):
-        await stack.container.interview_session_service.open_connection(mint_interview_token(stack.context.session_id))
+    reconnected = await service.open_connection(token)
+
+    assert reconnected.context == stack.context
+    assert reconnected.question_count == stack.context.template.question_count

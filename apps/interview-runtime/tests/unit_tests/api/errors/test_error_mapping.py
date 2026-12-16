@@ -15,13 +15,13 @@ from src.domain import exceptions
 from src.domain.enums.cv_policy import CvPolicy
 from src.domain.events.candidate_message import CandidateMessage
 from src.domain.events.session_event import SessionEvent
-from src.domain.exceptions.assessment_context_errors import AssessmentContextError
 from src.domain.exceptions.feedback_errors import FeedbackError
+from src.domain.exceptions.interview_context_errors import InterviewContextError
 from src.domain.exceptions.interview_service_error import InterviewServiceError
 from src.domain.exceptions.report_errors import ReportError
 from src.domain.exceptions.session_errors import EventSeqConflictError, SessionError
 from src.domain.exceptions.spec_errors import SpecDraftError
-from src.domain.value_objects.assessment_context import AssessmentContext
+from src.domain.value_objects.interview_context import InterviewContext
 
 from tests.conftest import PUBLIC_KEY
 from tests.fakes.builders import build_context
@@ -30,7 +30,7 @@ from tests.fakes.tokens import mint_interview_token
 
 EXCLUDED_BASES = {
     InterviewServiceError,
-    AssessmentContextError,
+    InterviewContextError,
     FeedbackError,
     ReportError,
     SessionError,
@@ -87,12 +87,12 @@ def test_http_handler_uses_the_mapping() -> None:
 
 
 @pytest.fixture
-def context() -> AssessmentContext:
+def context() -> InterviewContext:
     return build_context(CvPolicy.REQUIRED)
 
 
 def test_websocket_reports_a_seq_conflict_as_retryable_and_stays_open(
-    context: AssessmentContext, monkeypatch: pytest.MonkeyPatch
+    context: InterviewContext, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setenv("FEATURE_EMPLOYER_ASSESSMENT_DEMO", "true")
     monkeypatch.setattr(settings.jwt_settings, "public_key", PUBLIC_KEY)

@@ -12,7 +12,6 @@ from src.domain.entities.assessment import Assessment
 from src.domain.entities.feedback_entry import FeedbackEntry
 from src.domain.exceptions.feedback_errors import FeedbackDisabledError, FeedbackLeakError
 from src.domain.interfaces.ai.feedback_writer import IFeedbackWriter
-from src.domain.interfaces.clients.assessment_context_client import IAssessmentContextClient
 from src.domain.interfaces.repositories.feedback_repository import IFeedbackRepository
 from src.domain.services.feedback_digest_builder import FeedbackDigestBuilder
 from src.domain.services.feedback_fallback_builder import FeedbackFallbackBuilder
@@ -28,21 +27,19 @@ class CandidateFeedbackService(ICandidateFeedbackService):
         report_loader: ReportLoader,
         feedback_repository: IFeedbackRepository,
         feedback_writer: IFeedbackWriter,
-        context_client: IAssessmentContextClient,
         clock: Callable[[], datetime],
     ) -> None:
         self._report_loader = report_loader
         self._feedback_repository = feedback_repository
         self._writer = feedback_writer
-        self._context_client = context_client
         self._clock = clock
 
     async def get(self, session_id: UUID) -> FeedbackView:
-        template = (await self._context_client.get_context(session_id)).template
+        template = await self._report_loader.get_template(session_id)
         return FeedbackViewMapper.to_view(await self._current(session_id, template))
 
     async def edit(self, session_id: UUID, editor_id: UUID, text: str) -> FeedbackView:
-        template = (await self._context_client.get_context(session_id)).template
+        template = await self._report_loader.get_template(session_id)
         current = await self._current(session_id, template)
         assessment, _ = await self._report_loader.load(session_id, template)
         if FeedbackLeakDetector.find(text, template, self._review_comments(assessment)):

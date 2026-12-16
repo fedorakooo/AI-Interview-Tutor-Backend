@@ -1,3 +1,4 @@
+from dataclasses import replace
 from datetime import UTC, datetime
 from uuid import UUID, uuid4
 
@@ -6,8 +7,10 @@ from shared_models.assessment import ReviewRequest
 from shared_models.assessment.evidence import Verdict as ContractVerdict
 from src.application.services.report_loader import GENERATOR_VERSION
 from src.domain.enums.cv_policy import CvPolicy
+from src.domain.events.session_started import SessionStarted
 from src.domain.exceptions.report_errors import FocusNotFoundError, ReportNotReadyError
 from src.domain.value_objects.assessment_texts import AssessmentTexts
+from src.domain.value_objects.candidate_cv import CandidateCv
 
 from tests.fakes.ai import ScriptedTextWriter
 from tests.fakes.builders import build_context, build_events, build_template, build_texts
@@ -44,8 +47,6 @@ class Harness:
 
     @staticmethod
     def _rebind(event, session_id: UUID):
-        from dataclasses import replace
-
         return replace(event, session_id=session_id)
 
 
@@ -107,3 +108,18 @@ async def test_reviews_are_appended_and_override_the_final_verdict() -> None:
     row = next(item for item in overview.focus if item.focus_id == "async_io")
     assert (row.verdict, row.final_verdict, row.reviewed) == (ContractVerdict.WEAK, ContractVerdict.ADEQUATE, True)
     assert len(harness.store.reviews) == 2
+
+
+async def test_report_uses_the_template_that_the_session_started_with() -> None:
+    harness = Harness(texts())
+    events = harness.journal.events[SESSION_ID]
+    started = events[0]
+    assert isinstance(started, SessionStarted)
+    events[0] = replace(started, context=replace(build_context(POLICY), cv=CandidateCv(), cv_reference=None))
+    changed = replace(TEMPLATE, criteria=tuple(replace(focus, skill="Changed") for focus in TEMPLATE.criteria))
+    harness.stack.context_client.context = replace(harness.stack.context, template=changed)
+
+    overview = await harness.service.get_overview(SESSION_ID)
+
+    assert {item.focus_id for item in overview.focus} == {focus.id for focus in TEMPLATE.criteria}
+    assert harness.writer.digests[0].template == TEMPLATE

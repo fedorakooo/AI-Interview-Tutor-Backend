@@ -6,6 +6,7 @@ from uuid import UUID
 from pydantic import BaseModel, Field, TypeAdapter, model_validator
 
 from src.infrastructure.mongo.documents.evidence_document import EvidenceDocument
+from src.infrastructure.mongo.documents.interview_context_document import InterviewContextDocument
 
 
 class MessageKind(StrEnum):
@@ -47,6 +48,7 @@ class SessionStartedDocument(SessionEventBaseDocument):
     attempt_id: UUID
     template_version: int = Field(ge=1)
     cv_attached: bool
+    context: InterviewContextDocument | None = None
 
 
 class InterviewerMessageDocument(SessionEventBaseDocument):

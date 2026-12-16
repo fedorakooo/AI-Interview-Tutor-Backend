@@ -56,7 +56,7 @@ class InterviewerTurn:
             async for output in self._complete(connection, events, action):
                 yield output
             return
-        cv = await self._cv_loader.load(connection) if state.cv_attached else None
+        cv = await self._cv_loader.load(connection.context) if state.cv_attached else None
         request = self._request(connection, state, action, cv, turn_id)
 
         message_id = uuid4()

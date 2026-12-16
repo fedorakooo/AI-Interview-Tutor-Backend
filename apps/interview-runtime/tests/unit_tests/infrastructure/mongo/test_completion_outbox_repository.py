@@ -44,10 +44,8 @@ async def test_completion_outbox_stores_once_and_lists_only_unpublished_events()
         event_id=uuid4(),
         occurred_at=datetime(2026, 11, 3, tzinfo=UTC),
         correlation_id=uuid4(),
-        organization_id=uuid4(),
-        vacancy_id=uuid4(),
-        invitation_id=uuid4(),
         session_id=uuid4(),
+        source_reference={key: str(uuid4()) for key in ("organization_id", "vacancy_id", "invitation_id")},
         report_reference="interview-report:s",
     )
 

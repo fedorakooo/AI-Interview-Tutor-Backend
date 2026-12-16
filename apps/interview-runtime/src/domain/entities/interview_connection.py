@@ -1,13 +1,13 @@
 from dataclasses import dataclass
 from uuid import UUID
 
-from src.domain.value_objects.assessment_context import AssessmentContext
+from src.domain.value_objects.interview_context import InterviewContext
 
 
 @dataclass(frozen=True)
 class InterviewConnection:
     session_id: UUID
-    context: AssessmentContext
+    context: InterviewContext
 
     @property
     def language(self) -> str:

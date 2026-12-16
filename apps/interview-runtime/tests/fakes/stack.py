@@ -2,13 +2,14 @@ from datetime import UTC, datetime
 
 from src.app.container import AppContainer, build_container
 from src.domain.enums.cv_policy import CvPolicy
+from src.domain.exceptions.interview_context_errors import InterviewContextNotFoundError
 from src.domain.interfaces.ai.answer_evaluator import IAnswerEvaluator
 from src.domain.interfaces.ai.assessment_text_writer import IAssessmentTextWriter
 from src.domain.interfaces.ai.feedback_writer import IFeedbackWriter
 from src.domain.interfaces.ai.spec_drafter import ISpecDrafter
 from src.domain.interfaces.repositories.session_data_repository import ISessionDataRepository
-from src.domain.value_objects.assessment_context import AssessmentContext
 from src.domain.value_objects.candidate_cv import CandidateCv
+from src.domain.value_objects.interview_context import InterviewContext
 
 from tests.fakes.ai import (
     FakeSpecDrafter,
@@ -37,7 +38,7 @@ class FakeStack:
     def __init__(
         self,
         *,
-        context: AssessmentContext | None = None,
+        context: InterviewContext | None = None,
         context_error: Exception | None = None,
         cv: CandidateCv | None = CandidateCv(),
         now: datetime = FIXED_NOW,
@@ -46,7 +47,6 @@ class FakeStack:
         feedback_writer: IFeedbackWriter | None = None,
         spec_drafter: ISpecDrafter | None = None,
         session_data_repository: ISessionDataRepository | None = None,
-        token_verifier=None,
     ) -> None:
         self.now = now
         self.context = context or build_context(CvPolicy.REQUIRED)
@@ -64,7 +64,12 @@ class FakeStack:
         self.feedback_writer = feedback_writer or ScriptedFeedbackWriter()
         self.spec_drafter = spec_drafter or FakeSpecDrafter()
         self.publisher = RecordingPublisher()
-        self.context_client = FakeContextClient(self.context, context_error)
+        served = FakeContextClient(self.context, context_error)
+        other = FakeContextClient(self.context, InterviewContextNotFoundError())
+        is_legacy = self.context.source_reference is not None
+        self.context_client, self.other_context_client = served, other
+        self.core_context_client = other if is_legacy else served
+        self.legacy_context_client = served if is_legacy else other
         self.container: AppContainer = build_container(
             None,
             None,
@@ -83,15 +88,15 @@ class FakeStack:
             feedback_writer=self.feedback_writer,
             spec_drafter=self.spec_drafter,
             completed_publisher=self.publisher,
-            context_client=self.context_client,
-            token_verifier=token_verifier,
+            core_context_client=self.core_context_client,
+            legacy_context_client=self.legacy_context_client,
             clock=lambda: self.now,
         )
 
 
 def completed_stack(
     *,
-    context: AssessmentContext | None = None,
+    context: InterviewContext | None = None,
     complete: bool = True,
     text_writer: IAssessmentTextWriter | None = None,
     feedback_writer: IFeedbackWriter | None = None,
