@@ -5,11 +5,24 @@
 - Use `<type>(<service-name>): <Description>` for backend service commits.
 - Never add Codex as a co-author. Verify the branch name, commit subjects,
   author and trailers before pushing.
-- The scope in parentheses is mandatory. Use the full name of the service
-  affected by the commit, such as `analyze-service`, `interview-service`,
-  `practice-service`, `user-management-service`, or `notification-service`.
-- For shared libraries or infrastructure, use the established component name,
-  such as `shared-models` or `jwt-handler`.
+- The scope in parentheses is mandatory. Use the name of the component affected
+  by the commit:
+
+  | Scope | Folder |
+  |---|---|
+  | `platform-core` | `apps/platform-core` |
+  | `interview-runtime` | `apps/interview-runtime` |
+  | `cv-analysis-worker` | `workers/cv-analysis` |
+  | `ai-processing-worker` | `workers/ai-processing` (planned) |
+  | `notification-worker` | `workers/notification` |
+  | `user-management-service` | `user-management-service` |
+  | `contracts` | `libs/contracts` |
+  | `ai-providers` | `libs/ai_providers` |
+  | `jwt-handler` | `libs/jwt_handler` |
+
+- For infrastructure, use the established component name, such as `postgres` or
+  `e2e`. Compose services, queues and images keep their old names, such as
+  `interview-service`; do not use those names as scopes.
 - Choose the scope from the actual changes, not from the service that initiated
   the overall feature.
 - Write the description in English, start it with a capital letter, and use
@@ -25,11 +38,20 @@
 Examples:
 
 ```text
-feat(analyze-service): Extract and validate detailed CV data
-feat(shared-models): Add detailed CV experience models
+feat(cv-analysis-worker): Extract and validate detailed CV data
+feat(contracts): Add detailed CV experience models
 fix(user-management-service): Validate upload ownership
-refactor(interview-service): Simplify report generation
+refactor(interview-runtime): Simplify report generation
 ```
+
+## Architecture rules
+
+- `tests/architecture` checks the boundaries of components and modules in CI.
+  Run `python tests/architecture/checker.py` before a commit.
+- Known violations are in `tests/architecture/exceptions.toml`. Do not add new
+  ones, and remove an entry together with its violation.
+- When a message contract changes, add a sample to
+  `libs/contracts/tests/message_samples`. Never edit a stored sample.
 
 ## Branch names
 
