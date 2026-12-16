@@ -128,7 +128,9 @@ async def _stream(websocket: WebSocket, outputs: AsyncGenerator[SessionOutput, N
                     )
                 await _send(
                     websocket,
-                    ServerInterviewerMessageDelta(turn_id=output.turn_id, message_id=output.message_id, delta=output.delta),
+                    ServerInterviewerMessageDelta(
+                        turn_id=output.turn_id, message_id=output.message_id, delta=output.delta
+                    ),
                 )
             elif isinstance(output, MessageCompleted):
                 await _send(

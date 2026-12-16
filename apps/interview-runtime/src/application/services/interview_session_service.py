@@ -102,7 +102,9 @@ class InterviewSessionService(IInterviewSessionService):
                 async for output in outputs:
                     yield output
 
-    async def answer(self, connection: InterviewConnection, turn_id: UUID, text: str) -> AsyncGenerator[SessionOutput, None]:
+    async def answer(
+        self, connection: InterviewConnection, turn_id: UUID, text: str
+    ) -> AsyncGenerator[SessionOutput, None]:
         session_id = str(connection.attempt_id)
         async with self._lock.hold(session_id):
             events = await self._event_repository.list_events(session_id)
