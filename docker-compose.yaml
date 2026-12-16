@@ -193,13 +193,14 @@ services:
     build:
       context: .
       dockerfile: apps/platform-core/Dockerfile
-    command: ["alembic", "upgrade", "head"]
+    command: ["python", "-m", "platform_core.migrate", "upgrade", "heads"]
     restart: "no"
     logging: *default-logging
     healthcheck:
       disable: true
     environment:
       <<: *core-app-env
+      EXTENSIONS: "${EXTENSIONS:-[]}"
       POSTGRES_USER: migrator
       POSTGRES_PASSWORD: ${POSTGRES_MIGRATOR_PASSWORD}
     depends_on:
@@ -218,6 +219,7 @@ services:
     logging: *default-logging
     environment:
       <<: [*http-env, *core-app-env, *redis-env, *rabbitmq-env]
+      EXTENSIONS: "${EXTENSIONS:-[]}"
       LOG_LEVEL:
     expose:
       - "8000"
@@ -318,10 +320,17 @@ services:
       INTERVIEW_REPORT_MODELS:
       INTERVIEW_SPEC_MODELS:
       INTERVIEW_FEEDBACK_MODELS:
+      AI_ATTEMPT_TIMEOUT_SECONDS:
+      AI_CALL_TIMEOUT_SECONDS:
+      AI_FIRST_TOKEN_TIMEOUT_SECONDS:
+      AI_MAX_RETRIES:
       FEATURE_EMPLOYER_ASSESSMENT_DEMO:
       OPENAI_API_KEY:
       OPENAI_BASE_URL:
       OPENROUTER_API_KEY:
+      OPENROUTER_BASE_URL:
+      GOOGLE_API_KEY:
+      GOOGLE_BASE_URL:
     expose:
       - "8001"
     depends_on:
@@ -363,16 +372,22 @@ services:
       DOCLING_DO_TABLE_STRUCTURE:
       LLM_PROVIDER:
       ANALYZE_LLM__TEMPERATURE:
+      ANALYZE_LLM_FALLBACK_MODELS:
+      AI_ATTEMPT_TIMEOUT_SECONDS:
+      AI_CALL_TIMEOUT_SECONDS:
+      AI_MAX_RETRIES:
       OPENAI_API_KEY:
       OPENAI_BASE_URL:
       OPENAI_LLM__MODEL:
       OPENAI_LLM__TEMPERATURE:
       OPENAI_LLM__API_BASE:
       OPENROUTER_API_KEY:
+      OPENROUTER_BASE_URL:
       OPENROUTER_LLM__MODEL:
       OPENROUTER_LLM__TEMPERATURE:
       OPENROUTER_LLM__API_BASE:
       GOOGLE_API_KEY:
+      GOOGLE_BASE_URL:
       GOOGLE_LLM__MODEL:
       GOOGLE_LLM__TEMPERATURE:
       GOOGLE_LLM__API_BASE:
