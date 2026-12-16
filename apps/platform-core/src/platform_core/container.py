@@ -7,6 +7,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 
 from platform_core.billing.module import BillingModule, build_billing
+from platform_core.candidate_profile.module import CandidateProfileModule, build_candidate_profile
 from platform_core.config import Settings
 from platform_core.identity.module import IdentityModule, build_identity
 from platform_core.platform.background import BackgroundTask
@@ -39,6 +40,7 @@ class Container:
     identity: IdentityModule
     workspaces: WorkspacesModule
     billing: BillingModule
+    candidate_profile: CandidateProfileModule
     subscriptions: Sequence[Subscription]
     registrations: Sequence[Registration] = ()
     extension_dependencies: Mapping[type[Any], object] = field(default_factory=dict)
@@ -63,6 +65,7 @@ class Container:
             *(BackgroundTask(f"consumer {item.queue_name}", item.consume, interval_seconds=1) for item in consumers),
             BackgroundTask("outbox dispatcher", dispatcher.dispatch, interval_seconds=1),
             BackgroundTask("outbox cleanup", cleanup.delete_old, interval_seconds=3600),
+            *self.candidate_profile.background_tasks,
         ]
 
     async def close(self) -> None:
@@ -87,7 +90,12 @@ def build_container(
     session_factory = create_session_factory(engine)
     context = ExtensionContext(unit_of_work=lambda: SqlAlchemyUnitOfWork(session_factory))
     registrations = [item.register(context) for item in extensions]
-    subscriptions = [*subscriptions, *(item for added in registrations for item in added.subscriptions)]
+    candidate_profile = build_candidate_profile(settings, session_factory)
+    subscriptions = [
+        candidate_profile.subscription,
+        *subscriptions,
+        *(item for added in registrations for item in added.subscriptions),
+    ]
     check_queues(subscriptions)
     redis = Redis(
         host=settings.redis.host,
@@ -97,7 +105,7 @@ def build_container(
         decode_responses=True,
     )
     billing = build_billing(settings.billing, session_factory)
-    workspaces = build_workspaces(session_factory, [billing.workspace_step])
+    workspaces = build_workspaces(session_factory, [billing.workspace_step, candidate_profile.workspace_step])
     return Container(
         settings=settings,
         engine=engine,
@@ -105,10 +113,15 @@ def build_container(
         redis=redis,
         broker=BrokerConnection(settings.rabbitmq),
         identity=build_identity(
-            settings, session_factory, redis, [workspaces.registration_step], [workspaces.deletion_step]
+            settings,
+            session_factory,
+            redis,
+            [workspaces.registration_step],
+            [candidate_profile.deletion_step, workspaces.deletion_step],
         ),
         workspaces=workspaces,
         billing=billing,
+        candidate_profile=candidate_profile,
         subscriptions=subscriptions,
         registrations=registrations,
         extension_dependencies=merge_dependencies(registrations),

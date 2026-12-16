@@ -23,6 +23,8 @@ class Permission(StrEnum):
     VIEW_BILLING = auto()
     # Ask the platform team for another plan.
     REQUEST_PLAN = auto()
+    # Every member has only their own CVs. Nobody reads the CV of another person.
+    MANAGE_OWN_CVS = auto()
 
 
 _PERMISSIONS = {
@@ -33,6 +35,7 @@ _PERMISSIONS = {
             Permission.VIEW_MEMBERS,
             Permission.VIEW_BILLING,
             Permission.REQUEST_PLAN,
+            Permission.MANAGE_OWN_CVS,
         }
     ),
     (WorkspaceKind.ORGANIZATION, WorkspaceRole.OWNER): frozenset(Permission),
@@ -43,9 +46,10 @@ _PERMISSIONS = {
             Permission.VIEW_MEMBERS,
             Permission.MANAGE_MEMBERS,
             Permission.VIEW_BILLING,
+            Permission.MANAGE_OWN_CVS,
         }
     ),
-    (WorkspaceKind.ORGANIZATION, WorkspaceRole.MEMBER): frozenset({Permission.VIEW}),
+    (WorkspaceKind.ORGANIZATION, WorkspaceRole.MEMBER): frozenset({Permission.VIEW, Permission.MANAGE_OWN_CVS}),
 }
 
 

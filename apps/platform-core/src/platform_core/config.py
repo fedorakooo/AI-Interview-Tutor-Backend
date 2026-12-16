@@ -50,9 +50,22 @@ class RabbitMQSettings(BaseSettings):
     # The workers read these queues. Step 3.4 replaces the queues of the emails with one contract.
     reset_password_queue_name: str = "reset-password-stream"
     email_verify_queue_name: str = "email-verify-stream"
-    user_deleted_queue_name: str = "user-deleted-stream"
+    cv_analyzer_queue_name: str = "cv-analyze-stream"
+    cv_results_queue_name: str = "platform-core.cv-results"
 
     model_config = SettingsConfigDict(env_prefix="RABBITMQ_", env_file=".env", extra="ignore")
+
+
+class S3Settings(BaseSettings):
+    """The storage of the CV files."""
+
+    endpoint_url: str = "http://localstack:4566"
+    access_key: str = ""
+    secret_access_key: SecretStr = SecretStr("")
+    bucket_name: str = "cv-uploads"
+    region_name: str = "us-east-1"
+
+    model_config = SettingsConfigDict(env_prefix="S3_", env_file=".env", extra="ignore")
 
 
 class JWTSettings(BaseSettings):
@@ -113,10 +126,13 @@ class Settings(ExtensionSettings):
     log_level: str = "INFO"
     cors_allowed_origins: list[str] = Field(default_factory=lambda: ["http://localhost:3000", "http://localhost"])
     readiness_timeout_seconds: float = 2.0
+    # The other services send it to /api/internal. An empty value closes these routes.
+    internal_service_token: SecretStr = SecretStr("")
 
     postgres: PostgresSettings = Field(default_factory=PostgresSettings)
     redis: RedisSettings = Field(default_factory=RedisSettings)
     rabbitmq: RabbitMQSettings = Field(default_factory=RabbitMQSettings)
+    s3: S3Settings = Field(default_factory=S3Settings)
     jwt: JWTSettings = Field(default_factory=JWTSettings)
     frontend: FrontendSettings = Field(default_factory=FrontendSettings)
     oauth: OAuthSettings = Field(default_factory=OAuthSettings)

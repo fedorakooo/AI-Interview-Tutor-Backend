@@ -17,6 +17,9 @@ DEFAULTS = {
     "RABBITMQ_HOST": "localhost",
     "RABBITMQ_USER": "guest",
     "RABBITMQ_PASSWORD": "guest",
+    "S3_ENDPOINT_URL": "http://localhost:4566",
+    "S3_ACCESS_KEY": "test",
+    "S3_SECRET_ACCESS_KEY": "test",
 }
 for name, value in DEFAULTS.items():
     os.environ.setdefault(name, value)

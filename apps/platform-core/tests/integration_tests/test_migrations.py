@@ -17,6 +17,7 @@ from tests.integration_tests.conftest import empty_database, execute
 # The last revision that user-management-service applied itself.
 LAST_USER_MANAGEMENT_REVISION = "6df8a9b0c1d2"
 BEFORE_WORKSPACES, WORKSPACES, SUBSCRIPTIONS = "a1c2e3f4a5b6", "b4d6f8a0c2e4", "c5e7a9b1d3f6"
+BEFORE_CV_DOCUMENTS = SUBSCRIPTIONS
 HISTORY = [
     "0167f6ba46f8",
     "a1b2c3d4e5f6",
@@ -273,6 +274,46 @@ def test_old_plans_become_subscriptions(clean_database: None, alembic_config: Co
     command.upgrade(alembic_config, "head")
     assert [tuple(row) for row in query(PLANS)] == plans
     start_and_check_readiness()
+
+
+def test_old_cvs_move_to_the_personal_workspace_and_are_analyzed_again(
+    clean_database: None, alembic_config: Config
+) -> None:
+    command.upgrade(alembic_config, BEFORE_WORKSPACES)
+    uploads = (
+        (1, ALICE, "completed", "NULL"),
+        (2, ALICE, "failed", "'INVALID_PDF'"),
+        (3, ALICE, "processing", "NULL"),
+        (4, BORIS, "failed", "NULL"),
+    )
+    asyncio.run(
+        execute(
+            insert_user(ALICE, "alice"),
+            insert_user(BORIS, "boris"),
+            *(
+                "INSERT INTO user_cv_uploads (id, user_id, correlation_id, s3_object_key, original_filename, status,"
+                f" error_code, created_at) VALUES (gen_random_uuid(), '{user}', gen_random_uuid(), 'cvs/{number}.pdf',"
+                f" '{number}.pdf', '{status}', {error_code}, '2026-01-0{number} 12:00+00')"
+                for number, user, status, error_code in uploads
+            ),
+        )
+    )
+    command.upgrade(alembic_config, "head")
+    # The analyzed data was in MongoDB, so the file is analyzed again. It is due at once.
+    assert query(
+        "SELECT d.object_key, u.username, d.original_filename, d.status, d.error_code,"
+        " d.analysis_requested_at < now() - interval '15 minutes', d.created_at = o.created_at"
+        " FROM cv_documents d JOIN workspaces w ON w.id = d.workspace_id AND w.kind = 'personal'"
+        " JOIN users u ON u.id = w.owner_user_id AND u.id = d.user_id"
+        " JOIN user_cv_uploads o ON o.id = d.id AND o.correlation_id = d.correlation_id ORDER BY 1"
+    ) == [
+        ("cvs/1.pdf", "alice", "1.pdf", "pending", None, True, True),
+        ("cvs/2.pdf", "alice", "2.pdf", "failed", "INVALID_PDF", True, True),
+        ("cvs/3.pdf", "alice", "3.pdf", "pending", None, True, True),
+        ("cvs/4.pdf", "boris", "4.pdf", "failed", "CV_ANALYSIS_ERROR", True, True),
+    ]
+    command.downgrade(alembic_config, BEFORE_CV_DOCUMENTS)
+    assert query("SELECT count(*) FROM user_cv_uploads") == [(4,)]
 
 
 def test_repeated_upgrade_changes_nothing(clean_database: None, alembic_config: Config) -> None:

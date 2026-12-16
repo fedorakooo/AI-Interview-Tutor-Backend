@@ -9,6 +9,21 @@ class PlatformRole(StrEnum):
     PLATFORM_ADMIN = "PLATFORM_ADMIN"
 
 
+class ConsentKind(StrEnum):
+    # The CV goes to an external AI provider that extracts its data.
+    CV_AI_PROVIDER = "cv_ai_provider"
+
+
+@dataclass(frozen=True)
+class Consent:
+    """The user accepted one version of one document."""
+
+    user_id: UUID
+    kind: ConsentKind
+    document_version: str
+    accepted_at: datetime
+
+
 @dataclass(frozen=True)
 class NewUser:
     first_name: str

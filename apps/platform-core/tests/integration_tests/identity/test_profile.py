@@ -2,8 +2,6 @@ from uuid import uuid4
 
 from tests.integration_tests.identity.conftest import Identity
 
-DELETION_TASKS = "SELECT exchange, body FROM outbox_messages WHERE routing_key = 'user-deleted-stream'"
-
 
 async def test_profile_update_changes_only_the_given_fields(identity: Identity) -> None:
     robin = await identity.sign_up()
@@ -16,13 +14,12 @@ async def test_profile_update_changes_only_the_given_fields(identity: Identity) 
     assert await identity.audit() == []
 
 
-async def test_deleted_account_is_gone_and_its_files_are_scheduled_for_deletion(identity: Identity) -> None:
+async def test_deleted_account_is_gone(identity: Identity) -> None:
     robin = await identity.sign_up()
     response = await robin.request("DELETE", "/user/me/")
     assert (response.status_code, response.content) == (204, b"")
     assert (await robin.request("GET", "/user/me/")).status_code == 401
     assert (await robin.refresh()).status_code == 401
-    assert await identity.query(DELETION_TASKS) == [("", {"user_id": str(robin.user_id), "event": "user_deleted"})]
 
 
 async def test_account_with_retained_records_is_not_deleted(identity: Identity) -> None:
@@ -36,4 +33,3 @@ async def test_account_with_retained_records_is_not_deleted(identity: Identity) 
     assert response.status_code == 409
     assert response.json()["detail"].startswith("Account is referenced by retained records")
     assert (await robin.request("GET", "/user/me/")).status_code == 200
-    assert await identity.query(DELETION_TASKS) == []

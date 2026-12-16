@@ -2,14 +2,15 @@ from collections.abc import Iterable
 from uuid import UUID
 
 from sqlalchemy import asc, delete, desc, func, or_, select, update
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from platform_core.identity.entities import NewUser, OrderField, User, UserFilter
+from platform_core.identity.entities import Consent, ConsentKind, NewUser, OrderField, User, UserFilter
 from platform_core.identity.errors import UserAlreadyExistsError, UserDeletionConflictError
-from platform_core.identity.interfaces import IUserRepository
+from platform_core.identity.interfaces import IConsentRepository, IUserRepository
 from platform_core.identity.legacy_roles import UserRole, to_legacy_role, to_platform_role
-from platform_core.identity.models import UserORM
+from platform_core.identity.models import ConsentORM, UserORM
 
 UNIQUE_VIOLATION = "23505"
 # foreign_key_violation, and restrict_violation, which PostgreSQL 18 reports for ON DELETE RESTRICT.
@@ -120,3 +121,25 @@ def _to_user(row: UserORM) -> User:
         subscription_tier=row.subscription_tier,
         **{name: getattr(row, name) for name in EDITABLE_FIELDS},
     )
+
+
+class ConsentRepository(IConsentRepository):
+    def __init__(self, session: AsyncSession) -> None:
+        self._session = session
+
+    async def get(self, user_id: UUID, kind: ConsentKind, document_version: str) -> Consent | None:
+        row = await self._session.get(ConsentORM, (user_id, kind, document_version))
+        return Consent(row.user_id, ConsentKind(row.kind), row.document_version, row.accepted_at) if row else None
+
+    async def add(self, consent: Consent) -> Consent:
+        await self._session.execute(
+            insert(ConsentORM)
+            .values(
+                user_id=consent.user_id,
+                kind=consent.kind,
+                document_version=consent.document_version,
+                accepted_at=consent.accepted_at,
+            )
+            .on_conflict_do_nothing()
+        )
+        return await self.get(consent.user_id, consent.kind, consent.document_version) or consent

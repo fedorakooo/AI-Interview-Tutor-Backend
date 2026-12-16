@@ -19,6 +19,7 @@ OWNER = {WorkspaceRole.OWNER}
         (Permission.OWN_ORGANIZATION, OWNER, set()),
         (Permission.VIEW_BILLING, MANAGERS, OWNER),
         (Permission.REQUEST_PLAN, OWNER, OWNER),
+        (Permission.MANAGE_OWN_CVS, EVERYBODY, OWNER),
     ],
 )
 def test_roles_have_the_rights_of_the_specification(

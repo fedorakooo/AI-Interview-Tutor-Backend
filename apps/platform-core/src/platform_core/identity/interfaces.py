@@ -2,7 +2,7 @@ from abc import ABC, abstractmethod
 from collections.abc import Iterable
 from uuid import UUID
 
-from platform_core.identity.entities import NewUser, User, UserFilter
+from platform_core.identity.entities import Consent, ConsentKind, NewUser, User, UserFilter
 from platform_core.platform.audit.log import IAuditLog
 from platform_core.platform.db.interfaces import IUnitOfWork
 from platform_core.platform.messaging.interfaces import IOutbox
@@ -39,10 +39,23 @@ class IUserRepository(ABC):
     async def delete(self, user_id: UUID) -> bool: ...
 
 
+class IConsentRepository(ABC):
+    @abstractmethod
+    async def get(self, user_id: UUID, kind: ConsentKind, document_version: str) -> Consent | None: ...
+
+    @abstractmethod
+    async def add(self, consent: Consent) -> Consent:
+        """Return the stored consent, which is the older one if the version was accepted before."""
+
+
 class IIdentityUnitOfWork(IUnitOfWork):
     @property
     @abstractmethod
     def users(self) -> IUserRepository: ...
+
+    @property
+    @abstractmethod
+    def consents(self) -> IConsentRepository: ...
 
     @property
     @abstractmethod

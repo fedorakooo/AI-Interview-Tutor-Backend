@@ -63,6 +63,10 @@ class OAuthAccountNotVerifiedError(Exception):
         super().__init__("Verify the existing account email before using OAuth")
 
 
+class ConsentVersionError(Exception):
+    """The user has read a version of the document that is not the current one."""
+
+
 BEARER = {"WWW-Authenticate": "Bearer"}
 
 IDENTITY_ERRORS: ErrorTable = {
@@ -81,4 +85,7 @@ IDENTITY_ERRORS: ErrorTable = {
     OAuthFailedError: ErrorResponse(400, "OAUTH_FAILED"),
     OAuthUserBlockedError: ErrorResponse(403, "USER_BLOCKED"),
     OAuthAccountNotVerifiedError: ErrorResponse(409, "OAUTH_ACCOUNT_NOT_VERIFIED"),
+    ConsentVersionError: ErrorResponse(
+        409, "CONSENT_VERSION_OUTDATED", "The document has another version. Read and accept it"
+    ),
 }

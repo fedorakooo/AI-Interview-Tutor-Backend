@@ -44,7 +44,7 @@ AI_SDKS = (
 # First names of an import from Runtime or a worker. Their package is called "src".
 SERVICE_PACKAGES = {"apps", "src", "workers"}
 # Import names of a dependency when they differ from its name in pyproject.toml.
-IMPORT_NAMES = {"fastapi": {"fastapi", "starlette"}}
+IMPORT_NAMES = {"aioboto3": {"aioboto3", "botocore"}, "fastapi": {"fastapi", "starlette"}}
 STORAGE_FILES = {"models", "orm", "repository", "repositories"}
 
 

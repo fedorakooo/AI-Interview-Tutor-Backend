@@ -12,6 +12,8 @@ from platform_core.config import Settings
 from platform_core.identity.administration.routes import create_administration_router
 from platform_core.identity.administration.use_cases import FindUsers, GetUser, UpdateUser
 from platform_core.identity.authenticator import Authenticator
+from platform_core.identity.consents.routes import create_consents_router
+from platform_core.identity.consents.use_cases import AcceptConsent, GetConsents
 from platform_core.identity.email_verification.routes import create_email_verification_router
 from platform_core.identity.email_verification.use_cases import RequestEmailVerification, VerifyEmail
 from platform_core.identity.emails import AccountEmails
@@ -88,8 +90,9 @@ def build_identity(
         create_profile_router(
             GetProfile(unit_of_work),
             UpdateProfile(unit_of_work),
-            DeleteAccount(unit_of_work, settings.rabbitmq.user_deleted_queue_name, deletion_steps),
+            DeleteAccount(unit_of_work, deletion_steps),
         ),
+        create_consents_router(GetConsents(unit_of_work), AcceptConsent(unit_of_work)),
         create_administration_router(GetUser(unit_of_work), FindUsers(unit_of_work), UpdateUser(unit_of_work)),
     ):
         router.include_router(item)

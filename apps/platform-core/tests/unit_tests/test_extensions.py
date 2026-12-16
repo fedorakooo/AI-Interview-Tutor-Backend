@@ -97,7 +97,11 @@ def test_extension_subscribes_next_to_core(settings: Settings) -> None:
         return Registration(subscriptions=[Subscription("paid.queue", ())])
 
     container = build_container(settings, [Subscription("core.queue", ())], [Extension("paid", register)])
-    assert [item.queue for item in container.subscriptions] == ["core.queue", "paid.queue"]
+    assert [item.queue for item in container.subscriptions] == [
+        "platform-core.cv-results",
+        "core.queue",
+        "paid.queue",
+    ]
     assert contexts[0].unit_of_work() is not contexts[0].unit_of_work()
 
 
