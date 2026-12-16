@@ -8,7 +8,7 @@ x-logging: &default-logging
 
 services:
   postgres:
-    image: postgres:12
+    image: postgres:18.7
     hostname: postgres
     restart: unless-stopped
     logging: *default-logging
@@ -16,10 +16,14 @@ services:
       POSTGRES_USER: ${POSTGRES_USER:-postgres}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
       POSTGRES_DB: ${POSTGRES_NAME:-user_management}
+      POSTGRES_MIGRATOR_PASSWORD: ${POSTGRES_MIGRATOR_PASSWORD:?set it in .env, see .env.example}
+      POSTGRES_CORE_APP_PASSWORD: ${POSTGRES_CORE_APP_PASSWORD:?set it in .env, see .env.example}
+      POSTGRES_INTERVIEW_APP_PASSWORD: ${POSTGRES_INTERVIEW_APP_PASSWORD:?set it in .env, see .env.example}
+      POSTGRES_NOTIFICATION_APP_PASSWORD: ${POSTGRES_NOTIFICATION_APP_PASSWORD:?set it in .env, see .env.example}
     ports:
       - "${POSTGRES_PUBLISHED_PORT:-5432}:5432"
     volumes:
-      - postgres_data:/var/lib/postgresql/data
+      - postgres_data:/var/lib/postgresql
       - ./infra/postgres/init:/docker-entrypoint-initdb.d:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres} -d ${POSTGRES_NAME:-user_management}"]
@@ -154,6 +158,10 @@ services:
         required: false
     environment:
       POSTGRES_HOST: postgres
+      POSTGRES_USER: core_app
+      POSTGRES_PASSWORD: ${POSTGRES_CORE_APP_PASSWORD}
+      POSTGRES_MIGRATOR_USER: migrator
+      POSTGRES_MIGRATOR_PASSWORD: ${POSTGRES_MIGRATOR_PASSWORD}
       REDIS_HOST: redis
       RABBITMQ_HOST: rabbitmq
       S3_ENDPOINT_URL: http://localstack:4566

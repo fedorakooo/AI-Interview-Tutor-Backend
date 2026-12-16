@@ -27,8 +27,6 @@ services:
   postgres:
     restart: "no"
     ports: !reset []
-    volumes: !override
-      - postgres_data:/var/lib/postgresql/data
 
   redis:
     restart: "no"
@@ -151,6 +149,8 @@ services:
       context: .
       dockerfile: tests/e2e/Dockerfile
     profiles: ["tests"]
+    env_file:
+      - .env.example
     environment:
       E2E_UPDATE_SNAPSHOTS: ${E2E_UPDATE_SNAPSHOTS:-}
 
