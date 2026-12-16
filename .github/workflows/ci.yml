@@ -55,6 +55,9 @@ jobs:
       - name: Install root dev dependencies
         run: poetry install --no-interaction --no-ansi
 
+      - name: Run architecture tests
+        run: poetry run pytest tests/architecture -q
+
       - name: Run pre-commit
         run: poetry run pre-commit run --all-files
 
