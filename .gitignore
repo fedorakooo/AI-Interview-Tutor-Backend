@@ -6,3 +6,4 @@ venv/
 __pycache__/
 
 e2e-logs/
+cv-comparison-results/
