@@ -89,6 +89,9 @@ jobs:
           - name: notification
             working-directory: workers/notification
             pytest-args: tests/unit_tests
+          - name: ai-providers
+            working-directory: libs/ai_providers
+            pytest-args: tests
     defaults:
       run:
         working-directory: ${{ matrix.working-directory }}
