@@ -1,5 +1,5 @@
 from abc import ABC, abstractmethod
-from collections.abc import AsyncIterator
+from collections.abc import AsyncGenerator
 from uuid import UUID
 
 from src.application.dtos.session_finished import SessionFinished
@@ -26,11 +26,11 @@ class IInterviewSessionService(ABC):
         """Return the visible transcript entries that follow the last event the client already has."""
 
     @abstractmethod
-    def open_session(self, connection: InterviewConnection, last_event_id: UUID | None) -> AsyncIterator[SessionOutput]:
+    def open_session(self, connection: InterviewConnection, last_event_id: UUID | None) -> AsyncGenerator[SessionOutput, None]:
         """Start or resume the session and stream what follows the last event sent to the client."""
 
     @abstractmethod
-    def answer(self, connection: InterviewConnection, turn_id: UUID, text: str) -> AsyncIterator[SessionOutput]:
+    def answer(self, connection: InterviewConnection, turn_id: UUID, text: str) -> AsyncGenerator[SessionOutput, None]:
         """Record a candidate answer and stream the interviewer reply."""
 
     @abstractmethod

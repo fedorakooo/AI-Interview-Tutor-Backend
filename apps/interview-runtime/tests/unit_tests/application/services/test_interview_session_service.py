@@ -546,3 +546,15 @@ async def test_reopening_after_a_crash_between_closing_and_completion_completes_
     assert isinstance(outputs[-1], SessionFinished)
     assert (await harness.state()).status == SessionStatus.COMPLETED
     assert len(harness.publisher.events) == 1
+
+
+async def test_a_reply_that_is_closed_midway_closes_the_model_stream_and_frees_the_session() -> None:
+    harness = Harness()
+    await harness.open()
+    outputs = harness.container.interview_session_service.answer(harness.connection, uuid4(), "an answer")
+    assert isinstance(await anext(outputs), MessageDelta)
+    assert (harness.interviewer.open_streams, len(harness.lock.held)) == (1, 1)
+
+    await outputs.aclose()
+
+    assert (harness.interviewer.open_streams, len(harness.lock.held)) == (0, 0)

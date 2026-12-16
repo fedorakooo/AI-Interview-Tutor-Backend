@@ -1,4 +1,5 @@
-from collections.abc import AsyncIterator, Callable
+from collections.abc import AsyncGenerator, Callable
+from contextlib import aclosing
 from datetime import datetime
 from uuid import UUID, uuid4
 
@@ -74,7 +75,7 @@ class InterviewSessionService(IInterviewSessionService):
 
     async def open_session(
         self, connection: InterviewConnection, last_event_id: UUID | None
-    ) -> AsyncIterator[SessionOutput]:
+    ) -> AsyncGenerator[SessionOutput, None]:
         session_id = str(connection.attempt_id)
         async with self._lock.hold(session_id):
             events = await self._event_repository.list_events(session_id)
@@ -97,10 +98,11 @@ class InterviewSessionService(IInterviewSessionService):
                 )
                 await self._evidence_recorder.record(connection, events, answer)
                 turn_id = answer.turn_id
-            async for output in self._interviewer_turn.run(connection, events, turn_id):
-                yield output
+            async with aclosing(self._interviewer_turn.run(connection, events, turn_id)) as outputs:
+                async for output in outputs:
+                    yield output
 
-    async def answer(self, connection: InterviewConnection, turn_id: UUID, text: str) -> AsyncIterator[SessionOutput]:
+    async def answer(self, connection: InterviewConnection, turn_id: UUID, text: str) -> AsyncGenerator[SessionOutput, None]:
         session_id = str(connection.attempt_id)
         async with self._lock.hold(session_id):
             events = await self._event_repository.list_events(session_id)
@@ -132,8 +134,9 @@ class InterviewSessionService(IInterviewSessionService):
                 events.append(existing)
 
             await self._evidence_recorder.record(connection, events, existing)
-            async for output in self._interviewer_turn.run(connection, events, turn_id):
-                yield output
+            async with aclosing(self._interviewer_turn.run(connection, events, turn_id)) as outputs:
+                async for output in outputs:
+                    yield output
 
     async def pause(self, connection: InterviewConnection, token: str) -> None:
         session_id = str(connection.attempt_id)

@@ -1,4 +1,5 @@
-from collections.abc import AsyncIterator, Callable
+from collections.abc import AsyncGenerator, Callable
+from contextlib import aclosing
 from datetime import datetime
 from uuid import UUID, uuid4
 
@@ -46,7 +47,7 @@ class InterviewerTurn:
 
     async def run(
         self, connection: InterviewConnection, events: list[SessionEvent], turn_id: UUID
-    ) -> AsyncIterator[SessionOutput]:
+    ) -> AsyncGenerator[SessionOutput, None]:
         template = connection.context.template
         state = JournalFolder.fold(events)
         action = InterviewPlanner(template).next_action(state, state.active_elapsed(self._clock()))
@@ -60,9 +61,10 @@ class InterviewerTurn:
 
         message_id = uuid4()
         parts: list[str] = []
-        async for delta in self._interviewer.stream_message(request):
-            parts.append(delta)
-            yield MessageDelta(turn_id=turn_id, message_id=message_id, delta=delta)
+        async with aclosing(self._interviewer.stream_message(request)) as deltas:
+            async for delta in deltas:
+                parts.append(delta)
+                yield MessageDelta(turn_id=turn_id, message_id=message_id, delta=delta)
         text = "".join(parts).strip()
         if not text:
             text = self._fallback_text(request)
@@ -88,7 +90,7 @@ class InterviewerTurn:
 
     async def _complete(
         self, connection: InterviewConnection, events: list[SessionEvent], session_id: str, action: Complete
-    ) -> AsyncIterator[SessionOutput]:
+    ) -> AsyncGenerator[SessionOutput, None]:
         completed = SessionCompleted(
             event_id=uuid4(),
             session_id=session_id,

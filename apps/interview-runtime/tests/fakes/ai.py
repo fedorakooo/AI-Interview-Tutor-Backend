@@ -1,4 +1,4 @@
-from collections.abc import AsyncIterator, Callable
+from collections.abc import AsyncGenerator, Callable
 
 from src.domain.enums.evidence_level import EvidenceLevel
 from src.domain.interfaces.ai.answer_evaluator import IAnswerEvaluator
@@ -53,8 +53,9 @@ class ScriptedInterviewer(IInterviewerAgent):
     def __init__(self) -> None:
         self.requests: list[InterviewerRequest] = []
         self.empty = False
+        self.open_streams = 0
 
-    async def stream_message(self, request: InterviewerRequest) -> AsyncIterator[str]:
+    async def stream_message(self, request: InterviewerRequest) -> AsyncGenerator[str, None]:
         self.requests.append(request)
         if self.empty:
             return
@@ -62,8 +63,12 @@ class ScriptedInterviewer(IInterviewerAgent):
         subject = (
             action.focus_id if isinstance(action, AskFocus) else "intro" if isinstance(action, AskIntro) else "end"
         )
-        yield f"Question about {subject}"
-        yield " please."
+        self.open_streams += 1
+        try:
+            yield f"Question about {subject}"
+            yield " please."
+        finally:
+            self.open_streams -= 1
 
 
 class ScriptedTextWriter(IAssessmentTextWriter):

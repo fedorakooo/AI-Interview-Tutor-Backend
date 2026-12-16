@@ -1,6 +1,7 @@
 import asyncio
 import logging
-from collections.abc import AsyncIterator
+from collections.abc import AsyncGenerator
+from contextlib import aclosing
 from uuid import UUID
 
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect, status
@@ -114,35 +115,37 @@ async def _send_entry(websocket: WebSocket, entry: TranscriptEntry | SessionFini
         await _send(websocket, ServerSessionCompleted(event_id=entry.event_id, seq=entry.seq))
 
 
-async def _stream(websocket: WebSocket, outputs: AsyncIterator[SessionOutput]) -> None:
+async def _stream(websocket: WebSocket, outputs: AsyncGenerator[SessionOutput, None]) -> None:
     started: set[UUID] = set()
-    async for output in outputs:
-        if isinstance(output, MessageDelta):
-            if output.message_id not in started:
-                started.add(output.message_id)
+    # A client can leave in the middle of a reply. Its model call and the session lock must not stay open.
+    async with aclosing(outputs):
+        async for output in outputs:
+            if isinstance(output, MessageDelta):
+                if output.message_id not in started:
+                    started.add(output.message_id)
+                    await _send(
+                        websocket, ServerInterviewerMessageStarted(turn_id=output.turn_id, message_id=output.message_id)
+                    )
                 await _send(
-                    websocket, ServerInterviewerMessageStarted(turn_id=output.turn_id, message_id=output.message_id)
+                    websocket,
+                    ServerInterviewerMessageDelta(turn_id=output.turn_id, message_id=output.message_id, delta=output.delta),
                 )
-            await _send(
-                websocket,
-                ServerInterviewerMessageDelta(turn_id=output.turn_id, message_id=output.message_id, delta=output.delta),
-            )
-        elif isinstance(output, MessageCompleted):
-            await _send(
-                websocket,
-                ServerInterviewerMessageCompleted(
-                    turn_id=output.turn_id,
-                    message_id=output.event_id,
-                    event_id=output.event_id,
-                    seq=output.seq,
-                    text=output.text,
-                ),
-            )
-        else:
-            await _send_entry(websocket, output)
+            elif isinstance(output, MessageCompleted):
+                await _send(
+                    websocket,
+                    ServerInterviewerMessageCompleted(
+                        turn_id=output.turn_id,
+                        message_id=output.event_id,
+                        event_id=output.event_id,
+                        seq=output.seq,
+                        text=output.text,
+                    ),
+                )
+            else:
+                await _send_entry(websocket, output)
 
 
-async def _stream_guarded(websocket: WebSocket, outputs: AsyncIterator[SessionOutput]) -> bool:
+async def _stream_guarded(websocket: WebSocket, outputs: AsyncGenerator[SessionOutput, None]) -> bool:
     try:
         await _stream(websocket, outputs)
     except WebSocketDisconnect:

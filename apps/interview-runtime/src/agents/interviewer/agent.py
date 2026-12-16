@@ -1,4 +1,4 @@
-from collections.abc import AsyncIterator
+from collections.abc import AsyncGenerator
 
 from ai_providers import AiAgent, AiModels
 
@@ -18,7 +18,7 @@ class InterviewerAgent(IInterviewerAgent):
             temperature=0.6,
         )
 
-    async def stream_message(self, request: InterviewerRequest) -> AsyncIterator[str]:
+    async def stream_message(self, request: InterviewerRequest) -> AsyncGenerator[str, None]:
         prompt = "Write the next interviewer message."
         async with self._agent.stream_text(prompt, request, operation_id=request.operation_id) as deltas:
             async for delta in deltas:
