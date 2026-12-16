@@ -1,0 +1,26 @@
+# Known violations of the architecture rules: rule, file, imported modules.
+# Do not add new ones. An entry that is no longer needed fails the check, so remove it together with the violation.
+
+# TEMP(step-3.5): the CV worker moves to the structure of the plan.
+[rule-1]
+"workers/cv-analysis/src/domain/models/pdf_extraction_result.py" = ["pydantic"]
+
+# TEMP(step-3.6): the calls move to libs/ai_providers.
+[rule-5]
+"apps/interview-runtime/src/agents/answer_evaluator/agent.py" = ["pydantic_ai", "pydantic_ai.models"]
+"apps/interview-runtime/src/agents/assessment_writer/agent.py" = ["pydantic_ai", "pydantic_ai.models"]
+"apps/interview-runtime/src/agents/feedback_writer/agent.py" = ["pydantic_ai", "pydantic_ai.models"]
+"apps/interview-runtime/src/agents/interviewer/agent.py" = ["pydantic_ai", "pydantic_ai.models"]
+"apps/interview-runtime/src/agents/models.py" = ["pydantic_ai.models", "pydantic_ai.models.fallback"]
+"apps/interview-runtime/src/agents/spec_drafter/agent.py" = ["pydantic_ai", "pydantic_ai.models"]
+"workers/cv-analysis/src/agent/llm.py" = [
+    "langchain_core.language_models",
+    "langchain_google_genai",
+    "langchain_openai",
+]
+"workers/cv-analysis/src/agent/services/cv_analyzer.py" = [
+    "langchain_core.exceptions",
+    "langchain_core.language_models",
+    "langchain_core.messages",
+    "langchain_core.prompts",
+]
