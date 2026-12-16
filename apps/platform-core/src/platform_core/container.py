@@ -1,3 +1,4 @@
+from collections.abc import Sequence
 from dataclasses import dataclass
 
 from redis.asyncio import Redis
@@ -5,10 +6,14 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 
 from platform_core.config import Settings
+from platform_core.platform.background import BackgroundTask
 from platform_core.platform.db.engine import create_engine, create_session_factory
 from platform_core.platform.db.unit_of_work import SqlAlchemyUnitOfWork
 from platform_core.platform.http.health import ReadinessCheck
 from platform_core.platform.messaging.broker import BrokerConnection
+from platform_core.platform.messaging.cleanup import OutboxCleanup
+from platform_core.platform.messaging.consumer import EventConsumer, Subscription
+from platform_core.platform.messaging.dispatcher import OutboxDispatcher
 
 
 @dataclass(frozen=True)
@@ -20,12 +25,23 @@ class Container:
     session_factory: async_sessionmaker[AsyncSession]
     redis: Redis
     broker: BrokerConnection
+    subscriptions: Sequence[Subscription]
 
     def unit_of_work(self) -> SqlAlchemyUnitOfWork:
         return SqlAlchemyUnitOfWork(self.session_factory)
 
     def readiness_checks(self) -> dict[str, ReadinessCheck]:
         return {"postgres": self._check_postgres, "redis": self._check_redis, "rabbitmq": self.broker.check}
+
+    def background_tasks(self) -> list[BackgroundTask]:
+        consumers = [EventConsumer(item, self.broker, self.unit_of_work) for item in self.subscriptions]
+        dispatcher = OutboxDispatcher(self.session_factory, self.broker, consumers)
+        cleanup = OutboxCleanup(self.session_factory)
+        return [
+            *(BackgroundTask(f"consumer {item.queue_name}", item.consume, interval_seconds=1) for item in consumers),
+            BackgroundTask("outbox dispatcher", dispatcher.dispatch, interval_seconds=1),
+            BackgroundTask("outbox cleanup", cleanup.delete_old, interval_seconds=3600),
+        ]
 
     async def close(self) -> None:
         await self.broker.close()
@@ -40,7 +56,7 @@ class Container:
         await self.redis.ping()
 
 
-def build_container(settings: Settings) -> Container:
+def build_container(settings: Settings, subscriptions: Sequence[Subscription] = ()) -> Container:
     engine = create_engine(settings.postgres)
     return Container(
         settings=settings,
@@ -54,4 +70,5 @@ def build_container(settings: Settings) -> Container:
             decode_responses=True,
         ),
         broker=BrokerConnection(settings.rabbitmq),
+        subscriptions=subscriptions,
     )

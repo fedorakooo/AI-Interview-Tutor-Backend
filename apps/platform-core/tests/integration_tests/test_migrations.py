@@ -106,6 +106,15 @@ def test_repeated_upgrade_changes_nothing(clean_database: None, alembic_config: 
     assert schema() == before
 
 
+def test_outbox_and_inbox_can_be_rolled_back(clean_database: None, alembic_config: Config) -> None:
+    tables = "SELECT tablename FROM pg_tables WHERE schemaname = 'public' ORDER BY tablename"
+    command.upgrade(alembic_config, LAST_USER_MANAGEMENT_REVISION)
+    before = query(tables)
+    command.upgrade(alembic_config, "head")
+    command.downgrade(alembic_config, LAST_USER_MANAGEMENT_REVISION)
+    assert query(tables) == before
+
+
 def test_migrations_match_the_models_of_core(migrated_database: None, alembic_config: Config) -> None:
     """Raises when autogenerate finds a difference, for example a legacy table that it would drop."""
     command.check(alembic_config)

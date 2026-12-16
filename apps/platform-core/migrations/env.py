@@ -11,6 +11,7 @@ from platform_core.platform.db.base import Base
 from platform_core.platform.db.legacy_tables import LEGACY_TABLES
 
 # Importing the ORM modules registers their tables in Base.metadata.
+from platform_core.platform.messaging import models as messaging_models  # noqa: F401
 
 if context.config.config_file_name is not None:
     fileConfig(context.config.config_file_name, disable_existing_loggers=False)
