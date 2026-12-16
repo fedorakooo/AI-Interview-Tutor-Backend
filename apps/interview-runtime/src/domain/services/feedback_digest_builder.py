@@ -18,4 +18,9 @@ class FeedbackDigestBuilder:
             else:
                 topics = ", ".join(item.missed_must_cover[:3])
                 growth.append(f"{focus.skill} ({topics})" if topics else focus.skill)
-        return FeedbackDigest(language=template.language, strengths=tuple(strengths), growth=tuple(growth))
+        return FeedbackDigest(
+            language=template.language,
+            strengths=tuple(strengths),
+            growth=tuple(growth),
+            operation_id=str(assessment.attempt_id),
+        )

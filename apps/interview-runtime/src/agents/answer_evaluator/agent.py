@@ -1,12 +1,10 @@
 from dataclasses import dataclass
 
-from pydantic_ai import Agent, RunContext
-from pydantic_ai.models import Model
+from ai_providers import AiAgent, AiModels
 
 from src.agents.answer_evaluator.mapper import EvaluationMapper
 from src.agents.answer_evaluator.prompts import EVALUATOR_INSTRUCTIONS, render_evaluator_context
 from src.agents.answer_evaluator.schemas import EvaluationResultSchema
-from src.agents.models import resolve_model
 from src.domain.interfaces.ai.answer_evaluator import IAnswerEvaluator
 from src.domain.value_objects.evaluation_request import EvaluationRequest
 from src.domain.value_objects.evaluation_result import EvaluationResult
@@ -20,32 +18,19 @@ class EvaluatorDeps:
     target: FocusArea
 
 
-def build_evaluator_agent(model: Model | str) -> Agent[EvaluatorDeps, EvaluationResultSchema]:
-    agent: Agent[EvaluatorDeps, EvaluationResultSchema] = Agent(
-        model,
-        deps_type=EvaluatorDeps,
-        output_type=EvaluationResultSchema,
-        instructions=EVALUATOR_INSTRUCTIONS,
-        model_settings={"temperature": 0.2},
-        defer_model_check=True,
-    )
-
-    @agent.instructions
-    def rubric(ctx: RunContext[EvaluatorDeps]) -> str:
-        return render_evaluator_context(ctx.deps.template, ctx.deps.target)
-
-    return agent
-
-
 class AnswerEvaluator(IAnswerEvaluator):
-    def __init__(self, model_specs: list[str], model: Model | None = None) -> None:
-        self._model_specs = model_specs
-        self._model = model
-        self._agent: Agent[EvaluatorDeps, EvaluationResultSchema] | None = None
+    def __init__(self, models: AiModels) -> None:
+        self._agent: AiAgent[EvaluatorDeps, EvaluationResultSchema] = AiAgent(
+            models,
+            name="answer_evaluator",
+            instructions=EVALUATOR_INSTRUCTIONS,
+            context=lambda deps: render_evaluator_context(deps.template, deps.target),
+            output_type=EvaluationResultSchema,
+            temperature=0.2,
+        )
 
     async def evaluate(self, request: EvaluationRequest) -> EvaluationResult:
-        if self._agent is None:
-            self._agent = build_evaluator_agent(self._model or resolve_model(self._model_specs))
         prompt = f"Question:\n{request.question_text}\n\nCandidate answer:\n{request.answer_text}"
-        result = await self._agent.run(prompt, deps=EvaluatorDeps(request.template, request.target_focus))
+        deps = EvaluatorDeps(request.template, request.target_focus)
+        result = await self._agent.run(prompt, deps, operation_id=request.operation_id)
         return EvaluationMapper.to_domain(result.output)

@@ -1,4 +1,4 @@
-from pydantic_ai.models.test import TestModel
+from ai_providers.testing import FakeAiModels
 from src.agents.feedback_writer.agent import FeedbackWriter
 from src.agents.feedback_writer.prompts import render_digest
 from src.domain.enums.cv_policy import CvPolicy
@@ -18,6 +18,6 @@ def test_rendered_digest_contains_no_internal_details() -> None:
 
 
 async def test_feedback_writer_agent_returns_text_without_a_network() -> None:
-    writer = FeedbackWriter([], model=TestModel(custom_output_text="  Nice work!  "))
+    writer = FeedbackWriter(FakeAiModels(["  Nice work!  "]))
 
     assert await writer.write(FeedbackDigest("en", ("Python",), ("SQL",))) == "Nice work!"

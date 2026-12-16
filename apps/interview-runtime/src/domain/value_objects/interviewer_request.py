@@ -18,3 +18,4 @@ class InterviewerRequest:
     coverage: FocusCoverage | None = None
     cv: CandidateCv | None = None
     transcript: tuple[MessageRecord, ...] = ()
+    operation_id: str | None = None

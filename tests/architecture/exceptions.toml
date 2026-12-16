@@ -7,12 +7,6 @@
 
 # TEMP(step-3.6): the calls move to libs/ai_providers.
 [rule-5]
-"apps/interview-runtime/src/agents/answer_evaluator/agent.py" = ["pydantic_ai", "pydantic_ai.models"]
-"apps/interview-runtime/src/agents/assessment_writer/agent.py" = ["pydantic_ai", "pydantic_ai.models"]
-"apps/interview-runtime/src/agents/feedback_writer/agent.py" = ["pydantic_ai", "pydantic_ai.models"]
-"apps/interview-runtime/src/agents/interviewer/agent.py" = ["pydantic_ai", "pydantic_ai.models"]
-"apps/interview-runtime/src/agents/models.py" = ["pydantic_ai.models", "pydantic_ai.models.fallback"]
-"apps/interview-runtime/src/agents/spec_drafter/agent.py" = ["pydantic_ai", "pydantic_ai.models"]
 "workers/cv-analysis/src/agent/llm.py" = [
     "langchain_core.language_models",
     "langchain_google_genai",

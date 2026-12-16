@@ -10,3 +10,4 @@ class EvaluationRequest:
     target_focus: FocusArea
     question_text: str
     answer_text: str
+    operation_id: str | None = None

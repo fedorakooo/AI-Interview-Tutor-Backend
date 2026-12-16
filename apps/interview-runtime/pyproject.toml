@@ -10,12 +10,12 @@ fastapi = {extras = ["websocket"], version = "^0.116.1"}
 uvicorn = {extras = ["standard"], version = "^0.35.0"}
 redis = "^6.2.0"
 pydantic-settings = "^2.10.1"
-pydantic-ai-slim = {version = "^2.64.0", extras = ["openai"]}
 websockets = "^15.0.1"
 motor = "^3.7.1"
 httpx = "^0.28.1"
 aio-pika = "^9.5.7"
 pyyaml = "^6.0.2"
+ai-providers = { path = "../../libs/ai_providers", develop = true }
 jwt-handler = { path = "../../libs/jwt_handler", develop = true }
 shared-models = { path = "../../libs/contracts", develop = true }
 

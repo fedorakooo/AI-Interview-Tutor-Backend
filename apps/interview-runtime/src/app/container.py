@@ -3,6 +3,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 
 import httpx
+from ai_providers import AiModels
 from jwt_handler.handlers import CandidateInterviewTokenVerifier
 from jwt_handler.interfaces import ICandidateInterviewTokenVerifier
 from motor.motor_asyncio import AsyncIOMotorClient, AsyncIOMotorCollection
@@ -11,7 +12,6 @@ from src.agents.answer_evaluator.agent import AnswerEvaluator
 from src.agents.assessment_writer.agent import AssessmentTextWriter
 from src.agents.feedback_writer.agent import FeedbackWriter
 from src.agents.interviewer.agent import InterviewerAgent
-from src.agents.models import parse_model_specs
 from src.agents.spec_drafter.agent import SpecDrafter
 from src.application.interfaces.assessment_report_service import IAssessmentReportService
 from src.application.interfaces.candidate_feedback_service import ICandidateFeedbackService
@@ -98,6 +98,9 @@ def build_container(
     def collection(name: str) -> AsyncIOMotorCollection:
         return mongo_client[mongo_settings.db_name][name]
 
+    def ai_models(specs: str) -> AiModels:
+        return AiModels(specs, settings.ai_provider_settings)
+
     index_creators: list[Callable[[], Awaitable[None]]] = []
 
     if event_repository is None:
@@ -131,13 +134,11 @@ def build_container(
     cv_repository = cv_repository or CandidateCvRepository(collection(mongo_settings.cv_analysis_collection_name))
     lock = lock or SessionLock(redis_client)
     presence = presence or SessionPresence(redis_client)
-    evaluator = evaluator or AnswerEvaluator(parse_model_specs(settings.interview_evaluator_models))
-    interviewer = interviewer or InterviewerAgent(parse_model_specs(settings.interview_interviewer_models))
-    assessment_text_writer = assessment_text_writer or AssessmentTextWriter(
-        parse_model_specs(settings.interview_report_models)
-    )
-    feedback_writer = feedback_writer or FeedbackWriter(parse_model_specs(settings.interview_feedback_models))
-    spec_drafter = spec_drafter or SpecDrafter(parse_model_specs(settings.interview_spec_models))
+    evaluator = evaluator or AnswerEvaluator(ai_models(settings.interview_evaluator_models))
+    interviewer = interviewer or InterviewerAgent(ai_models(settings.interview_interviewer_models))
+    assessment_text_writer = assessment_text_writer or AssessmentTextWriter(ai_models(settings.interview_report_models))
+    feedback_writer = feedback_writer or FeedbackWriter(ai_models(settings.interview_feedback_models))
+    spec_drafter = spec_drafter or SpecDrafter(ai_models(settings.interview_spec_models))
     completed_publisher = completed_publisher or AssessmentCompletedPublisher(
         amqp_url=settings.rabbitmq_settings.url,
         queue_name=settings.rabbitmq_settings.assessment_completed_queue_name,

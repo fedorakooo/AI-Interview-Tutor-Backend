@@ -11,6 +11,7 @@ RUN apt-get update && \
 
 RUN pip install --no-cache-dir poetry==2.1.3
 
+COPY libs/ai_providers /libs/ai_providers
 COPY libs/jwt_handler /libs/jwt_handler
 COPY libs/contracts /libs/contracts
 COPY apps/interview-runtime/poetry.lock apps/interview-runtime/pyproject.toml ./
@@ -28,6 +29,7 @@ RUN apt-get update && \
 
 COPY --from=builder /usr/local/lib/python3.12 /usr/local/lib/python3.12
 COPY --from=builder /usr/local/bin /usr/local/bin
+COPY --from=builder /libs/ai_providers /libs/ai_providers
 COPY --from=builder /libs/jwt_handler /libs/jwt_handler
 COPY --from=builder /libs/contracts /libs/contracts
 

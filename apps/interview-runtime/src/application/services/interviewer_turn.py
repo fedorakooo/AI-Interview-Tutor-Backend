@@ -56,7 +56,7 @@ class InterviewerTurn:
                 yield output
             return
         cv = await self._cv_loader.load(connection) if state.cv_attached else None
-        request = self._request(connection, state, action, cv)
+        request = self._request(connection, state, action, cv, turn_id)
 
         message_id = uuid4()
         parts: list[str] = []
@@ -126,7 +126,11 @@ class InterviewerTurn:
 
     @staticmethod
     def _request(
-        connection: InterviewConnection, state: SessionState, action: NextAction, cv: CandidateCv | None
+        connection: InterviewConnection,
+        state: SessionState,
+        action: NextAction,
+        cv: CandidateCv | None,
+        turn_id: UUID,
     ) -> InterviewerRequest:
         template = connection.context.template
         focus = template.focus_by_id(action.focus_id) if isinstance(action, AskFocus) else None
@@ -142,4 +146,5 @@ class InterviewerTurn:
             coverage=state.coverage.get(focus.id) if focus else None,
             cv=cv,
             transcript=tail,
+            operation_id=str(turn_id),
         )

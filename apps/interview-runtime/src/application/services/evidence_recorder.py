@@ -53,7 +53,11 @@ class EvidenceRecorder:
             try:
                 result = await self._evaluator.evaluate(
                     EvaluationRequest(
-                        template=template, target_focus=focus, question_text=question.text, answer_text=answer.text
+                        template=template,
+                        target_focus=focus,
+                        question_text=question.text,
+                        answer_text=answer.text,
+                        operation_id=str(answer.event_id),
                     )
                 )
             except Exception:

@@ -1,4 +1,4 @@
-from pydantic_ai.models.test import TestModel
+from ai_providers.testing import FakeAiModels
 from src.agents.assessment_writer.agent import AssessmentTextWriter
 from src.agents.assessment_writer.prompts import render_digest
 from src.domain.enums.cv_policy import CvPolicy
@@ -33,7 +33,7 @@ async def test_assessment_agent_returns_structured_texts_without_a_network() -> 
         "focus": [{"focus_id": "databases", "summary_short": "Short", "rationale": "Long"}],
         "red_flags": [],
     }
-    writer = AssessmentTextWriter([], model=TestModel(custom_output_args=output))
+    writer = AssessmentTextWriter(FakeAiModels([output]))
 
     result = await writer.write(digest())
 

@@ -2,6 +2,7 @@ from pathlib import Path
 from typing import Any
 
 import yaml
+from ai_providers import AiProviderSettings
 from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -110,6 +111,7 @@ class Settings(BaseSettings):
     redis_settings: RedisSettings = RedisSettings()
     rabbitmq_settings: RabbitMQSettings = RabbitMQSettings()
     user_management_settings: UserManagementSettings = UserManagementSettings()
+    ai_provider_settings: AiProviderSettings = AiProviderSettings()
 
     model_config = SettingsConfigDict(
         env_file=".env",

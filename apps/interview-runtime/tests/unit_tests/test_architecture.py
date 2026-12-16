@@ -32,7 +32,8 @@ ALLOWED_TOP_LEVEL_IMPORTS: dict[str, set[str]] = {
 
 DRIVERS = {"motor", "pymongo", "bson", "redis", "aio_pika", "aiormq", "httpx"}
 WEB = {"fastapi", "starlette", "uvicorn"}
-AI = {"pydantic_ai"}
+AI_SDK = {"pydantic_ai"}
+AI = {"ai_providers"} | AI_SDK
 INTERNAL_LIBS = {"jwt_handler"}
 FORBIDDEN_THIRD_PARTY: dict[str, set[str]] = {
     "application": DRIVERS | WEB | AI | INTERNAL_LIBS,
@@ -41,7 +42,7 @@ FORBIDDEN_THIRD_PARTY: dict[str, set[str]] = {
 }
 ALLOWED_THIRD_PARTY: dict[str, set[str]] = {
     "domain": set(),
-    "agents": AI | {"pydantic"},
+    "agents": {"ai_providers", "pydantic"},
 }
 SHARED_MODELS_FORBIDDEN = {"domain", "agents"}
 SHARED_MODELS_VIEWS_ONLY = {"application"}

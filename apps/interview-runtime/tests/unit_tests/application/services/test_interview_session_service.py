@@ -154,9 +154,13 @@ async def test_answer_is_evaluated_and_evidence_and_coverage_are_journaled() -> 
     harness = Harness()
     await harness.open()
 
-    outputs = await harness.answer("First I would run EXPLAIN ANALYZE on the query")
+    turn_id = uuid4()
+    outputs = await harness.answer("First I would run EXPLAIN ANALYZE on the query", turn_id)
 
     state = await harness.state()
+    answer = next(e for e in harness.journal.events[harness.session_id] if isinstance(e, CandidateMessage))
+    assert harness.evaluator.requests[0].operation_id == str(answer.event_id)
+    assert harness.interviewer.requests[-1].operation_id == str(turn_id)
     assert harness.message_event(outputs[-1]).kind in (MessageKind.QUESTION, MessageKind.FOLLOW_UP)
     assert harness.evaluator.requests[0].target_focus.id == "databases"
     assert len(state.evidence) == 1

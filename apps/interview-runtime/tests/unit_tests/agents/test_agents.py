@@ -1,15 +1,10 @@
-from collections.abc import AsyncIterator
-
 import pytest
-from pydantic_ai.messages import ModelMessage
-from pydantic_ai.models.fallback import FallbackModel
-from pydantic_ai.models.function import AgentInfo, FunctionModel
-from pydantic_ai.models.test import TestModel
+from ai_providers import AiRateLimitError, AiTimeoutError
+from ai_providers.testing import FakeAiModels
 from src.agents.answer_evaluator.agent import AnswerEvaluator
 from src.agents.answer_evaluator.prompts import render_evaluator_context
 from src.agents.interviewer.agent import InterviewerAgent
 from src.agents.interviewer.prompts import render_cv_summary, render_interviewer_context
-from src.agents.models import parse_model_specs, resolve_model
 from src.domain.enums.completion_reason import CompletionReason
 from src.domain.enums.cv_policy import CvPolicy
 from src.domain.enums.message_kind import MessageKind
@@ -39,17 +34,6 @@ def interviewer_request(action, **overrides) -> InterviewerRequest:
     return InterviewerRequest(**(values | overrides))
 
 
-def test_model_specs_are_parsed_and_resolved_lazily() -> None:
-    assert parse_model_specs(" openai:gpt-4o-mini , anthropic:claude-haiku-5-5 ,") == [
-        "openai:gpt-4o-mini",
-        "anthropic:claude-haiku-5-5",
-    ]
-    assert resolve_model(["openai:gpt-4o-mini"]) == "openai:gpt-4o-mini"
-    assert isinstance(resolve_model(["test", "test"]), FallbackModel)
-    with pytest.raises(ValueError):
-        resolve_model([])
-
-
 async def test_evaluator_returns_structured_output_without_a_network() -> None:
     output = {
         "answer_was_complete": True,
@@ -64,7 +48,8 @@ async def test_evaluator_returns_structured_output_without_a_network() -> None:
         ],
         "covered_must_cover": ["indexes"],
     }
-    evaluator = AnswerEvaluator([], model=TestModel(custom_output_args=output))
+    models = FakeAiModels([output])
+    evaluator = AnswerEvaluator(models)
 
     result = await evaluator.evaluate(
         EvaluationRequest(
@@ -72,29 +57,47 @@ async def test_evaluator_returns_structured_output_without_a_network() -> None:
             target_focus=DATABASES,
             question_text="How do you investigate a slow query?",
             answer_text="I run EXPLAIN ANALYZE first.",
+            operation_id="answer-1",
         )
     )
 
     assert result.answer_was_complete is True
     assert result.evidence[0].focus_id == "databases"
     assert result.covered_must_cover == ("indexes",)
+    assert [(call.agent, call.operation_id) for call in models.recorder.calls] == [("answer_evaluator", "answer-1")]
 
 
 async def test_interviewer_streams_text_deltas_with_the_rendered_context() -> None:
-    seen: list[str] = []
+    models = FakeAiModels([["How would you ", "investigate that?"]])
+    request = interviewer_request(AskFocus("databases", MessageKind.QUESTION), operation_id="turn-1")
 
-    async def stream(messages: list[ModelMessage], info: AgentInfo) -> AsyncIterator[str]:
-        seen.append(str(messages))
-        yield "How would you "
-        yield "investigate that?"
-
-    agent = InterviewerAgent([], model=FunctionModel(stream_function=stream))
-
-    deltas = [d async for d in agent.stream_message(interviewer_request(AskFocus("databases", MessageKind.QUESTION)))]
+    deltas = [delta async for delta in InterviewerAgent(models).stream_message(request)]
 
     assert "".join(deltas) == "How would you investigate that?"
-    assert "SQL and PostgreSQL" in seen[0]
-    assert "I use Postgres daily" in seen[0]
+    assert "SQL and PostgreSQL" in models.prompts[0]
+    assert "I use Postgres daily" in models.prompts[0]
+    assert [(call.agent, call.operation_id) for call in models.recorder.calls] == [("interviewer", "turn-1")]
+
+
+async def test_interviewer_falls_back_before_the_first_text() -> None:
+    models = FakeAiModels([AiRateLimitError()], [["Tell me ", "more."]])
+
+    deltas = [delta async for delta in InterviewerAgent(models).stream_message(interviewer_request(AskIntro()))]
+
+    assert "".join(deltas) == "Tell me more."
+    assert [call.model for call in models.recorder.calls] == ["fake-1", "fake-2"]
+
+
+async def test_interviewer_does_not_repeat_a_message_that_failed_midway() -> None:
+    models = FakeAiModels([["Tell me ", AiTimeoutError()]], [["Tell me ", "more."]])
+    deltas: list[str] = []
+
+    with pytest.raises(AiTimeoutError):
+        async for delta in InterviewerAgent(models).stream_message(interviewer_request(AskIntro())):
+            deltas.append(delta)
+
+    assert "".join(deltas) in ("", "Tell me ")
+    assert [call.model for call in models.recorder.calls] == ["fake-1"]
 
 
 def test_evaluator_context_lists_the_rubric_signals() -> None:
