@@ -18,6 +18,7 @@ from shared_models.messaging.retry_policy import (
     compute_backoff_delay,
     get_retry_count,
 )
+from shared_models.messaging.send_email import EmailCategory, EmailTemplate, SendEmailRequested
 from shared_models.messaging.user_deleted import UserDeletedMessage
 
 __all__ = [
@@ -30,6 +31,8 @@ __all__ = [
     "DLQ_ORIGINAL_QUEUE_HEADER",
     "DLQ_REASON_HEADER",
     "DelayedRetryPolicy",
+    "EmailCategory",
+    "EmailTemplate",
     "EventEnvelope",
     "ExtractionMetadata",
     "MAX_RETRIES",
@@ -38,6 +41,7 @@ __all__ = [
     "RETRY_HEADER",
     "RejectedMessageError",
     "ResetPasswordMessage",
+    "SendEmailRequested",
     "UserDeletedMessage",
     "VerifyEmailMessage",
     "compute_backoff_delay",
