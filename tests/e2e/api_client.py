@@ -17,7 +17,6 @@ FAKE_SES_URL = "http://fake-ses:8080"
 ROUTES = {
     "/api/v1/auth/": PLATFORM_CORE_URL,
     "/api/v1/user/": PLATFORM_CORE_URL,
-    "/api/v1/user/me/cv": USER_MANAGEMENT_URL,
     "/api/v1/user/me/notification-preferences": USER_MANAGEMENT_URL,
     "/api/v1/users": PLATFORM_CORE_URL,
     "/api/v1/billing/": PLATFORM_CORE_URL,
@@ -91,6 +90,13 @@ class ApiClient:
 
     def assert_llm_requests_expected(self) -> None:
         assert self.call("GET", f"{FAKE_LLM_URL}/unexpected") == []
+
+
+def has_file(prefix: str) -> bool:
+    """Check the storage for a file whose key starts with the prefix."""
+    listing = httpx.get("http://localstack:4566/cv-uploads", params={"prefix": prefix})
+    assert listing.status_code == 200
+    return "<Key>" in listing.text
 
 
 def wait_until[T](check: Callable[[], T], *, description: str, timeout: float) -> T:

@@ -259,24 +259,6 @@
         "title": "CvPolicy",
         "type": "string"
       },
-      "ErasureRequest": {
-        "properties": {
-          "cv_correlation_id": {
-            "anyOf": [
-              {
-                "format": "uuid",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Cv Correlation Id"
-          }
-        },
-        "title": "ErasureRequest",
-        "type": "object"
-      },
       "ErasureResult": {
         "properties": {
           "attempt_id": {
@@ -1104,16 +1086,6 @@
             }
           }
         ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ErasureRequest"
-              }
-            }
-          },
-          "required": true
-        },
         "responses": {
           "200": {
             "content": {

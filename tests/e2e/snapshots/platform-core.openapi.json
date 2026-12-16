@@ -1,6 +1,34 @@
 {
   "components": {
     "schemas": {
+      "AchievementItem": {
+        "additionalProperties": false,
+        "properties": {
+          "description": {
+            "description": "Result explicitly stated in the resume.",
+            "minLength": 1,
+            "title": "Description",
+            "type": "string"
+          },
+          "metric_as_stated": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Stated metric with its original units and context; do not calculate missing values.",
+            "title": "Metric As Stated"
+          }
+        },
+        "required": [
+          "description"
+        ],
+        "title": "AchievementItem",
+        "type": "object"
+      },
       "AdminUserUpdateRequest": {
         "description": "Admin update payload; may block or unblock a user.",
         "properties": {
@@ -63,6 +91,16 @@
         },
         "title": "AdminUserUpdateRequest",
         "type": "object"
+      },
+      "AnalysisStatus": {
+        "enum": [
+          "pending",
+          "processing",
+          "completed",
+          "failed"
+        ],
+        "title": "AnalysisStatus",
+        "type": "string"
       },
       "AuthType": {
         "enum": [
@@ -141,6 +179,249 @@
         "title": "Body_token_api_v1_auth_token_post",
         "type": "object"
       },
+      "Body_upload_api_v1_user_me_cv__post": {
+        "properties": {
+          "file": {
+            "format": "binary",
+            "title": "File",
+            "type": "string"
+          }
+        },
+        "required": [
+          "file"
+        ],
+        "title": "Body_upload_api_v1_user_me_cv__post",
+        "type": "object"
+      },
+      "Body_upload_api_v1_workspaces__workspace_id__cvs_post": {
+        "properties": {
+          "file": {
+            "format": "binary",
+            "title": "File",
+            "type": "string"
+          }
+        },
+        "required": [
+          "file"
+        ],
+        "title": "Body_upload_api_v1_workspaces__workspace_id__cvs_post",
+        "type": "object"
+      },
+      "CVData": {
+        "additionalProperties": false,
+        "description": "Structured resume content extracted from a candidate CV.",
+        "properties": {
+          "additional_competitive_non_work_achievements": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Notable non-work achievements such as hackathon wins or competition awards.",
+            "title": "Additional Competitive Non Work Achievements"
+          },
+          "education": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/EducationItem"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Educational background.",
+            "title": "Education"
+          },
+          "experience": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/ExperienceItem"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Professional work experience.",
+            "title": "Experience"
+          },
+          "languages": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/LanguageItem"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Spoken languages and proficiency.",
+            "title": "Languages"
+          },
+          "pet_projects": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/PetProjectItem"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Personal or hobby projects explicitly mentioned in the resume.",
+            "title": "Pet Projects"
+          },
+          "skills": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/SkillItem"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Technical and professional skills extracted from the resume.",
+            "title": "Skills"
+          },
+          "specialization": {
+            "anyOf": [
+              {
+                "maxLength": 256,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Primary professional specialization or desired job title.",
+            "title": "Specialization"
+          },
+          "user_name": {
+            "anyOf": [
+              {
+                "maxLength": 256,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Full name of the candidate, if stated.",
+            "title": "User Name"
+          }
+        },
+        "title": "CVData",
+        "type": "object"
+      },
+      "CVStatusResponse": {
+        "properties": {
+          "correlation_id": {
+            "format": "uuid",
+            "title": "Correlation Id",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "error_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Code"
+          },
+          "error_message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Message"
+          },
+          "original_filename": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Original Filename"
+          },
+          "status": {
+            "$ref": "#/components/schemas/CvStatus"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "correlation_id",
+          "status",
+          "original_filename",
+          "error_code",
+          "error_message",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "CVStatusResponse",
+        "type": "object"
+      },
+      "CVUploadAcceptedResponse": {
+        "properties": {
+          "correlation_id": {
+            "format": "uuid",
+            "title": "Correlation Id",
+            "type": "string"
+          },
+          "message": {
+            "default": "CV upload accepted for analysis",
+            "title": "Message",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "correlation_id",
+          "status"
+        ],
+        "title": "CVUploadAcceptedResponse",
+        "type": "object"
+      },
       "ChangePasswordRequest": {
         "properties": {
           "current_password": {
@@ -203,6 +484,65 @@
         "title": "CheckoutSessionResponse",
         "type": "object"
       },
+      "ConsentKind": {
+        "enum": [
+          "cv_ai_provider"
+        ],
+        "title": "ConsentKind",
+        "type": "string"
+      },
+      "ConsentRequest": {
+        "properties": {
+          "document_version": {
+            "description": "The version that the user has read",
+            "maxLength": 32,
+            "minLength": 1,
+            "title": "Document Version",
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/ConsentKind"
+          }
+        },
+        "required": [
+          "kind",
+          "document_version"
+        ],
+        "title": "ConsentRequest",
+        "type": "object"
+      },
+      "ConsentResponse": {
+        "properties": {
+          "accepted_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Empty until the user accepts the current version",
+            "title": "Accepted At"
+          },
+          "document_version": {
+            "description": "The current version of the document",
+            "title": "Document Version",
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/ConsentKind"
+          }
+        },
+        "required": [
+          "kind",
+          "document_version",
+          "accepted_at"
+        ],
+        "title": "ConsentResponse",
+        "type": "object"
+      },
       "CreatedInvitationResponse": {
         "properties": {
           "created_at": {
@@ -241,6 +581,253 @@
           "invitation_token"
         ],
         "title": "CreatedInvitationResponse",
+        "type": "object"
+      },
+      "CvAnalysisView": {
+        "description": "Answer of Platform Core to the interview engine about one CV.",
+        "properties": {
+          "correlation_id": {
+            "format": "uuid",
+            "title": "Correlation Id",
+            "type": "string"
+          },
+          "cv": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CVData"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Set when completed. The name is left out."
+          },
+          "status": {
+            "$ref": "#/components/schemas/AnalysisStatus"
+          }
+        },
+        "required": [
+          "correlation_id",
+          "status"
+        ],
+        "title": "CvAnalysisView",
+        "type": "object"
+      },
+      "CvDetailResponse": {
+        "properties": {
+          "correlation_id": {
+            "description": "The id that an interview takes",
+            "format": "uuid",
+            "title": "Correlation Id",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "data": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CVData"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Set when the analysis is completed"
+          },
+          "error_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Set when the analysis failed, for example INVALID_PDF",
+            "title": "Error Code"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "original_filename": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Original Filename"
+          },
+          "status": {
+            "$ref": "#/components/schemas/CvStatus"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "correlation_id",
+          "status",
+          "original_filename",
+          "error_code",
+          "created_at",
+          "updated_at",
+          "data"
+        ],
+        "title": "CvDetailResponse",
+        "type": "object"
+      },
+      "CvResponse": {
+        "properties": {
+          "correlation_id": {
+            "description": "The id that an interview takes",
+            "format": "uuid",
+            "title": "Correlation Id",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "error_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Set when the analysis failed, for example INVALID_PDF",
+            "title": "Error Code"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "original_filename": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Original Filename"
+          },
+          "status": {
+            "$ref": "#/components/schemas/CvStatus"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "correlation_id",
+          "status",
+          "original_filename",
+          "error_code",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "CvResponse",
+        "type": "object"
+      },
+      "CvStatus": {
+        "enum": [
+          "pending",
+          "completed",
+          "failed"
+        ],
+        "title": "CvStatus",
+        "type": "string"
+      },
+      "EducationItem": {
+        "additionalProperties": false,
+        "properties": {
+          "degree": {
+            "anyOf": [
+              {
+                "maxLength": 256,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The degree obtained or being pursued.",
+            "title": "Degree"
+          },
+          "end_year": {
+            "anyOf": [
+              {
+                "maximum": 2100.0,
+                "minimum": 1900.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "End Year"
+          },
+          "faculty": {
+            "anyOf": [
+              {
+                "maxLength": 256,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The specific faculty or department.",
+            "title": "Faculty"
+          },
+          "institution": {
+            "anyOf": [
+              {
+                "maxLength": 256,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The name of the educational institution, e.g., 'University of Warsaw'.",
+            "title": "Institution"
+          },
+          "start_year": {
+            "anyOf": [
+              {
+                "maximum": 2100.0,
+                "minimum": 1900.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start Year"
+          }
+        },
+        "title": "EducationItem",
         "type": "object"
       },
       "EntitlementsResponse": {
@@ -306,6 +893,92 @@
           "interviews"
         ],
         "title": "EntitlementsResponse",
+        "type": "object"
+      },
+      "ExperienceItem": {
+        "additionalProperties": false,
+        "properties": {
+          "achievements": {
+            "description": "Results stated for this role; preserve whether they are attributed to the candidate or the team.",
+            "items": {
+              "$ref": "#/components/schemas/AchievementItem"
+            },
+            "title": "Achievements",
+            "type": "array"
+          },
+          "company": {
+            "anyOf": [
+              {
+                "maxLength": 256,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Company name, if stated.",
+            "title": "Company"
+          },
+          "end_date": {
+            "anyOf": [
+              {
+                "maxLength": 32,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Employment end date or 'Present' if current.",
+            "title": "End Date"
+          },
+          "responsibilities": {
+            "description": "Responsibilities and tasks performed in this role, separate from achievements.",
+            "items": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "title": "Responsibilities",
+            "type": "array"
+          },
+          "role": {
+            "anyOf": [
+              {
+                "maxLength": 256,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Job title or role.",
+            "title": "Role"
+          },
+          "start_date": {
+            "anyOf": [
+              {
+                "maxLength": 32,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Employment start date, preferably YYYY-MM.",
+            "title": "Start Date"
+          },
+          "technologies": {
+            "description": "Technologies explicitly linked to this role, not copied from the global skills list.",
+            "items": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "title": "Technologies",
+            "type": "array"
+          }
+        },
+        "title": "ExperienceItem",
         "type": "object"
       },
       "HTTPValidationError": {
@@ -409,6 +1082,36 @@
           "expires_at"
         ],
         "title": "InvitationResponse",
+        "type": "object"
+      },
+      "LanguageItem": {
+        "additionalProperties": false,
+        "properties": {
+          "language": {
+            "description": "Language name, e.g. English.",
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Language",
+            "type": "string"
+          },
+          "proficiency": {
+            "anyOf": [
+              {
+                "maxLength": 32,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Proficiency level, e.g. Native, B2, C1.",
+            "title": "Proficiency"
+          }
+        },
+        "required": [
+          "language"
+        ],
+        "title": "LanguageItem",
         "type": "object"
       },
       "LegacyEntitlementsResponse": {
@@ -720,6 +1423,66 @@
         "title": "OwnershipTransferRequest",
         "type": "object"
       },
+      "PetProjectItem": {
+        "additionalProperties": false,
+        "properties": {
+          "description": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "link": {
+            "anyOf": [
+              {
+                "format": "uri",
+                "maxLength": 2083,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Link"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "maxLength": 256,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "tools": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "maxItems": 50,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tools"
+          }
+        },
+        "title": "PetProjectItem",
+        "type": "object"
+      },
       "Plan": {
         "enum": [
           "trial",
@@ -1027,6 +1790,36 @@
           "taken"
         ],
         "title": "SeatsResponse",
+        "type": "object"
+      },
+      "SkillItem": {
+        "additionalProperties": false,
+        "properties": {
+          "category": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Optional skill grouping, e.g. programming_language, framework, database, cloud, devops, messaging, methodology.",
+            "title": "Category"
+          },
+          "name": {
+            "description": "Skill or technology name as it should appear in interview context.",
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "SkillItem",
         "type": "object"
       },
       "SubscriptionResponse": {
@@ -1540,6 +2333,125 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/api/internal/cv-analyses/{correlation_id}": {
+      "delete": {
+        "description": "TEMP(step-5.12): erase the result of the hiring flow together with the other data of an attempt.",
+        "operationId": "erase_legacy_result_api_internal_cv_analyses__correlation_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "correlation_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Correlation Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Internal-Service-Token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Internal-Service-Token"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "The token of the internal services is missing or wrong"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Erase Legacy Result",
+        "tags": [
+          "Internal"
+        ]
+      },
+      "get": {
+        "operationId": "get_analysis_api_internal_cv_analyses__correlation_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "correlation_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Correlation Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Internal-Service-Token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Internal-Service-Token"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CvAnalysisView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "The token of the internal services is missing or wrong"
+          },
+          "404": {
+            "description": "Unknown, deleted or erased CV"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Analysis",
+        "tags": [
+          "Internal"
+        ]
+      }
+    },
     "/api/v1/auth/change-password": {
       "post": {
         "operationId": "change_password_api_v1_auth_change_password_post",
@@ -3023,6 +3935,205 @@
         ]
       }
     },
+    "/api/v1/user/me/consents": {
+      "get": {
+        "operationId": "get_my_consents_api_v1_user_me_consents_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ConsentResponse"
+                  },
+                  "title": "Response Get My Consents Api V1 User Me Consents Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Get My Consents",
+        "tags": [
+          "Consents"
+        ]
+      },
+      "post": {
+        "operationId": "accept_api_v1_user_me_consents_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConsentRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConsentResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "409": {
+            "description": "Another version of the document is current (CONSENT_VERSION_OUTDATED)"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Accept",
+        "tags": [
+          "Consents"
+        ]
+      }
+    },
+    "/api/v1/user/me/cv/": {
+      "post": {
+        "deprecated": true,
+        "operationId": "upload_api_v1_user_me_cv__post",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_upload_api_v1_user_me_cv__post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CVUploadAcceptedResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "description": "The file is empty (FILE_EMPTY) or not a PDF (INVALID_PDF)"
+          },
+          "409": {
+            "description": "The user has 5 CVs already (CV_LIMIT_REACHED)"
+          },
+          "413": {
+            "description": "The file is larger than 10 MB (FILE_TOO_LARGE)"
+          },
+          "415": {
+            "description": "The content type is not application/pdf (UNSUPPORTED_MEDIA_TYPE)"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "description": "The file storage does not answer (S3_UPLOAD_FAILED)"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Upload",
+        "tags": [
+          "CV"
+        ]
+      }
+    },
+    "/api/v1/user/me/cv/status": {
+      "get": {
+        "deprecated": true,
+        "description": "Without an id it is the newest CV.",
+        "operationId": "get_status_api_v1_user_me_cv_status_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "correlation_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Correlation Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CVStatusResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "No CV upload found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Get Status",
+        "tags": [
+          "CV"
+        ]
+      }
+    },
     "/api/v1/user/{user_id}": {
       "get": {
         "operationId": "get_user_by_id_api_v1_user__user_id__get",
@@ -3604,6 +4715,262 @@
         "summary": "Get Workspace Entitlements",
         "tags": [
           "Billing"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspace_id}/cvs": {
+      "get": {
+        "operationId": "get_all_api_v1_workspaces__workspace_id__cvs_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "workspace_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Workspace Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/CvResponse"
+                  },
+                  "title": "Response Get All Api V1 Workspaces  Workspace Id  Cvs Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "description": "The role in the workspace does not allow this"
+          },
+          "404": {
+            "description": "Not found, or the workspace belongs to other people"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Get All",
+        "tags": [
+          "CV"
+        ]
+      },
+      "post": {
+        "description": "Store a PDF and start its analysis. The result appears in the status.",
+        "operationId": "upload_api_v1_workspaces__workspace_id__cvs_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "workspace_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Workspace Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_upload_api_v1_workspaces__workspace_id__cvs_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CvResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "description": "The file is empty (FILE_EMPTY) or not a PDF (INVALID_PDF)"
+          },
+          "403": {
+            "description": "The role in the workspace does not allow this"
+          },
+          "404": {
+            "description": "Not found, or the workspace belongs to other people"
+          },
+          "409": {
+            "description": "No consent (CV_CONSENT_REQUIRED) or 5 CVs already (CV_LIMIT_REACHED)"
+          },
+          "413": {
+            "description": "The file is larger than 10 MB (FILE_TOO_LARGE)"
+          },
+          "415": {
+            "description": "The content type is not application/pdf (UNSUPPORTED_MEDIA_TYPE)"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "description": "The file storage does not answer (S3_UPLOAD_FAILED)"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Upload",
+        "tags": [
+          "CV"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspace_id}/cvs/{cv_id}": {
+      "delete": {
+        "description": "Delete the file and everything that was read from it.",
+        "operationId": "delete_api_v1_workspaces__workspace_id__cvs__cv_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "workspace_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Workspace Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "cv_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Cv Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "403": {
+            "description": "The role in the workspace does not allow this"
+          },
+          "404": {
+            "description": "Not found, or the workspace belongs to other people"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Delete",
+        "tags": [
+          "CV"
+        ]
+      },
+      "get": {
+        "operationId": "get_one_api_v1_workspaces__workspace_id__cvs__cv_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "workspace_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Workspace Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "cv_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Cv Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CvDetailResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "description": "The role in the workspace does not allow this"
+          },
+          "404": {
+            "description": "Not found, or the workspace belongs to other people"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Get One",
+        "tags": [
+          "CV"
         ]
       }
     },

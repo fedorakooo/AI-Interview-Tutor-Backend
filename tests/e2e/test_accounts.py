@@ -1,7 +1,6 @@
 """Platform Core owns the accounts, and the other services read them."""
 
-import httpx
-from api_client import ApiClient, wait_until
+from api_client import ApiClient, has_file, wait_until
 from cv_pdf import build_cv_pdf
 from test_database_roles import run
 
@@ -34,12 +33,6 @@ def test_cv_file_is_deleted_with_the_account(api: ApiClient) -> None:
     token = api.log_in(user["username"])["access_token"]
     cv = ("cv.pdf", build_cv_pdf(), "application/pdf")
     api.call("POST", "/api/v1/user/me/cv/", expect=202, token=token, files={"file": cv})
-
-    def has_file() -> bool:
-        listing = httpx.get("http://localstack:4566/cv-uploads", params={"prefix": f"cvs/{user['id']}/"})
-        assert listing.status_code == 200
-        return "<Key>" in listing.text
-
-    assert has_file()
+    assert has_file(f"cvs/{user['id']}/")
     api.call("DELETE", "/api/v1/user/me/", expect=204, token=token)
-    wait_until(lambda: not has_file(), description="the deletion of the CV file", timeout=30)
+    wait_until(lambda: not has_file(f"cvs/{user['id']}/"), description="the deletion of the CV file", timeout=30)

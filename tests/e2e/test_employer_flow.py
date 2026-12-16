@@ -1,9 +1,10 @@
 from dataclasses import dataclass
 
-from api_client import ApiClient, wait_until
+from api_client import ApiClient, has_file, wait_until
 from cv_pdf import build_cv_pdf
 from interview_client import InterviewClient, Message
 from scenario import CLOSING, DRAFT_BRIEF, REPORT_SUMMARY, TEMPLATE, TURNS
+from test_database_roles import run
 
 CANDIDATE_EMAIL = "candidate@example.com"
 
@@ -29,6 +30,7 @@ def test_employer_flow(api: ApiClient) -> None:
     assert_stored_transcript(interview_token, live_messages)
 
     assert_report(api, vacancy, attempt_id)
+    assert_erasure(api, vacancy, attempt_id)
     api.assert_llm_requests_expected()
 
 
@@ -181,6 +183,18 @@ def assert_report(api: ApiClient, vacancy: Vacancy, attempt_id: str) -> None:
         "python": [(first.question, first.answer, True)],
         "databases": [(second.question, second.answer, False), (third.question, third.answer, False)],
     }
+
+
+def assert_erasure(api: ApiClient, vacancy: Vacancy, attempt_id: str) -> None:
+    """The CV of a candidate is in Platform Core, and it disappears with the other data of the attempt."""
+    result = (
+        "SELECT r.status, r.data IS NOT NULL AS has_data FROM legacy_cv_results r"
+        f" JOIN candidate_attempts a ON a.cv_correlation_id = r.correlation_id WHERE a.id = '{attempt_id}'"
+    )
+    assert [tuple(row) for row in run("core_app", result)] == [("completed", True)]
+    api.call("DELETE", f"{vacancy.organization_url}/attempts/{attempt_id}/data", expect=204, token=vacancy.token)
+    assert [tuple(row) for row in run("core_app", result)] == [("erased", False)]
+    assert not has_file(f"assessment-cvs/{attempt_id}/")
 
 
 def contents(messages: list[Message]) -> list[tuple[str, str]]:
