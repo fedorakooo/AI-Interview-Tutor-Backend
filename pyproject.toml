@@ -31,7 +31,7 @@ line-length = 120
 target-version = "py312"
 line-length = 120
 exclude = [
-    "user-management-service/src/migrations",
+    "apps/platform-core/migrations/versions",
     "workers/cv-analysis/src/agent/prompts"
 ]
 fix = true
@@ -40,6 +40,9 @@ fix = true
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "UP"]
 ignore = ["B008"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["platform_core"]
 
 [build-system]
 requires = ["poetry-core"]

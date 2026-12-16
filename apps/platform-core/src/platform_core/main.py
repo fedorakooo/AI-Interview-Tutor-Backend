@@ -1,0 +1,35 @@
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+
+from platform_core.config import Settings
+from platform_core.container import build_container
+from platform_core.lifespan import lifespan
+from platform_core.platform.http.errors import install_error_handlers, merge_error_tables
+from platform_core.platform.http.health import create_health_router
+from platform_core.platform.logging import configure_logging
+
+
+def create_app(settings: Settings | None = None) -> FastAPI:
+    settings = settings or Settings()
+    configure_logging(settings.log_level)
+    container = build_container(settings)
+
+    app = FastAPI(
+        title="Platform Core",
+        lifespan=lifespan,
+        docs_url="/docs" if settings.debug else None,
+        redoc_url="/redoc" if settings.debug else None,
+        openapi_url="/openapi.json" if settings.debug else None,
+    )
+    app.state.container = container
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=settings.cors_allowed_origins,
+        allow_credentials=True,
+        allow_methods=["*"],
+        allow_headers=["*"],
+    )
+    app.include_router(create_health_router(container.readiness_checks(), settings.readiness_timeout_seconds))
+    # A module adds its own error table here together with its router.
+    install_error_handlers(app, merge_error_tables())
+    return app

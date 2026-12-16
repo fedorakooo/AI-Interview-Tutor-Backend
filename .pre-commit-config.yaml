@@ -31,3 +31,8 @@ repos:
         files: ^apps/interview-runtime/
         additional_dependencies: [ types-PyYAML ]
         language_version: python3.12
+
+      - id: mypy
+        name: mypy-platform-core
+        files: ^apps/platform-core/
+        language_version: python3.12
