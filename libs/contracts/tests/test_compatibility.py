@@ -14,12 +14,12 @@ import pytest
 from pydantic import BaseModel, ValidationError, create_model
 from shared_models.assessment import contracts as assessment_contracts
 from shared_models.assessment.contracts import AssessmentEvent
-from shared_models.messaging import cv_analysis, envelope, notifications, reset_password
+from shared_models.messaging import cv_analysis, envelope, notifications, reset_password, user_deleted
 from shared_models.messaging.cv_analysis import CVAnalysisResultMessage
 from shared_models.messaging.envelope import EventEnvelope
 
 SAMPLES = sorted(Path(__file__).with_name("message_samples").glob("*.json"))
-MODULES = (assessment_contracts, cv_analysis, envelope, notifications, reset_password)
+MODULES = (assessment_contracts, cv_analysis, envelope, notifications, reset_password, user_deleted)
 
 
 def is_message(contract: type[BaseModel]) -> bool:

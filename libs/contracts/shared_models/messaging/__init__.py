@@ -18,6 +18,7 @@ from shared_models.messaging.retry_policy import (
     compute_backoff_delay,
     get_retry_count,
 )
+from shared_models.messaging.user_deleted import UserDeletedMessage
 
 __all__ = [
     "AnalysisStatus",
@@ -37,6 +38,7 @@ __all__ = [
     "RETRY_HEADER",
     "RejectedMessageError",
     "ResetPasswordMessage",
+    "UserDeletedMessage",
     "VerifyEmailMessage",
     "compute_backoff_delay",
     "get_retry_count",
