@@ -4,6 +4,8 @@ from shared_models.messaging.cv_analysis import (
     CVAnalysisJobMessage,
     CVAnalysisResultMessage,
 )
+from shared_models.messaging.delayed_retry import DEFAULT_RETRY_DELAYS, DelayedRetryPolicy, RejectedMessageError
+from shared_models.messaging.envelope import EventEnvelope
 from shared_models.messaging.notifications import NotificationEmailMessage, VerifyEmailMessage
 from shared_models.messaging.reset_password import ResetPasswordMessage
 from shared_models.messaging.retry_policy import (
@@ -22,14 +24,18 @@ __all__ = [
     "CVAnalysisDocument",
     "CVAnalysisJobMessage",
     "CVAnalysisResultMessage",
+    "DEFAULT_RETRY_DELAYS",
     "DLQ_ALERT_MARKER",
     "DLQ_ORIGINAL_QUEUE_HEADER",
     "DLQ_REASON_HEADER",
+    "DelayedRetryPolicy",
+    "EventEnvelope",
     "ExtractionMetadata",
     "MAX_RETRIES",
     "MessageRetryPolicy",
     "NotificationEmailMessage",
     "RETRY_HEADER",
+    "RejectedMessageError",
     "ResetPasswordMessage",
     "VerifyEmailMessage",
     "compute_backoff_delay",
