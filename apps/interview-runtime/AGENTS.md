@@ -1,4 +1,4 @@
-# interview-service
+# Interview Runtime (`interview-service` in Compose)
 
 ## 1. Purpose and boundaries
 
@@ -7,10 +7,10 @@ Runs the AI-led structured interview of a candidate over WebSocket and builds th
 | In scope | Out of scope |
 |---|---|
 | Interview session lifecycle, event journal, turn flow | Vacancies, templates, users, invitations (user-management-service) |
-| Evidence collection, assessment report, candidate feedback | CV analysis (analyze-service) |
+| Evidence collection, assessment report, candidate feedback | CV analysis (analyze-service) and the storage of its results (Platform Core, read over HTTP) |
 | Template draft generation from recruiter text | Notifications (notification-service) |
 
-Cross-service contracts live in `libs/shared_models` (template, context, `AssessmentCompleted`, views and requests, the `Verdict` and `EvidenceLevel` enums). The session journal, evidence and the assessment are the internal model of this service: the model lives in `domain` and the stored Mongo documents are described by pydantic schemas in `infrastructure/mongo/documents/`. The report views in `shared_models` (`EvidenceView`, `FocusAssessmentView` and others) are separate wire models with the same JSON shape.
+Cross-service contracts live in `libs/contracts` (Python package `shared_models`) (template, context, `AssessmentCompleted`, views and requests, the `Verdict` and `EvidenceLevel` enums). The session journal, evidence and the assessment are the internal model of this service: the model lives in `domain` and the stored Mongo documents are described by pydantic schemas in `infrastructure/mongo/documents/`. The report views in `shared_models` (`EvidenceView`, `FocusAssessmentView` and others) are separate wire models with the same JSON shape.
 
 ## 2. Layer map
 
@@ -32,8 +32,8 @@ Allowed imports (row imports column):
 | | domain | application | agents | infrastructure | api | app | shared_models | third-party |
 |---|---|---|---|---|---|---|---|---|
 | **domain** | yes | no | no | no | no | no | **no** | **no (stdlib only)** |
-| **application** | yes | yes | no | no | no | no | views and requests only | no pydantic-ai, no drivers |
-| **agents** | yes | no | yes | no | no | no | no | pydantic-ai, pydantic |
+| **application** | yes | yes | no | no | no | no | views and requests only | no AI libraries, no drivers |
+| **agents** | yes | no | yes | no | no | no | no | `ai_providers`, pydantic (no AI SDK) |
 | **infrastructure** | yes | no | no | yes | no | no | contracts | drivers, httpx, pydantic |
 | **api** | exceptions, entities | interfaces, DTOs | no | no | yes | no | yes | FastAPI, pydantic |
 | **app** | yes | yes | yes | yes | no | yes | yes | yes |
@@ -68,7 +68,7 @@ Top-level modules `src/config.py`, `src/logger.py` and `src/main.py` stay where 
 | Mapper | `application/mappers/` | Domain to contract views, draft to template, assessment to feedback digest |
 | Repository | `infrastructure/mongo/repositories/` | Maps documents to domain objects |
 | Index creation | `app/container.py` | The container collects `ensure_indexes` of the Mongo repositories it creates itself (not injected ones) into `index_creators`; the lifespan awaits them |
-| Adapter | `infrastructure/{redis,rabbitmq,user_management,jwt}/` | Implements a port; uses the mappers for contract types |
+| Adapter | `infrastructure/{redis,rabbitmq,user_management,platform_core,jwt}/` | Implements a port; uses the mappers for contract types |
 | Mongo document schema | `infrastructure/mongo/documents/` | Pydantic schemas of the stored journal events, evidence and assessment; the document format is fixed, change it only with a migration |
 | Infrastructure mapper | `infrastructure/mappers/` | Contract and document schemas to domain types and back, one class per aggregate (`to_model` builds a document schema, `to_domain` reads it); `AssessmentCompleted` has one mapper shared by the publisher and the outbox repository |
 | LLM agent | `agents/<role>/` | `agent.py` and `prompts.py`; `schemas.py` (pydantic output schema) and `mapper.py` (schema to domain) only when the agent returns structured output |
