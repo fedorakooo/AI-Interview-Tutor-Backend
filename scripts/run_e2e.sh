@@ -52,7 +52,7 @@ redact() {
     -e 's/eyJ[A-Za-z0-9_-]+(\.[A-Za-z0-9_-]+)*/[redacted token]/g' \
     -e 's/([Bb]earer )[^[:space:]"]+/\1[redacted]/g' \
     -e 's/("invitation_token": *")[^"]+/\1[redacted]/g' \
-    -e 's#(/invitations/)[^/ ?"]+#\1[redacted]#g' \
+    -e 's#(/(workspace-)?invitations/)[^/ ?"]+#\1[redacted]#g' \
     -e 's#(://[^:/ ]+:)[^@/ ]+@#\1[redacted]@#g' \
     -e 's/[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+/[redacted email]/g'
 }

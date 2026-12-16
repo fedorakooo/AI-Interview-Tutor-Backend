@@ -24,7 +24,9 @@ ROUTES = {
     "/api/v1/billing/": USER_MANAGEMENT_URL,
     "/api/v1/privacy/": USER_MANAGEMENT_URL,
     "/api/v1/admin/": USER_MANAGEMENT_URL,
-    "/api/v1/orgs": USER_MANAGEMENT_URL,
+    "/api/v1/workspaces": PLATFORM_CORE_URL,
+    "/api/v1/workspace-invitations/": PLATFORM_CORE_URL,
+    "/api/v1/orgs": PLATFORM_CORE_URL,
     "/api/v1/organizations/": USER_MANAGEMENT_URL,
     "/api/public/": USER_MANAGEMENT_URL,
 }
@@ -81,6 +83,12 @@ class ApiClient:
         match = re.search(r"[?&]token=(\S+)", messages[0]["text"])
         assert match, "The verification email has no token link"
         return match[1]
+
+    def sign_up_verified(self) -> tuple[dict[str, Any], str]:
+        """Create an account, open the link of its verification email and return the profile with an access token."""
+        user = self.sign_up()
+        self.call("POST", f"/api/v1/auth/verify-email/{self.wait_for_email_token(user['email'])}")
+        return user, self.log_in(user["username"])["access_token"]
 
     def assert_llm_requests_expected(self) -> None:
         assert self.call("GET", f"{FAKE_LLM_URL}/unexpected") == []
