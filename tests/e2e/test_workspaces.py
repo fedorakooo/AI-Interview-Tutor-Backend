@@ -55,6 +55,9 @@ def invite_and_accept(
         token=owner_token,
         json={"email": email, "role": role},
     )
-    url = f"/api/v1/workspace-invitations/{invitation['invitation_token']}/accept"
+    # The inviter does not see the token. It is only in the email.
+    assert invitation.keys() == {"id", "email", "role", "created_at", "expires_at"}
+    name = api.call("GET", f"/api/v1/workspaces/{organization_id}", token=owner_token)["name"]
+    url = f"/api/v1/workspace-invitations/{api.wait_for_email_token(email, f'Invitation to {name}')}/accept"
     assert api.call("POST", url, token=token)["role"] == role
     api.call("POST", url, token=token, expect=409)

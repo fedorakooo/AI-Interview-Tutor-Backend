@@ -56,16 +56,20 @@ def test_migrator_owns_every_migrated_table() -> None:
     tables = run("core_app", "SELECT tablename, tableowner FROM pg_tables WHERE schemaname = 'public'")
     assert {"alembic_version", "users"} <= {table["tablename"] for table in tables}
     assert {table["tableowner"] for table in tables} == {"migrator"}
+    tables = run("notification_app", "SELECT tablename, tableowner FROM pg_tables WHERE schemaname = 'notification'")
+    assert {tuple(table) for table in tables} == {("alembic_version", "migrator"), ("deliveries", "migrator")}
 
 
-def test_core_and_user_management_connect_as_core_app(api: ApiClient) -> None:
+def test_applications_connect_with_their_own_roles(api: ApiClient) -> None:
     token = api.log_in(api.sign_up()["username"])["access_token"]
     api.call("GET", "/api/v1/privacy/export", token=token)
     connections = run(
         "core_app",
         "SELECT usename FROM pg_stat_activity WHERE datname = current_database() AND pid <> pg_backend_pid()",
     )
-    assert {connection["usename"] for connection in connections} == {"core_app"}
+    roles = {connection["usename"] for connection in connections}
+    # The worker connects for its first email.
+    assert "core_app" in roles and roles <= {"core_app", "notification_app"}
 
 
 @pytest.mark.parametrize("role", ["interview_app", "notification_app"])

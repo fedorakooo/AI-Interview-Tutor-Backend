@@ -543,46 +543,6 @@
         "title": "ConsentResponse",
         "type": "object"
       },
-      "CreatedInvitationResponse": {
-        "properties": {
-          "created_at": {
-            "format": "date-time",
-            "title": "Created At",
-            "type": "string"
-          },
-          "email": {
-            "title": "Email",
-            "type": "string"
-          },
-          "expires_at": {
-            "format": "date-time",
-            "title": "Expires At",
-            "type": "string"
-          },
-          "id": {
-            "format": "uuid",
-            "title": "Id",
-            "type": "string"
-          },
-          "invitation_token": {
-            "title": "Invitation Token",
-            "type": "string"
-          },
-          "role": {
-            "$ref": "#/components/schemas/WorkspaceRole"
-          }
-        },
-        "required": [
-          "id",
-          "email",
-          "role",
-          "created_at",
-          "expires_at",
-          "invitation_token"
-        ],
-        "title": "CreatedInvitationResponse",
-        "type": "object"
-      },
       "CvAnalysisView": {
         "description": "Answer of Platform Core to the interview engine about one CV.",
         "properties": {
@@ -1257,6 +1217,69 @@
           "role"
         ],
         "title": "MemberRoleResponse",
+        "type": "object"
+      },
+      "NotificationPreferences": {
+        "description": "Security emails and the results of a direct action, such as an invitation, do not depend on these values.",
+        "properties": {
+          "email_interview_complete": {
+            "default": true,
+            "title": "Email Interview Complete",
+            "type": "boolean"
+          },
+          "email_marketing": {
+            "default": false,
+            "title": "Email Marketing",
+            "type": "boolean"
+          },
+          "email_plan_ready": {
+            "default": true,
+            "title": "Email Plan Ready",
+            "type": "boolean"
+          },
+          "email_product": {
+            "default": true,
+            "title": "Email Product",
+            "type": "boolean"
+          },
+          "email_weekly_digest": {
+            "default": true,
+            "title": "Email Weekly Digest",
+            "type": "boolean"
+          },
+          "in_app": {
+            "default": true,
+            "title": "In App",
+            "type": "boolean"
+          },
+          "quiet_hours_end": {
+            "anyOf": [
+              {
+                "maximum": 23.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quiet Hours End"
+          },
+          "quiet_hours_start": {
+            "anyOf": [
+              {
+                "maximum": 23.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quiet Hours Start"
+          }
+        },
+        "title": "NotificationPreferences",
         "type": "object"
       },
       "OAuthCallbackBody": {
@@ -4134,6 +4157,76 @@
         ]
       }
     },
+    "/api/v1/user/me/notification-preferences": {
+      "get": {
+        "operationId": "get_my_preferences_api_v1_user_me_notification_preferences_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationPreferences"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Get My Preferences",
+        "tags": [
+          "Notifications"
+        ]
+      },
+      "put": {
+        "operationId": "replace_my_preferences_api_v1_user_me_notification_preferences_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NotificationPreferences"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationPreferences"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Replace My Preferences",
+        "tags": [
+          "Notifications"
+        ]
+      }
+    },
     "/api/v1/user/{user_id}": {
       "get": {
         "operationId": "get_user_by_id_api_v1_user__user_id__get",
@@ -5033,7 +5126,7 @@
         ]
       },
       "post": {
-        "description": "Invite an address for 7 days. The token is shown only in this answer.",
+        "description": "Invite an address for 7 days. The link with the token is sent only to this address.",
         "operationId": "create_api_v1_workspaces__workspace_id__invitations_post",
         "parameters": [
           {
@@ -5062,7 +5155,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/CreatedInvitationResponse"
+                  "$ref": "#/components/schemas/InvitationResponse"
                 }
               }
             },

@@ -11,6 +11,7 @@ CANDIDATE_EMAIL = "candidate@example.com"
 
 @dataclass(frozen=True)
 class Vacancy:
+    employer_email: str
     token: str
     organization_url: str
     url: str
@@ -30,13 +31,13 @@ def test_employer_flow(api: ApiClient) -> None:
     assert_stored_transcript(interview_token, live_messages)
 
     assert_report(api, vacancy, attempt_id)
+    assert_employer_email(api, vacancy)
     assert_erasure(api, vacancy, attempt_id)
     api.assert_llm_requests_expected()
 
 
 def create_active_vacancy(api: ApiClient) -> Vacancy:
-    user = api.sign_up()
-    token = api.log_in(user["username"])["access_token"]
+    user, token = api.sign_up_verified()
     organization = api.call("POST", "/api/v1/orgs", expect=201, token=token, json={"name": "E2E Company"})
     assert [item["org_id"] for item in api.call("GET", "/api/v1/orgs/mine", token=token)] == [organization["org_id"]]
 
@@ -63,7 +64,7 @@ def create_active_vacancy(api: ApiClient) -> Vacancy:
     api.call("PUT", f"{url}/template", token=token, json=TEMPLATE)
     activated = api.call("POST", f"{url}/activate", token=token)
     assert (activated["status"], activated["active_template_version"]) == ("active", 1)
-    return Vacancy(token=token, organization_url=organization_url, url=url)
+    return Vacancy(employer_email=user["email"], token=token, organization_url=organization_url, url=url)
 
 
 def start_attempt(api: ApiClient, invitation_token: str) -> tuple[str, str]:
@@ -183,6 +184,12 @@ def assert_report(api: ApiClient, vacancy: Vacancy, attempt_id: str) -> None:
         "python": [(first.question, first.answer, True)],
         "databases": [(second.question, second.answer, False), (third.question, third.answer, False)],
     }
+
+
+def assert_employer_email(api: ApiClient, vacancy: Vacancy) -> None:
+    text = api.wait_for_email(vacancy.employer_email, "An interview is complete")
+    assert "E2E Company" in text
+    assert CANDIDATE_EMAIL not in text and "http" not in text
 
 
 def assert_erasure(api: ApiClient, vacancy: Vacancy, attempt_id: str) -> None:

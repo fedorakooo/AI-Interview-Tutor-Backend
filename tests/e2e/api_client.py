@@ -17,7 +17,6 @@ FAKE_SES_URL = "http://fake-ses:8080"
 ROUTES = {
     "/api/v1/auth/": PLATFORM_CORE_URL,
     "/api/v1/user/": PLATFORM_CORE_URL,
-    "/api/v1/user/me/notification-preferences": USER_MANAGEMENT_URL,
     "/api/v1/users": PLATFORM_CORE_URL,
     "/api/v1/billing/": PLATFORM_CORE_URL,
     "/api/v1/privacy/": USER_MANAGEMENT_URL,
@@ -70,16 +69,20 @@ class ApiClient:
     def log_in(self, username: str) -> dict[str, str]:
         return self.call("POST", "/api/v1/auth/token", data={"username": username, "password": PASSWORD})
 
-    def wait_for_email_token(self, email: str) -> str:
-        """Read the token from the link in the email that notification-service sent to the test sink."""
-        messages = wait_until(
-            lambda: self.call("GET", f"{FAKE_SES_URL}/messages", params={"to": email}),
-            description="the verification email",
-            timeout=60,
-        )
-        assert len(messages) == 1, f"Expected one email, got {len(messages)}"
-        match = re.search(r"[?&]token=(\S+)", messages[0]["text"])
-        assert match, "The verification email has no token link"
+    def wait_for_email(self, email: str, subject: str) -> str:
+        """Return the text of the only email with this subject that notification-service sent to the test sink."""
+
+        def find() -> list[str]:
+            messages = self.call("GET", f"{FAKE_SES_URL}/messages", params={"to": email})
+            return [item["text"] for item in messages if item["subject"] == subject]
+
+        texts = wait_until(find, description=f"the email {subject!r}", timeout=60)
+        assert len(texts) == 1, f"Expected one email {subject!r}, got {len(texts)}"
+        return texts[0]
+
+    def wait_for_email_token(self, email: str, subject: str = "Verify your email") -> str:
+        match = re.search(r"[?&]token=(\S+)", self.wait_for_email(email, subject))
+        assert match, f"The email {subject!r} has no token link"
         return match[1]
 
     def sign_up_verified(self) -> tuple[dict[str, Any], str]:
