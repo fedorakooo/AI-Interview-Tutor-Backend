@@ -34,6 +34,9 @@ COPY --from=builder /libs/jwt_handler /libs/jwt_handler
 COPY apps/platform-core/alembic.ini ./
 COPY apps/platform-core/migrations ./migrations
 COPY apps/platform-core/src ./src
+# The migration job runs in this image and applies the history of the notification worker too.
+COPY workers/notification/alembic.ini ./notification/
+COPY workers/notification/migrations ./notification/migrations
 
 EXPOSE 8000
 

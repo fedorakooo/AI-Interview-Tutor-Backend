@@ -147,6 +147,9 @@ jobs:
           - name: analyze
             working-directory: workers/cv-analysis
             database: cv_analysis_test
+          - name: notification
+            working-directory: workers/notification
+            database: notification_test
     services:
       postgres:
         image: postgres:18.7

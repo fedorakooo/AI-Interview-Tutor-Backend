@@ -192,7 +192,11 @@ services:
     build:
       context: .
       dockerfile: apps/platform-core/Dockerfile
-    command: ["python", "-m", "platform_core.migrate", "upgrade", "heads"]
+    # The notification worker keeps its own history, but its role may not change tables, so this job applies it too.
+    command:
+      - sh
+      - -c
+      - python -m platform_core.migrate upgrade heads && alembic -c notification/alembic.ini upgrade head
     restart: "no"
     logging: *default-logging
     healthcheck:
@@ -220,14 +224,14 @@ services:
       <<: [*http-env, *core-app-env, *redis-env, *rabbitmq-env, *s3-env]
       EXTENSIONS: "${EXTENSIONS:-[]}"
       LOG_LEVEL:
-      RABBITMQ_RESET_PASSWORD_QUEUE_NAME:
-      RABBITMQ_EMAIL_VERIFY_QUEUE_NAME:
+      RABBITMQ_SEND_EMAIL_QUEUE_NAME:
       RABBITMQ_CV_ANALYZER_QUEUE_NAME:
       INTERNAL_SERVICE_TOKEN: ${ASSESSMENT_INTERNAL_SERVICE_TOKEN:-}
       PUBLIC_KEY:
       PRIVATE_KEY:
       FRONTEND_RESET_PASSWORD_URL:
       FRONTEND_VERIFY_EMAIL_URL:
+      FRONTEND_WORKSPACE_INVITATION_URL:
       FRONTEND_OAUTH_CALLBACK_URL:
       GOOGLE_OAUTH_CLIENT_ID:
       GOOGLE_OAUTH_CLIENT_SECRET:
@@ -272,8 +276,7 @@ services:
       S3_CV_MAX_UPLOAD_BYTES:
       RABBITMQ_CV_ANALYZER_QUEUE_NAME:
       RABBITMQ_ASSESSMENT_COMPLETED_QUEUE_NAME:
-      RABBITMQ_EMPLOYER_NOTIFICATION_QUEUE_NAME:
-      RABBITMQ_NOTIFICATIONS_QUEUE_NAME:
+      RABBITMQ_SEND_EMAIL_QUEUE_NAME:
       PUBLIC_KEY:
       PRIVATE_KEY:
       ASSESSMENT_INTERNAL_SERVICE_TOKEN:
@@ -411,23 +414,22 @@ services:
     init: true
     logging: *default-logging
     environment:
-      <<: [*rabbitmq-env, *mongodb-env]
-      RABBITMQ_RESET_PASSWORD_QUEUE_NAME:
-      RABBITMQ_RESET_PASSWORD_DLQ_QUEUE_NAME:
-      RABBITMQ_EMAIL_VERIFY_QUEUE_NAME:
-      RABBITMQ_EMAIL_VERIFY_DLQ_QUEUE_NAME:
-      RABBITMQ_NOTIFICATIONS_QUEUE_NAME:
-      RABBITMQ_NOTIFICATIONS_DLQ_QUEUE_NAME:
-      RABBITMQ_PRACTICE_PLAN_READY_QUEUE_NAME:
-      MONGODB_MESSAGES_COLLECTION_NAME: ${MONGODB_MESSAGES_COLLECTION_NAME:-messages}
+      <<: *rabbitmq-env
+      LOG_LEVEL:
+      RABBITMQ_SEND_EMAIL_QUEUE_NAME:
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: 5432
+      POSTGRES_NAME: ${POSTGRES_NAME:-user_management}
+      POSTGRES_USER: notification_app
+      POSTGRES_PASSWORD: ${POSTGRES_NOTIFICATION_APP_PASSWORD}
       SES_AWS_ACCESS_KEY:
       SES_AWS_SECRET_ACCESS_KEY:
       SES_AWS_REGION:
       SES_SENDER_EMAIL:
     depends_on:
+      platform-core-migrations:
+        condition: service_completed_successfully
       rabbitmq:
-        condition: service_healthy
-      mongodb:
         condition: service_healthy
     networks:
       - backend
