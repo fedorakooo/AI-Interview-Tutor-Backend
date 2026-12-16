@@ -47,7 +47,42 @@ class RabbitMQSettings(BaseSettings):
     user: str
     password: SecretStr
 
+    # The workers read these queues. Step 3.4 replaces the queues of the emails with one contract.
+    reset_password_queue_name: str = "reset-password-stream"
+    email_verify_queue_name: str = "email-verify-stream"
+    user_deleted_queue_name: str = "user-deleted-stream"
+
     model_config = SettingsConfigDict(env_prefix="RABBITMQ_", env_file=".env", extra="ignore")
+
+
+class JWTSettings(BaseSettings):
+    """The key pair that signs access, refresh and account link tokens."""
+
+    public_key: str
+    private_key: SecretStr
+
+    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+
+
+class FrontendSettings(BaseSettings):
+    """Pages of the web application that emails and OAuth providers lead to."""
+
+    reset_password_url: str = "http://localhost:3000/reset-password"
+    verify_email_url: str = "http://localhost:3000/verify-email"
+    oauth_callback_url: str = "http://localhost:3000/oauth/callback"
+
+    model_config = SettingsConfigDict(env_prefix="FRONTEND_", env_file=".env", extra="ignore")
+
+
+class OAuthSettings(BaseSettings):
+    """Credentials of the OAuth clients. A provider without them is off."""
+
+    google_oauth_client_id: str = ""
+    google_oauth_client_secret: SecretStr = SecretStr("")
+    github_oauth_client_id: str = ""
+    github_oauth_client_secret: SecretStr = SecretStr("")
+
+    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
 
 class ExtensionSettings(BaseSettings):
@@ -69,5 +104,8 @@ class Settings(ExtensionSettings):
     postgres: PostgresSettings = Field(default_factory=PostgresSettings)
     redis: RedisSettings = Field(default_factory=RedisSettings)
     rabbitmq: RabbitMQSettings = Field(default_factory=RabbitMQSettings)
+    jwt: JWTSettings = Field(default_factory=JWTSettings)
+    frontend: FrontendSettings = Field(default_factory=FrontendSettings)
+    oauth: OAuthSettings = Field(default_factory=OAuthSettings)
 
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")

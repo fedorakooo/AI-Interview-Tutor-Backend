@@ -176,6 +176,21 @@ async def test_task_without_a_queue_waits_for_it(orders: Orders, rabbit: Rabbit,
     assert await orders.query(PENDING) == []
 
 
+async def test_only_sensitive_bodies_are_erased_after_the_publication(
+    orders: Orders, rabbit: Rabbit, broker: BrokerConnection
+) -> None:
+    await rabbit.channel.declare_queue(queue := rabbit.name("sensitive"))
+    task = OrderPlaced(order_id=uuid4())
+    async with orders.unit_of_work() as uow:
+        for is_sensitive in (True, False):
+            await SqlAlchemyOutbox(uow.session).add_task(queue, task, uuid4(), is_sensitive=is_sensitive)
+    body = task.model_dump(mode="json")
+    bodies = "SELECT body FROM outbox_messages ORDER BY id"
+    assert await orders.query(bodies) == [(body,), (body,)]
+    await OutboxDispatcher(orders.session_factory, broker).dispatch()
+    assert await orders.query(bodies) == [({},), (body,)]
+
+
 async def test_failed_message_does_not_stop_the_others(
     orders: Orders, rabbit: Rabbit, broker: BrokerConnection, event_ids: EventIds
 ) -> None:

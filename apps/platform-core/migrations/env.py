@@ -7,12 +7,14 @@ from sqlalchemy.engine import Connection
 from sqlalchemy.ext.asyncio import create_async_engine
 
 from platform_core.config import ExtensionSettings, PostgresSettings
+
+# Importing the ORM modules registers their tables in Base.metadata.
+from platform_core.identity import models as identity_models  # noqa: F401
 from platform_core.migrate import check_extension_migrations
+from platform_core.platform.audit import models as audit_models  # noqa: F401
 from platform_core.platform.db.base import Base
 from platform_core.platform.db.legacy_tables import LEGACY_TABLES
 from platform_core.platform.extensions import load_extensions
-
-# Importing the ORM modules registers their tables in Base.metadata.
 from platform_core.platform.messaging import models as messaging_models  # noqa: F401
 
 if context.config.config_file_name is not None:

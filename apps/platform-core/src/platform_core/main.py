@@ -7,6 +7,7 @@ from platform_core.config import Settings
 from platform_core.container import build_container
 from platform_core.lifespan import lifespan
 from platform_core.platform.extensions import load_extensions
+from platform_core.platform.http.auth import install_authenticator
 from platform_core.platform.http.errors import install_error_handlers, merge_error_tables
 from platform_core.platform.http.health import create_health_router
 from platform_core.platform.logging import configure_logging
@@ -34,8 +35,12 @@ def create_app(settings: Settings | None = None, subscriptions: Sequence[Subscri
         allow_headers=["*"],
     )
     app.include_router(create_health_router(container.readiness_checks(), settings.readiness_timeout_seconds))
+    install_authenticator(app, container.identity.authenticator)
+    app.include_router(container.identity.router)
     # A module adds its own error table here together with its router.
-    install_error_handlers(app, merge_error_tables(*(item.errors for item in container.registrations)))
+    install_error_handlers(
+        app, merge_error_tables(container.identity.errors, *(item.errors for item in container.registrations))
+    )
     for registration in container.registrations:
         for router in registration.routers:
             app.include_router(router)

@@ -7,6 +7,8 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 
 from platform_core.config import Settings
+from platform_core.identity.module import IdentityModule, build_identity
+from platform_core.identity.public import IRegistrationStep
 from platform_core.platform.background import BackgroundTask
 from platform_core.platform.db.engine import create_engine, create_session_factory
 from platform_core.platform.db.unit_of_work import SqlAlchemyUnitOfWork
@@ -33,6 +35,7 @@ class Container:
     session_factory: async_sessionmaker[AsyncSession]
     redis: Redis
     broker: BrokerConnection
+    identity: IdentityModule
     subscriptions: Sequence[Subscription]
     registrations: Sequence[Registration] = ()
     extension_dependencies: Mapping[type[Any], object] = field(default_factory=dict)
@@ -73,7 +76,10 @@ class Container:
 
 
 def build_container(
-    settings: Settings, subscriptions: Sequence[Subscription] = (), extensions: Sequence[Extension] = ()
+    settings: Settings,
+    subscriptions: Sequence[Subscription] = (),
+    extensions: Sequence[Extension] = (),
+    registration_steps: Sequence[IRegistrationStep] = (),
 ) -> Container:
     engine = create_engine(settings.postgres)
     session_factory = create_session_factory(engine)
@@ -81,18 +87,20 @@ def build_container(
     registrations = [item.register(context) for item in extensions]
     subscriptions = [*subscriptions, *(item for added in registrations for item in added.subscriptions)]
     check_queues(subscriptions)
+    redis = Redis(
+        host=settings.redis.host,
+        port=settings.redis.port,
+        username=settings.redis.user,
+        password=settings.redis.password.get_secret_value(),
+        decode_responses=True,
+    )
     return Container(
         settings=settings,
         engine=engine,
         session_factory=session_factory,
-        redis=Redis(
-            host=settings.redis.host,
-            port=settings.redis.port,
-            username=settings.redis.user,
-            password=settings.redis.password.get_secret_value(),
-            decode_responses=True,
-        ),
+        redis=redis,
         broker=BrokerConnection(settings.rabbitmq),
+        identity=build_identity(settings, session_factory, redis, registration_steps),
         subscriptions=subscriptions,
         registrations=registrations,
         extension_dependencies=merge_dependencies(registrations),

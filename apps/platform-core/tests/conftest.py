@@ -1,6 +1,8 @@
 import os
 
 import pytest
+from cryptography.hazmat.primitives import serialization
+from cryptography.hazmat.primitives.asymmetric import rsa
 
 from platform_core.config import Settings
 
@@ -18,6 +20,21 @@ DEFAULTS = {
 }
 for name, value in DEFAULTS.items():
     os.environ.setdefault(name, value)
+
+
+def create_key_pair() -> tuple[str, str]:
+    key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    private_key = key.private_bytes(
+        serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8, serialization.NoEncryption()
+    )
+    public_key = key.public_key().public_bytes(
+        serialization.Encoding.PEM, serialization.PublicFormat.SubjectPublicKeyInfo
+    )
+    return public_key.decode(), private_key.decode()
+
+
+# Every run signs its tokens with a new key.
+os.environ["PUBLIC_KEY"], os.environ["PRIVATE_KEY"] = create_key_pair()
 
 
 @pytest.fixture

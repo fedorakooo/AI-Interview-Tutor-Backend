@@ -99,6 +99,23 @@ def test_core_starts_on_a_database_that_user_management_migrated(clean_database:
     start_and_check_readiness()
 
 
+def test_moderators_become_ordinary_users(clean_database: None, alembic_config: Config) -> None:
+    command.upgrade(alembic_config, "90b1d2e3f4a5")
+    asyncio.run(
+        execute(
+            *(
+                "INSERT INTO users (id, first_name, second_name, username, hashed_password, phone_number, email, role,"
+                f" is_blocked) VALUES (gen_random_uuid(), 'Robin', 'Sample', '{role}', 'hash', '{role}', '{role}',"
+                f" '{role}', false)"
+                for role in ("USER", "ADMIN", "MODERATOR")
+            )
+        )
+    )
+    command.upgrade(alembic_config, "head")
+    roles = query("SELECT username, role::text FROM users ORDER BY username")
+    assert roles == [("ADMIN", "ADMIN"), ("MODERATOR", "USER"), ("USER", "USER")]
+
+
 def test_repeated_upgrade_changes_nothing(clean_database: None, alembic_config: Config) -> None:
     command.upgrade(alembic_config, "head")
     before = schema()

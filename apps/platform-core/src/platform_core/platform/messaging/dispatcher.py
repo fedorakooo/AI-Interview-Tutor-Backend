@@ -65,6 +65,8 @@ class OutboxDispatcher:
             for message, error in zip(messages, errors, strict=True):
                 if error is None:
                     message.published_at = now
+                    if message.is_sensitive:
+                        message.body = {}
                 else:
                     self._postpone(message, error, now)
         return len(messages) == self._batch_size

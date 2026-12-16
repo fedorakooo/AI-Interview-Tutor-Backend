@@ -17,7 +17,6 @@ LEGACY_TABLES = frozenset(
         "processed_events",
         "referral_codes",
         "user_cv_uploads",
-        "users",
         "vacancies",
     }
 )

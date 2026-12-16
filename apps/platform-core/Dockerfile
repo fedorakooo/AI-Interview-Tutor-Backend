@@ -8,6 +8,7 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 RUN pip install --no-cache-dir poetry==2.1.3
 
 COPY libs/contracts /libs/contracts
+COPY libs/jwt_handler /libs/jwt_handler
 COPY apps/platform-core/poetry.lock apps/platform-core/pyproject.toml ./
 
 RUN python -m venv /venv \
@@ -28,6 +29,7 @@ RUN apt-get update && \
 
 COPY --from=builder /venv /venv
 COPY --from=builder /libs/contracts /libs/contracts
+COPY --from=builder /libs/jwt_handler /libs/jwt_handler
 
 COPY apps/platform-core/alembic.ini ./
 COPY apps/platform-core/migrations ./migrations

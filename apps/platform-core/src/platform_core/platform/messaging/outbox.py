@@ -21,10 +21,18 @@ class SqlAlchemyOutbox(IOutbox):
     async def add_event(self, event: EventEnvelope[Any]) -> None:
         await self._add(EVENTS_EXCHANGE, event.event_type, event.event_type, event, event.event_id)
 
-    async def add_task(self, queue: str, task: BaseModel, message_id: UUID) -> None:
-        await self._add(TASKS_EXCHANGE, queue, type(task).__name__, task, message_id)
+    async def add_task(self, queue: str, task: BaseModel, message_id: UUID, *, is_sensitive: bool = False) -> None:
+        await self._add(TASKS_EXCHANGE, queue, type(task).__name__, task, message_id, is_sensitive)
 
-    async def _add(self, exchange: str, routing_key: str, message_type: str, body: BaseModel, message_id: UUID) -> None:
+    async def _add(
+        self,
+        exchange: str,
+        routing_key: str,
+        message_type: str,
+        body: BaseModel,
+        message_id: UUID,
+        is_sensitive: bool = False,
+    ) -> None:
         await self._session.execute(
             insert(OutboxMessageORM)
             .values(
@@ -33,6 +41,7 @@ class SqlAlchemyOutbox(IOutbox):
                 exchange=exchange,
                 routing_key=routing_key,
                 body=body.model_dump(mode="json"),
+                is_sensitive=is_sensitive,
             )
             .on_conflict_do_nothing(constraint="uq_outbox_messages_destination_message")
         )
