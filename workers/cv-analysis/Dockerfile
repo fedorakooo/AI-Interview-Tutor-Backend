@@ -21,7 +21,7 @@ COPY libs/contracts /libs/contracts
 COPY workers/cv-analysis/poetry.lock workers/cv-analysis/pyproject.toml ./
 
 RUN poetry config virtualenvs.create false \
-    && poetry install --no-root --no-interaction --no-ansi
+    && poetry install --only main --no-root --no-interaction --no-ansi
 
 
 FROM python:3.12-slim
@@ -45,7 +45,6 @@ COPY --from=builder /usr/local/bin /usr/local/bin
 COPY --from=builder /libs/ai_providers /libs/ai_providers
 COPY --from=builder /libs/contracts /libs/contracts
 
-COPY workers/cv-analysis/config.yaml ./
 COPY workers/cv-analysis/src ./src
 
 CMD ["python3", "-m", "src.main"]

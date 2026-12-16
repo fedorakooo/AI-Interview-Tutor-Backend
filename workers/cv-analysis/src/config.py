@@ -1,7 +1,7 @@
 from enum import Enum
 
 from ai_providers import AiProviderSettings
-from pydantic import Field
+from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -23,7 +23,7 @@ class S3Settings(BaseSettings):
     """S3 connection settings."""
 
     access_key: str = "test"
-    secret_access_key: str = "test"
+    secret_access_key: SecretStr = SecretStr("test")
     endpoint_url: str = "http://localstack:4566"
     bucket_name: str = "cv-uploads"
     region_name: str = "us-east-1"
@@ -35,20 +35,11 @@ class S3Settings(BaseSettings):
 class RabbitMQSettings(BaseSettings):
     """RabbitMQ connection settings."""
 
-    port: int
-    host: str
+    host: str = "rabbitmq"
+    port: int = 5672
     user: str
-    password: str
-
+    password: SecretStr
     cv_analyzer_queue_name: str = "cv-analyze-stream"
-    cv_analyzer_dlq_queue_name: str = "cv-analyze-stream.dlq"
-    cv_analysis_results_queue_name: str = "cv-analysis-results"
-
-    timeout: float = 30
-
-    @property
-    def url(self) -> str:
-        return f"amqp://{self.user}:{self.password}@{self.host}:{self.port}/"
 
     model_config = SettingsConfigDict(env_prefix="RABBITMQ_", env_file=".env", extra="ignore")
 
@@ -62,31 +53,10 @@ class DoclingSettings(BaseSettings):
     model_config = SettingsConfigDict(env_prefix="DOCLING_", env_file=".env", extra="ignore")
 
 
-class MongoSettings(BaseSettings):
-    """MongoDB connection settings."""
-
-    port: int
-    host: str
-    user: str
-    password: str
-    auth_source: str = "ai_interview"
-
-    db_name: str
-    cv_analysis_collection_name: str
-
-    @property
-    def url(self) -> str:
-        return (
-            f"mongodb://{self.user}:{self.password}@{self.host}:{self.port}/"
-            f"{self.db_name}?authSource={self.auth_source}"
-        )
-
-    model_config = SettingsConfigDict(env_prefix="MONGODB_", env_file=".env", extra="ignore")
-
-
 class Settings(BaseSettings):
     """Application settings container."""
 
+    log_level: str = "INFO"
     llm_provider: LLMProvider = LLMProvider.OPENAI
 
     openai_llm: LLMConfig = Field(default_factory=lambda: LLMConfig(model="gpt-4o-mini"))
@@ -98,17 +68,13 @@ class Settings(BaseSettings):
     analyze_llm_temperature: float | None = Field(default=0.2, validation_alias="ANALYZE_LLM__TEMPERATURE")
     analyze_llm_fallback_models: str = ""
 
-    ai_provider_settings: AiProviderSettings = AiProviderSettings()
-    s3_settings: S3Settings = S3Settings()
-    rabbitmq_settings: RabbitMQSettings = RabbitMQSettings()
-    mongo_settings: MongoSettings = MongoSettings()
-    docling_settings: DoclingSettings = DoclingSettings()
+    ai_provider_settings: AiProviderSettings = Field(default_factory=AiProviderSettings)
+    s3_settings: S3Settings = Field(default_factory=S3Settings)
+    rabbitmq_settings: RabbitMQSettings = Field(default_factory=RabbitMQSettings)
+    docling_settings: DoclingSettings = Field(default_factory=DoclingSettings)
 
     model_config = SettingsConfigDict(
         env_file=".env",
         env_nested_delimiter="__",
         extra="ignore",
     )
-
-
-settings = Settings()

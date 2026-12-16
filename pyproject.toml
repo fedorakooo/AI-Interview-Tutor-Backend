@@ -33,7 +33,7 @@ target-version = "py312"
 line-length = 120
 exclude = [
     "apps/platform-core/migrations/versions",
-    "workers/cv-analysis/src/agent/prompts"
+    "workers/cv-analysis/src/agent/prompts.py"
 ]
 fix = true
 

@@ -1,15 +1,8 @@
-from __future__ import annotations
-
-
 class CVAnalysisError(Exception):
-    """Base error for CV analysis pipeline failures."""
+    """A failure with a code that the user interface can explain. The text has no CV content."""
 
-    code: str = "CV_ANALYSIS_ERROR"
-    retryable: bool = False
-
-    def __init__(self, message: str) -> None:
-        super().__init__(message)
-        self.message = message
+    code = "CV_ANALYSIS_ERROR"
+    retryable = False
 
 
 class EmptyPDFError(CVAnalysisError):
@@ -26,6 +19,17 @@ class InvalidPDFError(CVAnalysisError):
 
 class EmptyExtractionError(CVAnalysisError):
     code = "EXTRACTION_EMPTY"
+
+
+class ExtractionFailedError(CVAnalysisError):
+    code = "EXTRACTION_FAILED"
+    retryable = True
+
+
+class FileMissingError(CVAnalysisError):
+    """The file is deleted, so the CV is deleted too."""
+
+    code = "FILE_NOT_FOUND"
 
 
 class S3DownloadError(CVAnalysisError):

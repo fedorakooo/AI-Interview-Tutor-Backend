@@ -1,6 +1,6 @@
 import pytest
 from ai_providers import AiConfigurationError, AiModels, AiProviderSettings
-from src.agent.llm import analysis_temperature, create_models
+from src.agent.models import analysis_temperature, create_models
 from src.config import Settings
 
 KEYS = {"OPENAI_API_KEY": "stub", "OPENROUTER_API_KEY": "stub", "GOOGLE_API_KEY": "stub"}

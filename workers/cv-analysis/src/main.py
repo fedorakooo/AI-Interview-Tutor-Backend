@@ -1,52 +1,45 @@
 import asyncio
-import socket
-import time
-from logging import Logger
+import logging
+import signal
 
-from dependency_injector.wiring import Provide, inject
-
-from src.config import settings
-from src.container import Container
-from src.domain.adapters.inbound.rabbitmq_consumer import IRabbitMQConsumer
-
-
-@inject
-def wait_for_rabbitmq(
-    host: str = settings.rabbitmq_settings.host,
-    port: int = settings.rabbitmq_settings.port,
-    timeout: float = settings.rabbitmq_settings.timeout,
-    logger: Logger = Provide[Container.app_logger],
-) -> None:
-    start = time.time()
-    while time.time() - start < timeout:
-        try:
-            with socket.create_connection((host, port), timeout=1.0):
-                logger.info("RabbitMQ connection established")
-                return
-        except Exception:
-            time.sleep(1.0)
-            logger.info("Waiting for RabbitMQ connection")
-
-    raise TimeoutError("RabbitMQ connection timed out")
+from src.adapters.file_storage import S3FileStorage
+from src.adapters.job_consumer import JobConsumer
+from src.adapters.pdf_reader import DoclingPdfReader
+from src.adapters.result_publisher import EventPublisher
+from src.agent.cv_analyzer import CVAnalyzer
+from src.agent.models import analysis_temperature, create_models
+from src.application.analyze_cv import AnalyzeCV
+from src.config import Settings
 
 
-@inject
-async def main(
-    rabbitmq_consumer: IRabbitMQConsumer = Provide[Container.rabbitmq_consumer],
-    mongo_repository=Provide[Container.mongo_cv_analysis_repository],
-) -> None:
-    wait_for_rabbitmq()
+def configure_logging(level: str) -> None:
+    logging.basicConfig(level=level, format="%(asctime)s - %(name)s - %(levelname)s - %(message)s")
+    # At the debug level these libraries log whole requests and messages with the text of a CV.
+    for name in ("aio_pika", "aiormq", "aiobotocore", "botocore", "httpx", "openai", "urllib3"):
+        logging.getLogger(name).setLevel(logging.WARNING)
 
-    await mongo_repository.ensure_indexes()
 
-    await rabbitmq_consumer.process_messages()
+async def main(settings: Settings) -> None:
+    publisher = EventPublisher(settings.rabbitmq_settings)
+    analyze_cv = AnalyzeCV(
+        S3FileStorage(settings.s3_settings),
+        DoclingPdfReader(settings.docling_settings.do_ocr, settings.docling_settings.do_table_structure),
+        CVAnalyzer(create_models(settings), analysis_temperature(settings)),
+        publisher,
+        settings.s3_settings.cv_max_upload_bytes,
+    )
+    task = asyncio.create_task(JobConsumer(settings.rabbitmq_settings, analyze_cv).run())
+    for name in (signal.SIGINT, signal.SIGTERM):
+        asyncio.get_running_loop().add_signal_handler(name, task.cancel)
+    try:
+        await task
+    except asyncio.CancelledError:
+        logging.getLogger(__name__).info("The worker is stopped")
+    finally:
+        await publisher.close()
 
 
 if __name__ == "__main__":
-    container = Container()
-
-    container.wire(modules=[__name__])
-
-    container.init_resources()
-
-    asyncio.run(main())
+    settings = Settings()
+    configure_logging(settings.log_level)
+    asyncio.run(main(settings))

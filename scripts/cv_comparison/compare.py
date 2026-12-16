@@ -100,7 +100,7 @@ def load_cases() -> dict[str, tuple[str, dict[str, Any]]]:
 
 def load_prompt() -> str:
     namespace: dict[str, Any] = {}
-    exec((WORKER / "src/agent/prompts/cv_parser.py").read_text(encoding="utf-8"), namespace)
+    exec((WORKER / "src/agent/prompts.py").read_text(encoding="utf-8"), namespace)
     return namespace["SYSTEM_CV_PARSER_PROMPT"]
 
 

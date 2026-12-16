@@ -1,5 +1,4 @@
 import json
-import logging
 from pathlib import Path
 
 import pytest
@@ -15,15 +14,15 @@ from ai_providers import (
 )
 from ai_providers.testing import FakeAiModels
 from shared_models.cv.cv_data import CVData
-from src.agent.prompts.cv_parser import SYSTEM_CV_PARSER_PROMPT
-from src.agent.services.cv_analyzer import CVAnalyzer
-from src.domain.errors.cv_analysis import CVAnalysisError, LLMParseError, LLMRateLimitError, TransientAnalysisError
+from src.agent.cv_analyzer import CVAnalyzer
+from src.agent.prompts import SYSTEM_CV_PARSER_PROMPT
+from src.domain.errors import CVAnalysisError, LLMParseError, LLMRateLimitError, TransientAnalysisError
 
 SYNTHETIC_CVS = sorted((Path(__file__).parents[2] / "fixtures/cv_samples/synthetic").glob("*.md"))
 
 
 def build_analyzer(models: FakeAiModels) -> CVAnalyzer:
-    return CVAnalyzer(models=models, temperature=0.2, logger=logging.getLogger("test.cv_analyzer"))
+    return CVAnalyzer(models=models, temperature=0.2)
 
 
 @pytest.mark.parametrize("path", SYNTHETIC_CVS, ids=lambda path: path.stem)

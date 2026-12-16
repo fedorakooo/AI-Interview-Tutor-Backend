@@ -1,6 +1,2 @@
 # Known violations of the architecture rules: rule, file, imported modules.
 # Do not add new ones. An entry that is no longer needed fails the check, so remove it together with the violation.
-
-# TEMP(step-3.5): the CV worker moves to the structure of the plan.
-[rule-1]
-"workers/cv-analysis/src/domain/models/pdf_extraction_result.py" = ["pydantic"]
