@@ -18,6 +18,7 @@ from tests.integration_tests.conftest import empty_database, execute
 LAST_USER_MANAGEMENT_REVISION = "6df8a9b0c1d2"
 BEFORE_WORKSPACES, WORKSPACES, SUBSCRIPTIONS = "a1c2e3f4a5b6", "b4d6f8a0c2e4", "c5e7a9b1d3f6"
 BEFORE_CV_DOCUMENTS = SUBSCRIPTIONS
+BEFORE_OUTBOX_EXPIRY = "e1a3c5d7f9b2"
 HISTORY = [
     "0167f6ba46f8",
     "a1b2c3d4e5f6",
@@ -314,6 +315,22 @@ def test_old_cvs_move_to_the_personal_workspace_and_are_analyzed_again(
     ]
     command.downgrade(alembic_config, BEFORE_CV_DOCUMENTS)
     assert query("SELECT count(*) FROM user_cv_uploads") == [(4,)]
+
+
+def test_waiting_secrets_of_the_old_version_expire(clean_database: None, alembic_config: Config) -> None:
+    command.upgrade(alembic_config, BEFORE_OUTBOX_EXPIRY)
+    asyncio.run(
+        execute(
+            *(
+                "INSERT INTO outbox_messages (message_id, message_type, exchange, routing_key, body, is_sensitive,"
+                f" published_at) VALUES (gen_random_uuid(), 'Task', '', 'queue', '{{}}', {is_sensitive}, {published})"
+                for is_sensitive, published in (("true", "NULL"), ("true", "now()"), ("false", "NULL"))
+            )
+        )
+    )
+    command.upgrade(alembic_config, "head")
+    lifetimes = query("SELECT secret_expires_at - created_at = interval '1 day' FROM outbox_messages ORDER BY id")
+    assert lifetimes == [(True,), (None,), (None,)]
 
 
 def test_repeated_upgrade_changes_nothing(clean_database: None, alembic_config: Config) -> None:

@@ -1,3 +1,4 @@
+from datetime import datetime
 from typing import Any
 from uuid import UUID
 
@@ -21,8 +22,10 @@ class SqlAlchemyOutbox(IOutbox):
     async def add_event(self, event: EventEnvelope[Any]) -> None:
         await self._add(EVENTS_EXCHANGE, event.event_type, event.event_type, event, event.event_id)
 
-    async def add_task(self, queue: str, task: BaseModel, message_id: UUID, *, is_sensitive: bool = False) -> None:
-        await self._add(TASKS_EXCHANGE, queue, type(task).__name__, task, message_id, is_sensitive)
+    async def add_task(
+        self, queue: str, task: BaseModel, message_id: UUID, *, secret_expires_at: datetime | None = None
+    ) -> None:
+        await self._add(TASKS_EXCHANGE, queue, type(task).__name__, task, message_id, secret_expires_at)
 
     async def _add(
         self,
@@ -31,7 +34,7 @@ class SqlAlchemyOutbox(IOutbox):
         message_type: str,
         body: BaseModel,
         message_id: UUID,
-        is_sensitive: bool = False,
+        secret_expires_at: datetime | None = None,
     ) -> None:
         await self._session.execute(
             insert(OutboxMessageORM)
@@ -41,7 +44,8 @@ class SqlAlchemyOutbox(IOutbox):
                 exchange=exchange,
                 routing_key=routing_key,
                 body=body.model_dump(mode="json"),
-                is_sensitive=is_sensitive,
+                is_sensitive=secret_expires_at is not None,
+                secret_expires_at=secret_expires_at,
             )
             .on_conflict_do_nothing(constraint="uq_outbox_messages_destination_message")
         )

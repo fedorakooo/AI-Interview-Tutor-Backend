@@ -182,13 +182,43 @@ async def test_only_sensitive_bodies_are_erased_after_the_publication(
     await rabbit.channel.declare_queue(queue := rabbit.name("sensitive"))
     task = OrderPlaced(order_id=uuid4())
     async with orders.unit_of_work() as uow:
-        for is_sensitive in (True, False):
-            await SqlAlchemyOutbox(uow.session).add_task(queue, task, uuid4(), is_sensitive=is_sensitive)
+        for expires_at in (datetime.now(UTC) + timedelta(hours=1), None):
+            await SqlAlchemyOutbox(uow.session).add_task(queue, task, uuid4(), secret_expires_at=expires_at)
     body = task.model_dump(mode="json")
     bodies = "SELECT body FROM outbox_messages ORDER BY id"
     assert await orders.query(bodies) == [(body,), (body,)]
     await OutboxDispatcher(orders.session_factory, broker).dispatch()
     assert await orders.query(bodies) == [({},), (body,)]
+
+
+async def test_undeliverable_secret_is_deleted_when_it_expires(
+    orders: Orders, rabbit: Rabbit, broker: BrokerConnection, caplog: pytest.LogCaptureFixture
+) -> None:
+    now, queue, task = datetime.now(UTC), rabbit.name("missing"), OrderPlaced(order_id=uuid4())
+    async with orders.unit_of_work() as uow:
+        for expires_at in (now + timedelta(hours=1), now + timedelta(hours=2), None):
+            await SqlAlchemyOutbox(uow.session).add_task(queue, task, uuid4(), secret_expires_at=expires_at)
+    dispatcher, cleanup = (
+        OutboxDispatcher(orders.session_factory, broker),
+        OutboxCleanup(orders.session_factory, batch_size=1),
+    )
+    await dispatcher.dispatch()
+    assert await cleanup.delete_expired_secrets() is False
+    assert await orders.query(PENDING) == [(1, "PublishError")] * 3
+
+    await orders.query("UPDATE outbox_messages SET next_attempt_at = now()")
+    await orders.query(
+        "UPDATE outbox_messages SET secret_expires_at = now() WHERE id = (SELECT min(id) FROM outbox_messages)"
+    )
+    # The queue appears too late: a dead link is not sent.
+    await rabbit.channel.declare_queue(queue, durable=True)
+    await dispatcher.dispatch()
+    assert len(await rabbit.get_all(queue)) == 2
+    while await cleanup.delete_expired_secrets():
+        pass
+    assert await orders.query(PENDING) == []
+    assert "Outbox message expired" in caplog.text
+    assert str(task.order_id) not in caplog.text
 
 
 async def test_failed_message_does_not_stop_the_others(

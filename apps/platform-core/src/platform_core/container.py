@@ -65,6 +65,7 @@ class Container:
             *(BackgroundTask(f"consumer {item.queue_name}", item.consume, interval_seconds=1) for item in consumers),
             BackgroundTask("outbox dispatcher", dispatcher.dispatch, interval_seconds=1),
             BackgroundTask("outbox cleanup", cleanup.delete_old, interval_seconds=3600),
+            BackgroundTask("outbox secrets", cleanup.delete_expired_secrets, interval_seconds=60),
             *self.candidate_profile.background_tasks,
         ]
 

@@ -6,7 +6,7 @@ from datetime import UTC, datetime, timedelta
 
 from aio_pika import DeliveryMode, ExchangeType, Message
 from aio_pika.abc import AbstractChannel, AbstractConnection, AbstractExchange
-from sqlalchemy import Select, select
+from sqlalchemy import Select, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from platform_core.platform.messaging.broker import BrokerConnection
@@ -46,9 +46,14 @@ class OutboxDispatcher:
     @staticmethod
     def pending_messages(limit: int) -> Select[tuple[OutboxMessageORM]]:
         """Lock the oldest waiting messages and skip those that another dispatcher has locked."""
+        now = datetime.now(UTC)
         return (
             select(OutboxMessageORM)
-            .where(OutboxMessageORM.published_at.is_(None), OutboxMessageORM.next_attempt_at <= datetime.now(UTC))
+            .where(
+                OutboxMessageORM.published_at.is_(None),
+                OutboxMessageORM.next_attempt_at <= now,
+                or_(OutboxMessageORM.secret_expires_at.is_(None), OutboxMessageORM.secret_expires_at > now),
+            )
             .order_by(OutboxMessageORM.id)
             .limit(limit)
             .with_for_update(skip_locked=True)
