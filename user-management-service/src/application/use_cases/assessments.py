@@ -13,6 +13,7 @@ from shared_models.assessment.contracts import (
 from shared_models.messaging.common import AnalysisStatus
 from shared_models.messaging.cv_analysis import CVAnalysisJobMessage
 
+from src.application.use_cases.cv.validate_cv_file import validate_cv_file
 from src.application.use_cases.data_erasure import is_erased
 from src.config import settings
 from src.domain.exceptions.not_found_error import NotFoundError
@@ -273,12 +274,7 @@ class UploadAttemptCVUseCase:
     async def __call__(
         self, attempt_id: UUID, file_bytes: bytes, filename: str, content_type: str
     ) -> AssessmentCVUploadORM:
-        # Reuse the same strict validation as the authenticated CV endpoint.
-        from src.application.use_cases.cv.upload_cv_use_case import UploadCVUseCase
-
-        # Keeping one canonical validator prevents the public path from
-        # drifting from authenticated CV validation.
-        UploadCVUseCase.validate_upload(file_bytes, content_type)
+        validate_cv_file(file_bytes, content_type)
         async with self._uow:
             attempt = await self._uow.assessment_repository.get_attempt(attempt_id)
             if attempt is None:

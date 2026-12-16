@@ -17,6 +17,7 @@ from shared_models.assessment.evidence import Verdict
 from shared_models.feature_flags.flags import feature_enabled
 
 from src.api.dependencies.assessment import (
+    get_cv_analysis_eraser,
     get_interview_data_eraser,
     get_interview_feedback_client,
     get_interview_report_client,
@@ -49,6 +50,7 @@ from src.application.use_cases.vacancies import (
     UpdateVacancyUseCase,
 )
 from src.domain.entities.organization import OrganizationMember
+from src.domain.exceptions.cv_analysis_errors import CvAnalysisErasureError
 from src.domain.exceptions.interview_report_errors import (
     InterviewReportNotFoundError,
     InterviewReportNotReadyError,
@@ -56,6 +58,7 @@ from src.domain.exceptions.interview_report_errors import (
 )
 from src.domain.exceptions.not_found_error import NotFoundError
 from src.domain.interfaces.database.uow import IUnitOfWork
+from src.domain.interfaces.reports.cv_analysis_eraser import ICvAnalysisEraser
 from src.domain.interfaces.reports.interview_data_eraser import IInterviewDataEraser
 from src.domain.interfaces.reports.interview_feedback_client import IInterviewFeedbackClient
 from src.domain.interfaces.reports.interview_report_client import IInterviewReportClient
@@ -557,16 +560,19 @@ async def erase_attempt_data(
     payload: Annotated[AccessTokenPayload, Depends(require_authenticated)],
     uow: Annotated[IUnitOfWork, Depends(get_unit_of_work)],
     eraser: Annotated[IInterviewDataEraser, Depends(get_interview_data_eraser)],
+    cv_eraser: Annotated[ICvAnalysisEraser, Depends(get_cv_analysis_eraser)],
     s3_client: Annotated[IS3Client, Depends(get_s3_client)],
     _: Annotated[OrganizationMember, Depends(require_org_role(OrganizationRole.ADMIN))],
 ) -> None:
     _require_feature()
     try:
-        await EraseAttemptDataUseCase(uow, eraser, s3_client)(
+        await EraseAttemptDataUseCase(uow, eraser, cv_eraser, s3_client)(
             organization_id, attempt_id, UUID(payload["id"]), "request"
         )
     except NotFoundError as exc:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Attempt not found") from exc
+    except CvAnalysisErasureError as exc:
+        raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail="CV data could not be deleted") from exc
     except _REPORT_ERRORS as exc:
         raise _report_http_error(exc) from exc
 

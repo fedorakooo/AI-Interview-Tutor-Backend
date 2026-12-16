@@ -83,6 +83,15 @@ class InterviewServiceSettings(BaseSettings):
     model_config = SettingsConfigDict(env_prefix="INTERVIEW_SERVICE_", env_file=".env", extra="ignore")
 
 
+class PlatformCoreSettings(BaseSettings):
+    """Location of the internal API of Platform Core."""
+
+    url: str = "http://platform-core:8000"
+    timeout_seconds: float = 10.0
+
+    model_config = SettingsConfigDict(env_prefix="PLATFORM_CORE_", env_file=".env", extra="ignore")
+
+
 class S3Settings(BaseSettings):
     """S3 connection settings."""
 
@@ -105,8 +114,7 @@ class RabbitMQSettings(BaseSettings):
     password: str
 
     cv_analyzer_queue_name: str = "cv-analyze-stream"
-    cv_analysis_results_queue_name: str = "cv-analysis-results"
-    user_deleted_queue_name: str = "user-deleted-stream"
+    cv_results_queue_name: str = "user-management.cv-results"
     assessment_completed_queue_name: str = "assessment-completed"
     employer_notification_queue_name: str = "employer-notification-requested"
     notifications_queue_name: str = "notifications-stream"
@@ -134,6 +142,7 @@ class Settings(BaseSettings):
     rabbitmq_settings: RabbitMQSettings = RabbitMQSettings()
     assessment_settings: AssessmentSettings = AssessmentSettings()
     interview_service_settings: InterviewServiceSettings = InterviewServiceSettings()
+    platform_core_settings: PlatformCoreSettings = PlatformCoreSettings()
     s3_settings: S3Settings = S3Settings()
 
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")

@@ -18,7 +18,6 @@ from src.infrastructure.postgres.repositories.notification_preference_repository
     NotificationPreferencePostgresRepository,
 )
 from src.infrastructure.postgres.repositories.organization_repository import OrganizationPostgresRepository
-from src.infrastructure.postgres.repositories.user_cv_upload_repository import UserCVUploadPostgresRepository
 from src.infrastructure.postgres.repositories.user_repository import UserPostgresRepository
 from src.infrastructure.postgres.repositories.vacancy_repository import VacancyPostgresRepository
 from src.infrastructure.postgres.uow import SqlAlchemyUnitOfWork
@@ -47,7 +46,6 @@ class AssessmentOutboxDispatcher:
         return SqlAlchemyUnitOfWork(
             session=session,
             user_repository=UserPostgresRepository(session),
-            user_cv_upload_repository=UserCVUploadPostgresRepository(session),
             organization_repository=OrganizationPostgresRepository(session),
             vacancy_repository=VacancyPostgresRepository(session),
             assessment_repository=AssessmentPostgresRepository(session),

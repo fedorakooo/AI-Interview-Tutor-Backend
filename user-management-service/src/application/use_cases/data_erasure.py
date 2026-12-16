@@ -5,6 +5,7 @@ from uuid import UUID, uuid4
 
 from src.domain.exceptions.not_found_error import NotFoundError
 from src.domain.interfaces.database.uow import IUnitOfWork
+from src.domain.interfaces.reports.cv_analysis_eraser import ICvAnalysisEraser
 from src.domain.interfaces.reports.interview_data_eraser import IInterviewDataEraser
 from src.domain.interfaces.storage.s3_client import IS3Client
 from src.infrastructure.postgres.schemas.assessment_flow import AuditLogORM
@@ -24,9 +25,16 @@ def is_erased(email: str) -> bool:
 
 
 class EraseAttemptDataUseCase:
-    def __init__(self, uow: IUnitOfWork, eraser: IInterviewDataEraser, s3_client: IS3Client):
+    def __init__(
+        self,
+        uow: IUnitOfWork,
+        eraser: IInterviewDataEraser,
+        cv_eraser: ICvAnalysisEraser,
+        s3_client: IS3Client,
+    ):
         self._uow = uow
         self._eraser = eraser
+        self._cv_eraser = cv_eraser
         self._s3 = s3_client
 
     async def __call__(self, organization_id: UUID, attempt_id: UUID, actor_user_id: UUID | None, reason: str) -> bool:
@@ -42,7 +50,9 @@ class EraseAttemptDataUseCase:
             upload = await repository.get_cv_upload_for_attempt(attempt_id)
             object_key = upload.s3_object_key if upload is not None else None
 
-        result = await self._eraser.erase(attempt_id, cv_correlation_id)
+        result = await self._eraser.erase(attempt_id)
+        if cv_correlation_id is not None:
+            await self._cv_eraser.erase(cv_correlation_id)
         if object_key and object_key != ERASED_OBJECT_KEY:
             await self._s3.delete_object(object_key)
 
@@ -112,11 +122,13 @@ class PurgeExpiredAssessmentDataUseCase:
         self,
         uow_factory: UowFactory,
         eraser: IInterviewDataEraser,
+        cv_eraser: ICvAnalysisEraser,
         s3_client: IS3Client,
         logger: logging.Logger,
     ):
         self._uow_factory = uow_factory
         self._eraser = eraser
+        self._cv_eraser = cv_eraser
         self._s3 = s3_client
         self._logger = logger
 
@@ -137,7 +149,7 @@ class PurgeExpiredAssessmentDataUseCase:
         for organization_id, attempt_id in attempts:
             try:
                 async with self._uow_factory() as uow:
-                    if await EraseAttemptDataUseCase(uow, self._eraser, self._s3)(
+                    if await EraseAttemptDataUseCase(uow, self._eraser, self._cv_eraser, self._s3)(
                         organization_id, attempt_id, None, "retention"
                     ):
                         erased += 1

@@ -4,7 +4,7 @@ from contextlib import asynccontextmanager
 
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
-from src.api.dependencies.assessment import get_interview_data_eraser
+from src.api.dependencies.assessment import get_cv_analysis_eraser, get_interview_data_eraser
 from src.api.dependencies.s3 import get_s3_client
 from src.application.use_cases.data_erasure import PurgeExpiredAssessmentDataUseCase
 from src.config import settings
@@ -13,7 +13,6 @@ from src.infrastructure.postgres.repositories.notification_preference_repository
     NotificationPreferencePostgresRepository,
 )
 from src.infrastructure.postgres.repositories.organization_repository import OrganizationPostgresRepository
-from src.infrastructure.postgres.repositories.user_cv_upload_repository import UserCVUploadPostgresRepository
 from src.infrastructure.postgres.repositories.user_repository import UserPostgresRepository
 from src.infrastructure.postgres.repositories.vacancy_repository import VacancyPostgresRepository
 from src.infrastructure.postgres.uow import SqlAlchemyUnitOfWork
@@ -34,7 +33,6 @@ class AssessmentRetentionJob:
             yield SqlAlchemyUnitOfWork(
                 session=session,
                 user_repository=UserPostgresRepository(session),
-                user_cv_upload_repository=UserCVUploadPostgresRepository(session),
                 organization_repository=OrganizationPostgresRepository(session),
                 vacancy_repository=VacancyPostgresRepository(session),
                 assessment_repository=AssessmentPostgresRepository(session),
@@ -55,7 +53,9 @@ class AssessmentRetentionJob:
         await self._engine.dispose()
 
     async def run_once(self) -> int:
-        purge = PurgeExpiredAssessmentDataUseCase(self._uow, get_interview_data_eraser(), get_s3_client(), self.logger)
+        purge = PurgeExpiredAssessmentDataUseCase(
+            self._uow, get_interview_data_eraser(), get_cv_analysis_eraser(), get_s3_client(), self.logger
+        )
         return await purge(settings.assessment_settings.retention_batch_size)
 
     async def _run(self) -> None:
