@@ -1,6 +1,6 @@
 from src.domain.entities.review_entry import ReviewEntry
 from src.domain.enums.verdict import Verdict
-from src.infrastructure.mongo.documents.assessment_document import ReviewEntryDocument
+from src.infrastructure.documents.assessment_document import ReviewEntryDocument
 
 
 class ReviewEntryMapper:

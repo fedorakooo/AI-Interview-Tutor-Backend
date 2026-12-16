@@ -7,9 +7,9 @@ from pymongo.errors import DuplicateKeyError
 from src.domain.entities.assessment import Assessment
 from src.domain.entities.review_entry import ReviewEntry
 from src.domain.interfaces.repositories.assessment_repository import IAssessmentRepository
+from src.infrastructure.documents.assessment_document import AssessmentDocument, ReviewEntryDocument
 from src.infrastructure.mappers.assessment_mapper import AssessmentMapper
 from src.infrastructure.mappers.review_entry_mapper import ReviewEntryMapper
-from src.infrastructure.mongo.documents.assessment_document import AssessmentDocument, ReviewEntryDocument
 
 
 class AssessmentRepository(IAssessmentRepository):

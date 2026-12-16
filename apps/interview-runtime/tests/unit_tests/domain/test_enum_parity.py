@@ -11,7 +11,7 @@ from src.domain.enums.interview_level import InterviewLevel
 from src.domain.enums.message_kind import MessageKind
 from src.domain.enums.pause_reason import PauseReason
 from src.domain.enums.verdict import Verdict
-from src.infrastructure.mongo.documents import session_event_document as session_events
+from src.infrastructure.documents import session_event_document as session_events
 
 PAIRS = [
     (Verdict, evidence.Verdict),

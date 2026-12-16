@@ -24,14 +24,14 @@ from shared_models.assessment.mocks import (
     mock_template,
     mock_uid,
 )
-from src.infrastructure.mongo.documents.assessment_document import (
+from src.infrastructure.documents.assessment_document import (
     AssessmentCoverageDocument,
     AssessmentDocument,
     FocusAssessmentDocument,
     RedFlagFindingDocument,
 )
-from src.infrastructure.mongo.documents.evidence_document import EvidenceDocument, QuoteDocument
-from src.infrastructure.mongo.documents.session_event_document import (
+from src.infrastructure.documents.evidence_document import EvidenceDocument, QuoteDocument
+from src.infrastructure.documents.session_event_document import (
     CandidateMessageDocument,
     CompletionReason,
     CoverageStatus,

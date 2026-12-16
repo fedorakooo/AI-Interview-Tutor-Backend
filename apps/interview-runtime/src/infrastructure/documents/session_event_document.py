@@ -5,8 +5,8 @@ from uuid import UUID
 
 from pydantic import BaseModel, Field, TypeAdapter, model_validator
 
-from src.infrastructure.mongo.documents.evidence_document import EvidenceDocument
-from src.infrastructure.mongo.documents.interview_context_document import InterviewContextDocument
+from src.infrastructure.documents.evidence_document import EvidenceDocument
+from src.infrastructure.documents.interview_context_document import InterviewContextDocument
 
 
 class MessageKind(StrEnum):

@@ -4,7 +4,7 @@ from uuid import UUID
 from pydantic import BaseModel, Field, computed_field
 from shared_models.assessment.evidence import Verdict
 
-from src.infrastructure.mongo.documents.evidence_document import EvidenceDocument, QuoteDocument
+from src.infrastructure.documents.evidence_document import EvidenceDocument, QuoteDocument
 
 
 class ReviewEntryDocument(BaseModel):

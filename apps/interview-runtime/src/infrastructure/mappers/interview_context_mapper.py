@@ -8,9 +8,9 @@ from shared_models.interview import InterviewLevel as ContractInterviewLevel
 from src.domain.enums.cv_policy import CvPolicy
 from src.domain.enums.interview_level import InterviewLevel
 from src.domain.value_objects.interview_context import InterviewContext
+from src.infrastructure.documents.interview_context_document import InterviewContextDocument
 from src.infrastructure.mappers.candidate_cv_mapper import CandidateCvMapper
 from src.infrastructure.mappers.interview_template_mapper import InterviewTemplateMapper
-from src.infrastructure.mongo.documents.interview_context_document import InterviewContextDocument
 
 
 class InterviewContextMapper:

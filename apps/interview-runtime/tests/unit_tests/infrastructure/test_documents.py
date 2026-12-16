@@ -4,9 +4,9 @@ from uuid import uuid4
 import pytest
 from pydantic import ValidationError
 from shared_models.assessment import CvPolicy, Verdict
-from src.infrastructure.mongo.documents.assessment_document import AssessmentDocument, ReviewEntryDocument
-from src.infrastructure.mongo.documents.evidence_document import QuoteDocument
-from src.infrastructure.mongo.documents.session_event_document import (
+from src.infrastructure.documents.assessment_document import AssessmentDocument, ReviewEntryDocument
+from src.infrastructure.documents.evidence_document import QuoteDocument
+from src.infrastructure.documents.session_event_document import (
     SessionCompletedDocument,
     SessionEventAdapter,
     SessionStartedDocument,
