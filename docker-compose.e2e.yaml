@@ -55,11 +55,16 @@ services:
       test: ["CMD", "awslocal", "s3api", "head-bucket", "--bucket", "cv-uploads"]
       retries: 30
 
+  platform-core-migrations:
+    image: ai-interview-tutor/platform-core-migrations:${E2E_IMAGE_TAG:-e2e}
+
+  platform-core:
+    image: ai-interview-tutor/platform-core:${E2E_IMAGE_TAG:-e2e}
+    restart: "no"
+
   user-management:
     image: ai-interview-tutor/user-management-service:${E2E_IMAGE_TAG:-e2e}
     restart: "no"
-    env_file: !override
-      - .env.example
     environment:
       PUBLIC_KEY: ${PUBLIC_KEY:?run the suite with scripts/run_e2e.sh}
       PRIVATE_KEY: ${PRIVATE_KEY:?run the suite with scripts/run_e2e.sh}
@@ -70,8 +75,6 @@ services:
   interview-service:
     image: ai-interview-tutor/interview-service:${E2E_IMAGE_TAG:-e2e}
     restart: "no"
-    env_file: !override
-      - .env.example
     environment:
       <<: *fake-openai
       FEATURE_EMPLOYER_ASSESSMENT_DEMO: "true"
@@ -84,8 +87,6 @@ services:
   analyze-service:
     image: ai-interview-tutor/analyze-service:${E2E_IMAGE_TAG:-e2e}
     restart: "no"
-    env_file: !override
-      - .env.example
     environment:
       <<: *fake-openai
       # The test PDF has a text layer and no tables, so only the pinned layout model is needed.
@@ -104,8 +105,6 @@ services:
   notification-service:
     image: ai-interview-tutor/notification-service:${E2E_IMAGE_TAG:-e2e}
     restart: "no"
-    env_file: !override
-      - .env.example
     environment:
       SES_AWS_ACCESS_KEY: e2e
       SES_AWS_SECRET_ACCESS_KEY: e2e

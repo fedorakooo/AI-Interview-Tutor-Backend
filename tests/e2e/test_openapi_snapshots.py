@@ -4,13 +4,18 @@ import os
 from pathlib import Path
 
 import pytest
-from api_client import INTERVIEW_URL, USER_MANAGEMENT_URL, ApiClient
+from api_client import INTERVIEW_URL, PLATFORM_CORE_URL, USER_MANAGEMENT_URL, ApiClient
 
 SNAPSHOTS = Path(__file__).parent / "snapshots"
 
 
 @pytest.mark.parametrize(
-    ("name", "url"), [("user-management", USER_MANAGEMENT_URL), ("interview-service", INTERVIEW_URL)]
+    ("name", "url"),
+    [
+        ("platform-core", PLATFORM_CORE_URL),
+        ("user-management", USER_MANAGEMENT_URL),
+        ("interview-service", INTERVIEW_URL),
+    ],
 )
 def test_openapi_matches_snapshot(api: ApiClient, name: str, url: str) -> None:
     path = SNAPSHOTS / f"{name}.openapi.json"

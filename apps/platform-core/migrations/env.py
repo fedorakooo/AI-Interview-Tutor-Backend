@@ -1,0 +1,57 @@
+import asyncio
+from logging.config import fileConfig
+
+from alembic import context
+from sqlalchemy import pool
+from sqlalchemy.engine import Connection
+from sqlalchemy.ext.asyncio import create_async_engine
+
+from platform_core.config import PostgresSettings
+from platform_core.platform.db.base import Base
+from platform_core.platform.db.legacy_tables import LEGACY_TABLES
+
+# Importing the ORM modules registers their tables in Base.metadata.
+
+if context.config.config_file_name is not None:
+    fileConfig(context.config.config_file_name, disable_existing_loggers=False)
+
+# The job connects as the migrator role, which owns the tables.
+database_url = PostgresSettings().url
+target_metadata = Base.metadata
+
+
+def include_name(name: str | None, type_: str, parent_names: object) -> bool:
+    """Hide the tables of user-management-service from autogenerate, or it would propose to drop them."""
+    return type_ != "table" or name not in LEGACY_TABLES
+
+
+def run_migrations_offline() -> None:
+    """Print the SQL instead of running it."""
+    context.configure(
+        url=database_url,
+        target_metadata=target_metadata,
+        include_name=include_name,
+        literal_binds=True,
+        dialect_opts={"paramstyle": "named"},
+    )
+    with context.begin_transaction():
+        context.run_migrations()
+
+
+def run_migrations(connection: Connection) -> None:
+    context.configure(connection=connection, target_metadata=target_metadata, include_name=include_name)
+    with context.begin_transaction():
+        context.run_migrations()
+
+
+async def run_migrations_online() -> None:
+    engine = create_async_engine(database_url, poolclass=pool.NullPool)
+    async with engine.connect() as connection:
+        await connection.run_sync(run_migrations)
+    await engine.dispose()
+
+
+if context.is_offline_mode():
+    run_migrations_offline()
+else:
+    asyncio.run(run_migrations_online())

@@ -4,8 +4,6 @@ services:
     env_file: ./.env
     ports:
       - "8000:8000"
-    volumes:
-      - ./src/migrations/versions:/app/src/migrations/versions
     depends_on:
       - database
       - redis

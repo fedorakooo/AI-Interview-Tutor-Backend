@@ -75,6 +75,26 @@ remove_stack() {
   compose down --volumes --remove-orphans --timeout 5 > /dev/null 2>&1
 }
 
+# Every application container may hold only its own credentials.
+check_credentials() {
+  local service expected actual
+  while read -r service expected; do
+    actual="$(compose exec -T "$service" printenv < /dev/null | tr -d '\r' | cut -d= -f1 \
+      | grep -E '^[A-Z0-9_]*(PASSWORD|SECRET|SECRET_KEY|API_KEY|ACCESS_KEY|PRIVATE_KEY|TOKEN|PEPPER)$' | sort | xargs)"
+    if [[ "$actual" != "$expected" ]]; then
+      printf 'Credentials of %s differ from the expected ones\n  expected: %s\n  actual:   %s\n' \
+        "$service" "$expected" "$actual" >&2
+      return 1
+    fi
+  done <<'SERVICES'
+platform-core POSTGRES_PASSWORD RABBITMQ_PASSWORD REDIS_PASSWORD
+user-management ASSESSMENT_INTERNAL_SERVICE_TOKEN ASSESSMENT_INVITATION_TOKEN_PEPPER POSTGRES_PASSWORD PRIVATE_KEY RABBITMQ_PASSWORD REDIS_PASSWORD REDIS_USER_PASSWORD S3_ACCESS_KEY S3_SECRET_ACCESS_KEY
+interview-service INTERNAL_SERVICE_TOKEN MONGODB_PASSWORD OPENAI_API_KEY OPENROUTER_API_KEY RABBITMQ_PASSWORD REDIS_PASSWORD USER_MANAGEMENT_INTERNAL_SERVICE_TOKEN
+analyze-service GOOGLE_API_KEY MONGODB_PASSWORD OPENAI_API_KEY OPENROUTER_API_KEY RABBITMQ_PASSWORD S3_ACCESS_KEY S3_SECRET_ACCESS_KEY
+notification-service MONGODB_PASSWORD RABBITMQ_PASSWORD SES_AWS_ACCESS_KEY SES_AWS_SECRET_ACCESS_KEY
+SERVICES
+}
+
 finish() {
   local status=$?
   if ((status != 0)) && [[ "$stack_started" == true ]]; then
@@ -102,6 +122,7 @@ for ((run = 1; run <= runs; run++)); do
   remove_stack
   stack_started=true
   compose --progress quiet up --detach --no-build --wait --wait-timeout 300 $(compose config --services | grep -vx e2e-tests)
+  check_credentials
   if [[ -n "$stopped_service" ]]; then
     echo "Stopping $stopped_service"
     compose --progress quiet stop "$stopped_service"

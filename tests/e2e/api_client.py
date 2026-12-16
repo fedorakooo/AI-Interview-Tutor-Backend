@@ -6,6 +6,7 @@ from uuid import uuid4
 
 import httpx
 
+PLATFORM_CORE_URL = "http://platform-core:8000"
 USER_MANAGEMENT_URL = "http://user-management:8000"
 INTERVIEW_URL = "http://interview-service:8001"
 INTERVIEW_WS_URL = "ws://interview-service:8001/api/v1/interview/ws"

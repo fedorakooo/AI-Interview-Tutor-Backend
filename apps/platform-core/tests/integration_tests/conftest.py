@@ -1,0 +1,55 @@
+import asyncio
+from collections.abc import AsyncIterator
+from pathlib import Path
+
+import pytest
+import pytest_asyncio
+from alembic import command
+from alembic.config import Config
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker, create_async_engine
+
+from platform_core.config import PostgresSettings, Settings
+from platform_core.platform.db.engine import create_engine, create_session_factory
+
+ALEMBIC_INI = Path(__file__).resolve().parents[2] / "alembic.ini"
+
+
+async def execute(*statements: str) -> None:
+    engine = create_async_engine(PostgresSettings().url)
+    try:
+        async with engine.begin() as connection:
+            for statement in statements:
+                await connection.execute(text(statement))
+    finally:
+        await engine.dispose()
+
+
+def empty_database() -> None:
+    name = PostgresSettings().name
+    if not name.endswith("_test"):
+        raise RuntimeError("Integration tests require a dedicated database named *_test")
+    asyncio.run(execute("DROP SCHEMA public CASCADE", "CREATE SCHEMA public"))
+
+
+@pytest.fixture(scope="session")
+def alembic_config() -> Config:
+    return Config(ALEMBIC_INI)
+
+
+@pytest.fixture(scope="session")
+def migrated_database(alembic_config: Config) -> None:
+    empty_database()
+    command.upgrade(alembic_config, "head")
+
+
+@pytest_asyncio.fixture
+async def engine(settings: Settings, migrated_database: None) -> AsyncIterator[AsyncEngine]:
+    engine = create_engine(settings.postgres)
+    yield engine
+    await engine.dispose()
+
+
+@pytest.fixture
+def session_factory(engine: AsyncEngine) -> async_sessionmaker[AsyncSession]:
+    return create_session_factory(engine)

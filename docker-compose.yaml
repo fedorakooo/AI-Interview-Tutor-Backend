@@ -6,6 +6,49 @@ x-logging: &default-logging
     max-size: "10m"
     max-file: "3"
 
+# A container gets only the variables that are listed for it, so it never sees the credentials of other services.
+# A name without a value is passed on when it is set in .env, otherwise the application uses its default.
+x-redis-env: &redis-env
+  REDIS_HOST: redis
+  REDIS_PORT: 6379
+  REDIS_USER: ${REDIS_USER:-app}
+  REDIS_PASSWORD: ${REDIS_USER_PASSWORD:-redis}
+
+x-rabbitmq-env: &rabbitmq-env
+  RABBITMQ_HOST: rabbitmq
+  RABBITMQ_PORT: 5672
+  RABBITMQ_USER: ${RABBITMQ_USER:-guest}
+  RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:-guest}
+  RABBITMQ_TIMEOUT:
+
+x-mongodb-env: &mongodb-env
+  MONGODB_HOST: mongodb
+  MONGODB_PORT: 27017
+  MONGODB_USER: ${MONGODB_USER:-app}
+  MONGODB_PASSWORD: ${MONGODB_PASSWORD:-app}
+  MONGODB_DB_NAME: ${MONGODB_DB_NAME:-ai_interview}
+  MONGODB_AUTH_SOURCE: ${MONGODB_AUTH_SOURCE:-ai_interview}
+
+x-s3-env: &s3-env
+  S3_ENDPOINT_URL: http://localstack:4566
+  S3_ACCESS_KEY:
+  S3_SECRET_ACCESS_KEY:
+  S3_BUCKET_NAME:
+  S3_REGION_NAME:
+  S3_CV_MAX_UPLOAD_BYTES:
+
+x-core-app-env: &core-app-env
+  POSTGRES_HOST: postgres
+  POSTGRES_PORT: 5432
+  POSTGRES_NAME: ${POSTGRES_NAME:-user_management}
+  POSTGRES_USER: core_app
+  POSTGRES_PASSWORD: ${POSTGRES_CORE_APP_PASSWORD}
+
+x-http-env: &http-env
+  ENVIRONMENT:
+  DEBUG:
+  CORS_ALLOWED_ORIGINS:
+
 services:
   postgres:
     image: postgres:18.7
@@ -145,6 +188,55 @@ services:
     networks:
       - backend
 
+  # Applies the migrations of the whole database and exits. The applications start after it.
+  platform-core-migrations:
+    build:
+      context: .
+      dockerfile: apps/platform-core/Dockerfile
+    command: ["alembic", "upgrade", "head"]
+    restart: "no"
+    logging: *default-logging
+    healthcheck:
+      disable: true
+    environment:
+      <<: *core-app-env
+      POSTGRES_USER: migrator
+      POSTGRES_PASSWORD: ${POSTGRES_MIGRATOR_PASSWORD}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - backend
+
+  platform-core:
+    build:
+      context: .
+      dockerfile: apps/platform-core/Dockerfile
+    hostname: platform-core
+    restart: unless-stopped
+    init: true
+    logging: *default-logging
+    environment:
+      <<: [*http-env, *core-app-env, *redis-env, *rabbitmq-env]
+      LOG_LEVEL:
+    expose:
+      - "8000"
+    depends_on:
+      platform-core-migrations:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health/ready"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    networks:
+      - backend
+
   user-management:
     build:
       context: .
@@ -153,21 +245,46 @@ services:
     restart: unless-stopped
     init: true
     logging: *default-logging
-    env_file:
-      - path: .env
-        required: false
     environment:
-      POSTGRES_HOST: postgres
-      POSTGRES_USER: core_app
-      POSTGRES_PASSWORD: ${POSTGRES_CORE_APP_PASSWORD}
-      POSTGRES_MIGRATOR_USER: migrator
-      POSTGRES_MIGRATOR_PASSWORD: ${POSTGRES_MIGRATOR_PASSWORD}
-      REDIS_HOST: redis
-      RABBITMQ_HOST: rabbitmq
-      S3_ENDPOINT_URL: http://localstack:4566
+      <<: [*http-env, *core-app-env, *redis-env, *rabbitmq-env, *s3-env]
+      REDIS_USER_PASSWORD: ${REDIS_USER_PASSWORD:-redis}
+      RABBITMQ_CV_ANALYZER_QUEUE_NAME:
+      RABBITMQ_CV_ANALYSIS_RESULTS_QUEUE_NAME:
+      RABBITMQ_RESET_PASSWORD_QUEUE_NAME:
+      RABBITMQ_EMAIL_VERIFY_QUEUE_NAME:
+      RABBITMQ_USER_DELETED_QUEUE_NAME:
+      RABBITMQ_ASSESSMENT_COMPLETED_QUEUE_NAME:
+      RABBITMQ_EMPLOYER_NOTIFICATION_QUEUE_NAME:
+      RABBITMQ_NOTIFICATIONS_QUEUE_NAME:
+      PUBLIC_KEY:
+      PRIVATE_KEY:
+      FRONTEND_RESET_PASSWORD_URL:
+      FRONTEND_VERIFY_EMAIL_URL:
+      FRONTEND_OAUTH_CALLBACK_URL:
+      GOOGLE_OAUTH_CLIENT_ID:
+      GOOGLE_OAUTH_CLIENT_SECRET:
+      GITHUB_OAUTH_CLIENT_ID:
+      GITHUB_OAUTH_CLIENT_SECRET:
+      ASSESSMENT_INTERNAL_SERVICE_TOKEN:
+      ASSESSMENT_INVITATION_TOKEN_PEPPER:
+      ASSESSMENT_INVITATION_TTL_HOURS:
+      ASSESSMENT_CANDIDATE_ATTEMPT_TOKEN_EXPIRE_MINUTES:
+      ASSESSMENT_CANDIDATE_INTERVIEW_TOKEN_EXPIRE_MINUTES:
+      ASSESSMENT_RETENTION_JOB_ENABLED:
+      ASSESSMENT_RETENTION_JOB_INTERVAL_SECONDS:
+      ASSESSMENT_RETENTION_BATCH_SIZE:
+      INTERVIEW_SERVICE_URL:
+      INTERVIEW_SERVICE_TIMEOUT_SECONDS:
+      FEATURE_EMPLOYER_ASSESSMENT_DEMO:
+      FEATURE_STRIPE_BILLING:
+      STRIPE_SECRET_KEY:
+      STRIPE_PRICE_PRO:
+      STRIPE_PRICE_TEAM:
     expose:
       - "8000"
     depends_on:
+      platform-core-migrations:
+        condition: service_completed_successfully
       postgres:
         condition: service_healthy
       redis:
@@ -186,20 +303,25 @@ services:
     restart: unless-stopped
     init: true
     logging: *default-logging
-    env_file:
-      - path: .env
-        required: false
     environment:
-      MONGODB_HOST: mongodb
-      RABBITMQ_HOST: rabbitmq
-      PUBLIC_KEY: ${PUBLIC_KEY}
-      REDIS_HOST: redis
-      REDIS_PORT: 6379
-      REDIS_USER: ${REDIS_USER:-app}
-      REDIS_PASSWORD: ${REDIS_PASSWORD:-redis}
+      <<: [*http-env, *redis-env, *rabbitmq-env, *mongodb-env]
+      RABBITMQ_ASSESSMENT_COMPLETED_QUEUE_NAME:
+      MONGODB_CV_ANALYSIS_COLLECTION_NAME:
+      PUBLIC_KEY:
       USER_MANAGEMENT_URL: http://user-management:8000
+      USER_MANAGEMENT_TIMEOUT_SECONDS:
       USER_MANAGEMENT_INTERNAL_SERVICE_TOKEN: ${ASSESSMENT_INTERNAL_SERVICE_TOKEN:-}
       INTERNAL_SERVICE_TOKEN: ${ASSESSMENT_INTERNAL_SERVICE_TOKEN:-}
+      INTERVIEW_HELLO_TIMEOUT_SECONDS:
+      INTERVIEW_EVALUATOR_MODELS:
+      INTERVIEW_INTERVIEWER_MODELS:
+      INTERVIEW_REPORT_MODELS:
+      INTERVIEW_SPEC_MODELS:
+      INTERVIEW_FEEDBACK_MODELS:
+      FEATURE_EMPLOYER_ASSESSMENT_DEMO:
+      OPENAI_API_KEY:
+      OPENAI_BASE_URL:
+      OPENROUTER_API_KEY:
     expose:
       - "8001"
     depends_on:
@@ -231,13 +353,29 @@ services:
         limits:
           memory: 4G
           cpus: "2"
-    env_file:
-      - path: .env
-        required: false
     environment:
-      RABBITMQ_HOST: rabbitmq
-      MONGODB_HOST: mongodb
-      S3_ENDPOINT_URL: http://localstack:4566
+      <<: [*rabbitmq-env, *mongodb-env, *s3-env]
+      RABBITMQ_CV_ANALYZER_QUEUE_NAME:
+      RABBITMQ_CV_ANALYZER_DLQ_QUEUE_NAME:
+      RABBITMQ_CV_ANALYSIS_RESULTS_QUEUE_NAME:
+      MONGODB_CV_ANALYSIS_COLLECTION_NAME: ${MONGODB_CV_ANALYSIS_COLLECTION_NAME:-cv_analysis}
+      DOCLING_DO_OCR:
+      DOCLING_DO_TABLE_STRUCTURE:
+      LLM_PROVIDER:
+      ANALYZE_LLM__TEMPERATURE:
+      OPENAI_API_KEY:
+      OPENAI_BASE_URL:
+      OPENAI_LLM__MODEL:
+      OPENAI_LLM__TEMPERATURE:
+      OPENAI_LLM__API_BASE:
+      OPENROUTER_API_KEY:
+      OPENROUTER_LLM__MODEL:
+      OPENROUTER_LLM__TEMPERATURE:
+      OPENROUTER_LLM__API_BASE:
+      GOOGLE_API_KEY:
+      GOOGLE_LLM__MODEL:
+      GOOGLE_LLM__TEMPERATURE:
+      GOOGLE_LLM__API_BASE:
     depends_on:
       rabbitmq:
         condition: service_healthy
@@ -256,12 +394,20 @@ services:
     restart: unless-stopped
     init: true
     logging: *default-logging
-    env_file:
-      - path: .env
-        required: false
     environment:
-      RABBITMQ_HOST: rabbitmq
-      MONGODB_HOST: mongodb
+      <<: [*rabbitmq-env, *mongodb-env]
+      RABBITMQ_RESET_PASSWORD_QUEUE_NAME:
+      RABBITMQ_RESET_PASSWORD_DLQ_QUEUE_NAME:
+      RABBITMQ_EMAIL_VERIFY_QUEUE_NAME:
+      RABBITMQ_EMAIL_VERIFY_DLQ_QUEUE_NAME:
+      RABBITMQ_NOTIFICATIONS_QUEUE_NAME:
+      RABBITMQ_NOTIFICATIONS_DLQ_QUEUE_NAME:
+      RABBITMQ_PRACTICE_PLAN_READY_QUEUE_NAME:
+      MONGODB_MESSAGES_COLLECTION_NAME: ${MONGODB_MESSAGES_COLLECTION_NAME:-messages}
+      SES_AWS_ACCESS_KEY:
+      SES_AWS_SECRET_ACCESS_KEY:
+      SES_AWS_REGION:
+      SES_SENDER_EMAIL:
     depends_on:
       rabbitmq:
         condition: service_healthy
