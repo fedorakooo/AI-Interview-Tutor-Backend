@@ -64,6 +64,7 @@ services:
     environment:
       PUBLIC_KEY: ${PUBLIC_KEY:?run the suite with scripts/run_e2e.sh}
       PRIVATE_KEY: ${PRIVATE_KEY:?run the suite with scripts/run_e2e.sh}
+      INTERNAL_SERVICE_TOKEN: e2e-internal-token
 
   user-management:
     image: ai-interview-tutor/user-management-service:${E2E_IMAGE_TAG:-e2e}
@@ -82,6 +83,7 @@ services:
       <<: *fake-openai
       FEATURE_EMPLOYER_ASSESSMENT_DEMO: "true"
       USER_MANAGEMENT_INTERNAL_SERVICE_TOKEN: e2e-internal-token
+      PLATFORM_CORE_INTERNAL_SERVICE_TOKEN: e2e-internal-token
       INTERNAL_SERVICE_TOKEN: e2e-internal-token
     depends_on:
       fake-llm:

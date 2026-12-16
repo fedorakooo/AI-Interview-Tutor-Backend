@@ -35,7 +35,6 @@ x-s3-env: &s3-env
   S3_SECRET_ACCESS_KEY:
   S3_BUCKET_NAME:
   S3_REGION_NAME:
-  S3_CV_MAX_UPLOAD_BYTES:
 
 x-core-app-env: &core-app-env
   POSTGRES_HOST: postgres
@@ -218,12 +217,13 @@ services:
     init: true
     logging: *default-logging
     environment:
-      <<: [*http-env, *core-app-env, *redis-env, *rabbitmq-env]
+      <<: [*http-env, *core-app-env, *redis-env, *rabbitmq-env, *s3-env]
       EXTENSIONS: "${EXTENSIONS:-[]}"
       LOG_LEVEL:
       RABBITMQ_RESET_PASSWORD_QUEUE_NAME:
       RABBITMQ_EMAIL_VERIFY_QUEUE_NAME:
-      RABBITMQ_USER_DELETED_QUEUE_NAME:
+      RABBITMQ_CV_ANALYZER_QUEUE_NAME:
+      INTERNAL_SERVICE_TOKEN: ${ASSESSMENT_INTERNAL_SERVICE_TOKEN:-}
       PUBLIC_KEY:
       PRIVATE_KEY:
       FRONTEND_RESET_PASSWORD_URL:
@@ -248,6 +248,8 @@ services:
         condition: service_healthy
       rabbitmq:
         condition: service_healthy
+      localstack:
+        condition: service_healthy
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:8000/health/ready"]
       interval: 10s
@@ -267,9 +269,8 @@ services:
     logging: *default-logging
     environment:
       <<: [*http-env, *core-app-env, *rabbitmq-env, *s3-env]
+      S3_CV_MAX_UPLOAD_BYTES:
       RABBITMQ_CV_ANALYZER_QUEUE_NAME:
-      RABBITMQ_CV_ANALYSIS_RESULTS_QUEUE_NAME:
-      RABBITMQ_USER_DELETED_QUEUE_NAME:
       RABBITMQ_ASSESSMENT_COMPLETED_QUEUE_NAME:
       RABBITMQ_EMPLOYER_NOTIFICATION_QUEUE_NAME:
       RABBITMQ_NOTIFICATIONS_QUEUE_NAME:
@@ -285,6 +286,7 @@ services:
       ASSESSMENT_RETENTION_BATCH_SIZE:
       INTERVIEW_SERVICE_URL:
       INTERVIEW_SERVICE_TIMEOUT_SECONDS:
+      PLATFORM_CORE_URL: http://platform-core:8000
       FEATURE_EMPLOYER_ASSESSMENT_DEMO:
     expose:
       - "8000"
@@ -310,8 +312,9 @@ services:
     environment:
       <<: [*http-env, *redis-env, *rabbitmq-env, *mongodb-env]
       RABBITMQ_ASSESSMENT_COMPLETED_QUEUE_NAME:
-      MONGODB_CV_ANALYSIS_COLLECTION_NAME:
       PUBLIC_KEY:
+      PLATFORM_CORE_URL: http://platform-core:8000
+      PLATFORM_CORE_INTERNAL_SERVICE_TOKEN: ${ASSESSMENT_INTERNAL_SERVICE_TOKEN:-}
       USER_MANAGEMENT_URL: http://user-management:8000
       USER_MANAGEMENT_TIMEOUT_SECONDS:
       USER_MANAGEMENT_INTERNAL_SERVICE_TOKEN: ${ASSESSMENT_INTERNAL_SERVICE_TOKEN:-}
@@ -365,11 +368,9 @@ services:
           memory: 4G
           cpus: "2"
     environment:
-      <<: [*rabbitmq-env, *mongodb-env, *s3-env]
+      <<: [*rabbitmq-env, *s3-env]
+      S3_CV_MAX_UPLOAD_BYTES:
       RABBITMQ_CV_ANALYZER_QUEUE_NAME:
-      RABBITMQ_CV_ANALYZER_DLQ_QUEUE_NAME:
-      RABBITMQ_CV_ANALYSIS_RESULTS_QUEUE_NAME:
-      MONGODB_CV_ANALYSIS_COLLECTION_NAME: ${MONGODB_CV_ANALYSIS_COLLECTION_NAME:-cv_analysis}
       DOCLING_DO_OCR:
       DOCLING_DO_TABLE_STRUCTURE:
       LLM_PROVIDER:
@@ -395,8 +396,6 @@ services:
       GOOGLE_LLM__API_BASE:
     depends_on:
       rabbitmq:
-        condition: service_healthy
-      mongodb:
         condition: service_healthy
       localstack:
         condition: service_healthy
