@@ -15,7 +15,3 @@ class UserPostgresRepository(IUserRepository):
     async def get_by_id(self, user_id: UUID) -> User | None:
         user_orm = await self._session.scalar(select(UserORM).where(UserORM.id == user_id))
         return user_orm.to_entity() if user_orm else None
-
-    async def get_by_email(self, email: str) -> User | None:
-        user_orm = await self._session.scalar(select(UserORM).where(UserORM.email == email))
-        return user_orm.to_entity() if user_orm else None

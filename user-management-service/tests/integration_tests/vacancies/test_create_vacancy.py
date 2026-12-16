@@ -19,10 +19,10 @@ def employer_feature_enabled(monkeypatch):
 
 
 @pytest.mark.asyncio
-async def test_create_vacancy_stores_vacancy_before_its_template(test_client, create_account):
-    headers = (await create_account()).headers
-    organization = (await test_client.post("/api/v1/orgs", json={"name": "Example"}, headers=headers)).json()
-    url = f"/api/v1/organizations/{organization['org_id']}/vacancies"
+async def test_create_vacancy_stores_vacancy_before_its_template(test_client, create_account, create_organization):
+    owner = await create_account()
+    headers, organization_id = owner.headers, await create_organization(owner)
+    url = f"/api/v1/organizations/{organization_id}/vacancies"
     body = {
         "title": "Backend Developer",
         "job_description": "Build services",

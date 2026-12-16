@@ -11,8 +11,3 @@ class IUserRepository(ABC):
     async def get_by_id(self, user_id: UUID) -> User | None:
         """Returns one user by ID or None."""
         pass
-
-    @abstractmethod
-    async def get_by_email(self, email: str) -> User | None:
-        """Returns one user by email or None."""
-        pass
