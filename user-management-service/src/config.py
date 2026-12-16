@@ -116,8 +116,7 @@ class RabbitMQSettings(BaseSettings):
     cv_analyzer_queue_name: str = "cv-analyze-stream"
     cv_results_queue_name: str = "user-management.cv-results"
     assessment_completed_queue_name: str = "assessment-completed"
-    employer_notification_queue_name: str = "employer-notification-requested"
-    notifications_queue_name: str = "notifications-stream"
+    send_email_queue_name: str = "send-email-requested"
 
     timeout: float = 30
 

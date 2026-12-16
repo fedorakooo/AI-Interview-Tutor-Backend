@@ -9,9 +9,6 @@ from src.api.dependencies.s3 import get_s3_client
 from src.application.use_cases.data_erasure import PurgeExpiredAssessmentDataUseCase
 from src.config import settings
 from src.infrastructure.postgres.repositories.assessment_repository import AssessmentPostgresRepository
-from src.infrastructure.postgres.repositories.notification_preference_repository import (
-    NotificationPreferencePostgresRepository,
-)
 from src.infrastructure.postgres.repositories.organization_repository import OrganizationPostgresRepository
 from src.infrastructure.postgres.repositories.user_repository import UserPostgresRepository
 from src.infrastructure.postgres.repositories.vacancy_repository import VacancyPostgresRepository
@@ -36,7 +33,6 @@ class AssessmentRetentionJob:
                 organization_repository=OrganizationPostgresRepository(session),
                 vacancy_repository=VacancyPostgresRepository(session),
                 assessment_repository=AssessmentPostgresRepository(session),
-                notification_preference_repository=NotificationPreferencePostgresRepository(session),
             )
 
     async def start(self) -> None:

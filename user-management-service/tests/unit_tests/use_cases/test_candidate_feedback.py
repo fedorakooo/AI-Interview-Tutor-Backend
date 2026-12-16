@@ -6,11 +6,7 @@ import httpx
 import pytest
 from shared_models.assessment import FeedbackEditRequest, FeedbackView
 from shared_models.assessment.contracts import AttemptStatus
-from shared_models.messaging.notifications import NotificationEmailMessage
-from src.application.mappers.candidate_feedback_email import (
-    CANDIDATE_FEEDBACK_EVENT_TYPE,
-    build_candidate_feedback_email,
-)
+from src.application.mappers.candidate_feedback_email import CANDIDATE_FEEDBACK_EVENT_TYPE
 from src.application.use_cases.candidate_feedback import (
     ApproveCandidateFeedbackUseCase,
     FeedbackNotAvailableError,
@@ -141,28 +137,6 @@ async def test_unfinished_foreign_and_missing_feedback_are_rejected():
             FakeUow(repository), FakeFeedbackClient(feedback(attempt.id), InterviewReportNotFoundError())
         )(invitation.organization_id, attempt.id, uuid4(), 2)
     assert repository.outbox == []
-
-
-def test_email_message_joins_the_address_at_dispatch_time():
-    attempt_id = uuid4()
-    payload = {
-        "attempt_id": str(attempt_id),
-        "subject": "Feedback on your interview",
-        "body": "Well done",
-        "version": 1,
-    }
-
-    message = NotificationEmailMessage.model_validate_json(
-        build_candidate_feedback_email(payload, "ada@example.com", NOW)
-    )
-
-    assert (message.email, message.email_type, message.user_id, message.body) == (
-        "ada@example.com",
-        "candidate_feedback",
-        str(attempt_id),
-        "Well done",
-    )
-    assert message.published_at == NOW.isoformat()
 
 
 @pytest.mark.asyncio

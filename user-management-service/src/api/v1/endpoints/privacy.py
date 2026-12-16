@@ -54,8 +54,5 @@ async def export_my_data(
             }
             for upload in uploads
         ],
-        "note": (
-            "Interview sessions, practice plans, and notifications live in MongoDB; "
-            "request full package via support."
-        ),
+        "note": ("Interview sessions and practice plans live in MongoDB; " "request full package via support."),
     }

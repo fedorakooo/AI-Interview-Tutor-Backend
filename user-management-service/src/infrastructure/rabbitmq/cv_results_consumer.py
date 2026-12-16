@@ -15,9 +15,6 @@ from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from src.application.use_cases.cv.register_cv_result import RegisterCvResultUseCase
 from src.config import settings
 from src.infrastructure.postgres.repositories.assessment_repository import AssessmentPostgresRepository
-from src.infrastructure.postgres.repositories.notification_preference_repository import (
-    NotificationPreferencePostgresRepository,
-)
 from src.infrastructure.postgres.repositories.organization_repository import OrganizationPostgresRepository
 from src.infrastructure.postgres.repositories.user_repository import UserPostgresRepository
 from src.infrastructure.postgres.repositories.vacancy_repository import VacancyPostgresRepository
@@ -91,7 +88,6 @@ class CVResultsConsumer:
                 organization_repository=OrganizationPostgresRepository(session),
                 vacancy_repository=VacancyPostgresRepository(session),
                 assessment_repository=AssessmentPostgresRepository(session),
-                notification_preference_repository=NotificationPreferencePostgresRepository(session),
             )
             registered = await RegisterCvResultUseCase(uow)(event)
         if registered:

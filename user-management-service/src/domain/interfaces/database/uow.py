@@ -1,9 +1,6 @@
 from abc import ABC, abstractmethod
 
 from src.domain.interfaces.database.repositories.assessment_repository import IAssessmentRepository
-from src.domain.interfaces.database.repositories.notification_preference_repository import (
-    INotificationPreferenceRepository,
-)
 from src.domain.interfaces.database.repositories.organization_repository import IOrganizationRepository
 from src.domain.interfaces.database.repositories.user_repository import (
     IUserRepository,
@@ -52,9 +49,4 @@ class IUnitOfWork(ABC):
     @property
     @abstractmethod
     def assessment_repository(self) -> IAssessmentRepository:
-        pass
-
-    @property
-    @abstractmethod
-    def notification_preference_repository(self) -> INotificationPreferenceRepository:
         pass
