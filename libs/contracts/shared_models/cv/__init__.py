@@ -1,3 +1,4 @@
+from shared_models.cv.analysis_view import CvAnalysisView
 from shared_models.cv.cv_data import CVData
 from shared_models.cv.cv_items import (
     AchievementItem,
@@ -11,6 +12,7 @@ from shared_models.cv.cv_items import (
 __all__ = [
     "AchievementItem",
     "CVData",
+    "CvAnalysisView",
     "EducationItem",
     "ExperienceItem",
     "LanguageItem",

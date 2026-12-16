@@ -4,6 +4,12 @@ from shared_models.messaging.cv_analysis import (
     CVAnalysisJobMessage,
     CVAnalysisResultMessage,
 )
+from shared_models.messaging.cv_events import (
+    CvAnalysisCompleted,
+    CvAnalysisCompletedPayload,
+    CvAnalysisFailed,
+    CvAnalysisFailedPayload,
+)
 from shared_models.messaging.delayed_retry import DEFAULT_RETRY_DELAYS, DelayedRetryPolicy, RejectedMessageError
 from shared_models.messaging.envelope import EventEnvelope
 from shared_models.messaging.notifications import NotificationEmailMessage, VerifyEmailMessage
@@ -26,6 +32,10 @@ __all__ = [
     "CVAnalysisDocument",
     "CVAnalysisJobMessage",
     "CVAnalysisResultMessage",
+    "CvAnalysisCompleted",
+    "CvAnalysisCompletedPayload",
+    "CvAnalysisFailed",
+    "CvAnalysisFailedPayload",
     "DEFAULT_RETRY_DELAYS",
     "DLQ_ALERT_MARKER",
     "DLQ_ORIGINAL_QUEUE_HEADER",
