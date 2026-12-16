@@ -1,5 +1,5 @@
 from collections.abc import AsyncGenerator, AsyncIterator, Callable
-from contextlib import asynccontextmanager
+from contextlib import aclosing, asynccontextmanager
 from dataclasses import dataclass
 from enum import StrEnum
 from typing import Any
@@ -103,7 +103,8 @@ class AiAgent[DepsT, OutputT]:
                 model=self._models.for_operation(operation),
                 model_settings=self._models.call_settings(stream=True),
             ) as result:
-                yield TextStream(result.stream_text(delta=True), operation)
+                async with aclosing(result.stream_text(delta=True)) as deltas:
+                    yield TextStream(deltas, operation)
         except Exception as exc:
             self._raise_translated(exc, operation)
             raise
