@@ -1,0 +1,8 @@
+{
+  "user_id": "00000000-0000-4000-8000-000000000001",
+  "email": "robin@example.com",
+  "subject": "Interview feedback",
+  "body": "The feedback is ready.",
+  "email_type": "candidate_feedback",
+  "published_at": "2026-12-16T10:00:00.123456+00:00"
+}
