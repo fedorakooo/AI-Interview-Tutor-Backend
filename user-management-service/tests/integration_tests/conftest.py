@@ -1,55 +1,36 @@
-from datetime import datetime
+from collections.abc import Awaitable, Callable
+from dataclasses import dataclass, field
+from typing import Any
+from uuid import UUID, uuid4
 
 import pytest
 import pytest_asyncio
 from httpx import ASGITransport, AsyncClient
-from src.api.dependencies.redis import get_redis
+from jwt_handler.generators import AccessTokenGenerator
+from sqlalchemy import insert, update
+from src.api.dependencies.auth import get_token_handler
+from src.domain.value_objects.user_role import UserRole
+from src.infrastructure.postgres.schemas.user import UserORM
 from src.main import app
 
 from tests.conftest import faker
-from tests.integration_tests.test_db import drop_db, init_db
+from tests.integration_tests.test_db import drop_db, engine, init_db
 
 
-def _valid_name() -> str:
-    """Faker ru_RU can emit 2-letter names; API requires 3–30 chars."""
-    for _ in range(20):
-        name = faker.first_name().strip()
-        if 3 <= len(name) <= 30:
-            return name
-    return "Иван"
+@dataclass(frozen=True)
+class Account:
+    """An account with a token, as Platform Core creates them."""
+
+    id: UUID
+    email: str
+    headers: dict[str, str] = field(repr=False)
+
+    async def update(self, **values: Any) -> None:
+        async with engine.begin() as conn:
+            await conn.execute(update(UserORM).where(UserORM.id == self.id).values(**values))
 
 
-def _valid_last_name() -> str:
-    for _ in range(20):
-        name = faker.last_name().strip()
-        if 3 <= len(name) <= 30:
-            return name
-    return "Иванов"
-
-
-def _valid_username() -> str:
-    """Username must be 4–30 chars, alphanumeric/._ without edge dots."""
-    for _ in range(20):
-        username = faker.user_name().replace("-", "_")
-        if (
-            4 <= len(username) <= 30
-            and username[0] not in "._"
-            and username[-1] not in "._"
-            and ".." not in username
-            and "__" not in username
-            and "._" not in username
-            and "_." not in username
-        ):
-            return username
-    return f"user_{faker.random_int(min=1000, max=9999)}"
-
-
-def _valid_password() -> str:
-    for _ in range(20):
-        password = faker.password(length=12)
-        if 8 <= len(password) <= 128 and any(ch.isdigit() for ch in password):
-            return password
-    return "Password1!"
+CreateAccount = Callable[..., Awaitable[Account]]
 
 
 @pytest_asyncio.fixture(autouse=True)
@@ -68,27 +49,26 @@ async def test_client():
         yield client
 
 
-@pytest_asyncio.fixture(autouse=True)
-async def setup_redis():
-    redis = get_redis()
-    try:
-        yield
-    finally:
-        await redis.aclose()
-
-
 @pytest.fixture
-def sample_now() -> datetime:
-    return datetime.now()
+def create_account() -> CreateAccount:
+    async def create(username: str = "recruiter") -> Account:
+        user_id, email = uuid4(), f"{username}@example.com"
+        async with engine.begin() as conn:
+            await conn.execute(
+                insert(UserORM).values(
+                    id=user_id,
+                    first_name="Test",
+                    second_name="Member",
+                    username=username,
+                    hashed_password="not-used-here",
+                    phone_number=faker.unique.numerify("+1##########"),
+                    email=email,
+                    role=UserRole.USER,
+                )
+            )
+        token = AccessTokenGenerator(get_token_handler()).generate_access_token(
+            user_id=str(user_id), username=username, user_role=UserRole.USER, is_blocked=False
+        )
+        return Account(user_id, email, {"Authorization": f"Bearer {token}"})
 
-
-@pytest.fixture
-def sample_user_data():
-    return {
-        "email": faker.email(),
-        "password": _valid_password(),
-        "username": _valid_username(),
-        "first_name": _valid_name(),
-        "second_name": _valid_last_name(),
-        "phone_number": faker.phone_number(),
-    }
+    return create

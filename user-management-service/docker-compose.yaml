@@ -6,7 +6,6 @@ services:
       - "8000:8000"
     depends_on:
       - database
-      - redis
       - rabbitmq
 
   database:
@@ -21,29 +20,6 @@ services:
       - /var/lib/postgresql/18:/var/lib/postgresql
     ports:
       - "5432:5432"
-
-  redis:
-    image: redis:8.0
-    container_name: redis
-    environment:
-      - REDIS_PASSWORD=${REDIS_PASSWORD}
-      - REDIS_USER=${REDIS_USER}
-      - REDIS_USER_PASSWORD=${REDIS_USER_PASSWORD}
-    ports:
-      - "6379:6379"
-    command: >
-      sh -c '
-        mkdir -p /usr/local/etc/redis &&
-        echo "bind 0.0.0.0" > /usr/local/etc/redis/redis.conf &&
-        echo "requirepass $REDIS_PASSWORD" >> /usr/local/etc/redis/redis.conf &&
-        echo "appendonly yes" >> /usr/local/etc/redis/redis.conf &&
-        echo "appendfsync everysec" >> /usr/local/etc/redis/redis.conf &&
-        echo "user default on nopass ~* +@all" > /usr/local/etc/redis/users.acl &&
-        echo "user $REDIS_USER on >$REDIS_USER_PASSWORD ~* +@all" >> /usr/local/etc/redis/users.acl &&
-        redis-server /usr/local/etc/redis/redis.conf --aclfile /usr/local/etc/redis/users.acl
-      '
-    volumes:
-      - /redisdata:/data
 
   rabbitmq:
     image: rabbitmq:4.1-management

@@ -46,6 +46,9 @@ class FakeS3(IS3Client):
     async def delete_object(self, key: str) -> None:
         self.deleted.append(key)
 
+    async def delete_prefix(self, prefix: str) -> None:
+        raise AssertionError("not used")
+
 
 class FakeRepository:
     def __init__(self, *records) -> None:

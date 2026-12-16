@@ -1,21 +1,12 @@
-from dataclasses import dataclass
 from uuid import UUID
 
 import pytest
-import pytest_asyncio
 from shared_models.feature_flags.flags import feature_enabled
 from sqlalchemy import select
 from src.infrastructure.postgres.schemas.organization import OrganizationMemberORM
 
-from tests.conftest import faker
+from tests.integration_tests.conftest import Account
 from tests.integration_tests.test_db import engine
-
-
-@dataclass(frozen=True)
-class Account:
-    id: UUID
-    email: str
-    headers: dict[str, str]
 
 
 @pytest.fixture(autouse=True)
@@ -24,32 +15,6 @@ def employer_feature_enabled(monkeypatch):
     feature_enabled.cache_clear()
     yield
     feature_enabled.cache_clear()
-
-
-@pytest_asyncio.fixture
-async def create_account(test_client):
-    async def _create(username: str) -> Account:
-        user_data = {
-            "email": f"{username}@example.com",
-            "password": "Password1!",
-            "username": username,
-            "first_name": "Test",
-            "second_name": "Member",
-            "phone_number": faker.phone_number(),
-        }
-        signup_response = await test_client.post("/api/v1/auth/signup", json=user_data)
-        assert signup_response.status_code == 201, signup_response.text
-        token_response = await test_client.post(
-            "/api/v1/auth/token", data={"username": username, "password": user_data["password"]}
-        )
-        assert token_response.status_code == 200
-        return Account(
-            id=UUID(signup_response.json()["id"]),
-            email=user_data["email"],
-            headers={"Authorization": f"Bearer {token_response.json()['access_token']}"},
-        )
-
-    return _create
 
 
 async def _create_org(test_client, owner: Account, name: str) -> UUID:

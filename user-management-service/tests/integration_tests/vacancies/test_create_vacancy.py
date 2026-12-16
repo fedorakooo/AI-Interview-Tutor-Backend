@@ -19,19 +19,8 @@ def employer_feature_enabled(monkeypatch):
 
 
 @pytest.mark.asyncio
-async def test_create_vacancy_stores_vacancy_before_its_template(test_client):
-    user = {
-        "email": "recruiter@example.com",
-        "password": "Password1!",
-        "username": "recruiter",
-        "first_name": "Test",
-        "second_name": "Recruiter",
-        "phone_number": "+12025550123",
-    }
-    assert (await test_client.post("/api/v1/auth/signup", json=user)).status_code == 201
-    login = {"username": user["username"], "password": user["password"]}
-    token = (await test_client.post("/api/v1/auth/token", data=login)).json()["access_token"]
-    headers = {"Authorization": f"Bearer {token}"}
+async def test_create_vacancy_stores_vacancy_before_its_template(test_client, create_account):
+    headers = (await create_account()).headers
     organization = (await test_client.post("/api/v1/orgs", json={"name": "Example"}, headers=headers)).json()
     url = f"/api/v1/organizations/{organization['org_id']}/vacancies"
     body = {

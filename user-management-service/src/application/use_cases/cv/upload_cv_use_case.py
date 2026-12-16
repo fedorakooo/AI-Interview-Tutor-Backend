@@ -20,6 +20,11 @@ from src.domain.interfaces.storage.s3_client import IS3Client
 PDF_MAGIC = b"%PDF-"
 
 
+def user_cv_prefix(user_id: UUID) -> str:
+    """Every CV of one account is stored under this key, so all of them can be deleted without the database."""
+    return f"cvs/{user_id}/"
+
+
 class UploadCVUseCase:
     def __init__(
         self,
@@ -41,7 +46,7 @@ class UploadCVUseCase:
         self.validate_upload(file_bytes, content_type)
 
         correlation_id = uuid4()
-        s3_object_key = f"cvs/{user_id}/{correlation_id}.pdf"
+        s3_object_key = f"{user_cv_prefix(user_id)}{correlation_id}.pdf"
 
         try:
             await self.s3_client.put_object(

@@ -34,3 +34,10 @@ class S3Client(IS3Client):
     async def delete_object(self, key: str) -> None:
         async with self._session.client("s3", **self._config) as s3:
             await s3.delete_object(Bucket=self._bucket_name, Key=key)
+
+    async def delete_prefix(self, prefix: str) -> None:
+        async with self._session.client("s3", **self._config) as s3:
+            pages = s3.get_paginator("list_objects_v2").paginate(Bucket=self._bucket_name, Prefix=prefix)
+            keys = [item["Key"] async for page in pages for item in page.get("Contents", [])]
+            for key in keys:
+                await s3.delete_object(Bucket=self._bucket_name, Key=key)
