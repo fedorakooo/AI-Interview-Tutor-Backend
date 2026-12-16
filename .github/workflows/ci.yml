@@ -144,6 +144,9 @@ jobs:
           - name: user-management
             working-directory: user-management-service
             database: user_management_test
+          - name: analyze
+            working-directory: workers/cv-analysis
+            database: cv_analysis_test
     services:
       postgres:
         image: postgres:18.7
@@ -176,6 +179,17 @@ jobs:
           - 5672:5672
         options: >-
           --health-cmd "rabbitmq-diagnostics -q ping"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+      localstack:
+        image: localstack/localstack:2.1
+        env:
+          SERVICES: s3
+        ports:
+          - 4566:4566
+        options: >-
+          --health-cmd "curl -f http://localhost:4566/_localstack/health"
           --health-interval 5s
           --health-timeout 5s
           --health-retries 10
@@ -223,6 +237,9 @@ jobs:
           RABBITMQ_PORT: 5672
           RABBITMQ_USER: guest
           RABBITMQ_PASSWORD: guest
+          S3_ENDPOINT_URL: http://localhost:4566
+          S3_ACCESS_KEY: test
+          S3_SECRET_ACCESS_KEY: test
           PUBLIC_KEY: ${{ secrets.CI_PUBLIC_KEY }}
           PRIVATE_KEY: ${{ secrets.CI_PRIVATE_KEY }}
         run: |
