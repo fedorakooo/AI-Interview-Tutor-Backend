@@ -43,7 +43,7 @@ select = ["E", "F", "I", "B", "UP"]
 ignore = ["B008"]
 
 [tool.ruff.lint.isort]
-known-first-party = ["platform_core"]
+known-first-party = ["platform_core", "sample_extension"]
 
 [build-system]
 requires = ["poetry-core"]

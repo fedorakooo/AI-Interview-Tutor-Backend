@@ -25,7 +25,7 @@ httpx = "^0.28.1"
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
-pythonpath = ["src", "."]
+pythonpath = ["src", ".", "tests/extensions"]
 
 [build-system]
 requires = ["poetry-core>=2.0.0,<3.0.0"]

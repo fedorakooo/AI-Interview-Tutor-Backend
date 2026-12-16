@@ -6,6 +6,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from platform_core.config import Settings
 from platform_core.container import build_container
 from platform_core.lifespan import lifespan
+from platform_core.platform.extensions import load_extensions
 from platform_core.platform.http.errors import install_error_handlers, merge_error_tables
 from platform_core.platform.http.health import create_health_router
 from platform_core.platform.logging import configure_logging
@@ -15,7 +16,7 @@ from platform_core.platform.messaging.consumer import Subscription
 def create_app(settings: Settings | None = None, subscriptions: Sequence[Subscription] = ()) -> FastAPI:
     settings = settings or Settings()
     configure_logging(settings.log_level)
-    container = build_container(settings, subscriptions)
+    container = build_container(settings, subscriptions, load_extensions(settings.extensions))
 
     app = FastAPI(
         title="Platform Core",
@@ -34,5 +35,8 @@ def create_app(settings: Settings | None = None, subscriptions: Sequence[Subscri
     )
     app.include_router(create_health_router(container.readiness_checks(), settings.readiness_timeout_seconds))
     # A module adds its own error table here together with its router.
-    install_error_handlers(app, merge_error_tables())
+    install_error_handlers(app, merge_error_tables(*(item.errors for item in container.registrations)))
+    for registration in container.registrations:
+        for router in registration.routers:
+            app.include_router(router)
     return app

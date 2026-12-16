@@ -1,5 +1,6 @@
-from collections.abc import Sequence
-from dataclasses import dataclass
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass, field
+from typing import Any
 
 from redis.asyncio import Redis
 from sqlalchemy import text
@@ -9,6 +10,13 @@ from platform_core.config import Settings
 from platform_core.platform.background import BackgroundTask
 from platform_core.platform.db.engine import create_engine, create_session_factory
 from platform_core.platform.db.unit_of_work import SqlAlchemyUnitOfWork
+from platform_core.platform.extensions import (
+    Extension,
+    ExtensionContext,
+    Registration,
+    check_queues,
+    merge_dependencies,
+)
 from platform_core.platform.http.health import ReadinessCheck
 from platform_core.platform.messaging.broker import BrokerConnection
 from platform_core.platform.messaging.cleanup import OutboxCleanup
@@ -26,6 +34,14 @@ class Container:
     redis: Redis
     broker: BrokerConnection
     subscriptions: Sequence[Subscription]
+    registrations: Sequence[Registration] = ()
+    extension_dependencies: Mapping[type[Any], object] = field(default_factory=dict)
+
+    def dependency[T](self, interface: type[T], default: T) -> T:
+        """Return the implementation that an extension registered, or the one of Core."""
+        implementation = self.extension_dependencies.get(interface, default)
+        assert isinstance(implementation, interface)
+        return implementation
 
     def unit_of_work(self) -> SqlAlchemyUnitOfWork:
         return SqlAlchemyUnitOfWork(self.session_factory)
@@ -56,12 +72,19 @@ class Container:
         await self.redis.ping()
 
 
-def build_container(settings: Settings, subscriptions: Sequence[Subscription] = ()) -> Container:
+def build_container(
+    settings: Settings, subscriptions: Sequence[Subscription] = (), extensions: Sequence[Extension] = ()
+) -> Container:
     engine = create_engine(settings.postgres)
+    session_factory = create_session_factory(engine)
+    context = ExtensionContext(unit_of_work=lambda: SqlAlchemyUnitOfWork(session_factory))
+    registrations = [item.register(context) for item in extensions]
+    subscriptions = [*subscriptions, *(item for added in registrations for item in added.subscriptions)]
+    check_queues(subscriptions)
     return Container(
         settings=settings,
         engine=engine,
-        session_factory=create_session_factory(engine),
+        session_factory=session_factory,
         redis=Redis(
             host=settings.redis.host,
             port=settings.redis.port,
@@ -71,4 +94,6 @@ def build_container(settings: Settings, subscriptions: Sequence[Subscription] = 
         ),
         broker=BrokerConnection(settings.rabbitmq),
         subscriptions=subscriptions,
+        registrations=registrations,
+        extension_dependencies=merge_dependencies(registrations),
     )

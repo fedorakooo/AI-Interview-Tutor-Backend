@@ -50,7 +50,15 @@ class RabbitMQSettings(BaseSettings):
     model_config = SettingsConfigDict(env_prefix="RABBITMQ_", env_file=".env", extra="ignore")
 
 
-class Settings(BaseSettings):
+class ExtensionSettings(BaseSettings):
+    """External packages that Core loads at the start. The migration job reads them too."""
+
+    extensions: list[str] = Field(default_factory=list)
+
+    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+
+
+class Settings(ExtensionSettings):
     """Application settings container."""
 
     debug: bool = False
