@@ -9,8 +9,10 @@ from alembic.config import Config
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker, create_async_engine
 
-from platform_core.config import PostgresSettings, Settings
+from platform_core.config import ExtensionSettings, PostgresSettings, Settings
+from platform_core.migrate import add_extension_migrations
 from platform_core.platform.db.engine import create_engine, create_session_factory
+from platform_core.platform.extensions import load_extensions
 
 ALEMBIC_INI = Path(__file__).resolve().parents[2] / "alembic.ini"
 
@@ -34,13 +36,16 @@ def empty_database() -> None:
 
 @pytest.fixture(scope="session")
 def alembic_config() -> Config:
-    return Config(ALEMBIC_INI)
+    config = Config(ALEMBIC_INI)
+    # The repository of an extension runs these tests too, with the extension in its configuration.
+    add_extension_migrations(config, load_extensions(ExtensionSettings().extensions))
+    return config
 
 
 @pytest.fixture(scope="session")
 def migrated_database(alembic_config: Config) -> None:
     empty_database()
-    command.upgrade(alembic_config, "head")
+    command.upgrade(alembic_config, "heads")
 
 
 @pytest_asyncio.fixture
