@@ -623,46 +623,6 @@
         "title": "CandidateAttemptView",
         "type": "object"
       },
-      "CheckoutSessionRequest": {
-        "properties": {
-          "cancel_url": {
-            "title": "Cancel Url",
-            "type": "string"
-          },
-          "success_url": {
-            "title": "Success Url",
-            "type": "string"
-          },
-          "tier": {
-            "$ref": "#/components/schemas/SubscriptionTier",
-            "default": "pro"
-          }
-        },
-        "required": [
-          "success_url",
-          "cancel_url"
-        ],
-        "title": "CheckoutSessionRequest",
-        "type": "object"
-      },
-      "CheckoutSessionResponse": {
-        "properties": {
-          "checkout_url": {
-            "title": "Checkout Url",
-            "type": "string"
-          },
-          "session_id": {
-            "title": "Session Id",
-            "type": "string"
-          }
-        },
-        "required": [
-          "checkout_url",
-          "session_id"
-        ],
-        "title": "CheckoutSessionResponse",
-        "type": "object"
-      },
       "CustomQuestion": {
         "properties": {
           "focus_id": {
@@ -709,30 +669,6 @@
         ],
         "title": "CvPolicy",
         "type": "string"
-      },
-      "Entitlements": {
-        "properties": {
-          "limits": {
-            "additionalProperties": {
-              "type": "integer"
-            },
-            "title": "Limits",
-            "type": "object"
-          },
-          "tier": {
-            "$ref": "#/components/schemas/SubscriptionTier",
-            "default": "free"
-          },
-          "usage": {
-            "additionalProperties": {
-              "type": "integer"
-            },
-            "title": "Usage",
-            "type": "object"
-          }
-        },
-        "title": "Entitlements",
-        "type": "object"
       },
       "EvidenceLevel": {
         "enum": [
@@ -1691,15 +1627,6 @@
         "title": "StartAttemptResponse",
         "type": "object"
       },
-      "SubscriptionTier": {
-        "enum": [
-          "free",
-          "pro",
-          "team"
-        ],
-        "title": "SubscriptionTier",
-        "type": "string"
-      },
       "TemplateDraftBody": {
         "properties": {
           "brief": {
@@ -2404,107 +2331,6 @@
         "summary": "Health Summary",
         "tags": [
           "Admin Ops"
-        ]
-      }
-    },
-    "/api/v1/billing/checkout-session": {
-      "post": {
-        "operationId": "create_checkout_session_api_v1_billing_checkout_session_post",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/CheckoutSessionRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CheckoutSessionResponse"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          },
-          "503": {
-            "description": "Billing is unavailable (BILLING_UNAVAILABLE)"
-          }
-        },
-        "security": [
-          {
-            "OAuth2PasswordBearer": []
-          }
-        ],
-        "summary": "Create Checkout Session",
-        "tags": [
-          "Billing"
-        ]
-      }
-    },
-    "/api/v1/billing/entitlements": {
-      "get": {
-        "operationId": "get_entitlements_api_v1_billing_entitlements_get",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Entitlements"
-                }
-              }
-            },
-            "description": "Successful Response"
-          }
-        },
-        "security": [
-          {
-            "OAuth2PasswordBearer": []
-          }
-        ],
-        "summary": "Get Entitlements",
-        "tags": [
-          "Billing"
-        ]
-      }
-    },
-    "/api/v1/billing/webhook": {
-      "post": {
-        "description": "Placeholder Stripe webhook endpoint — wire signature verification in production.",
-        "operationId": "stripe_webhook_api_v1_billing_webhook_post",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "additionalProperties": {
-                    "type": "string"
-                  },
-                  "title": "Response Stripe Webhook Api V1 Billing Webhook Post",
-                  "type": "object"
-                }
-              }
-            },
-            "description": "Successful Response"
-          }
-        },
-        "summary": "Stripe Webhook",
-        "tags": [
-          "Billing"
         ]
       }
     },

@@ -163,6 +163,46 @@
         "title": "ChangePasswordRequest",
         "type": "object"
       },
+      "CheckoutSessionRequest": {
+        "properties": {
+          "cancel_url": {
+            "title": "Cancel Url",
+            "type": "string"
+          },
+          "success_url": {
+            "title": "Success Url",
+            "type": "string"
+          },
+          "tier": {
+            "$ref": "#/components/schemas/SubscriptionTier",
+            "default": "pro"
+          }
+        },
+        "required": [
+          "success_url",
+          "cancel_url"
+        ],
+        "title": "CheckoutSessionRequest",
+        "type": "object"
+      },
+      "CheckoutSessionResponse": {
+        "properties": {
+          "checkout_url": {
+            "title": "Checkout Url",
+            "type": "string"
+          },
+          "session_id": {
+            "title": "Session Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "checkout_url",
+          "session_id"
+        ],
+        "title": "CheckoutSessionResponse",
+        "type": "object"
+      },
       "CreatedInvitationResponse": {
         "properties": {
           "created_at": {
@@ -203,6 +243,71 @@
         "title": "CreatedInvitationResponse",
         "type": "object"
       },
+      "EntitlementsResponse": {
+        "properties": {
+          "interviews": {
+            "$ref": "#/components/schemas/InterviewLimitResponse"
+          },
+          "period_end": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The end of the plan. Empty when it has no end",
+            "title": "Period End"
+          },
+          "period_start": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The activation of the plan",
+            "title": "Period Start"
+          },
+          "plan": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Plan"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Empty in an organization that never had a plan"
+          },
+          "seats": {
+            "$ref": "#/components/schemas/SeatsResponse"
+          },
+          "status": {
+            "$ref": "#/components/schemas/SubscriptionStatus",
+            "description": "Inactive without a plan and after its end"
+          },
+          "usage": {
+            "$ref": "#/components/schemas/UsageResponse",
+            "description": "Not filled yet: always zeros until step 5.1 of the migration plan adds the accounting of usage"
+          }
+        },
+        "required": [
+          "plan",
+          "status",
+          "period_start",
+          "period_end",
+          "seats",
+          "interviews"
+        ],
+        "title": "EntitlementsResponse",
+        "type": "object"
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -226,6 +331,26 @@
           }
         },
         "title": "Health",
+        "type": "object"
+      },
+      "InterviewLimitResponse": {
+        "properties": {
+          "is_monthly": {
+            "description": "False when the interviews are given once for the whole plan",
+            "title": "Is Monthly",
+            "type": "boolean"
+          },
+          "limit": {
+            "description": "0 when no plan is in force. The limit is not enforced until step 5.1",
+            "title": "Limit",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "limit",
+          "is_monthly"
+        ],
+        "title": "InterviewLimitResponse",
         "type": "object"
       },
       "InvitationCreateRequest": {
@@ -284,6 +409,35 @@
           "expires_at"
         ],
         "title": "InvitationResponse",
+        "type": "object"
+      },
+      "LegacyEntitlementsResponse": {
+        "properties": {
+          "limits": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Limits",
+            "type": "object"
+          },
+          "tier": {
+            "$ref": "#/components/schemas/SubscriptionTier"
+          },
+          "usage": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "description": "Not filled yet: always zeros until step 5.1 of the migration plan",
+            "title": "Usage",
+            "type": "object"
+          }
+        },
+        "required": [
+          "tier",
+          "limits",
+          "usage"
+        ],
+        "title": "LegacyEntitlementsResponse",
         "type": "object"
       },
       "LegacyRole": {
@@ -566,6 +720,251 @@
         "title": "OwnershipTransferRequest",
         "type": "object"
       },
+      "Plan": {
+        "enum": [
+          "trial",
+          "pro",
+          "team_pilot",
+          "team"
+        ],
+        "title": "Plan",
+        "type": "string"
+      },
+      "PlanAssignmentRequest": {
+        "properties": {
+          "period_end": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The end of the plan. Required for pro and team, fixed for team_pilot",
+            "title": "Period End"
+          },
+          "plan": {
+            "enum": [
+              "pro",
+              "team_pilot",
+              "team"
+            ],
+            "title": "Plan",
+            "type": "string"
+          },
+          "seats": {
+            "anyOf": [
+              {
+                "maximum": 10000.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Required for team, fixed for other plans",
+            "title": "Seats"
+          }
+        },
+        "required": [
+          "plan"
+        ],
+        "title": "PlanAssignmentRequest",
+        "type": "object"
+      },
+      "PlanRequestCreateRequest": {
+        "properties": {
+          "plan": {
+            "enum": [
+              "pro",
+              "team_pilot",
+              "team"
+            ],
+            "title": "Plan",
+            "type": "string"
+          }
+        },
+        "required": [
+          "plan"
+        ],
+        "title": "PlanRequestCreateRequest",
+        "type": "object"
+      },
+      "PlanRequestDetailsResponse": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "owner_user_id": {
+            "format": "uuid",
+            "title": "Owner User Id",
+            "type": "string"
+          },
+          "requested_plan": {
+            "$ref": "#/components/schemas/Plan"
+          },
+          "resolved_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resolved At"
+          },
+          "resolved_by": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resolved By"
+          },
+          "status": {
+            "$ref": "#/components/schemas/PlanRequestStatus"
+          },
+          "workspace_id": {
+            "format": "uuid",
+            "title": "Workspace Id",
+            "type": "string"
+          },
+          "workspace_kind": {
+            "$ref": "#/components/schemas/WorkspaceKind"
+          },
+          "workspace_name": {
+            "title": "Workspace Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "workspace_id",
+          "requested_plan",
+          "status",
+          "created_at",
+          "workspace_kind",
+          "workspace_name",
+          "owner_user_id",
+          "resolved_by",
+          "resolved_at"
+        ],
+        "title": "PlanRequestDetailsResponse",
+        "type": "object"
+      },
+      "PlanRequestResponse": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "requested_plan": {
+            "$ref": "#/components/schemas/Plan"
+          },
+          "status": {
+            "$ref": "#/components/schemas/PlanRequestStatus"
+          },
+          "workspace_id": {
+            "format": "uuid",
+            "title": "Workspace Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "workspace_id",
+          "requested_plan",
+          "status",
+          "created_at"
+        ],
+        "title": "PlanRequestResponse",
+        "type": "object"
+      },
+      "PlanRequestStatus": {
+        "enum": [
+          "open",
+          "approved",
+          "cancelled"
+        ],
+        "title": "PlanRequestStatus",
+        "type": "string"
+      },
+      "PlanRequestsResponse": {
+        "properties": {
+          "plan_requests": {
+            "items": {
+              "$ref": "#/components/schemas/PlanRequestDetailsResponse"
+            },
+            "title": "Plan Requests",
+            "type": "array"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "plan_requests",
+          "total"
+        ],
+        "title": "PlanRequestsResponse",
+        "type": "object"
+      },
+      "PlanTermsRequest": {
+        "properties": {
+          "period_end": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The end of the plan. Required for pro and team, fixed for team_pilot",
+            "title": "Period End"
+          },
+          "seats": {
+            "anyOf": [
+              {
+                "maximum": 10000.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Required for team, fixed for other plans",
+            "title": "Seats"
+          }
+        },
+        "title": "PlanTermsRequest",
+        "type": "object"
+      },
       "Readiness": {
         "properties": {
           "checks": {
@@ -610,6 +1009,113 @@
         "title": "ResetPasswordRequest",
         "type": "object"
       },
+      "SeatsResponse": {
+        "properties": {
+          "taken": {
+            "description": "Active members, including the owner and the admins, and pending invitations",
+            "title": "Taken",
+            "type": "integer"
+          },
+          "total": {
+            "description": "0 without a plan",
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "total",
+          "taken"
+        ],
+        "title": "SeatsResponse",
+        "type": "object"
+      },
+      "SubscriptionResponse": {
+        "properties": {
+          "interviews_per_seat": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Interviews Per Seat"
+          },
+          "period_end": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Period End"
+          },
+          "period_start": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Period Start"
+          },
+          "plan": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Plan"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "seats": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Seats"
+          },
+          "status": {
+            "$ref": "#/components/schemas/SubscriptionStatus"
+          },
+          "workspace_id": {
+            "format": "uuid",
+            "title": "Workspace Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspace_id",
+          "plan",
+          "status",
+          "period_start",
+          "period_end",
+          "seats",
+          "interviews_per_seat"
+        ],
+        "title": "SubscriptionResponse",
+        "type": "object"
+      },
+      "SubscriptionStatus": {
+        "enum": [
+          "active",
+          "inactive"
+        ],
+        "title": "SubscriptionStatus",
+        "type": "string"
+      },
       "SubscriptionTier": {
         "enum": [
           "free",
@@ -645,6 +1151,22 @@
           "auth_type"
         ],
         "title": "TokenResponse",
+        "type": "object"
+      },
+      "UsageResponse": {
+        "properties": {
+          "interviews_reserved": {
+            "default": 0,
+            "title": "Interviews Reserved",
+            "type": "integer"
+          },
+          "interviews_used": {
+            "default": 0,
+            "title": "Interviews Used",
+            "type": "integer"
+          }
+        },
+        "title": "UsageResponse",
         "type": "object"
       },
       "UserCreateRequest": {
@@ -1834,26 +2356,48 @@
         ]
       }
     },
-    "/api/v1/billing/admin/set-tier/{user_id}": {
-      "post": {
-        "operationId": "admin_set_tier_api_v1_billing_admin_set_tier__user_id__post",
+    "/api/v1/billing/admin/plan-requests": {
+      "get": {
+        "description": "Return the requests from the oldest one. Without ``status``, the closed ones are included.",
+        "operationId": "get_plan_requests_api_v1_billing_admin_plan_requests_get",
         "parameters": [
           {
-            "in": "path",
-            "name": "user_id",
-            "required": true,
+            "in": "query",
+            "name": "status",
+            "required": false,
             "schema": {
-              "format": "uuid",
-              "title": "User Id",
-              "type": "string"
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/PlanRequestStatus"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
             }
           },
           {
             "in": "query",
-            "name": "tier",
-            "required": true,
+            "name": "page",
+            "required": false,
             "schema": {
-              "$ref": "#/components/schemas/SubscriptionTier"
+              "default": 1,
+              "minimum": 1,
+              "title": "Page",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 30,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
             }
           }
         ],
@@ -1862,15 +2406,14 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": {
-                    "type": "string"
-                  },
-                  "title": "Response Admin Set Tier Api V1 Billing Admin Set Tier  User Id  Post",
-                  "type": "object"
+                  "$ref": "#/components/schemas/PlanRequestsResponse"
                 }
               }
             },
             "description": "Successful Response"
+          },
+          "403": {
+            "description": "Only for the platform team"
           },
           "422": {
             "content": {
@@ -1888,7 +2431,222 @@
             "OAuth2PasswordBearer": []
           }
         ],
-        "summary": "Admin Set Tier",
+        "summary": "Get Plan Requests",
+        "tags": [
+          "Billing administration"
+        ]
+      }
+    },
+    "/api/v1/billing/admin/plan-requests/{request_id}/close": {
+      "post": {
+        "description": "Give the requested plan to the workspace and close the request.",
+        "operationId": "close_api_v1_billing_admin_plan_requests__request_id__close_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "request_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Request Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlanTermsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlanRequestDetailsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "description": "Only for the platform team"
+          },
+          "404": {
+            "description": "Not found, or the organization is closed"
+          },
+          "409": {
+            "description": "The plan does not fit the workspace, or it has fewer seats than are taken"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Close",
+        "tags": [
+          "Billing administration"
+        ]
+      }
+    },
+    "/api/v1/billing/admin/workspaces/{workspace_id}/subscription": {
+      "put": {
+        "description": "Give a plan, or change the seats and the end of the current one, which keeps its activation date.",
+        "operationId": "assign_api_v1_billing_admin_workspaces__workspace_id__subscription_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "workspace_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Workspace Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlanAssignmentRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubscriptionResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "description": "Only for the platform team"
+          },
+          "404": {
+            "description": "Not found, or the organization is closed"
+          },
+          "409": {
+            "description": "The plan does not fit the workspace, or it has fewer seats than are taken"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Assign",
+        "tags": [
+          "Billing administration"
+        ]
+      }
+    },
+    "/api/v1/billing/checkout-session": {
+      "post": {
+        "deprecated": true,
+        "description": "Online payments do not exist yet, so this route always answers 503.",
+        "operationId": "create_checkout_session_api_v1_billing_checkout_session_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CheckoutSessionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CheckoutSessionResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "description": "Billing is unavailable (BILLING_UNAVAILABLE)"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Create Checkout Session",
+        "tags": [
+          "Billing"
+        ]
+      }
+    },
+    "/api/v1/billing/entitlements": {
+      "get": {
+        "deprecated": true,
+        "description": "Return the plan of the personal workspace.",
+        "operationId": "get_personal_entitlements_api_v1_billing_entitlements_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LegacyEntitlementsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Get Personal Entitlements",
         "tags": [
           "Billing"
         ]
@@ -2794,6 +3552,61 @@
         ]
       }
     },
+    "/api/v1/workspaces/{workspace_id}/billing/entitlements": {
+      "get": {
+        "description": "Show the plan to the owner of the workspace and to the admins of an organization.",
+        "operationId": "get_workspace_entitlements_api_v1_workspaces__workspace_id__billing_entitlements_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "workspace_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Workspace Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EntitlementsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "description": "The role in the workspace does not allow this"
+          },
+          "404": {
+            "description": "Not found, or the workspace belongs to other people"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Get Workspace Entitlements",
+        "tags": [
+          "Billing"
+        ]
+      }
+    },
     "/api/v1/workspaces/{workspace_id}/invitations": {
       "get": {
         "description": "Return the invitations that can still be accepted.",
@@ -2895,7 +3708,7 @@
             "description": "Not found, or the workspace belongs to other people"
           },
           "409": {
-            "description": "The invitation is used or revoked, or the address is already invited or a member"
+            "description": "The address is already invited or a member, there is no active plan (PLAN_REQUIRED), or every seat is taken (SEAT_LIMIT_REACHED)"
           },
           "422": {
             "content": {
@@ -3169,6 +3982,84 @@
         "summary": "Change Member Role",
         "tags": [
           "Workspace members"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspace_id}/plan-requests": {
+      "post": {
+        "description": "Ask the platform team for a plan. Only the owner can do it.",
+        "operationId": "create_plan_request_api_v1_workspaces__workspace_id__plan_requests_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "workspace_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Workspace Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlanRequestCreateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlanRequestResponse"
+                }
+              }
+            },
+            "description": "The same plan was requested before and is still open"
+          },
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlanRequestResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "description": "The role in the workspace does not allow this"
+          },
+          "404": {
+            "description": "Not found, or the workspace belongs to other people"
+          },
+          "409": {
+            "description": "The plan is for another kind of workspace"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Create Plan Request",
+        "tags": [
+          "Billing"
         ]
       }
     },

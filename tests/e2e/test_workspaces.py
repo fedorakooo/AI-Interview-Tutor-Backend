@@ -1,6 +1,7 @@
 """Platform Core owns the organizations, and the hiring flow of the old service follows its copy."""
 
 from api_client import ApiClient
+from platform_admin import give_team_plan, sign_up_platform_admin
 
 
 def test_roles_are_independent_and_a_removal_acts_on_the_next_request(api: ApiClient) -> None:
@@ -11,6 +12,9 @@ def test_roles_are_independent_and_a_removal_acts_on_the_next_request(api: ApiCl
 
     first = create_organization(api, alice_token, "First")
     second = create_organization(api, bella_token, "Second")
+    admin_token = sign_up_platform_admin(api)
+    for organization_id in (first, second):
+        give_team_plan(api, admin_token, organization_id, seats=2)
     for organization_id in (first, second):
         for path in (f"/api/v1/workspaces/{organization_id}", f"/api/v1/organizations/{organization_id}/vacancies"):
             api.call("GET", path, token=token, expect=404)
