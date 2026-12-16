@@ -1,7 +1,7 @@
 #!/bin/bash
 # Creates the database roles and schemas. The postgres image runs this only when the data volume is empty.
 # The migrator role owns every table, so row-level security applies to the application roles.
-set -euo pipefail
+set -eo pipefail
 
 : "${POSTGRES_MIGRATOR_PASSWORD:?}" "${POSTGRES_CORE_APP_PASSWORD:?}"
 : "${POSTGRES_INTERVIEW_APP_PASSWORD:?}" "${POSTGRES_NOTIFICATION_APP_PASSWORD:?}"
