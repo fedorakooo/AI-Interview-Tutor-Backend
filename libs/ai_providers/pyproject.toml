@@ -1,0 +1,22 @@
+[tool.poetry]
+name = "ai-providers"
+version = "0.1.0"
+description = "Calls to AI models with fallback, timeouts, retries, error classes and usage records"
+authors = ["Aliaksandr Fedaraka <fedorakooo@gmail.com>"]
+
+[tool.poetry.dependencies]
+python = ">=3.12,<4.0"
+pydantic = "^2.11.7"
+pydantic-settings = "^2.10.1"
+pydantic-ai-slim = { version = "^2.81.0", extras = ["openai", "openrouter", "google"] }
+
+[tool.poetry.group.dev.dependencies]
+pytest = "^8.4.2"
+pytest-asyncio = "^1.2.0"
+
+[build-system]
+requires = ["poetry-core>=2.0.0,<3.0.0"]
+build-backend = "poetry.core.masonry.api"
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
