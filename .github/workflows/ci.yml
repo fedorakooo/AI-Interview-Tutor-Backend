@@ -71,6 +71,9 @@ jobs:
           - name: jwt-handler
             working-directory: libs/jwt_handler
             pytest-args: tests
+          - name: platform-core
+            working-directory: apps/platform-core
+            pytest-args: tests/unit_tests
           - name: user-management
             working-directory: user-management-service
             pytest-args: tests/unit_tests
@@ -123,19 +126,29 @@ jobs:
           poetry run pytest ${{ matrix.pytest-args }} -q
 
   integration-tests:
-    name: Integration tests (user-management)
+    name: Integration tests (${{ matrix.name }})
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: platform-core
+            working-directory: apps/platform-core
+            database: platform_core_test
+          - name: user-management
+            working-directory: user-management-service
+            database: user_management_test
     services:
       postgres:
         image: postgres:18.7
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
-          POSTGRES_DB: user_management_test
+          POSTGRES_DB: ${{ matrix.database }}
         ports:
           - 5432:5432
         options: >-
-          --health-cmd "pg_isready -U postgres -d user_management_test"
+          --health-cmd "pg_isready -U postgres -d ${{ matrix.database }}"
           --health-interval 5s
           --health-timeout 5s
           --health-retries 10
@@ -162,7 +175,7 @@ jobs:
           --health-retries 10
     defaults:
       run:
-        working-directory: user-management-service
+        working-directory: ${{ matrix.working-directory }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -180,10 +193,10 @@ jobs:
         with:
           path: |
             ~/.cache/pypoetry
-            user-management-service/.venv
-          key: poetry-user-management-integration-${{ hashFiles('user-management-service/poetry.lock') }}
+            ${{ matrix.working-directory }}/.venv
+          key: poetry-${{ matrix.name }}-integration-${{ hashFiles(format('{0}/poetry.lock', matrix.working-directory)) }}
           restore-keys: |
-            poetry-user-management-integration-
+            poetry-${{ matrix.name }}-integration-
 
       - name: Install dependencies
         run: poetry install --no-interaction --no-ansi
@@ -194,7 +207,7 @@ jobs:
           POSTGRES_PORT: 5432
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
-          POSTGRES_NAME: user_management_test
+          POSTGRES_NAME: ${{ matrix.database }}
           REDIS_HOST: localhost
           REDIS_PORT: 6379
           REDIS_PASSWORD: ""
@@ -258,6 +271,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          - service: platform-core
+            directory: apps/platform-core
           - service: user-management-service
             directory: user-management-service
           - service: interview-service
