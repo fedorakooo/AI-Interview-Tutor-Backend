@@ -1,9 +1,13 @@
+from uuid import uuid4
+
 import pytest
 from redis.exceptions import RedisError
 from src.domain.exceptions.dependency_errors import DependencyUnavailableError
 from src.domain.exceptions.session_errors import SessionBusyError
 from src.infrastructure.redis.session_lock import SessionLock
 from src.infrastructure.redis.session_presence import SessionPresence
+
+SESSION_ID = uuid4()
 
 
 class FakeRedis:
@@ -32,14 +36,14 @@ async def test_lock_is_exclusive_and_released() -> None:
     redis = FakeRedis()
     lock = SessionLock(redis, wait_seconds=0.05)
 
-    async with lock.hold("session-1"):
+    async with lock.hold(SESSION_ID):
         with pytest.raises(SessionBusyError):
-            async with lock.hold("session-1"):
+            async with lock.hold(SESSION_ID):
                 pass
-        async with lock.hold("session-2"):
+        async with lock.hold(uuid4()):
             pass
 
-    async with lock.hold("session-1"):
+    async with lock.hold(SESSION_ID):
         pass
     assert redis.values == {}
 
@@ -49,7 +53,7 @@ async def test_lock_is_released_when_the_body_fails() -> None:
     lock = SessionLock(redis, wait_seconds=0.05)
 
     with pytest.raises(RuntimeError):
-        async with lock.hold("session-1"):
+        async with lock.hold(SESSION_ID):
             raise RuntimeError("boom")
 
     assert redis.values == {}
@@ -58,15 +62,15 @@ async def test_lock_is_released_when_the_body_fails() -> None:
 async def test_presence_keeps_only_the_latest_connection_releasable() -> None:
     presence = SessionPresence(FakeRedis())
 
-    old = await presence.claim("session-1")
-    new = await presence.claim("session-1")
+    old = await presence.claim(SESSION_ID)
+    new = await presence.claim(SESSION_ID)
 
-    assert await presence.release("session-1", old) is False
-    assert await presence.release("session-1", new) is True
-    assert await presence.release("session-1", new) is False
+    assert await presence.release(SESSION_ID, old) is False
+    assert await presence.release(SESSION_ID, new) is True
+    assert await presence.release(SESSION_ID, new) is False
 
 
 async def test_redis_failure_becomes_a_dependency_error() -> None:
     with pytest.raises(DependencyUnavailableError):
-        async with SessionLock(BrokenRedis()).hold("session-1"):
+        async with SessionLock(BrokenRedis()).hold(SESSION_ID):
             pass

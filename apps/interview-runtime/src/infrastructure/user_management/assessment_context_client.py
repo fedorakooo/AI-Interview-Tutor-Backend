@@ -21,8 +21,8 @@ class AssessmentContextClient(IAssessmentContextClient):
         self._base_url = base_url.rstrip("/")
         self._service_token = service_token
 
-    async def get_context(self, attempt_id: UUID) -> AssessmentContext:
-        url = f"{self._base_url}/api/internal/assessment-attempts/{attempt_id}/context"
+    async def get_context(self, session_id: UUID) -> AssessmentContext:
+        url = f"{self._base_url}/api/internal/assessment-attempts/{session_id}/context"
         try:
             response = await self._client.get(url, headers={"X-Internal-Service-Token": self._service_token})
         except httpx.HTTPError as exc:

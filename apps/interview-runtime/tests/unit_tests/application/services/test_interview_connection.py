@@ -8,7 +8,7 @@ from src.domain.exceptions.assessment_context_errors import (
     AssessmentContextUnavailableError,
     AssessmentNotReadyError,
 )
-from src.domain.exceptions.attempt_token_error import InvalidAttemptTokenError
+from src.domain.exceptions.session_token_error import InvalidSessionTokenError
 
 from tests.conftest import PUBLIC_KEY
 from tests.fakes.builders import build_context
@@ -24,24 +24,24 @@ def build_stack(error: Exception | None = None, policy: CvPolicy = CvPolicy.NONE
     )
 
 
-async def test_attempt_id_comes_from_the_token() -> None:
+async def test_session_id_comes_from_the_token() -> None:
     stack = build_stack()
     context = stack.context
 
     connection = await stack.container.interview_session_service.open_connection(
-        mint_interview_token(context.attempt_id)
+        mint_interview_token(context.session_id)
     )
 
-    assert connection.attempt_id == context.attempt_id
+    assert connection.session_id == context.session_id
     assert connection.context == context
-    assert stack.context_client.requested == [context.attempt_id]
+    assert stack.context_client.requested == [context.session_id]
 
 
 @pytest.mark.parametrize("token", ["not-a-jwt", ""])
 async def test_garbage_token_is_rejected_without_calling_user_management(token: str) -> None:
     stack = build_stack()
 
-    with pytest.raises(InvalidAttemptTokenError):
+    with pytest.raises(InvalidSessionTokenError):
         await stack.container.interview_session_service.open_connection(token)
 
     assert stack.context_client.requested == []
@@ -49,9 +49,9 @@ async def test_garbage_token_is_rejected_without_calling_user_management(token: 
 
 async def test_token_of_another_type_is_rejected() -> None:
     stack = build_stack()
-    token = mint_interview_token(stack.context.attempt_id, type=TokenType.ACCESS)
+    token = mint_interview_token(stack.context.session_id, type=TokenType.ACCESS)
 
-    with pytest.raises(InvalidAttemptTokenError):
+    with pytest.raises(InvalidSessionTokenError):
         await stack.container.interview_session_service.open_connection(token)
 
 
@@ -59,11 +59,11 @@ async def test_non_uuid_subject_is_rejected() -> None:
     stack = build_stack()
     token = mint_interview_token(uuid4(), sub="attempt-1", scope=candidate_interview_scope("attempt-1"))
 
-    with pytest.raises(InvalidAttemptTokenError):
+    with pytest.raises(InvalidSessionTokenError):
         await stack.container.interview_session_service.open_connection(token)
 
 
-async def test_context_for_another_attempt_is_rejected() -> None:
+async def test_context_for_another_session_is_rejected() -> None:
     stack = build_stack()
 
     with pytest.raises(AssessmentContextUnavailableError):
@@ -74,4 +74,4 @@ async def test_context_errors_propagate() -> None:
     stack = build_stack(AssessmentNotReadyError())
 
     with pytest.raises(AssessmentNotReadyError):
-        await stack.container.interview_session_service.open_connection(mint_interview_token(stack.context.attempt_id))
+        await stack.container.interview_session_service.open_connection(mint_interview_token(stack.context.session_id))

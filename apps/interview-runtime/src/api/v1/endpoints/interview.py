@@ -178,7 +178,7 @@ async def interview_ws(websocket: WebSocket) -> None:
     await _send(
         websocket,
         ServerReady(
-            attempt_id=connection.attempt_id,
+            attempt_id=connection.session_id,
             language=connection.language,
             question_count=connection.question_count,
             duration_minutes=connection.duration_minutes,
@@ -213,4 +213,4 @@ async def interview_ws(websocket: WebSocket) -> None:
             if presence_token is not None:
                 await container.interview_session_service.pause(connection, presence_token)
         except Exception:
-            logger.exception("Pausing the interview session failed for attempt %s", connection.attempt_id)
+            logger.exception("Pausing the interview session failed for session %s", connection.session_id)

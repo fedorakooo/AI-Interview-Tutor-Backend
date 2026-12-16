@@ -6,10 +6,10 @@ from fastapi.testclient import TestClient
 from src.api.exception_handler import exception_container
 from src.api.internal.router import router as internal_router
 from src.config import settings
-from src.infrastructure.mongo.repositories.attempt_data_repository import AttemptDataRepository
+from src.infrastructure.mongo.repositories.session_data_repository import SessionDataRepository
 
 from tests.fakes.stack import FakeStack
-from tests.unit_tests.infrastructure.mongo.test_attempt_data_repository import stores
+from tests.unit_tests.infrastructure.mongo.test_session_data_repository import stores
 
 TOKEN = "internal-secret"
 
@@ -30,7 +30,7 @@ def internal_token(monkeypatch: pytest.MonkeyPatch) -> None:
 def test_internal_api_erases_under_the_session_lock_and_requires_the_token() -> None:
     attempt_id = uuid4()
     collections = stores(str(attempt_id), "x")
-    stack = FakeStack(attempt_data_repository=AttemptDataRepository(**collections))
+    stack = FakeStack(session_data_repository=SessionDataRepository(**collections))
     lock = stack.lock
     client = api(stack)
 
@@ -48,8 +48,8 @@ def test_internal_api_erases_under_the_session_lock_and_requires_the_token() -> 
 
 def test_a_running_interview_is_not_erased() -> None:
     attempt_id = uuid4()
-    stack = FakeStack(attempt_data_repository=AttemptDataRepository(**stores(str(attempt_id), "x")))
-    stack.lock.held.add(str(attempt_id))
+    stack = FakeStack(session_data_repository=SessionDataRepository(**stores(str(attempt_id), "x")))
+    stack.lock.held.add(attempt_id)
     client = api(stack)
 
     assert client.post(f"/api/internal/erasure/{attempt_id}").status_code == 409

@@ -14,7 +14,7 @@ class AssessmentContextMapper:
     @staticmethod
     def to_domain(context: ContractContext) -> AssessmentContext:
         return AssessmentContext(
-            attempt_id=context.attempt_id,
+            session_id=context.attempt_id,
             organization_id=context.organization_id,
             vacancy_id=context.vacancy_id,
             invitation_id=context.invitation_id,

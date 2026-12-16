@@ -38,19 +38,19 @@ from src.domain.interfaces.ai.spec_drafter import ISpecDrafter
 from src.domain.interfaces.clients.assessment_context_client import IAssessmentContextClient
 from src.domain.interfaces.messaging.assessment_completed_publisher import IAssessmentCompletedPublisher
 from src.domain.interfaces.repositories.assessment_repository import IAssessmentRepository
-from src.domain.interfaces.repositories.attempt_data_repository import IAttemptDataRepository
 from src.domain.interfaces.repositories.candidate_cv_repository import ICandidateCvRepository
 from src.domain.interfaces.repositories.completion_outbox_repository import ICompletionOutboxRepository
 from src.domain.interfaces.repositories.feedback_repository import IFeedbackRepository
 from src.domain.interfaces.repositories.interview_event_repository import IInterviewEventRepository
+from src.domain.interfaces.repositories.session_data_repository import ISessionDataRepository
 from src.domain.interfaces.session.session_lock import ISessionLock
 from src.domain.interfaces.session.session_presence import ISessionPresence
-from src.infrastructure.jwt.attempt_token_verifier import AttemptTokenVerifier
+from src.infrastructure.jwt.legacy_attempt_token_verifier import LegacyAttemptTokenVerifier
 from src.infrastructure.mongo.repositories.assessment_repository import AssessmentRepository
-from src.infrastructure.mongo.repositories.attempt_data_repository import AttemptDataRepository
 from src.infrastructure.mongo.repositories.completion_outbox_repository import CompletionOutboxRepository
 from src.infrastructure.mongo.repositories.feedback_repository import FeedbackRepository
 from src.infrastructure.mongo.repositories.interview_event_repository import InterviewEventRepository
+from src.infrastructure.mongo.repositories.session_data_repository import SessionDataRepository
 from src.infrastructure.platform_core.candidate_cv_client import CandidateCvClient
 from src.infrastructure.rabbitmq.assessment_completed_publisher import AssessmentCompletedPublisher
 from src.infrastructure.redis.session_lock import SessionLock
@@ -79,7 +79,7 @@ def build_container(
     assessment_repository: IAssessmentRepository | None = None,
     feedback_repository: IFeedbackRepository | None = None,
     completion_outbox_repository: ICompletionOutboxRepository | None = None,
-    attempt_data_repository: IAttemptDataRepository | None = None,
+    session_data_repository: ISessionDataRepository | None = None,
     cv_repository: ICandidateCvRepository | None = None,
     lock: ISessionLock | None = None,
     presence: ISessionPresence | None = None,
@@ -124,7 +124,7 @@ def build_container(
         )
         index_creators.append(mongo_outbox_repository.ensure_indexes)
         completion_outbox_repository = mongo_outbox_repository
-    attempt_data_repository = attempt_data_repository or AttemptDataRepository(
+    session_data_repository = session_data_repository or SessionDataRepository(
         events=collection(mongo_settings.interview_events_collection_name),
         assessments=collection(mongo_settings.interview_assessments_collection_name),
         reviews=collection(mongo_settings.interview_assessment_reviews_collection_name),
@@ -159,7 +159,7 @@ def build_container(
 
     return AppContainer(
         interview_session_service=InterviewSessionService(
-            AttemptTokenVerifier(token_verifier),
+            LegacyAttemptTokenVerifier(token_verifier),
             context_client,
             lock,
             presence,
@@ -175,7 +175,7 @@ def build_container(
             report_loader, feedback_repository, feedback_writer, context_client, clock
         ),
         template_draft_service=TemplateDraftService(spec_drafter),
-        data_erasure_service=DataErasureService(lock, attempt_data_repository),
+        data_erasure_service=DataErasureService(lock, session_data_repository),
         completion_dispatcher=CompletionOutboxDispatcher(completion_outbox_repository, completed_publisher),
         completed_publisher=completed_publisher,
         index_creators=index_creators,

@@ -6,7 +6,7 @@ from src.domain.value_objects.assessment_context import AssessmentContext
 
 @dataclass(frozen=True)
 class InterviewConnection:
-    attempt_id: UUID
+    session_id: UUID
     context: AssessmentContext
 
     @property

@@ -7,17 +7,17 @@ from src.domain.events.assessment_completed import AssessmentCompleted
 from src.domain.events.session_event import SessionEvent
 from src.domain.exceptions.session_errors import EventSeqConflictError
 from src.domain.interfaces.repositories.assessment_repository import IAssessmentRepository
-from src.domain.interfaces.repositories.attempt_data_repository import IAttemptDataRepository
 from src.domain.interfaces.repositories.candidate_cv_repository import ICandidateCvRepository
 from src.domain.interfaces.repositories.completion_outbox_repository import ICompletionOutboxRepository
 from src.domain.interfaces.repositories.feedback_repository import IFeedbackRepository
 from src.domain.interfaces.repositories.interview_event_repository import IInterviewEventRepository
+from src.domain.interfaces.repositories.session_data_repository import ISessionDataRepository
 from src.domain.value_objects.candidate_cv import CandidateCv
 
 
 class InMemoryInterviewEventRepository(IInterviewEventRepository):
     def __init__(self) -> None:
-        self.events: dict[str, list[SessionEvent]] = {}
+        self.events: dict[UUID, list[SessionEvent]] = {}
 
     async def append(self, event: SessionEvent) -> None:
         stored = self.events.setdefault(event.session_id, [])
@@ -25,7 +25,7 @@ class InMemoryInterviewEventRepository(IInterviewEventRepository):
             raise EventSeqConflictError()
         stored.append(event)
 
-    async def list_events(self, session_id: str) -> list[SessionEvent]:
+    async def list_events(self, session_id: UUID) -> list[SessionEvent]:
         return sorted(self.events.get(session_id, []), key=lambda event: event.seq)
 
 
@@ -44,19 +44,19 @@ class InMemoryAssessmentRepository(IAssessmentRepository):
         self.assessments: dict[UUID, Assessment] = {}
         self.reviews: list[tuple[UUID, str, ReviewEntry]] = []
 
-    async def get(self, attempt_id: UUID) -> Assessment | None:
-        return self.assessments.get(attempt_id)
+    async def get(self, session_id: UUID) -> Assessment | None:
+        return self.assessments.get(session_id)
 
     async def save(self, assessment: Assessment) -> None:
-        self.assessments.setdefault(assessment.attempt_id, assessment)
+        self.assessments.setdefault(assessment.session_id, assessment)
 
-    async def add_review(self, attempt_id: UUID, focus_id: str, entry: ReviewEntry) -> None:
-        self.reviews.append((attempt_id, focus_id, entry))
+    async def add_review(self, session_id: UUID, focus_id: str, entry: ReviewEntry) -> None:
+        self.reviews.append((session_id, focus_id, entry))
 
-    async def list_reviews(self, attempt_id: UUID) -> dict[str, list[ReviewEntry]]:
+    async def list_reviews(self, session_id: UUID) -> dict[str, list[ReviewEntry]]:
         grouped: dict[str, list[ReviewEntry]] = {}
-        for stored_attempt, focus_id, entry in self.reviews:
-            if stored_attempt == attempt_id:
+        for stored_session, focus_id, entry in self.reviews:
+            if stored_session == session_id:
                 grouped.setdefault(focus_id, []).append(entry)
         return grouped
 
@@ -80,21 +80,21 @@ class InMemoryFeedbackRepository(IFeedbackRepository):
     def __init__(self) -> None:
         self.versions: list[FeedbackEntry] = []
 
-    async def latest(self, attempt_id: UUID) -> FeedbackEntry | None:
-        versions = [v for v in self.versions if v.attempt_id == attempt_id]
+    async def latest(self, session_id: UUID) -> FeedbackEntry | None:
+        versions = [v for v in self.versions if v.session_id == session_id]
         return max(versions, key=lambda v: v.version) if versions else None
 
     async def append(self, feedback: FeedbackEntry) -> bool:
-        if any(v.attempt_id == feedback.attempt_id and v.version == feedback.version for v in self.versions):
+        if any(v.session_id == feedback.session_id and v.version == feedback.version for v in self.versions):
             return False
         self.versions.append(feedback)
         return True
 
 
-class InMemoryAttemptDataRepository(IAttemptDataRepository):
+class InMemorySessionDataRepository(ISessionDataRepository):
     def __init__(self) -> None:
         self.erased: list[UUID] = []
 
-    async def erase(self, attempt_id: UUID) -> dict[str, int]:
-        self.erased.append(attempt_id)
+    async def erase(self, session_id: UUID) -> dict[str, int]:
+        self.erased.append(session_id)
         return {"events": 0}

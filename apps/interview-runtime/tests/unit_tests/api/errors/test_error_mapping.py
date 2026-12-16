@@ -113,7 +113,7 @@ def test_websocket_reports_a_seq_conflict_as_retryable_and_stays_open(
     try:
         with TestClient(app).websocket_connect("/api/v1/interview/ws") as websocket:
             websocket.send_json(
-                {"type": "hello", "protocol_version": 1, "token": mint_interview_token(context.attempt_id)}
+                {"type": "hello", "protocol_version": 1, "token": mint_interview_token(context.session_id)}
             )
             while websocket.receive_json()["type"] != "interviewer_message_completed":
                 pass

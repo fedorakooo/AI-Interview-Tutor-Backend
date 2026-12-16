@@ -44,8 +44,7 @@ async def test_publisher_reuses_one_connection_and_channel(monkeypatch) -> None:
         organization_id=uuid4(),
         vacancy_id=uuid4(),
         invitation_id=uuid4(),
-        attempt_id=uuid4(),
-        session_id="s",
+        session_id=uuid4(),
         report_reference="interview-report:s",
     )
 

@@ -10,17 +10,16 @@ from src.domain.services.assessment_verifier import AssessmentVerifier
 from src.domain.services.journal_folder import JournalFolder
 from src.domain.value_objects.red_flag_draft import RedFlagDraft
 
-from tests.fakes.builders import build_context, build_events, build_template, build_texts
+from tests.fakes.builders import build_events, build_template, build_texts
 
 POLICY = CvPolicy.REQUIRED
 TEMPLATE = build_template(POLICY)
-ATTEMPT_ID = build_context(POLICY).attempt_id
 NOW = datetime(2026, 11, 3, tzinfo=UTC)
 FLAG = TEMPLATE.red_flags[1]
 
 
 def build(events, texts):
-    return AssessmentBuilder.build(ATTEMPT_ID, TEMPLATE, JournalFolder.fold(events), texts, GENERATOR_VERSION, NOW)
+    return AssessmentBuilder.build(TEMPLATE, JournalFolder.fold(events), texts, GENERATOR_VERSION, NOW)
 
 
 def test_builder_uses_model_texts_but_computes_verdicts_in_code() -> None:

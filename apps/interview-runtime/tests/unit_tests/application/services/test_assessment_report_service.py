@@ -1,5 +1,5 @@
 from datetime import UTC, datetime
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 import pytest
 from shared_models.assessment import ReviewRequest
@@ -15,7 +15,7 @@ from tests.fakes.stack import FakeStack
 
 POLICY = CvPolicy.REQUIRED
 TEMPLATE = build_template(POLICY)
-ATTEMPT_ID = build_context(POLICY).attempt_id
+SESSION_ID = build_context(POLICY).session_id
 NOW = datetime(2026, 11, 3, tzinfo=UTC)
 
 
@@ -38,12 +38,12 @@ class Harness:
         self.service = self.container.assessment_report_service
         self.journal = self.stack.event_repository
         self.store = self.stack.assessment_repository
-        session_id = str(ATTEMPT_ID)
+        session_id = SESSION_ID
         source = build_events(POLICY) if complete else build_events(POLICY)[:-2]
         self.journal.events[session_id] = [self._rebind(event, session_id) for event in source]
 
     @staticmethod
-    def _rebind(event, session_id: str):
+    def _rebind(event, session_id: UUID):
         from dataclasses import replace
 
         return replace(event, session_id=session_id)
@@ -52,8 +52,8 @@ class Harness:
 async def test_report_is_generated_once_and_cached() -> None:
     harness = Harness(texts())
 
-    first = await harness.service.get_overview(ATTEMPT_ID)
-    second = await harness.service.get_overview(ATTEMPT_ID)
+    first = await harness.service.get_overview(SESSION_ID)
+    second = await harness.service.get_overview(SESSION_ID)
 
     assert first == second
     assert len(harness.writer.digests) == 1
@@ -64,7 +64,7 @@ async def test_report_is_generated_once_and_cached() -> None:
 async def test_writer_failure_still_produces_a_report() -> None:
     harness = Harness()
 
-    overview = await harness.service.get_overview(ATTEMPT_ID)
+    overview = await harness.service.get_overview(SESSION_ID)
 
     assert overview.red_flags == []
     assert len(overview.focus) == len(TEMPLATE.criteria)
@@ -76,16 +76,16 @@ async def test_report_is_not_available_before_the_interview_ends() -> None:
         if complete:
             harness.journal.events.clear()
         with pytest.raises(ReportNotReadyError):
-            await harness.service.get_overview(ATTEMPT_ID)
+            await harness.service.get_overview(SESSION_ID)
 
 
 async def test_focus_detail_exposes_the_timeline_with_quotes() -> None:
-    detail = await Harness(texts()).service.get_focus_detail(ATTEMPT_ID, "databases")
+    detail = await Harness(texts()).service.get_focus_detail(SESSION_ID, "databases")
 
     assert detail.reference_answer
     assert detail.timeline[0].evidence and detail.timeline[0].evidence.quotes
     with pytest.raises(FocusNotFoundError):
-        await Harness(texts()).service.get_focus_detail(ATTEMPT_ID, "unknown")
+        await Harness(texts()).service.get_focus_detail(SESSION_ID, "unknown")
 
 
 async def test_reviews_are_appended_and_override_the_final_verdict() -> None:
@@ -93,14 +93,14 @@ async def test_reviews_are_appended_and_override_the_final_verdict() -> None:
     reviewer = uuid4()
 
     await harness.service.add_review(
-        ATTEMPT_ID, "async_io", ReviewRequest(author_id=reviewer, comment="Asked again, fine")
+        SESSION_ID, "async_io", ReviewRequest(author_id=reviewer, comment="Asked again, fine")
     )
     detail = await harness.service.add_review(
-        ATTEMPT_ID,
+        SESSION_ID,
         "async_io",
         ReviewRequest(author_id=reviewer, comment="Overall adequate", manual_verdict=ContractVerdict.ADEQUATE),
     )
-    overview = await harness.service.get_overview(ATTEMPT_ID)
+    overview = await harness.service.get_overview(SESSION_ID)
 
     assert [entry.comment for entry in detail.focus.review] == ["Asked again, fine", "Overall adequate"]
     assert detail.focus.verdict == ContractVerdict.WEAK and detail.focus.final_verdict == ContractVerdict.ADEQUATE

@@ -38,23 +38,23 @@ class ReportLoader:
         self._text_writer = text_writer
         self._clock = clock
 
-    async def load(self, attempt_id: UUID, template: InterviewTemplate) -> tuple[Assessment, SessionState]:
-        events = await self._event_repository.list_events(str(attempt_id))
+    async def load(self, session_id: UUID, template: InterviewTemplate) -> tuple[Assessment, SessionState]:
+        events = await self._event_repository.list_events(session_id)
         if not events:
             raise ReportNotReadyError()
         state = JournalFolder.fold(events)
         if state.status != SessionStatus.COMPLETED:
             raise ReportNotReadyError()
 
-        assessment = await self._assessment_repository.get(attempt_id)
+        assessment = await self._assessment_repository.get(session_id)
         if assessment is None:
-            assessment = await self._generate(attempt_id, template, events, state)
+            assessment = await self._generate(template, events, state)
             await self._assessment_repository.save(assessment)
-            assessment = await self._assessment_repository.get(attempt_id) or assessment
-        return await self._with_reviews(attempt_id, assessment), state
+            assessment = await self._assessment_repository.get(session_id) or assessment
+        return await self._with_reviews(session_id, assessment), state
 
     async def _generate(
-        self, attempt_id: UUID, template: InterviewTemplate, events: list[SessionEvent], state: SessionState
+        self, template: InterviewTemplate, events: list[SessionEvent], state: SessionState
     ) -> Assessment:
         verdicts = {
             focus.id: FocusVerdictCalculator.compute(
@@ -67,11 +67,11 @@ class ReportLoader:
             texts = await self._text_writer.write(AssessmentDigest(template=template, state=state, verdicts=verdicts))
         except Exception:
             logger.exception("Writing report texts failed for session %s", state.session_id)
-        assessment = AssessmentBuilder.build(attempt_id, template, state, texts, GENERATOR_VERSION, self._clock())
+        assessment = AssessmentBuilder.build(template, state, texts, GENERATOR_VERSION, self._clock())
         AssessmentVerifier.verify(assessment, template, events)
         return assessment
 
-    async def _with_reviews(self, attempt_id: UUID, assessment: Assessment) -> Assessment:
-        reviews = await self._assessment_repository.list_reviews(attempt_id)
+    async def _with_reviews(self, session_id: UUID, assessment: Assessment) -> Assessment:
+        reviews = await self._assessment_repository.list_reviews(session_id)
         focus = tuple(replace(item, review=tuple(reviews.get(item.focus_id, []))) for item in assessment.focus)
         return replace(assessment, focus=focus)

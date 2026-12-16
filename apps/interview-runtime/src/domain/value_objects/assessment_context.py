@@ -8,7 +8,7 @@ from src.domain.value_objects.interview_template import InterviewTemplate
 
 @dataclass(frozen=True)
 class AssessmentContext:
-    attempt_id: UUID
+    session_id: UUID
     organization_id: UUID
     vacancy_id: UUID
     invitation_id: UUID

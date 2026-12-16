@@ -1,3 +1,5 @@
+from uuid import UUID
+
 from motor.motor_asyncio import AsyncIOMotorCollection
 from pymongo import ASCENDING
 from pymongo.errors import DuplicateKeyError, PyMongoError
@@ -27,8 +29,9 @@ class InterviewEventRepository(IInterviewEventRepository):
         except PyMongoError as exc:
             raise DependencyUnavailableError() from exc
 
-    async def list_events(self, session_id: str) -> list[SessionEvent]:
-        cursor = self._collection.find({"session_id": session_id}, {"_id": 0, "created_at": 0}).sort("seq", ASCENDING)
+    async def list_events(self, session_id: UUID) -> list[SessionEvent]:
+        query = {"session_id": str(session_id)}
+        cursor = self._collection.find(query, {"_id": 0, "created_at": 0}).sort("seq", ASCENDING)
         try:
             documents = await cursor.to_list(length=None)
         except PyMongoError as exc:

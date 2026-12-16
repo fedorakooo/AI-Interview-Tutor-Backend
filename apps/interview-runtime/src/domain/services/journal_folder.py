@@ -29,7 +29,6 @@ class JournalFolder:
 
         state = SessionState(
             session_id=first.session_id,
-            attempt_id=first.attempt_id,
             template_version=first.template_version,
             cv_attached=first.cv_attached,
             started_at=first.occurred_at,

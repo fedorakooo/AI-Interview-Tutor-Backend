@@ -37,18 +37,18 @@ class CandidateFeedbackService(ICandidateFeedbackService):
         self._context_client = context_client
         self._clock = clock
 
-    async def get(self, attempt_id: UUID) -> FeedbackView:
-        template = (await self._context_client.get_context(attempt_id)).template
-        return FeedbackViewMapper.to_view(await self._current(attempt_id, template))
+    async def get(self, session_id: UUID) -> FeedbackView:
+        template = (await self._context_client.get_context(session_id)).template
+        return FeedbackViewMapper.to_view(await self._current(session_id, template))
 
-    async def edit(self, attempt_id: UUID, editor_id: UUID, text: str) -> FeedbackView:
-        template = (await self._context_client.get_context(attempt_id)).template
-        current = await self._current(attempt_id, template)
-        assessment, _ = await self._report_loader.load(attempt_id, template)
+    async def edit(self, session_id: UUID, editor_id: UUID, text: str) -> FeedbackView:
+        template = (await self._context_client.get_context(session_id)).template
+        current = await self._current(session_id, template)
+        assessment, _ = await self._report_loader.load(session_id, template)
         if FeedbackLeakDetector.find(text, template, self._review_comments(assessment)):
             raise FeedbackLeakError()
         feedback = FeedbackEntry(
-            attempt_id=attempt_id,
+            session_id=session_id,
             version=current.version + 1,
             text=text.strip(),
             source="edited",
@@ -56,14 +56,14 @@ class CandidateFeedbackService(ICandidateFeedbackService):
             created_at=self._clock(),
         )
         if not await self._feedback_repository.append(feedback):
-            return FeedbackViewMapper.to_view(await self._current(attempt_id, template))
+            return FeedbackViewMapper.to_view(await self._current(session_id, template))
         return FeedbackViewMapper.to_view(feedback)
 
-    async def _current(self, attempt_id: UUID, template: InterviewTemplate) -> FeedbackEntry:
+    async def _current(self, session_id: UUID, template: InterviewTemplate) -> FeedbackEntry:
         if not template.candidate_feedback:
             raise FeedbackDisabledError()
-        assessment, _ = await self._report_loader.load(attempt_id, template)
-        stored = await self._feedback_repository.latest(attempt_id)
+        assessment, _ = await self._report_loader.load(session_id, template)
+        stored = await self._feedback_repository.latest(session_id)
         if stored is not None:
             return stored
 
@@ -73,14 +73,14 @@ class CandidateFeedbackService(ICandidateFeedbackService):
             if FeedbackLeakDetector.find(text, template, self._review_comments(assessment)):
                 raise FeedbackLeakError()
         except Exception:
-            logger.exception("Writing candidate feedback failed for attempt %s", attempt_id)
+            logger.exception("Writing candidate feedback failed for session %s", session_id)
             text = FeedbackFallbackBuilder.build(digest)
 
         feedback = FeedbackEntry(
-            attempt_id=attempt_id, version=1, text=text[:4000], source="generated", created_at=self._clock()
+            session_id=session_id, version=1, text=text[:4000], source="generated", created_at=self._clock()
         )
         await self._feedback_repository.append(feedback)
-        return await self._feedback_repository.latest(attempt_id) or feedback
+        return await self._feedback_repository.latest(session_id) or feedback
 
     @staticmethod
     def _review_comments(assessment: Assessment) -> list[str]:

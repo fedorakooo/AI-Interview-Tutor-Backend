@@ -43,7 +43,7 @@ class Harness:
         evaluator: ScriptedEvaluator | None = None,
     ) -> None:
         self.context: AssessmentContext = build_context(policy)
-        self.connection = InterviewConnection(attempt_id=self.context.attempt_id, context=self.context)
+        self.connection = InterviewConnection(session_id=self.context.session_id, context=self.context)
         self.evaluator = evaluator or ScriptedEvaluator()
         self.stack = FakeStack(context=self.context, cv=cv, evaluator=self.evaluator)
         self.container = self.stack.container
@@ -64,8 +64,8 @@ class Harness:
         self.stack.now = value
 
     @property
-    def session_id(self) -> str:
-        return str(self.connection.attempt_id)
+    def session_id(self) -> UUID:
+        return self.connection.session_id
 
     async def open(self, last_event_id: UUID | None = None) -> list:
         """Open the session as a client that has the whole transcript, unless its last event is given."""
@@ -336,7 +336,7 @@ async def test_second_answer_to_the_same_question_is_rejected() -> None:
     harness.interviewer.empty = True
     template = replace(harness.context.template, custom_questions=())
     harness.connection = InterviewConnection(
-        attempt_id=harness.connection.attempt_id, context=replace(harness.context, template=template)
+        session_id=harness.connection.session_id, context=replace(harness.context, template=template)
     )
 
     with pytest.raises(EmptyInterviewerMessageError):
@@ -376,7 +376,6 @@ async def test_interview_runs_to_completion_and_publishes_the_event() -> None:
     assert harness.message_event(outputs[-2]).kind == MessageKind.CLOSING
 
     [event] = harness.publisher.events
-    assert event.attempt_id == harness.context.attempt_id
     assert event.session_id == harness.session_id
     assert event.report_reference.startswith("interview-report:")
     assert event.organization_id == harness.context.organization_id

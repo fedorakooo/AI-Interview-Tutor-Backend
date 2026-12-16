@@ -17,8 +17,8 @@ class FeedbackRepository(IFeedbackRepository):
     async def ensure_indexes(self) -> None:
         await self._collection.create_index([("attempt_id", DESCENDING), ("version", DESCENDING)], unique=True)
 
-    async def latest(self, attempt_id: UUID) -> FeedbackEntry | None:
-        cursor = self._collection.find({"attempt_id": str(attempt_id)}, {"_id": 0}).sort("version", DESCENDING)
+    async def latest(self, session_id: UUID) -> FeedbackEntry | None:
+        cursor = self._collection.find({"attempt_id": str(session_id)}, {"_id": 0}).sort("version", DESCENDING)
         documents = await cursor.to_list(length=1)
         return FeedbackMapper.to_domain(FeedbackView.model_validate(documents[0])) if documents else None
 

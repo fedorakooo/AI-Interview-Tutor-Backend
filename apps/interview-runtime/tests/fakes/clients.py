@@ -10,8 +10,8 @@ class FakeContextClient(IAssessmentContextClient):
         self.error = error
         self.requested: list[UUID] = []
 
-    async def get_context(self, attempt_id: UUID) -> AssessmentContext:
-        self.requested.append(attempt_id)
+    async def get_context(self, session_id: UUID) -> AssessmentContext:
+        self.requested.append(session_id)
         if self.error is not None:
             raise self.error
         return self.context

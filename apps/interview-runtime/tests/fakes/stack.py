@@ -6,7 +6,7 @@ from src.domain.interfaces.ai.answer_evaluator import IAnswerEvaluator
 from src.domain.interfaces.ai.assessment_text_writer import IAssessmentTextWriter
 from src.domain.interfaces.ai.feedback_writer import IFeedbackWriter
 from src.domain.interfaces.ai.spec_drafter import ISpecDrafter
-from src.domain.interfaces.repositories.attempt_data_repository import IAttemptDataRepository
+from src.domain.interfaces.repositories.session_data_repository import ISessionDataRepository
 from src.domain.value_objects.assessment_context import AssessmentContext
 from src.domain.value_objects.candidate_cv import CandidateCv
 
@@ -23,10 +23,10 @@ from tests.fakes.messaging import RecordingPublisher
 from tests.fakes.repositories import (
     FakeCvRepository,
     InMemoryAssessmentRepository,
-    InMemoryAttemptDataRepository,
     InMemoryCompletionOutboxRepository,
     InMemoryFeedbackRepository,
     InMemoryInterviewEventRepository,
+    InMemorySessionDataRepository,
 )
 from tests.fakes.session import InMemoryLock, InMemoryPresence
 
@@ -45,7 +45,7 @@ class FakeStack:
         text_writer: IAssessmentTextWriter | None = None,
         feedback_writer: IFeedbackWriter | None = None,
         spec_drafter: ISpecDrafter | None = None,
-        attempt_data_repository: IAttemptDataRepository | None = None,
+        session_data_repository: ISessionDataRepository | None = None,
         token_verifier=None,
     ) -> None:
         self.now = now
@@ -54,7 +54,7 @@ class FakeStack:
         self.assessment_repository = InMemoryAssessmentRepository()
         self.feedback_repository = InMemoryFeedbackRepository()
         self.completion_outbox_repository = InMemoryCompletionOutboxRepository()
-        self.attempt_data_repository = attempt_data_repository or InMemoryAttemptDataRepository()
+        self.session_data_repository = session_data_repository or InMemorySessionDataRepository()
         self.cv_repository = FakeCvRepository(cv)
         self.lock = InMemoryLock()
         self.presence = InMemoryPresence()
@@ -73,7 +73,7 @@ class FakeStack:
             assessment_repository=self.assessment_repository,
             feedback_repository=self.feedback_repository,
             completion_outbox_repository=self.completion_outbox_repository,
-            attempt_data_repository=self.attempt_data_repository,
+            session_data_repository=self.session_data_repository,
             cv_repository=self.cv_repository,
             lock=self.lock,
             presence=self.presence,
@@ -102,7 +102,7 @@ def completed_stack(
     from tests.fakes.builders import build_events
 
     stack = FakeStack(context=context, now=now, text_writer=text_writer, feedback_writer=feedback_writer)
-    session_id = str(stack.context.attempt_id)
+    session_id = stack.context.session_id
     source = build_events(CvPolicy.REQUIRED) if complete else build_events(CvPolicy.REQUIRED)[:-2]
     stack.event_repository.events[session_id] = [replace(event, session_id=session_id) for event in source]
     return stack

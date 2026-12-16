@@ -8,5 +8,5 @@ class IAssessmentContextClient(ABC):
     """Port for reading the trusted assessment context owned by user management."""
 
     @abstractmethod
-    async def get_context(self, attempt_id: UUID) -> AssessmentContext:
-        """Fetch the trusted assessment context of one attempt."""
+    async def get_context(self, session_id: UUID) -> AssessmentContext:
+        """Fetch the trusted assessment context of one session."""

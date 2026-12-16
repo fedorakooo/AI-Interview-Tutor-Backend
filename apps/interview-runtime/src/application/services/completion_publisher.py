@@ -24,16 +24,15 @@ class CompletionPublisher:
         self._publisher = publisher
         self._clock = clock
 
-    async def publish(self, connection: InterviewConnection, session_id: str) -> None:
-        context = connection.context
+    async def publish(self, connection: InterviewConnection) -> None:
+        context, session_id = connection.context, connection.session_id
         event = AssessmentCompleted(
             event_id=uuid5(COMPLETION_NAMESPACE, f"{session_id}/completed"),
             occurred_at=self._clock(),
-            correlation_id=uuid5(COMPLETION_NAMESPACE, session_id),
+            correlation_id=uuid5(COMPLETION_NAMESPACE, str(session_id)),
             organization_id=context.organization_id,
             vacancy_id=context.vacancy_id,
             invitation_id=context.invitation_id,
-            attempt_id=connection.attempt_id,
             session_id=session_id,
             report_reference=f"interview-report:{session_id}",
             report_version=1,

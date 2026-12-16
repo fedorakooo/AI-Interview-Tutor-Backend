@@ -1,7 +1,7 @@
 import asyncio
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 from redis.asyncio import Redis
 from redis.exceptions import RedisError
@@ -19,7 +19,7 @@ class SessionLock(ISessionLock):
         self._wait_seconds = wait_seconds
 
     @asynccontextmanager
-    async def hold(self, session_id: str) -> AsyncIterator[None]:
+    async def hold(self, session_id: UUID) -> AsyncIterator[None]:
         key = f"interview:lock:{session_id}"
         token = uuid4().hex
         loop = asyncio.get_running_loop()

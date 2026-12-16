@@ -47,8 +47,7 @@ async def test_completion_outbox_stores_once_and_lists_only_unpublished_events()
         organization_id=uuid4(),
         vacancy_id=uuid4(),
         invitation_id=uuid4(),
-        attempt_id=uuid4(),
-        session_id="s",
+        session_id=uuid4(),
         report_reference="interview-report:s",
     )
 

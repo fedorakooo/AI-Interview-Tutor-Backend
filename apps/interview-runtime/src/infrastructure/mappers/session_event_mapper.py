@@ -1,4 +1,5 @@
 from typing import Any
+from uuid import UUID
 
 from src.domain.enums.completion_reason import CompletionReason
 from src.domain.enums.coverage_status import CoverageStatus
@@ -30,14 +31,14 @@ class SessionEventMapper:
     def to_model(event: SessionEvent) -> Any:
         base = {
             "event_id": event.event_id,
-            "session_id": event.session_id,
+            "session_id": str(event.session_id),
             "seq": event.seq,
             "occurred_at": event.occurred_at,
         }
         if isinstance(event, SessionStarted):
             return document_model.SessionStartedDocument(
                 **base,
-                attempt_id=event.attempt_id,
+                attempt_id=event.session_id,
                 template_version=event.template_version,
                 cv_attached=event.cv_attached,
             )
@@ -74,14 +75,13 @@ class SessionEventMapper:
     def to_domain(event: Any) -> SessionEvent:
         base = {
             "event_id": event.event_id,
-            "session_id": event.session_id,
+            "session_id": UUID(event.session_id),
             "seq": event.seq,
             "occurred_at": event.occurred_at,
         }
         if isinstance(event, document_model.SessionStartedDocument):
             return SessionStarted(
                 **base,
-                attempt_id=event.attempt_id,
                 template_version=event.template_version,
                 cv_attached=event.cv_attached,
             )

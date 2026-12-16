@@ -27,25 +27,25 @@ class AssessmentReportService(IAssessmentReportService):
         self._context_client = context_client
         self._clock = clock
 
-    async def get_overview(self, attempt_id: UUID) -> AssessmentOverview:
-        template = (await self._context_client.get_context(attempt_id)).template
-        assessment, _ = await self._report_loader.load(attempt_id, template)
+    async def get_overview(self, session_id: UUID) -> AssessmentOverview:
+        template = (await self._context_client.get_context(session_id)).template
+        assessment, _ = await self._report_loader.load(session_id, template)
         return ReportViewMapper.overview(assessment, template)
 
-    async def get_focus_detail(self, attempt_id: UUID, focus_id: str) -> FocusDetail:
-        template = (await self._context_client.get_context(attempt_id)).template
-        assessment, state = await self._report_loader.load(attempt_id, template)
+    async def get_focus_detail(self, session_id: UUID, focus_id: str) -> FocusDetail:
+        template = (await self._context_client.get_context(session_id)).template
+        assessment, state = await self._report_loader.load(session_id, template)
         self._require_focus(template, focus_id)
         return ReportViewMapper.focus_detail(assessment, template, state, focus_id)
 
-    async def add_review(self, attempt_id: UUID, focus_id: str, request: ReviewRequest) -> FocusDetail:
-        template = (await self._context_client.get_context(attempt_id)).template
-        await self._report_loader.load(attempt_id, template)
+    async def add_review(self, session_id: UUID, focus_id: str, request: ReviewRequest) -> FocusDetail:
+        template = (await self._context_client.get_context(session_id)).template
+        await self._report_loader.load(session_id, template)
         self._require_focus(template, focus_id)
         await self._assessment_repository.add_review(
-            attempt_id, focus_id, ReviewMapper.to_entry(request, uuid4(), self._clock())
+            session_id, focus_id, ReviewMapper.to_entry(request, uuid4(), self._clock())
         )
-        assessment, state = await self._report_loader.load(attempt_id, template)
+        assessment, state = await self._report_loader.load(session_id, template)
         return ReportViewMapper.focus_detail(assessment, template, state, focus_id)
 
     @staticmethod

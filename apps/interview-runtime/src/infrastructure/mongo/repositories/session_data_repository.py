@@ -2,10 +2,10 @@ from uuid import UUID
 
 from motor.motor_asyncio import AsyncIOMotorCollection
 
-from src.domain.interfaces.repositories.attempt_data_repository import IAttemptDataRepository
+from src.domain.interfaces.repositories.session_data_repository import ISessionDataRepository
 
 
-class AttemptDataRepository(IAttemptDataRepository):
+class SessionDataRepository(ISessionDataRepository):
     def __init__(
         self,
         events: AsyncIOMotorCollection,
@@ -18,8 +18,8 @@ class AttemptDataRepository(IAttemptDataRepository):
         self._reviews = reviews
         self._feedback = feedback
 
-    async def erase(self, attempt_id: UUID) -> dict[str, int]:
-        key = str(attempt_id)
+    async def erase(self, session_id: UUID) -> dict[str, int]:
+        key = str(session_id)
         return {
             "events": (await self._events.delete_many({"session_id": key})).deleted_count,
             "assessments": (await self._assessments.delete_many({"attempt_id": key})).deleted_count,

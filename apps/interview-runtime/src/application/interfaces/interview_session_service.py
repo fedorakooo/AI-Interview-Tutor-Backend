@@ -13,7 +13,7 @@ class IInterviewSessionService(ABC):
 
     @abstractmethod
     async def open_connection(self, token: str) -> InterviewConnection:
-        """Verify the candidate token and load the attempt context into a connection."""
+        """Verify the connection token and load the session context into a connection."""
 
     @abstractmethod
     async def register_connection(self, connection: InterviewConnection) -> str:

@@ -16,7 +16,7 @@ from tests.fakes.stack import FakeStack
 
 POLICY = CvPolicy.REQUIRED
 TEMPLATE = build_template(POLICY)
-ATTEMPT_ID = build_context(POLICY).attempt_id
+SESSION_ID = build_context(POLICY).session_id
 NOW = datetime(2026, 11, 3, tzinfo=UTC)
 TOKEN = "internal-secret"
 
@@ -30,7 +30,7 @@ def stack(complete: bool = True, context_error: Exception | None = None) -> Fake
         now=NOW,
         text_writer=ScriptedTextWriter(build_texts(TEMPLATE)),
     )
-    session_id = str(ATTEMPT_ID)
+    session_id = SESSION_ID
     source = build_events(POLICY) if complete else build_events(POLICY)[:-2]
     fake.event_repository.events[session_id] = [replace(event, session_id=session_id) for event in source]
     return fake
@@ -52,8 +52,8 @@ def internal_token(monkeypatch: pytest.MonkeyPatch) -> None:
 def test_internal_api_serves_overview_without_quotes_and_detail_with_them() -> None:
     client = api(stack())
 
-    overview = client.get(f"/api/internal/reports/{ATTEMPT_ID}")
-    detail = client.get(f"/api/internal/reports/{ATTEMPT_ID}/focus/databases")
+    overview = client.get(f"/api/internal/reports/{SESSION_ID}")
+    detail = client.get(f"/api/internal/reports/{SESSION_ID}/focus/databases")
 
     assert overview.status_code == 200 and '"quotes"' not in overview.text
     assert detail.status_code == 200 and detail.json()["timeline"][0]["evidence"]["quotes"]
@@ -63,7 +63,7 @@ def test_internal_api_review_round_trip() -> None:
     client = api(stack())
 
     response = client.post(
-        f"/api/internal/reports/{ATTEMPT_ID}/focus/async_io/reviews",
+        f"/api/internal/reports/{SESSION_ID}/focus/async_io/reviews",
         json={"author_id": str(uuid4()), "comment": "Looks fine", "manual_verdict": "adequate"},
     )
 
@@ -71,7 +71,7 @@ def test_internal_api_review_round_trip() -> None:
     assert response.json()["focus"]["final_verdict"] == "adequate"
     assert (
         client.post(
-            f"/api/internal/reports/{ATTEMPT_ID}/focus/async_io/reviews", json={"author_id": "x", "comment": ""}
+            f"/api/internal/reports/{SESSION_ID}/focus/async_io/reviews", json={"author_id": "x", "comment": ""}
         ).status_code
         == 422
     )
@@ -82,13 +82,13 @@ def test_internal_api_requires_the_service_token(headers: dict[str, str]) -> Non
     client = api(stack())
     client.headers.pop("X-Internal-Service-Token")
 
-    assert client.get(f"/api/internal/reports/{ATTEMPT_ID}", headers=headers).status_code == 401
+    assert client.get(f"/api/internal/reports/{SESSION_ID}", headers=headers).status_code == 401
 
 
 def test_internal_api_is_disabled_without_a_configured_token(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(settings, "internal_service_token", "")
 
-    assert api(stack()).get(f"/api/internal/reports/{ATTEMPT_ID}").status_code == 401
+    assert api(stack()).get(f"/api/internal/reports/{SESSION_ID}").status_code == 401
 
 
 @pytest.mark.parametrize(
@@ -96,19 +96,19 @@ def test_internal_api_is_disabled_without_a_configured_token(monkeypatch: pytest
     [(AssessmentContextNotFoundError(), 404), (AssessmentNotReadyError(), 409)],
 )
 def test_internal_api_maps_context_errors(error: Exception, status_code: int) -> None:
-    assert api(stack(context_error=error)).get(f"/api/internal/reports/{ATTEMPT_ID}").status_code == status_code
+    assert api(stack(context_error=error)).get(f"/api/internal/reports/{SESSION_ID}").status_code == status_code
 
 
 def test_internal_api_reports_unfinished_interviews_and_unknown_focus() -> None:
-    assert api(stack(complete=False)).get(f"/api/internal/reports/{ATTEMPT_ID}").status_code == 409
-    assert api(stack()).get(f"/api/internal/reports/{ATTEMPT_ID}/focus/unknown").status_code == 404
+    assert api(stack(complete=False)).get(f"/api/internal/reports/{SESSION_ID}").status_code == 409
+    assert api(stack()).get(f"/api/internal/reports/{SESSION_ID}/focus/unknown").status_code == 404
 
 
 def test_internal_api_rejects_a_non_ascii_token_with_401_instead_of_failing() -> None:
     client = api(stack())
 
     response = client.get(
-        f"/api/internal/reports/{ATTEMPT_ID}", headers={"X-Internal-Service-Token": "tökén".encode("latin-1")}
+        f"/api/internal/reports/{SESSION_ID}", headers={"X-Internal-Service-Token": "tökén".encode("latin-1")}
     )
 
     assert response.status_code == 401

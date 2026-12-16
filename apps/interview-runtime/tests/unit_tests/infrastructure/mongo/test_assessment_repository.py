@@ -47,16 +47,16 @@ async def test_assessment_store_round_trips_a_report_without_reviews_and_keeps_t
     await store.save(assessment)
     await store.save(replace(assessment, overall_summary="A later duplicate"))
 
-    assert await store.get(assessment.attempt_id) == assessment
+    assert await store.get(assessment.session_id) == assessment
     assert await store.get(uuid4()) is None
 
 
 async def test_assessment_store_appends_reviews_in_creation_order() -> None:
     store = AssessmentRepository(FakeDocumentCollection(), FakeDocumentCollection())
-    attempt_id = uuid4()
+    session_id = uuid4()
     for minute, comment in enumerate(["first", "second"]):
         await store.add_review(
-            attempt_id,
+            session_id,
             "databases",
             ReviewEntry(
                 review_id=uuid4(),
@@ -66,6 +66,6 @@ async def test_assessment_store_appends_reviews_in_creation_order() -> None:
             ),
         )
 
-    reviews = await store.list_reviews(attempt_id)
+    reviews = await store.list_reviews(session_id)
 
     assert [entry.comment for entry in reviews["databases"]] == ["first", "second"]

@@ -13,8 +13,8 @@ class AssessmentCompletedMapper:
             organization_id=event.organization_id,
             vacancy_id=event.vacancy_id,
             invitation_id=event.invitation_id,
-            attempt_id=event.attempt_id,
-            session_id=event.session_id,
+            attempt_id=event.session_id,
+            session_id=str(event.session_id),
             report_reference=event.report_reference,
             report_version=event.report_version,
         )
@@ -28,8 +28,7 @@ class AssessmentCompletedMapper:
             organization_id=event.organization_id,
             vacancy_id=event.vacancy_id,
             invitation_id=event.invitation_id,
-            attempt_id=event.attempt_id,
-            session_id=event.session_id,
+            session_id=event.attempt_id,
             report_reference=event.report_reference,
             report_version=event.report_version,
         )

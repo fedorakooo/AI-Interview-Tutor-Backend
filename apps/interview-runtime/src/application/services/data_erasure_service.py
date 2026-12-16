@@ -3,16 +3,16 @@ from uuid import UUID
 from shared_models.assessment import ErasureResult
 
 from src.application.interfaces.data_erasure_service import IDataErasureService
-from src.domain.interfaces.repositories.attempt_data_repository import IAttemptDataRepository
+from src.domain.interfaces.repositories.session_data_repository import ISessionDataRepository
 from src.domain.interfaces.session.session_lock import ISessionLock
 
 
 class DataErasureService(IDataErasureService):
-    def __init__(self, lock: ISessionLock, attempt_data_repository: IAttemptDataRepository) -> None:
+    def __init__(self, lock: ISessionLock, session_data_repository: ISessionDataRepository) -> None:
         self._lock = lock
-        self._attempt_data_repository = attempt_data_repository
+        self._session_data_repository = session_data_repository
 
-    async def erase(self, attempt_id: UUID) -> ErasureResult:
-        async with self._lock.hold(str(attempt_id)):
-            deleted = await self._attempt_data_repository.erase(attempt_id)
-        return ErasureResult(attempt_id=attempt_id, deleted=deleted)
+    async def erase(self, session_id: UUID) -> ErasureResult:
+        async with self._lock.hold(session_id):
+            deleted = await self._session_data_repository.erase(session_id)
+        return ErasureResult(attempt_id=session_id, deleted=deleted)

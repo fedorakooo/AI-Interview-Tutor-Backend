@@ -5,7 +5,7 @@ from uuid import uuid4
 from src.domain.entities.feedback_entry import FeedbackEntry
 from src.infrastructure.mongo.repositories.feedback_repository import FeedbackRepository
 
-ATTEMPT_ID = uuid4()
+SESSION_ID = uuid4()
 NOW = datetime(2026, 11, 3, tzinfo=UTC)
 
 
@@ -44,13 +44,13 @@ class FakeFeedbackCollection:
 
 async def test_mongo_feedback_store_keeps_versions_and_returns_the_newest() -> None:
     store = FeedbackRepository(FakeFeedbackCollection())
-    first = FeedbackEntry(attempt_id=ATTEMPT_ID, version=1, text="v1", source="generated", created_at=NOW)
+    first = FeedbackEntry(session_id=SESSION_ID, version=1, text="v1", source="generated", created_at=NOW)
 
     assert await store.append(first)
     assert not await store.append(first)
     assert await store.append(replace(first, version=2, text="v2", source="edited"))
 
-    latest = await store.latest(ATTEMPT_ID)
+    latest = await store.latest(SESSION_ID)
     assert latest is not None
     assert latest.text == "v2"
     assert await store.latest(uuid4()) is None

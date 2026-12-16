@@ -18,8 +18,8 @@ class AssessmentMapper:
     def to_model(assessment: Assessment) -> AssessmentDocument:
         return AssessmentDocument(
             assessment_id=assessment.assessment_id,
-            attempt_id=assessment.attempt_id,
-            session_id=assessment.session_id,
+            attempt_id=assessment.session_id,
+            session_id=str(assessment.session_id),
             template_version=assessment.template_version,
             report_version=assessment.report_version,
             generator_version=assessment.generator_version,
@@ -61,8 +61,7 @@ class AssessmentMapper:
     def to_domain(assessment: AssessmentDocument) -> Assessment:
         return Assessment(
             assessment_id=assessment.assessment_id,
-            attempt_id=assessment.attempt_id,
-            session_id=assessment.session_id,
+            session_id=assessment.attempt_id,
             template_version=assessment.template_version,
             report_version=assessment.report_version,
             generator_version=assessment.generator_version,

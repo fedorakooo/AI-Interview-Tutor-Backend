@@ -22,8 +22,8 @@ class AssessmentRepository(IAssessmentRepository):
         await self._reviews.create_index([("attempt_id", ASCENDING), ("created_at", ASCENDING)])
         await self._reviews.create_index("review_id", unique=True)
 
-    async def get(self, attempt_id: UUID) -> Assessment | None:
-        document = await self._assessments.find_one({"attempt_id": str(attempt_id)}, {"_id": 0})
+    async def get(self, session_id: UUID) -> Assessment | None:
+        document = await self._assessments.find_one({"attempt_id": str(session_id)}, {"_id": 0})
         return AssessmentMapper.to_domain(AssessmentDocument.model_validate(document)) if document else None
 
     async def save(self, assessment: Assessment) -> None:
@@ -36,13 +36,13 @@ class AssessmentRepository(IAssessmentRepository):
         except DuplicateKeyError:
             return
 
-    async def add_review(self, attempt_id: UUID, focus_id: str, entry: ReviewEntry) -> None:
+    async def add_review(self, session_id: UUID, focus_id: str, entry: ReviewEntry) -> None:
         document = ReviewEntryMapper.to_model(entry).model_dump(mode="json")
-        document.update({"attempt_id": str(attempt_id), "focus_id": focus_id, "created_at": entry.created_at})
+        document.update({"attempt_id": str(session_id), "focus_id": focus_id, "created_at": entry.created_at})
         await self._reviews.insert_one(document)
 
-    async def list_reviews(self, attempt_id: UUID) -> dict[str, list[ReviewEntry]]:
-        cursor = self._reviews.find({"attempt_id": str(attempt_id)}, {"_id": 0}).sort("created_at", ASCENDING)
+    async def list_reviews(self, session_id: UUID) -> dict[str, list[ReviewEntry]]:
+        cursor = self._reviews.find({"attempt_id": str(session_id)}, {"_id": 0}).sort("created_at", ASCENDING)
         grouped: dict[str, list[ReviewEntry]] = {}
         for document in await cursor.to_list(length=None):
             grouped.setdefault(document["focus_id"], []).append(

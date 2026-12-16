@@ -16,7 +16,7 @@ from tests.fakes.stack import FakeStack, completed_stack
 
 POLICY = CvPolicy.REQUIRED
 TEMPLATE = build_template(POLICY)
-ATTEMPT_ID = build_context(POLICY).attempt_id
+SESSION_ID = build_context(POLICY).session_id
 NOW = datetime(2026, 11, 3, tzinfo=UTC)
 FLAG = TEMPLATE.red_flags[1]
 TOKEN = "internal-secret"
@@ -47,8 +47,8 @@ def internal_token(monkeypatch: pytest.MonkeyPatch) -> None:
 def test_internal_api_returns_and_edits_feedback() -> None:
     client = api(stack_for())
 
-    first = client.get(f"/api/internal/feedback/{ATTEMPT_ID}")
-    edited = client.put(f"/api/internal/feedback/{ATTEMPT_ID}", json={"editor_id": str(uuid4()), "text": "Well done!"})
+    first = client.get(f"/api/internal/feedback/{SESSION_ID}")
+    edited = client.put(f"/api/internal/feedback/{SESSION_ID}", json={"editor_id": str(uuid4()), "text": "Well done!"})
 
     assert first.status_code == 200 and first.json()["version"] == 1
     assert edited.status_code == 200 and edited.json()["version"] == 2 and edited.json()["text"] == "Well done!"
@@ -58,17 +58,17 @@ def test_internal_api_rejects_leaks_unfinished_interviews_and_missing_tokens() -
     stack = stack_for()
     client = api(stack)
 
-    leak = client.put(f"/api/internal/feedback/{ATTEMPT_ID}", json={"editor_id": str(uuid4()), "text": f"Flag: {FLAG}"})
+    leak = client.put(f"/api/internal/feedback/{SESSION_ID}", json={"editor_id": str(uuid4()), "text": f"Flag: {FLAG}"})
     assert leak.status_code == 422
 
     stack.event_repository.events.clear()
-    assert client.get(f"/api/internal/feedback/{ATTEMPT_ID}").status_code == 409
+    assert client.get(f"/api/internal/feedback/{SESSION_ID}").status_code == 409
 
     client.headers.pop("X-Internal-Service-Token")
-    assert client.get(f"/api/internal/feedback/{ATTEMPT_ID}").status_code == 401
+    assert client.get(f"/api/internal/feedback/{SESSION_ID}").status_code == 401
 
 
 def test_internal_api_hides_feedback_when_the_template_disables_it() -> None:
     client = api(stack_for(replace(TEMPLATE, candidate_feedback=False)))
 
-    assert client.get(f"/api/internal/feedback/{ATTEMPT_ID}").status_code == 404
+    assert client.get(f"/api/internal/feedback/{SESSION_ID}").status_code == 404

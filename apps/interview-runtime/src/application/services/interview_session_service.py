@@ -24,7 +24,7 @@ from src.domain.events.session_started import SessionStarted
 from src.domain.exceptions.assessment_context_errors import AssessmentContextUnavailableError
 from src.domain.exceptions.session_errors import NoPendingQuestionError, SessionCompletedError
 from src.domain.interfaces.clients.assessment_context_client import IAssessmentContextClient
-from src.domain.interfaces.clients.attempt_token_verifier import IAttemptTokenVerifier
+from src.domain.interfaces.clients.session_token_verifier import ISessionTokenVerifier
 from src.domain.interfaces.repositories.interview_event_repository import IInterviewEventRepository
 from src.domain.interfaces.session.session_lock import ISessionLock
 from src.domain.interfaces.session.session_presence import ISessionPresence
@@ -35,7 +35,7 @@ from src.domain.services.journal_folder import JournalFolder
 class InterviewSessionService(IInterviewSessionService):
     def __init__(
         self,
-        token_verifier: IAttemptTokenVerifier,
+        token_verifier: ISessionTokenVerifier,
         context_client: IAssessmentContextClient,
         lock: ISessionLock,
         presence: ISessionPresence,
@@ -58,35 +58,35 @@ class InterviewSessionService(IInterviewSessionService):
         self._clock = clock
 
     async def open_connection(self, token: str) -> InterviewConnection:
-        attempt_id = self._token_verifier.verify(token)
-        context = await self._context_client.get_context(attempt_id)
-        if context.attempt_id != attempt_id:
+        session_id = self._token_verifier.verify(token)
+        context = await self._context_client.get_context(session_id)
+        if context.session_id != session_id:
             raise AssessmentContextUnavailableError()
-        return InterviewConnection(attempt_id=attempt_id, context=context)
+        return InterviewConnection(session_id=session_id, context=context)
 
     async def register_connection(self, connection: InterviewConnection) -> str:
-        return await self._presence.claim(str(connection.attempt_id))
+        return await self._presence.claim(connection.session_id)
 
     async def transcript(
         self, connection: InterviewConnection, last_event_id: UUID | None
     ) -> list[TranscriptEntry | SessionFinished]:
-        events = await self._event_repository.list_events(str(connection.attempt_id))
+        events = await self._event_repository.list_events(connection.session_id)
         return self._entries_after(events, last_event_id)
 
     async def open_session(
         self, connection: InterviewConnection, last_event_id: UUID | None
     ) -> AsyncGenerator[SessionOutput, None]:
-        session_id = str(connection.attempt_id)
+        session_id = connection.session_id
         async with self._lock.hold(session_id):
             events = await self._event_repository.list_events(session_id)
             if not events:
-                events = [await self._start(connection, session_id)]
+                events = [await self._start(connection)]
             # A previous connection may have stored messages after the transcript was read and before the lock was free.
             for entry in self._entries_after(events, last_event_id):
                 yield entry
             state = JournalFolder.fold(events)
             if state.status == SessionStatus.COMPLETED:
-                await self._completion_publisher.publish(connection, session_id)
+                await self._completion_publisher.publish(connection)
                 return
             if InterviewPlanner(connection.context.template).pending_question(state) is not None:
                 return
@@ -105,7 +105,7 @@ class InterviewSessionService(IInterviewSessionService):
     async def answer(
         self, connection: InterviewConnection, turn_id: UUID, text: str
     ) -> AsyncGenerator[SessionOutput, None]:
-        session_id = str(connection.attempt_id)
+        session_id = connection.session_id
         async with self._lock.hold(session_id):
             events = await self._event_repository.list_events(session_id)
             if not events:
@@ -141,7 +141,7 @@ class InterviewSessionService(IInterviewSessionService):
                     yield output
 
     async def pause(self, connection: InterviewConnection, token: str) -> None:
-        session_id = str(connection.attempt_id)
+        session_id = connection.session_id
         if not await self._presence.release(session_id, token):
             return
         async with self._lock.hold(session_id):
@@ -158,14 +158,13 @@ class InterviewSessionService(IInterviewSessionService):
                 )
             )
 
-    async def _start(self, connection: InterviewConnection, session_id: str) -> SessionStarted:
+    async def _start(self, connection: InterviewConnection) -> SessionStarted:
         cv = await self._cv_loader.load(connection)
         started = SessionStarted(
             event_id=uuid4(),
-            session_id=session_id,
+            session_id=connection.session_id,
             seq=1,
             occurred_at=self._clock(),
-            attempt_id=connection.attempt_id,
             template_version=connection.context.template_version,
             cv_attached=cv is not None,
         )

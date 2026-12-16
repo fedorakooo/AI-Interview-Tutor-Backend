@@ -22,5 +22,5 @@ class FeedbackDigestBuilder:
             language=template.language,
             strengths=tuple(strengths),
             growth=tuple(growth),
-            operation_id=str(assessment.attempt_id),
+            operation_id=str(assessment.session_id),
         )

@@ -9,7 +9,6 @@ from src.domain.exceptions.assessment_context_errors import (
     AssessmentContextUnavailableError,
     AssessmentNotReadyError,
 )
-from src.domain.exceptions.attempt_token_error import InvalidAttemptTokenError
 from src.domain.exceptions.dependency_errors import DependencyUnavailableError
 from src.domain.exceptions.feedback_errors import FeedbackDisabledError, FeedbackLeakError
 from src.domain.exceptions.invalid_value_errors import InvalidDomainValueError
@@ -27,6 +26,7 @@ from src.domain.exceptions.session_errors import (
     SessionBusyError,
     SessionCompletedError,
 )
+from src.domain.exceptions.session_token_error import InvalidSessionTokenError
 from src.domain.exceptions.spec_errors import EmptySpecDraftError, SpecDraftGenerationError
 
 logger = logging.getLogger(__name__)
@@ -49,7 +49,7 @@ INTERNAL_ERROR_SPEC = ErrorSpec(
 )
 
 ERROR_MAPPING: dict[type[BaseException], ErrorSpec] = {
-    InvalidAttemptTokenError: ErrorSpec(
+    InvalidSessionTokenError: ErrorSpec(
         status.HTTP_401_UNAUTHORIZED, "Invalid interview token", ErrorCode.UNAUTHORIZED, status.WS_1008_POLICY_VIOLATION
     ),
     AssessmentContextNotFoundError: ErrorSpec(

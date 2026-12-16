@@ -1,6 +1,6 @@
 from collections.abc import Iterator
 from typing import Any
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 import pytest
 from fastapi import FastAPI
@@ -74,12 +74,12 @@ def test_hello_returns_ready_and_streams_the_first_question(context: AssessmentC
     last_event_id = str(uuid4())
 
     with backend.client().websocket_connect(URL) as websocket:
-        websocket.send_json(hello(mint_interview_token(context.attempt_id), last_event_id=last_event_id))
+        websocket.send_json(hello(mint_interview_token(context.session_id), last_event_id=last_event_id))
         ready = websocket.receive_json()
         first = receive_until(websocket, "interviewer_message_completed")
 
     assert ready["type"] == "ready"
-    assert ready["attempt_id"] == str(context.attempt_id)
+    assert ready["attempt_id"] == str(context.session_id)
     assert ready["question_count"] == context.template.question_count
     assert ready["last_event_id"] == last_event_id
     assert [m["type"] for m in first] == [
@@ -89,22 +89,22 @@ def test_hello_returns_ready_and_streams_the_first_question(context: AssessmentC
         "interviewer_message_completed",
     ]
     assert first[-1]["text"] == "Question about databases please."
-    assert backend.context_client.requested == [context.attempt_id]
+    assert backend.context_client.requested == [context.session_id]
 
 
 def test_attempt_id_is_not_read_from_the_url(context: AssessmentContext) -> None:
     backend = Backend(context)
 
     with backend.client().websocket_connect(f"{URL}?attempt_id={uuid4()}") as websocket:
-        websocket.send_json(hello(mint_interview_token(context.attempt_id)))
+        websocket.send_json(hello(mint_interview_token(context.session_id)))
         receive_until(websocket, "interviewer_message_completed")
 
-    assert backend.context_client.requested == [context.attempt_id]
+    assert backend.context_client.requested == [context.session_id]
 
 
 def test_candidate_answer_gets_the_next_streamed_question(context: AssessmentContext) -> None:
     with Backend(context).client().websocket_connect(URL) as websocket:
-        websocket.send_json(hello(mint_interview_token(context.attempt_id)))
+        websocket.send_json(hello(mint_interview_token(context.session_id)))
         receive_until(websocket, "interviewer_message_completed")
 
         websocket.send_json({"type": "ping"})
@@ -121,7 +121,7 @@ def test_candidate_answer_gets_the_next_streamed_question(context: AssessmentCon
 
 def test_disconnect_pauses_and_reconnect_replays_the_transcript(context: AssessmentContext) -> None:
     backend = Backend(context)
-    token = mint_interview_token(context.attempt_id)
+    token = mint_interview_token(context.session_id)
 
     with backend.client().websocket_connect(URL) as websocket:
         websocket.send_json(hello(token))
@@ -129,7 +129,7 @@ def test_disconnect_pauses_and_reconnect_replays_the_transcript(context: Assessm
         websocket.send_json({"type": "candidate_message", "turn_id": str(uuid4()), "text": "my answer"})
         receive_until(websocket, "interviewer_message_completed")
 
-    events = backend.journal.events[str(context.attempt_id)]
+    events = backend.journal.events[context.session_id]
     assert isinstance(events[-1], SessionPaused)
 
     with backend.client().websocket_connect(URL) as websocket:
@@ -150,7 +150,7 @@ def test_disconnect_pauses_and_reconnect_replays_the_transcript(context: Assessm
 
 def test_reconnect_with_last_event_id_replays_only_newer_events(context: AssessmentContext) -> None:
     backend = Backend(context)
-    token = mint_interview_token(context.attempt_id)
+    token = mint_interview_token(context.session_id)
     with backend.client().websocket_connect(URL) as websocket:
         websocket.send_json(hello(token))
         first = receive_until(websocket, "interviewer_message_completed")[-1]
@@ -169,7 +169,7 @@ def test_reconnect_delivers_a_reply_stored_after_the_replay_once(
     context: AssessmentContext, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     backend = Backend(context)
-    token = mint_interview_token(context.attempt_id)
+    token = mint_interview_token(context.session_id)
     with backend.client().websocket_connect(URL) as websocket:
         websocket.send_json(hello(token))
         first = receive_until(websocket, "interviewer_message_completed")[-1]
@@ -179,7 +179,7 @@ def test_reconnect_delivers_a_reply_stored_after_the_replay_once(
     list_events = backend.journal.list_events
     reads = 0
 
-    async def list_events_before_reply_on_first_read(session_id: str) -> list:
+    async def list_events_before_reply_on_first_read(session_id: UUID) -> list:
         nonlocal reads
         reads += 1
         events = await list_events(session_id)
@@ -216,7 +216,7 @@ def test_invalid_token_is_rejected(context: AssessmentContext) -> None:
 
 
 def test_unsupported_protocol_version_is_rejected(context: AssessmentContext) -> None:
-    message = hello(mint_interview_token(context.attempt_id), protocol_version=99)
+    message = hello(mint_interview_token(context.session_id), protocol_version=99)
 
     assert expect_rejection(Backend(context).client(), message) == ("unsupported_protocol_version", 1008)
 
@@ -236,14 +236,14 @@ def test_first_message_must_be_hello(context: AssessmentContext, first_message: 
 def test_context_failures_are_reported(context: AssessmentContext, error: Exception, expected: tuple[str, int]) -> None:
     client = Backend(context, error=error).client()
 
-    assert expect_rejection(client, hello(mint_interview_token(context.attempt_id))) == expected
+    assert expect_rejection(client, hello(mint_interview_token(context.session_id))) == expected
 
 
 def test_missing_cv_for_a_required_policy_closes_the_connection(context: AssessmentContext) -> None:
     backend = Backend(context, cv=None)
 
     with backend.client().websocket_connect(URL) as websocket:
-        websocket.send_json(hello(mint_interview_token(context.attempt_id)))
+        websocket.send_json(hello(mint_interview_token(context.session_id)))
         websocket.receive_json()
         assert websocket.receive_json()["code"] == "assessment_not_ready"
         with pytest.raises(WebSocketDisconnect):

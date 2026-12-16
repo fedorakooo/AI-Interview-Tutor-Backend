@@ -11,7 +11,6 @@ class AssessmentCompleted:
     organization_id: UUID
     vacancy_id: UUID
     invitation_id: UUID
-    attempt_id: UUID
-    session_id: str
+    session_id: UUID
     report_reference: str
     report_version: int = 1

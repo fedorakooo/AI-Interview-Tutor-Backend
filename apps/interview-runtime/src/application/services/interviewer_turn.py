@@ -53,7 +53,7 @@ class InterviewerTurn:
         action = InterviewPlanner(template).next_action(state, state.active_elapsed(self._clock()))
         if isinstance(action, Complete) and (closing := self._unfinished_closing(events)) is not None:
             yield SessionOutputMapper.message_completed(closing)
-            async for output in self._complete(connection, events, state.session_id, action):
+            async for output in self._complete(connection, events, action):
                 yield output
             return
         cv = await self._cv_loader.load(connection) if state.cv_attached else None
@@ -85,15 +85,15 @@ class InterviewerTurn:
         yield SessionOutputMapper.message_completed(message)
 
         if isinstance(action, Complete):
-            async for output in self._complete(connection, events, state.session_id, action):
+            async for output in self._complete(connection, events, action):
                 yield output
 
     async def _complete(
-        self, connection: InterviewConnection, events: list[SessionEvent], session_id: str, action: Complete
+        self, connection: InterviewConnection, events: list[SessionEvent], action: Complete
     ) -> AsyncGenerator[SessionOutput, None]:
         completed = SessionCompleted(
             event_id=uuid4(),
-            session_id=session_id,
+            session_id=connection.session_id,
             seq=events[-1].seq + 1,
             occurred_at=self._clock(),
             reason=action.reason,
@@ -101,7 +101,7 @@ class InterviewerTurn:
         await self._event_repository.append(completed)
         events.append(completed)
         yield SessionOutputMapper.session_finished(completed)
-        await self._completion_publisher.publish(connection, session_id)
+        await self._completion_publisher.publish(connection)
 
     @staticmethod
     def _unfinished_closing(events: list[SessionEvent]) -> InterviewerMessage | None:
