@@ -93,8 +93,8 @@ class InMemoryFeedbackRepository(IFeedbackRepository):
 
 class InMemoryAttemptDataRepository(IAttemptDataRepository):
     def __init__(self) -> None:
-        self.erased: list[tuple[UUID, UUID | None]] = []
+        self.erased: list[UUID] = []
 
-    async def erase(self, attempt_id: UUID, cv_correlation_id: UUID | None) -> dict[str, int]:
-        self.erased.append((attempt_id, cv_correlation_id))
+    async def erase(self, attempt_id: UUID) -> dict[str, int]:
+        self.erased.append(attempt_id)
         return {"events": 0}

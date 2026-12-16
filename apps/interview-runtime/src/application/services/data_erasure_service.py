@@ -12,7 +12,7 @@ class DataErasureService(IDataErasureService):
         self._lock = lock
         self._attempt_data_repository = attempt_data_repository
 
-    async def erase(self, attempt_id: UUID, cv_correlation_id: UUID | None) -> ErasureResult:
+    async def erase(self, attempt_id: UUID) -> ErasureResult:
         async with self._lock.hold(str(attempt_id)):
-            deleted = await self._attempt_data_repository.erase(attempt_id, cv_correlation_id)
+            deleted = await self._attempt_data_repository.erase(attempt_id)
         return ErasureResult(attempt_id=attempt_id, deleted=deleted)

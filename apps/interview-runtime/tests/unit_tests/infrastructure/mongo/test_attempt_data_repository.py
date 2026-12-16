@@ -19,37 +19,33 @@ class FakeCollection:
         return Result()
 
 
-def stores(attempt_id: str, other_id: str, correlation_id: str):
+def stores(attempt_id: str, other_id: str):
     return {
         "events": FakeCollection([{"session_id": attempt_id}, {"session_id": attempt_id}, {"session_id": other_id}]),
         "assessments": FakeCollection([{"attempt_id": attempt_id}, {"attempt_id": other_id}]),
         "reviews": FakeCollection([{"attempt_id": attempt_id}]),
         "feedback": FakeCollection([{"attempt_id": attempt_id}, {"attempt_id": attempt_id}]),
-        "cv_documents": FakeCollection([{"correlation_id": correlation_id}, {"correlation_id": "other"}]),
     }
 
 
 @pytest.mark.asyncio
 async def test_eraser_deletes_only_the_records_of_one_attempt() -> None:
-    attempt_id, other_id, correlation_id = uuid4(), uuid4(), uuid4()
-    collections = stores(str(attempt_id), str(other_id), str(correlation_id))
+    attempt_id, other_id = uuid4(), uuid4()
+    collections = stores(str(attempt_id), str(other_id))
 
-    deleted = await AttemptDataRepository(**collections).erase(attempt_id, correlation_id)
+    deleted = await AttemptDataRepository(**collections).erase(attempt_id)
 
-    assert deleted == {"events": 2, "assessments": 1, "reviews": 1, "feedback": 2, "cv_documents": 1}
+    assert deleted == {"events": 2, "assessments": 1, "reviews": 1, "feedback": 2}
     assert collections["events"].documents == [{"session_id": str(other_id)}]
     assert collections["assessments"].documents == [{"attempt_id": str(other_id)}]
-    assert collections["cv_documents"].documents == [{"correlation_id": "other"}]
 
 
 @pytest.mark.asyncio
-async def test_eraser_is_idempotent_and_skips_the_cv_when_there_is_none() -> None:
+async def test_eraser_is_idempotent() -> None:
     attempt_id = uuid4()
-    collections = stores(str(attempt_id), "x", "c")
+    collections = stores(str(attempt_id), "x")
     eraser = AttemptDataRepository(**collections)
 
-    first = await eraser.erase(attempt_id, None)
-    second = await eraser.erase(attempt_id, None)
+    await eraser.erase(attempt_id)
 
-    assert first["cv_documents"] == 0 and len(collections["cv_documents"].documents) == 2
-    assert set(second.values()) == {0}
+    assert set((await eraser.erase(attempt_id)).values()) == {0}

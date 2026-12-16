@@ -29,27 +29,27 @@ def internal_token(monkeypatch: pytest.MonkeyPatch) -> None:
 
 def test_internal_api_erases_under_the_session_lock_and_requires_the_token() -> None:
     attempt_id = uuid4()
-    collections = stores(str(attempt_id), "x", "c")
+    collections = stores(str(attempt_id), "x")
     stack = FakeStack(attempt_data_repository=AttemptDataRepository(**collections))
     lock = stack.lock
     client = api(stack)
 
-    response = client.post(f"/api/internal/erasure/{attempt_id}", json={"cv_correlation_id": None})
+    response = client.post(f"/api/internal/erasure/{attempt_id}")
 
     assert response.status_code == 200
     assert response.json() == {
         "attempt_id": str(attempt_id),
-        "deleted": {"events": 2, "assessments": 1, "reviews": 1, "feedback": 2, "cv_documents": 0},
+        "deleted": {"events": 2, "assessments": 1, "reviews": 1, "feedback": 2},
     }
     assert lock.held == set()
     client.headers.pop("X-Internal-Service-Token")
-    assert client.post(f"/api/internal/erasure/{attempt_id}", json={}).status_code == 401
+    assert client.post(f"/api/internal/erasure/{attempt_id}").status_code == 401
 
 
 def test_a_running_interview_is_not_erased() -> None:
     attempt_id = uuid4()
-    stack = FakeStack(attempt_data_repository=AttemptDataRepository(**stores(str(attempt_id), "x", "c")))
+    stack = FakeStack(attempt_data_repository=AttemptDataRepository(**stores(str(attempt_id), "x")))
     stack.lock.held.add(str(attempt_id))
     client = api(stack)
 
-    assert client.post(f"/api/internal/erasure/{attempt_id}", json={}).status_code == 409
+    assert client.post(f"/api/internal/erasure/{attempt_id}").status_code == 409

@@ -48,10 +48,10 @@ from src.domain.interfaces.session.session_presence import ISessionPresence
 from src.infrastructure.jwt.attempt_token_verifier import AttemptTokenVerifier
 from src.infrastructure.mongo.repositories.assessment_repository import AssessmentRepository
 from src.infrastructure.mongo.repositories.attempt_data_repository import AttemptDataRepository
-from src.infrastructure.mongo.repositories.candidate_cv_repository import CandidateCvRepository
 from src.infrastructure.mongo.repositories.completion_outbox_repository import CompletionOutboxRepository
 from src.infrastructure.mongo.repositories.feedback_repository import FeedbackRepository
 from src.infrastructure.mongo.repositories.interview_event_repository import InterviewEventRepository
+from src.infrastructure.platform_core.candidate_cv_client import CandidateCvClient
 from src.infrastructure.rabbitmq.assessment_completed_publisher import AssessmentCompletedPublisher
 from src.infrastructure.redis.session_lock import SessionLock
 from src.infrastructure.redis.session_presence import SessionPresence
@@ -129,9 +129,11 @@ def build_container(
         assessments=collection(mongo_settings.interview_assessments_collection_name),
         reviews=collection(mongo_settings.interview_assessment_reviews_collection_name),
         feedback=collection(mongo_settings.interview_feedback_collection_name),
-        cv_documents=collection(mongo_settings.cv_analysis_collection_name),
     )
-    cv_repository = cv_repository or CandidateCvRepository(collection(mongo_settings.cv_analysis_collection_name))
+    platform_core = settings.platform_core_settings
+    cv_repository = cv_repository or CandidateCvClient(
+        client=http_client, base_url=platform_core.url, service_token=platform_core.internal_service_token
+    )
     lock = lock or SessionLock(redis_client)
     presence = presence or SessionPresence(redis_client)
     evaluator = evaluator or AnswerEvaluator(ai_models(settings.interview_evaluator_models))

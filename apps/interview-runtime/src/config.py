@@ -14,7 +14,6 @@ class MongoSettings(BaseSettings):
     password: str = "app"
     auth_source: str = "ai_interview"
     db_name: str = "ai_interview"
-    cv_analysis_collection_name: str = "cv_analysis"
     interview_events_collection_name: str = "interview_events"
     interview_assessments_collection_name: str = "interview_assessments"
     interview_feedback_collection_name: str = "interview_feedback"
@@ -69,6 +68,13 @@ class UserManagementSettings(BaseSettings):
     model_config = SettingsConfigDict(env_prefix="USER_MANAGEMENT_", env_file=".env", extra="ignore")
 
 
+class PlatformCoreSettings(BaseSettings):
+    url: str = "http://platform-core:8000"
+    internal_service_token: str = ""
+
+    model_config = SettingsConfigDict(env_prefix="PLATFORM_CORE_", env_file=".env", extra="ignore")
+
+
 class AppSettings(BaseSettings):
     port: int = 8001
 
@@ -111,6 +117,7 @@ class Settings(BaseSettings):
     redis_settings: RedisSettings = RedisSettings()
     rabbitmq_settings: RabbitMQSettings = RabbitMQSettings()
     user_management_settings: UserManagementSettings = UserManagementSettings()
+    platform_core_settings: PlatformCoreSettings = PlatformCoreSettings()
     ai_provider_settings: AiProviderSettings = AiProviderSettings()
 
     model_config = SettingsConfigDict(
