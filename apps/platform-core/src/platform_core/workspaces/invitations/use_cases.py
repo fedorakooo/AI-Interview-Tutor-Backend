@@ -1,6 +1,5 @@
 import secrets
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass
 from datetime import UTC, datetime
 from hashlib import sha256
 from uuid import UUID
@@ -32,26 +31,20 @@ from platform_core.workspaces.steps import IInvitationSender, IWorkspaceStep
 from platform_core.workspaces.unit_of_work import WorkspacesUnitOfWork
 
 
-@dataclass(frozen=True)
-class CreatedInvitation:
-    """The only moment when the token is known."""
-
-    invitation: Invitation
-    token: SecretStr
-
-
 class CreateInvitation:
+    """The token leaves only through the sender. The database keeps its hash."""
+
     def __init__(
         self,
         unit_of_work: Callable[[], WorkspacesUnitOfWork],
         steps: Sequence[IWorkspaceStep],
-        sender: IInvitationSender | None,
+        sender: IInvitationSender,
     ) -> None:
         self._unit_of_work = unit_of_work
         self._steps = steps
         self._sender = sender
 
-    async def __call__(self, workspace_id: UUID, user_id: UUID, email: str, role: WorkspaceRole) -> CreatedInvitation:
+    async def __call__(self, workspace_id: UUID, user_id: UUID, email: str, role: WorkspaceRole) -> Invitation:
         token, now = secrets.token_urlsafe(32), datetime.now(UTC)
         invitation = Invitation(
             workspace_id=workspace_id,
@@ -68,9 +61,8 @@ class CreateInvitation:
             _record(uow, "workspace.invitation_created", invitation, user_id)
             for step in self._steps:
                 await step.invitation_created(invitation, uow)
-            if self._sender is not None:
-                await self._sender.send(invitation, access.workspace.name, SecretStr(token), uow)
-        return CreatedInvitation(invitation, SecretStr(token))
+            await self._sender.send(invitation, access.workspace.name, SecretStr(token), uow)
+        return invitation
 
 
 class ListInvitations:

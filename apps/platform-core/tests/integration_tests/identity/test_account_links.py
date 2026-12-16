@@ -27,8 +27,8 @@ async def test_password_reset_does_not_tell_whether_the_account_exists(identity:
         response = await identity.client.post("/api/v1/auth/reset-password", data={"email": email})
         assert response.status_code == 200
         assert response.json() == {"detail": "If the account exists, a reset email has been sent"}
-    subjects = [(item["email"], item["subject"]) for item in await identity.emails()]
-    assert subjects[2:] == [("robin@example.com", "Password Reset Request")]
+    sent = [(item["to"], item["template"]) for item in await identity.emails()]
+    assert sent[2:] == [("robin@example.com", "password_reset")]
 
 
 async def test_email_is_verified_once_and_again_after_a_change(

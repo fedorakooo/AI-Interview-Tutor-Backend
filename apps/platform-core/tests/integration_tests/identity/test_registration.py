@@ -34,7 +34,11 @@ async def test_signup_returns_the_profile_and_stores_the_email_with_the_user(ide
     assert body.items() >= expected.items()
     assert "password" not in response.text
     [email] = await identity.emails()
-    assert (email["user_id"], email["email"], email["email_type"]) == (body["id"], "robin@example.com", "email_verify")
+    assert (email["to"], email["template"], email["category"]) == (
+        "robin@example.com",
+        "email_verification",
+        "security",
+    )
 
 
 @pytest.mark.parametrize("repeated", ["username", "email", "phone_number"])

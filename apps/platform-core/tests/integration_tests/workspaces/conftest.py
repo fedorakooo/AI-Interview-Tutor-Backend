@@ -44,7 +44,7 @@ class Workspaces:
             "POST", f"/workspaces/{workspace_id}/invitations", json={"email": email, "role": role}
         )
         assert response.status_code == 201, response.text
-        return str(response.json()["invitation_token"])
+        return await self.identity.last_link_token()
 
     async def join(self, workspace_id: str, owner: Session, username: str, role: str = "member") -> Session:
         session = await self.person(username)

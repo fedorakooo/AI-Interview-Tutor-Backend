@@ -49,11 +49,6 @@ class InvitationResponse(BaseModel):
         )
 
 
-class CreatedInvitationResponse(InvitationResponse):
-    # TEMP(step-3.4): nobody sends the invitation yet, so the inviter passes the token on. The email replaces it.
-    invitation_token: str
-
-
 def create_invitations_router(
     create_invitation: CreateInvitation,
     list_invitations: ListInvitations,
@@ -65,11 +60,11 @@ def create_invitations_router(
     @router.post(
         "/workspaces/{workspace_id}/invitations", status_code=201, responses={**ACCESS_RESPONSES, **CREATION_CONFLICT}
     )
-    async def create(workspace_id: UUID, user: CurrentUser, body: InvitationCreateRequest) -> CreatedInvitationResponse:
-        """Invite an address for 7 days. The token is shown only in this answer."""
-        created = await create_invitation(workspace_id, user.user_id, body.email, body.role)
-        shown = InvitationResponse.from_invitation(created.invitation)
-        return CreatedInvitationResponse(**shown.model_dump(), invitation_token=created.token.get_secret_value())
+    async def create(workspace_id: UUID, user: CurrentUser, body: InvitationCreateRequest) -> InvitationResponse:
+        """Invite an address for 7 days. The link with the token is sent only to this address."""
+        return InvitationResponse.from_invitation(
+            await create_invitation(workspace_id, user.user_id, body.email, body.role)
+        )
 
     @router.get("/workspaces/{workspace_id}/invitations", responses=ACCESS_RESPONSES)
     async def get_invitations(workspace_id: UUID, user: CurrentUser) -> list[InvitationResponse]:

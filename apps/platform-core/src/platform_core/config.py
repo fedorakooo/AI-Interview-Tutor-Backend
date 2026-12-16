@@ -47,11 +47,12 @@ class RabbitMQSettings(BaseSettings):
     user: str
     password: SecretStr
 
-    # The workers read these queues. Step 3.4 replaces the queues of the emails with one contract.
-    reset_password_queue_name: str = "reset-password-stream"
-    email_verify_queue_name: str = "email-verify-stream"
+    # The workers read these queues.
+    send_email_queue_name: str = "send-email-requested"
     cv_analyzer_queue_name: str = "cv-analyze-stream"
+    # Core reads these queues.
     cv_results_queue_name: str = "platform-core.cv-results"
+    notifications_queue_name: str = "platform-core.notifications"
 
     model_config = SettingsConfigDict(env_prefix="RABBITMQ_", env_file=".env", extra="ignore")
 
@@ -82,6 +83,7 @@ class FrontendSettings(BaseSettings):
 
     reset_password_url: str = "http://localhost:3000/reset-password"
     verify_email_url: str = "http://localhost:3000/verify-email"
+    workspace_invitation_url: str = "http://localhost:3000/workspace-invitation"
     oauth_callback_url: str = "http://localhost:3000/oauth/callback"
 
     model_config = SettingsConfigDict(env_prefix="FRONTEND_", env_file=".env", extra="ignore")

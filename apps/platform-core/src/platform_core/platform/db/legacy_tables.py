@@ -11,7 +11,6 @@ LEGACY_TABLES = frozenset(
         "candidate_invitations",
         "human_decision_history",
         "human_decisions",
-        "notification_preferences",
         "processed_events",
         "referral_codes",
         "user_cv_uploads",

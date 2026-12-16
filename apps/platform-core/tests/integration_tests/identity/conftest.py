@@ -85,7 +85,7 @@ class Identity:
         return [row[0] for row in rows]
 
     async def last_link_token(self) -> str:
-        return str((await self.emails())[-1]["body"].split("?token=", 1)[1])
+        return str((await self.emails())[-1]["params"]["link"].split("?token=", 1)[1])
 
     async def audit(self) -> list[Any]:
         return await self.query("SELECT action, actor_user_id, target_id, details FROM audit_records ORDER BY id")

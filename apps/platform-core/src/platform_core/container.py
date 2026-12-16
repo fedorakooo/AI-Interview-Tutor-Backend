@@ -10,6 +10,7 @@ from platform_core.billing.module import BillingModule, build_billing
 from platform_core.candidate_profile.module import CandidateProfileModule, build_candidate_profile
 from platform_core.config import Settings
 from platform_core.identity.module import IdentityModule, build_identity
+from platform_core.notifications.module import NotificationsModule, build_notifications
 from platform_core.platform.background import BackgroundTask
 from platform_core.platform.db.engine import create_engine, create_session_factory
 from platform_core.platform.db.unit_of_work import SqlAlchemyUnitOfWork
@@ -41,6 +42,7 @@ class Container:
     workspaces: WorkspacesModule
     billing: BillingModule
     candidate_profile: CandidateProfileModule
+    notifications: NotificationsModule
     subscriptions: Sequence[Subscription]
     registrations: Sequence[Registration] = ()
     extension_dependencies: Mapping[type[Any], object] = field(default_factory=dict)
@@ -92,8 +94,10 @@ def build_container(
     context = ExtensionContext(unit_of_work=lambda: SqlAlchemyUnitOfWork(session_factory))
     registrations = [item.register(context) for item in extensions]
     candidate_profile = build_candidate_profile(settings, session_factory)
+    notifications = build_notifications(settings, session_factory)
     subscriptions = [
         candidate_profile.subscription,
+        notifications.subscription,
         *subscriptions,
         *(item for added in registrations for item in added.subscriptions),
     ]
@@ -106,7 +110,11 @@ def build_container(
         decode_responses=True,
     )
     billing = build_billing(settings.billing, session_factory)
-    workspaces = build_workspaces(session_factory, [billing.workspace_step, candidate_profile.workspace_step])
+    workspaces = build_workspaces(
+        session_factory,
+        notifications.invitation_sender,
+        [billing.workspace_step, candidate_profile.workspace_step],
+    )
     return Container(
         settings=settings,
         engine=engine,
@@ -123,6 +131,7 @@ def build_container(
         workspaces=workspaces,
         billing=billing,
         candidate_profile=candidate_profile,
+        notifications=notifications,
         subscriptions=subscriptions,
         registrations=registrations,
         extension_dependencies=merge_dependencies(registrations),

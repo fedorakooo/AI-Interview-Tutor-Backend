@@ -1,24 +1,30 @@
 from datetime import datetime, timedelta
 from hashlib import sha256
-from uuid import UUID
 
-from pydantic import SecretStr
-from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
-
-from platform_core.platform.db.unit_of_work import SqlAlchemyUnitOfWork
-from platform_core.workspaces.entities import Invitation, WorkspaceRole
-from platform_core.workspaces.invitations.use_cases import CreateInvitation
-from platform_core.workspaces.public import IInvitationSender
-from platform_core.workspaces.unit_of_work import WorkspacesUnitOfWork
 from tests.integration_tests.workspaces.conftest import Workspaces
 
 
-async def test_invitation_lasts_seven_days_and_its_token_is_shown_once(workspaces: Workspaces) -> None:
+async def test_invitation_lasts_seven_days_and_only_the_email_has_its_token(workspaces: Workspaces) -> None:
     owner = await workspaces.person("alice")
     acme = await workspaces.organization(owner)
     url = f"/workspaces/{acme}/invitations"
-    created = (await owner.request("POST", url, json={"email": "Robin@Example.com"})).json()
-    token = created.pop("invitation_token")
+    response = await owner.request("POST", url, json={"email": "Robin@Example.com"})
+    created, token = response.json(), await workspaces.identity.last_link_token()
+    assert token not in response.text
+    email = (await workspaces.identity.emails())[-1]
+    assert (email["to"], email["template"], email["category"]) == (
+        "robin@example.com",
+        "workspace_invitation",
+        "service",
+    )
+    assert email["params"] == {
+        "workspace_name": "Acme",
+        "link": f"http://localhost:3000/workspace-invitation?token={token}",
+    }
+    [(expires_at,)] = await workspaces.identity.query(
+        "SELECT secret_expires_at FROM outbox_messages WHERE body ->> 'template' = 'workspace_invitation'"
+    )
+    assert expires_at == datetime.fromisoformat(created["expires_at"])
     assert (created["email"], created["role"]) == ("robin@example.com", "member")
     lifetime = datetime.fromisoformat(created["expires_at"]) - datetime.fromisoformat(created["created_at"])
     assert lifetime == timedelta(days=7)
@@ -127,23 +133,3 @@ async def test_address_is_invited_once_and_never_when_it_belongs_to_a_member(wor
         "POST", f"/workspaces/{acme}/invitations", json={"email": "x@example.com", "role": "owner"}
     )
     assert response.status_code == 422
-
-
-class Sender(IInvitationSender):
-    def __init__(self) -> None:
-        self.sent: list[tuple[str, str, str]] = []
-
-    async def send(
-        self, invitation: Invitation, workspace_name: str, token: SecretStr, uow: SqlAlchemyUnitOfWork
-    ) -> None:
-        self.sent.append((invitation.email, workspace_name, token.get_secret_value()))
-
-
-async def test_sender_gets_the_token(workspaces: Workspaces, session_factory: async_sessionmaker[AsyncSession]) -> None:
-    owner, robin = await workspaces.person("alice"), await workspaces.person("robin")
-    acme, sender = await workspaces.organization(owner), Sender()
-    create = CreateInvitation(lambda: WorkspacesUnitOfWork(session_factory), [], sender)
-    await create(UUID(acme), owner.user_id, "robin@example.com", WorkspaceRole.MEMBER)
-    [(email, name, token)] = sender.sent
-    assert (email, name) == ("robin@example.com", "Acme")
-    assert (await robin.request("POST", f"/workspace-invitations/{token}/accept")).status_code == 200

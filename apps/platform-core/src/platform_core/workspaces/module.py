@@ -48,8 +48,8 @@ class WorkspacesModule:
 
 def build_workspaces(
     session_factory: async_sessionmaker[AsyncSession],
+    invitation_sender: IInvitationSender,
     steps: Sequence[IWorkspaceStep] = (),
-    invitation_sender: IInvitationSender | None = None,
 ) -> WorkspacesModule:
     def unit_of_work() -> WorkspacesUnitOfWork:
         return WorkspacesUnitOfWork(session_factory)

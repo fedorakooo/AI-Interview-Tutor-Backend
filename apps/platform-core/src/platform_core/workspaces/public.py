@@ -2,6 +2,7 @@
 
 from platform_core.workspaces.access import (
     count_seats,
+    get_active_member_ids,
     get_open_workspace,
     get_personal_workspace,
     get_workspaces,
@@ -34,6 +35,7 @@ __all__ = [
     "WorkspaceRole",
     "copy_organization_plan",
     "count_seats",
+    "get_active_member_ids",
     "get_open_workspace",
     "get_personal_workspace",
     "get_workspaces",

@@ -51,6 +51,11 @@ async def get_personal_workspace(user_id: UUID, uow: SqlAlchemyUnitOfWork) -> Wo
     return workspace
 
 
+async def get_active_member_ids(workspace_id: UUID, uow: SqlAlchemyUnitOfWork) -> list[UUID]:
+    """Checks no access, so it is only for a consequence of an event, such as a notification."""
+    return [item.user_id for item in await WorkspaceRepository(uow.session).get_active_members(workspace_id)]
+
+
 async def count_seats(workspace_id: UUID, uow: SqlAlchemyUnitOfWork) -> int:
     """Count the taken seats: every active member and every invitation that can still be accepted."""
     return await WorkspaceRepository(uow.session).count_seats(workspace_id, datetime.now(UTC))

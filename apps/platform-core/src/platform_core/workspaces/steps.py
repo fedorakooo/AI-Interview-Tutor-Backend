@@ -39,7 +39,7 @@ class IWorkspaceStep(ABC):
 
 
 class IInvitationSender(ABC):
-    """Delivers an invitation to its address. Step 3.4 implements it with an email."""
+    """Delivers an invitation to its address. Notifications implements it with an email."""
 
     @abstractmethod
     async def send(

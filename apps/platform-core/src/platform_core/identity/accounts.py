@@ -18,6 +18,7 @@ class Account:
     second_name: str
     email: str
     is_email_verified: bool
+    is_blocked: bool
 
 
 async def get_account(user_id: UUID, uow: SqlAlchemyUnitOfWork, *, for_update: bool = False) -> Account | None:
@@ -42,4 +43,4 @@ async def copy_subscription_tier(user_id: UUID, tier: str, uow: SqlAlchemyUnitOf
 
 
 def _to_account(user: User) -> Account:
-    return Account(user.id, user.first_name, user.second_name, user.email, user.is_email_verified)
+    return Account(user.id, user.first_name, user.second_name, user.email, user.is_email_verified, user.is_blocked)

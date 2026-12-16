@@ -61,7 +61,9 @@ async def with_seats(
     settings: Settings, engine: AsyncEngine, seats: Seats, monkeypatch: pytest.MonkeyPatch
 ) -> AsyncIterator[Workspaces]:
     monkeypatch.setattr(
-        container, "build_workspaces", lambda sessions, steps: build_workspaces(sessions, [*steps, seats])
+        container,
+        "build_workspaces",
+        lambda sessions, sender, steps: build_workspaces(sessions, sender, [*steps, seats]),
     )
     async with running_identity(settings, engine, raise_app_exceptions=False) as identity:
         yield Workspaces(identity)
