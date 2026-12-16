@@ -60,6 +60,7 @@ async def test_first_visit_creates_a_verified_account_and_the_next_one_reuses_it
         me = (await identity.client.get("/api/v1/user/me/", headers=headers)).json()
         assert (me["username"], me["email"], me["is_email_verified"]) == ("Robin_Hood", "robin@example.com", True)
     assert await identity.query("SELECT count(*) FROM users") == [(1,)]
+    assert await identity.query("SELECT kind FROM workspaces") == [("personal",)]
     assert await identity.emails() == []
 
 
