@@ -1,4 +1,4 @@
-"""The seam for Billing: a step sees the change, shares its transaction and can refuse it."""
+"""The seam that Billing uses: a step sees the change, shares its transaction and can refuse it."""
 
 from collections.abc import AsyncIterator
 from uuid import UUID
@@ -32,8 +32,14 @@ class Seats(IWorkspaceStep):
     async def invitation_created(self, invitation: Invitation, uow: SqlAlchemyUnitOfWork) -> None:
         await self._check("invited", invitation.workspace_id, uow)
 
+    async def workspace_closed(self, workspace_id: UUID, user_id: UUID, uow: SqlAlchemyUnitOfWork) -> None:
+        await self._check("closed", workspace_id, uow)
+
     async def member_joined(self, workspace_id: UUID, user_id: UUID, uow: SqlAlchemyUnitOfWork) -> None:
         await self._check("joined", workspace_id, uow)
+
+    async def member_added(self, workspace_id: UUID, user_id: UUID, uow: SqlAlchemyUnitOfWork) -> None:
+        await self._check("added", workspace_id, uow)
 
     async def member_left(self, workspace_id: UUID, user_id: UUID, uow: SqlAlchemyUnitOfWork) -> None:
         await self._check("left", workspace_id, uow)
@@ -54,7 +60,9 @@ def seats() -> Seats:
 async def with_seats(
     settings: Settings, engine: AsyncEngine, seats: Seats, monkeypatch: pytest.MonkeyPatch
 ) -> AsyncIterator[Workspaces]:
-    monkeypatch.setattr(container, "build_workspaces", lambda sessions: build_workspaces(sessions, [seats]))
+    monkeypatch.setattr(
+        container, "build_workspaces", lambda sessions, steps: build_workspaces(sessions, [*steps, seats])
+    )
     async with running_identity(settings, engine, raise_app_exceptions=False) as identity:
         yield Workspaces(identity)
 
@@ -64,6 +72,8 @@ async def test_steps_follow_the_seats(with_seats: Workspaces, seats: Seats) -> N
     acme = await with_seats.organization(owner)
     robin = await with_seats.join(acme, owner, "robin")
     await owner.request("DELETE", f"/workspaces/{acme}/members/{robin.user_id}")
+    await owner.request("POST", f"/orgs/{acme}/members", json={"email": "robin@example.com"})
+    await owner.request("DELETE", f"/workspaces/{acme}")
     assert seats.events == [
         ("personal created", 1),
         ("organization created", 1),
@@ -71,6 +81,9 @@ async def test_steps_follow_the_seats(with_seats: Workspaces, seats: Seats) -> N
         ("invited", 2),
         ("joined", 2),
         ("left", 1),
+        ("joined", 2),
+        ("added", 2),
+        ("closed", 2),
     ]
 
 

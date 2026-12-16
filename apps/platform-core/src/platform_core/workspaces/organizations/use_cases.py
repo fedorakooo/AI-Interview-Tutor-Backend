@@ -89,8 +89,9 @@ class UpdateWorkspace:
 class CloseOrganization:
     """Nobody can open the organization any more. Step 5.10 deletes its data 30 days after ``closed_at``."""
 
-    def __init__(self, unit_of_work: Callable[[], WorkspacesUnitOfWork]) -> None:
+    def __init__(self, unit_of_work: Callable[[], WorkspacesUnitOfWork], steps: Sequence[IWorkspaceStep]) -> None:
         self._unit_of_work = unit_of_work
+        self._steps = steps
 
     async def __call__(self, workspace_id: UUID, user_id: UUID) -> None:
         async with self._unit_of_work() as uow:
@@ -101,6 +102,8 @@ class CloseOrganization:
             await uow.invitations.revoke_pending(workspace_id)
             _record(uow, "workspace.closed", workspace_id, user_id)
             await uow.legacy_copy.refresh(workspace_id)
+            for step in self._steps:
+                await step.workspace_closed(workspace_id, user_id, uow)
 
 
 def _record(uow: WorkspacesUnitOfWork, action: str, workspace_id: UUID, user_id: UUID, **details: list[str]) -> None:

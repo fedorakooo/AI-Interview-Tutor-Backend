@@ -20,15 +20,30 @@ class Permission(StrEnum):
     MANAGE_ADMINS = auto()
     # Transfer the ownership and close the organization.
     OWN_ORGANIZATION = auto()
+    VIEW_BILLING = auto()
+    # Ask the platform team for another plan.
+    REQUEST_PLAN = auto()
 
 
 _PERMISSIONS = {
     (WorkspaceKind.PERSONAL, WorkspaceRole.OWNER): frozenset(
-        {Permission.VIEW, Permission.MANAGE_SETTINGS, Permission.VIEW_MEMBERS}
+        {
+            Permission.VIEW,
+            Permission.MANAGE_SETTINGS,
+            Permission.VIEW_MEMBERS,
+            Permission.VIEW_BILLING,
+            Permission.REQUEST_PLAN,
+        }
     ),
     (WorkspaceKind.ORGANIZATION, WorkspaceRole.OWNER): frozenset(Permission),
     (WorkspaceKind.ORGANIZATION, WorkspaceRole.ADMIN): frozenset(
-        {Permission.VIEW, Permission.MANAGE_SETTINGS, Permission.VIEW_MEMBERS, Permission.MANAGE_MEMBERS}
+        {
+            Permission.VIEW,
+            Permission.MANAGE_SETTINGS,
+            Permission.VIEW_MEMBERS,
+            Permission.MANAGE_MEMBERS,
+            Permission.VIEW_BILLING,
+        }
     ),
     (WorkspaceKind.ORGANIZATION, WorkspaceRole.MEMBER): frozenset({Permission.VIEW}),
 }

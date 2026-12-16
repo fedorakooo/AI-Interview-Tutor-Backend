@@ -1,7 +1,7 @@
 from collections.abc import Iterable
 from uuid import UUID
 
-from sqlalchemy import asc, delete, desc, func, or_, select
+from sqlalchemy import asc, delete, desc, func, or_, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -23,7 +23,6 @@ EDITABLE_FIELDS = (
     "hashed_password",
     "is_blocked",
     "is_email_verified",
-    "subscription_tier",
     "mfa_secret",
     "auth_version",
 )
@@ -87,6 +86,9 @@ class UserRepository(IUserRepository):
         row.role = to_legacy_role(user.role)
         return await self._flush(row)
 
+    async def copy_subscription_tier(self, user_id: UUID, tier: str) -> None:
+        await self._session.execute(update(UserORM).where(UserORM.id == user_id).values(subscription_tier=tier))
+
     async def delete(self, user_id: UUID) -> bool:
         try:
             deleted = await self._session.scalar(delete(UserORM).where(UserORM.id == user_id).returning(UserORM.id))
@@ -115,5 +117,6 @@ def _to_user(row: UserORM) -> User:
         role=to_platform_role(row.role),
         created_at=row.created_at,
         modified_at=row.modified_at,
+        subscription_tier=row.subscription_tier,
         **{name: getattr(row, name) for name in EDITABLE_FIELDS},
     )

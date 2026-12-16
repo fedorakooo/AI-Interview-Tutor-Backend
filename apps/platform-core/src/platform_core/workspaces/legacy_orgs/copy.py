@@ -7,6 +7,7 @@ from uuid import UUID
 from sqlalchemy import select, text, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from platform_core.platform.db.unit_of_work import SqlAlchemyUnitOfWork
 from platform_core.workspaces.legacy_orgs.models import LegacyOrganizationMemberORM, LegacyOrganizationORM
 
 COPY_ORGANIZATION = text(
@@ -90,3 +91,10 @@ class LegacyOrganizationCopy:
             .order_by(LegacyOrganizationORM.created_at.desc(), LegacyOrganizationORM.id)
         )
         return [LegacyOrganization(row.id, row.name, row.owner_user_id, row.plan, row.retention_days) for row in rows]
+
+
+async def copy_organization_plan(workspace_id: UUID, plan: str, uow: SqlAlchemyUnitOfWork) -> None:
+    """Billing repeats the plan here. It is the only code that writes this column."""
+    await uow.session.execute(
+        update(LegacyOrganizationORM).where(LegacyOrganizationORM.id == workspace_id).values(plan=plan)
+    )

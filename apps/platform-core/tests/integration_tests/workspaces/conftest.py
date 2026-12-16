@@ -22,10 +22,22 @@ class Workspaces:
             await self.identity.query("UPDATE users SET is_email_verified = true WHERE id = :id", id=session.user_id)
         return session
 
-    async def organization(self, owner: Session, name: str = "Acme") -> str:
+    async def organization(self, owner: Session, name: str = "Acme", seats: int | None = 100) -> str:
+        """Without seats the organization stays without a plan, so nobody can be invited to it."""
         response = await owner.request("POST", "/workspaces", json={"name": name})
         assert response.status_code == 201, response.text
-        return str(response.json()["id"])
+        workspace_id = str(response.json()["id"])
+        if seats is not None:
+            await self.set_seats(workspace_id, seats)
+        return workspace_id
+
+    async def set_seats(self, workspace_id: str, seats: int) -> None:
+        await self.identity.query(
+            "UPDATE subscriptions SET plan = 'team', status = 'active', period_start = now(), period_end = NULL,"
+            " seats = :seats, interviews_per_seat = 20 WHERE workspace_id = :id",
+            seats=seats,
+            id=UUID(workspace_id),
+        )
 
     async def invite(self, workspace_id: str, by: Session, email: str, role: str = "member") -> str:
         response = await by.request(

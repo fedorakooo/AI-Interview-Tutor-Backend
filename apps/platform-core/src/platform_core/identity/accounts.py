@@ -36,5 +36,10 @@ async def get_accounts(user_ids: Iterable[UUID], uow: SqlAlchemyUnitOfWork) -> d
     return {user.id: _to_account(user) for user in await UserRepository(uow.session).get_many(user_ids)}
 
 
+async def copy_subscription_tier(user_id: UUID, tier: str, uow: SqlAlchemyUnitOfWork) -> None:
+    """TEMP(step-5.12): Billing repeats the plan of the personal workspace for the code that still reads the user."""
+    await UserRepository(uow.session).copy_subscription_tier(user_id, tier)
+
+
 def _to_account(user: User) -> Account:
     return Account(user.id, user.first_name, user.second_name, user.email, user.is_email_verified)

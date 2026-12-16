@@ -1,6 +1,12 @@
 """What the other modules may use from Workspaces."""
 
-from platform_core.workspaces.access import count_seats, require_access
+from platform_core.workspaces.access import (
+    count_seats,
+    get_open_workspace,
+    get_personal_workspace,
+    get_workspaces,
+    require_access,
+)
 from platform_core.workspaces.entities import (
     Invitation,
     Workspace,
@@ -9,10 +15,13 @@ from platform_core.workspaces.entities import (
     WorkspaceRole,
 )
 from platform_core.workspaces.errors import WorkspaceAccessDeniedError, WorkspaceNotFoundError
+from platform_core.workspaces.legacy_orgs.copy import copy_organization_plan
 from platform_core.workspaces.policies import Permission
+from platform_core.workspaces.schemas import ACCESS_RESPONSES
 from platform_core.workspaces.steps import IInvitationSender, IWorkspaceStep
 
 __all__ = [
+    "ACCESS_RESPONSES",
     "IInvitationSender",
     "IWorkspaceStep",
     "Invitation",
@@ -23,6 +32,10 @@ __all__ = [
     "WorkspaceKind",
     "WorkspaceNotFoundError",
     "WorkspaceRole",
+    "copy_organization_plan",
     "count_seats",
+    "get_open_workspace",
+    "get_personal_workspace",
+    "get_workspaces",
     "require_access",
 ]

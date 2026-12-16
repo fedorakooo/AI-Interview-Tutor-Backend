@@ -6,6 +6,7 @@ from redis.asyncio import Redis
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 
+from platform_core.billing.module import BillingModule, build_billing
 from platform_core.config import Settings
 from platform_core.identity.module import IdentityModule, build_identity
 from platform_core.platform.background import BackgroundTask
@@ -37,6 +38,7 @@ class Container:
     broker: BrokerConnection
     identity: IdentityModule
     workspaces: WorkspacesModule
+    billing: BillingModule
     subscriptions: Sequence[Subscription]
     registrations: Sequence[Registration] = ()
     extension_dependencies: Mapping[type[Any], object] = field(default_factory=dict)
@@ -94,7 +96,8 @@ def build_container(
         password=settings.redis.password.get_secret_value(),
         decode_responses=True,
     )
-    workspaces = build_workspaces(session_factory)
+    billing = build_billing(settings.billing, session_factory)
+    workspaces = build_workspaces(session_factory, [billing.workspace_step])
     return Container(
         settings=settings,
         engine=engine,
@@ -105,6 +108,7 @@ def build_container(
             settings, session_factory, redis, [workspaces.registration_step], [workspaces.deletion_step]
         ),
         workspaces=workspaces,
+        billing=billing,
         subscriptions=subscriptions,
         registrations=registrations,
         extension_dependencies=merge_dependencies(registrations),

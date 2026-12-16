@@ -1,4 +1,5 @@
 from abc import ABC, abstractmethod
+from collections.abc import Iterable
 from datetime import datetime
 from uuid import UUID
 
@@ -8,6 +9,12 @@ from platform_core.workspaces.entities import Invitation, Member, Workspace, Wor
 class IWorkspaceRepository(ABC):
     @abstractmethod
     async def get(self, workspace_id: UUID, *, for_update: bool = False) -> Workspace | None: ...
+
+    @abstractmethod
+    async def get_many(self, workspace_ids: Iterable[UUID]) -> list[Workspace]: ...
+
+    @abstractmethod
+    async def get_personal(self, user_id: UUID) -> Workspace | None: ...
 
     @abstractmethod
     async def find_by_member(self, user_id: UUID) -> list[WorkspaceAccess]:

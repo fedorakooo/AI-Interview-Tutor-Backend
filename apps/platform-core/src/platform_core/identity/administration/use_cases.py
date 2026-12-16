@@ -62,28 +62,3 @@ class UpdateUser:
                     target_id=user_id,
                 )
             return await uow.users.save(user)
-
-
-class SetSubscriptionTier:
-    """TEMP(step-3.3): the Billing module replaces the tier with a subscription.
-
-    Until then the action is here, because only one component may write the table of users.
-    """
-
-    def __init__(self, unit_of_work: Callable[[], IIdentityUnitOfWork]) -> None:
-        self._unit_of_work = unit_of_work
-
-    async def __call__(self, user_id: UUID, tier: str, *, actor_user_id: UUID) -> None:
-        async with self._unit_of_work() as uow:
-            user = await uow.users.get(user_id, for_update=True)
-            if user is None:
-                raise UserNotFoundError("User not found")
-            uow.audit.record(
-                "user.tier_changed",
-                actor_user_id=actor_user_id,
-                target_type="user",
-                target_id=user_id,
-                details={"from": user.subscription_tier, "to": tier},
-            )
-            user.subscription_tier = tier
-            await uow.users.save(user)

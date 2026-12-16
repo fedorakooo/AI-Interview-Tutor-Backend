@@ -33,22 +33,11 @@ async def test_failed_change_is_not_audited(identity: Identity) -> None:
     assert (await robin.request("GET", "/user/me/")).status_code == 200
 
 
-async def test_subscription_tier_is_set_and_audited(identity: Identity) -> None:
-    admin, robin = await identity.sign_up("admin", role="ADMIN"), await identity.sign_up()
-    path = f"/billing/admin/set-tier/{robin.user_id}"
-    response = await admin.request("POST", path, params={"tier": "pro"})
-    assert (response.status_code, response.json()) == (200, {"detail": "Tier set to pro"})
-    assert (await robin.request("GET", "/user/me/")).json()["subscription_tier"] == "pro"
-    details = {"from": "free", "to": "pro"}
-    assert await identity.audit() == [("user.tier_changed", admin.user_id, robin.user_id, details)]
-
-
 @pytest.mark.parametrize(
     ("method", "path", "options", "detail"),
     [
         ("GET", "/user/{id}", {}, "User with ID {id} not found"),
         ("PATCH", "/user/{id}", {"json": {"is_blocked": True}}, "User with ID {id} not found"),
-        ("POST", "/billing/admin/set-tier/{id}", {"params": {"tier": "pro"}}, "User not found"),
     ],
 )
 async def test_missing_user_is_not_found(

@@ -3,10 +3,9 @@ from uuid import UUID
 
 from fastapi import APIRouter, Query
 from pydantic import BaseModel, Field, field_validator
-from shared_models.billing.entitlements import SubscriptionTier
 
 from platform_core.identity.access import PlatformAdmin
-from platform_core.identity.administration.use_cases import FindUsers, GetUser, SetSubscriptionTier, UpdateUser
+from platform_core.identity.administration.use_cases import FindUsers, GetUser, UpdateUser
 from platform_core.identity.entities import OrderField, UserFilter, UserSortField
 from platform_core.identity.schemas import UserResponse, UserUpdateRequest
 
@@ -46,9 +45,7 @@ class UserFilterRequest(BaseModel):
         return UserFilter(self.page, self.limit, self.sort_by, self.order_by, self.filter_by_name)
 
 
-def create_administration_router(
-    get_user: GetUser, find_users: FindUsers, update: UpdateUser, set_tier: SetSubscriptionTier
-) -> APIRouter:
+def create_administration_router(get_user: GetUser, find_users: FindUsers, update: UpdateUser) -> APIRouter:
     router = APIRouter()
 
     @router.get(
@@ -73,10 +70,5 @@ def create_administration_router(
             user_id, user_update_request.to_changes(), user_update_request.is_blocked, actor_user_id=admin.user_id
         )
         return UserResponse.from_user(user)
-
-    @router.post("/billing/admin/set-tier/{user_id}", tags=["Billing"])
-    async def admin_set_tier(user_id: UUID, tier: SubscriptionTier, admin: PlatformAdmin) -> dict[str, str]:
-        await set_tier(user_id, tier.value, actor_user_id=admin.user_id)
-        return {"detail": f"Tier set to {tier.value}"}
 
     return router

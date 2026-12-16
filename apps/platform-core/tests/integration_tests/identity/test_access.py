@@ -12,7 +12,6 @@ ADMIN_ROUTES: list[tuple[str, str, dict[str, Any]]] = [
     ("GET", "/users", {}),
     ("GET", "/user/{id}", {}),
     ("PATCH", "/user/{id}", {"json": {"is_blocked": True}}),
-    ("POST", "/billing/admin/set-tier/{id}", {"params": {"tier": "pro"}}),
     ("POST", "/auth/mfa/setup", {}),
     ("POST", "/auth/mfa/verify", {"json": {"code": "123456"}}),
 ]

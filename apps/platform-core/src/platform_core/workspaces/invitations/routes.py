@@ -18,6 +18,12 @@ from platform_core.workspaces.schemas import ACCESS_RESPONSES, AssignableRole, W
 INVITATION_CONFLICT: dict[int | str, dict[str, Any]] = {
     409: {"description": "The invitation is used or revoked, or the address is already invited or a member"}
 }
+CREATION_CONFLICT: dict[int | str, dict[str, Any]] = {
+    409: {
+        "description": "The address is already invited or a member, there is no active plan (PLAN_REQUIRED),"
+        " or every seat is taken (SEAT_LIMIT_REACHED)"
+    }
+}
 
 
 class InvitationCreateRequest(BaseModel):
@@ -57,7 +63,7 @@ def create_invitations_router(
     router = APIRouter(tags=["Workspace invitations"])
 
     @router.post(
-        "/workspaces/{workspace_id}/invitations", status_code=201, responses={**ACCESS_RESPONSES, **INVITATION_CONFLICT}
+        "/workspaces/{workspace_id}/invitations", status_code=201, responses={**ACCESS_RESPONSES, **CREATION_CONFLICT}
     )
     async def create(workspace_id: UUID, user: CurrentUser, body: InvitationCreateRequest) -> CreatedInvitationResponse:
         """Invite an address for 7 days. The token is shown only in this answer."""

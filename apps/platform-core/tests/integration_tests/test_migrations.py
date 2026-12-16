@@ -16,7 +16,7 @@ from tests.integration_tests.conftest import empty_database, execute
 
 # The last revision that user-management-service applied itself.
 LAST_USER_MANAGEMENT_REVISION = "6df8a9b0c1d2"
-BEFORE_WORKSPACES, WORKSPACES = "a1c2e3f4a5b6", "b4d6f8a0c2e4"
+BEFORE_WORKSPACES, WORKSPACES, SUBSCRIPTIONS = "a1c2e3f4a5b6", "b4d6f8a0c2e4", "c5e7a9b1d3f6"
 HISTORY = [
     "0167f6ba46f8",
     "a1b2c3d4e5f6",
@@ -204,6 +204,74 @@ def test_users_and_organizations_become_workspaces(clean_database: None, alembic
     command.upgrade(alembic_config, "head")
     restored = rows_as_text(WORKSPACES_WITH_MEMBERS)
     assert [row for row in restored if row[1] == "organization"] == organizations
+    start_and_check_readiness()
+
+
+PLANS = (
+    "SELECT w.kind, coalesce(u.username, w.name), s.plan, s.status, s.seats, s.interviews_per_seat, s.period_end,"
+    " s.period_start = w.created_at FROM subscriptions s JOIN workspaces w ON w.id = s.workspace_id"
+    " LEFT JOIN users u ON u.id = w.owner_user_id AND w.kind = 'personal' ORDER BY 1 DESC, 2"
+)
+OLD_PLANS = "SELECT username, subscription_tier FROM users UNION ALL SELECT name, plan FROM organizations ORDER BY 1"
+
+
+def insert_invitation(organization_id: str, name: str, status: str, expires: str) -> str:
+    return (
+        "INSERT INTO workspace_invitations (id, workspace_id, email, role, token_hash, status, expires_at)"
+        f" VALUES (gen_random_uuid(), '{organization_id}', '{name}', 'member', '{name}', '{status}',"
+        f" now() + interval '{expires}')"
+    )
+
+
+def test_old_plans_become_subscriptions(clean_database: None, alembic_config: Config) -> None:
+    command.upgrade(alembic_config, BEFORE_WORKSPACES)
+    asyncio.run(
+        execute(
+            *(insert_user(*user) for user in ((ALICE, "alice"), (BORIS, "boris"), (CLARA, "clara"), (DENIS, "denis"))),
+            "UPDATE users SET subscription_tier = 'pro' WHERE username = 'boris'",
+            "UPDATE users SET subscription_tier = 'team' WHERE username = 'clara'",
+            "UPDATE users SET subscription_tier = 'unknown' WHERE username = 'denis'",
+            insert_organization(ACME, "Acme", ALICE),
+            insert_member(ACME, ALICE, "admin"),
+            insert_member(ACME, BORIS, "recruiter"),
+            insert_member(ACME, CLARA, "recruiter", "inactive"),
+            insert_organization(OLD_OWNER, "Free", BORIS),
+            insert_member(OLD_OWNER, BORIS, "admin"),
+            "UPDATE organizations SET plan = 'free' WHERE name = 'Free'",
+            insert_organization(CLOSED, "Pro", CLARA),
+            insert_member(CLOSED, CLARA, "admin"),
+            "UPDATE organizations SET plan = 'pro' WHERE name = 'Pro'",
+        )
+    )
+    command.upgrade(alembic_config, WORKSPACES)
+    invitations = (
+        insert_invitation(ACME, "valid", "pending", "1 day"),
+        insert_invitation(ACME, "late", "pending", "-1 day"),
+        insert_invitation(ACME, "revoked", "revoked", "1 day"),
+    )
+    asyncio.run(execute(*invitations))
+    old = query(OLD_PLANS)
+    command.upgrade(alembic_config, "head")
+
+    plans = [tuple(row) for row in query(PLANS)]
+    assert plans == [
+        ("personal", "alice", "trial", "active", 1, None, None, True),
+        ("personal", "boris", "pro", "active", 1, None, None, False),
+        ("personal", "clara", "pro", "active", 1, None, None, False),
+        ("personal", "denis", "trial", "active", 1, None, None, True),
+        # Two active members and one valid invitation.
+        ("organization", "Acme", "team", "active", 3, 20, None, False),
+        ("organization", "Free", None, "inactive", None, None, None, None),
+        ("organization", "Pro", "team", "active", 1, 20, None, False),
+    ]
+    assert query("SELECT count(*) FROM workspaces") == [(len(plans),)]
+
+    asyncio.run(execute(*ScriptDirectory.from_config(alembic_config).get_revision(SUBSCRIPTIONS).module.FILL))
+    assert [tuple(row) for row in query(PLANS)] == plans
+    command.downgrade(alembic_config, WORKSPACES)
+    assert query(OLD_PLANS) == old
+    command.upgrade(alembic_config, "head")
+    assert [tuple(row) for row in query(PLANS)] == plans
     start_and_check_readiness()
 
 

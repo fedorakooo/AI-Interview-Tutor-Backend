@@ -38,12 +38,14 @@ def create_app(settings: Settings | None = None, subscriptions: Sequence[Subscri
     install_authenticator(app, container.identity.authenticator)
     app.include_router(container.identity.router)
     app.include_router(container.workspaces.router)
+    app.include_router(container.billing.router)
     # A module adds its own error table here together with its router.
     install_error_handlers(
         app,
         merge_error_tables(
             container.identity.errors,
             container.workspaces.errors,
+            container.billing.errors,
             *(item.errors for item in container.registrations),
         ),
     )

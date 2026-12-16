@@ -64,7 +64,7 @@ def build_workspaces(
             create_organization,
             GetWorkspace(unit_of_work),
             UpdateWorkspace(unit_of_work),
-            CloseOrganization(unit_of_work),
+            CloseOrganization(unit_of_work, steps),
         ),
         create_members_router(
             ListMembers(unit_of_work), ChangeMemberRole(unit_of_work), remove_member, TransferOwnership(unit_of_work)

@@ -6,6 +6,7 @@ from sqlalchemy import pool
 from sqlalchemy.engine import Connection
 from sqlalchemy.ext.asyncio import create_async_engine
 
+from platform_core.billing.adapters import models as billing_models  # noqa: F401
 from platform_core.config import ExtensionSettings, PostgresSettings
 
 # Importing the ORM modules registers their tables in Base.metadata.

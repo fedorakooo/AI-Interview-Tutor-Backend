@@ -22,7 +22,8 @@ class WorkspaceORM(Base):
     """The database itself keeps exactly one owner.
 
     The deferred foreign key needs a member with the role ``owner`` for ``owner_user_id`` at the end of every
-    transaction, and the index on the members allows only one.
+    transaction, and the index on the members allows only one. In the same way every workspace needs a subscription,
+    which Billing adds in the transaction that creates the workspace.
     """
 
     __tablename__ = "workspaces"
@@ -39,6 +40,14 @@ class WorkspaceORM(Base):
             ["id", "owner_user_id", "owner_role"],
             ["workspace_members.workspace_id", "workspace_members.user_id", "workspace_members.role"],
             name="fk_workspaces_owner_is_member",
+            deferrable=True,
+            initially="DEFERRED",
+            use_alter=True,
+        ),
+        ForeignKeyConstraint(
+            ["id"],
+            ["subscriptions.workspace_id"],
+            name="fk_workspaces_subscription",
             deferrable=True,
             initially="DEFERRED",
             use_alter=True,

@@ -85,6 +85,19 @@ class OAuthSettings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
 
+class BillingSettings(BaseSettings):
+    """The numbers of the plans. 20 interviews per seat is preliminary until the cost of an interview is measured."""
+
+    trial_interviews: int = Field(default=3, ge=0)
+    pro_interviews: int = Field(default=30, ge=0)
+    team_pilot_interviews: int = Field(default=10, ge=0)
+    team_pilot_seats: int = Field(default=5, ge=1)
+    team_pilot_days: int = Field(default=30, ge=1)
+    team_interviews_per_seat: int = Field(default=20, ge=0)
+
+    model_config = SettingsConfigDict(env_prefix="BILLING_", env_file=".env", extra="ignore")
+
+
 class ExtensionSettings(BaseSettings):
     """External packages that Core loads at the start. The migration job reads them too."""
 
@@ -107,5 +120,6 @@ class Settings(ExtensionSettings):
     jwt: JWTSettings = Field(default_factory=JWTSettings)
     frontend: FrontendSettings = Field(default_factory=FrontendSettings)
     oauth: OAuthSettings = Field(default_factory=OAuthSettings)
+    billing: BillingSettings = Field(default_factory=BillingSettings)
 
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")

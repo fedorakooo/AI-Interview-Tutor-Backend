@@ -55,6 +55,8 @@ class AddLegacyMember:
             # The person does not need a second seat.
             await uow.invitations.revoke_pending(workspace_id, normalize_email(account.email))
             await join(uow, workspace_id, account.id, new_role, self._steps, actor_user_id=user_id)
+            for step in self._steps:
+                await step.member_added(workspace_id, account.id, uow)
             await uow.legacy_copy.set_role(workspace_id, account.id, role)
         return LegacyMember(account.id, role)
 

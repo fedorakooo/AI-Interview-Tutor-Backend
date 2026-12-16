@@ -1,3 +1,4 @@
+from collections.abc import Iterable
 from datetime import datetime
 from uuid import UUID
 
@@ -31,6 +32,18 @@ class WorkspaceRepository(IWorkspaceRepository):
         if for_update:
             query = query.with_for_update()
         row = await self._session.scalar(query, execution_options=FRESH)
+        return _to_workspace(row) if row else None
+
+    async def get_many(self, workspace_ids: Iterable[UUID]) -> list[Workspace]:
+        rows = await self._session.scalars(select(WorkspaceORM).where(WorkspaceORM.id.in_(list(workspace_ids))))
+        return [_to_workspace(row) for row in rows]
+
+    async def get_personal(self, user_id: UUID) -> Workspace | None:
+        row = await self._session.scalar(
+            select(WorkspaceORM).where(
+                WorkspaceORM.owner_user_id == user_id, WorkspaceORM.kind == WorkspaceKind.PERSONAL
+            )
+        )
         return _to_workspace(row) if row else None
 
     async def find_by_member(self, user_id: UUID) -> list[WorkspaceAccess]:

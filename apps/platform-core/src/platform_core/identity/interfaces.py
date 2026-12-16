@@ -32,6 +32,10 @@ class IUserRepository(ABC):
     async def save(self, user: User) -> User: ...
 
     @abstractmethod
+    async def copy_subscription_tier(self, user_id: UUID, tier: str) -> None:
+        """TEMP(step-5.12): ``save`` leaves the tier alone, because the subscription belongs to Billing."""
+
+    @abstractmethod
     async def delete(self, user_id: UUID) -> bool: ...
 
 
