@@ -1,56 +1,51 @@
 import asyncio
-import socket
-import time
-from logging import Logger
+import logging
+import signal
 
-from dependency_injector.wiring import Provide, inject
-from pymongo import MongoClient
+import asyncpg
 
-from src.config import settings
-from src.containers.container import Container
-from src.domain.ports.inbound.abstract_message_broker_consumer import MessageBrokerPort
-
-
-@inject
-def wait_for_rabbitmq(
-    host: str = settings.rabbitmq_settings.host,
-    port: int = settings.rabbitmq_settings.port,
-    timeout: float = settings.rabbitmq_settings.timeout,
-    logger: Logger = Provide[Container.logger],
-) -> None:
-    start = time.time()
-    while time.time() - start < timeout:
-        try:
-            with socket.create_connection((host, port), timeout=1.0):
-                logger.info("RabbitMQ connection established")
-                return
-        except Exception:
-            time.sleep(1.0)
-            logger.info("Waiting for RabbitMQ connection")
-
-    raise TimeoutError("RabbitMQ connection timed out")
+from src.adapters.delivery_repository import PostgresDeliveryRepository
+from src.adapters.email_consumer import EmailConsumer
+from src.adapters.ses_sender import SESEmailSender, create_ses_client
+from src.application.send_email import SendEmail
+from src.config import PostgresSettings, Settings
 
 
-@inject
-async def main(
-    message_broker_consumer: MessageBrokerPort = Provide[Container.inbound_adapters.message_broker_consumer],
-    notification_email_consumer: MessageBrokerPort = Provide[Container.inbound_adapters.notification_email_consumer],
-    mongo_client: MongoClient = Provide[Container.outbound_adapters.mongo_client],
-) -> None:
-    wait_for_rabbitmq()
+def configure_logging(level: str) -> None:
+    logging.basicConfig(level=level, format="%(asctime)s - %(name)s - %(levelname)s - %(message)s")
+    # At the debug level these libraries log whole requests and messages with the links.
+    for name in ("aio_pika", "aiormq", "boto3", "botocore", "urllib3"):
+        logging.getLogger(name).setLevel(logging.WARNING)
 
-    await asyncio.gather(
-        message_broker_consumer.process_messages(),
-        notification_email_consumer.process_messages(),
+
+def create_pool(settings: PostgresSettings) -> asyncpg.Pool:
+    """The pool connects on the first use."""
+    return asyncpg.create_pool(
+        host=settings.host,
+        port=settings.port,
+        user=settings.user,
+        password=settings.password.get_secret_value(),
+        database=settings.name,
+        min_size=0,
+        max_size=2,
+        timeout=5,
+        command_timeout=10,
     )
 
-    mongo_client.close()
+
+async def main(settings: Settings) -> None:
+    async with create_pool(settings.postgres) as pool:
+        sender = SESEmailSender(create_ses_client(settings.ses), settings.ses.sender_email)
+        consumer = EmailConsumer(settings.rabbitmq, SendEmail(PostgresDeliveryRepository(pool), sender))
+        stopped = asyncio.Event()
+        for name in (signal.SIGINT, signal.SIGTERM):
+            asyncio.get_running_loop().add_signal_handler(name, stopped.set)
+        task = asyncio.create_task(consumer.run())
+        await stopped.wait()
+        await consumer.stop(task)
 
 
 if __name__ == "__main__":
-    container = Container()
-    container.wire(modules=[__name__])
-
-    container.init_resources()
-
-    asyncio.run(main())
+    settings = Settings()
+    configure_logging(settings.log_level)
+    asyncio.run(main(settings))
