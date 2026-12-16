@@ -58,8 +58,9 @@ def test_migrator_owns_every_migrated_table() -> None:
     assert {table["tableowner"] for table in tables} == {"migrator"}
 
 
-def test_user_management_connects_as_core_app(api: ApiClient) -> None:
-    api.log_in(api.sign_up()["username"])
+def test_core_and_user_management_connect_as_core_app(api: ApiClient) -> None:
+    token = api.log_in(api.sign_up()["username"])["access_token"]
+    api.call("GET", "/api/v1/billing/entitlements", token=token)
     connections = run(
         "core_app",
         "SELECT usename FROM pg_stat_activity WHERE datname = current_database() AND pid <> pg_backend_pid()",

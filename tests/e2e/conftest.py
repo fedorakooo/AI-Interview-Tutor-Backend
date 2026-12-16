@@ -2,12 +2,12 @@ from collections.abc import Iterator
 
 import httpx
 import pytest
-from api_client import USER_MANAGEMENT_URL, ApiClient
+from api_client import ApiClient
 
 
 @pytest.fixture
 def api() -> Iterator[ApiClient]:
-    with httpx.Client(base_url=USER_MANAGEMENT_URL, timeout=60, trust_env=False) as http:
+    with httpx.Client(timeout=60, trust_env=False) as http:
         yield ApiClient(http)
 
 

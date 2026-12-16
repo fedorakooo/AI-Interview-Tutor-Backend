@@ -13,7 +13,28 @@ INTERVIEW_WS_URL = "ws://interview-service:8001/api/v1/interview/ws"
 FAKE_LLM_URL = "http://fake-llm:8080"
 FAKE_SES_URL = "http://fake-ses:8080"
 
+# The routes of the gateway in the Infra repository; the longest matching prefix wins there and here.
+ROUTES = {
+    "/api/v1/auth/": PLATFORM_CORE_URL,
+    "/api/v1/user/": PLATFORM_CORE_URL,
+    "/api/v1/user/me/cv": USER_MANAGEMENT_URL,
+    "/api/v1/user/me/notification-preferences": USER_MANAGEMENT_URL,
+    "/api/v1/users": PLATFORM_CORE_URL,
+    "/api/v1/billing/admin/": PLATFORM_CORE_URL,
+    "/api/v1/billing/": USER_MANAGEMENT_URL,
+    "/api/v1/privacy/": USER_MANAGEMENT_URL,
+    "/api/v1/admin/": USER_MANAGEMENT_URL,
+    "/api/v1/orgs": USER_MANAGEMENT_URL,
+    "/api/v1/organizations/": USER_MANAGEMENT_URL,
+    "/api/public/": USER_MANAGEMENT_URL,
+}
+
 PASSWORD = "E2e-Passw0rd"
+
+
+def absolute_url(path: str) -> str:
+    """Choose the service that the gateway would choose."""
+    return ROUTES[max((prefix for prefix in ROUTES if path.startswith(prefix)), key=len)] + path
 
 
 class ApiClient:
@@ -24,10 +45,11 @@ class ApiClient:
 
     def call(self, method: str, url: str, *, expect: int = 200, token: str | None = None, **kwargs: Any) -> Any:
         headers = {"Authorization": f"Bearer {token}"} if token else {}
+        url = absolute_url(url) if url.startswith("/") else url
         response = self._http.request(method, url, headers=headers, **kwargs)
         route = f"{method} {response.url.host}{response.url.path}"
         assert response.status_code == expect, f"{route}: {response.status_code}, expected {expect}: {response.text}"
-        return response.json()
+        return response.json() if response.content else None
 
     def sign_up(self) -> dict[str, Any]:
         suffix = uuid4().hex[:12]
