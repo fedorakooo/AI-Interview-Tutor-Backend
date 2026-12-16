@@ -19,6 +19,10 @@ logger:
       level: DEBUG
       handlers: [ console ]
       propagate: false
+    ai_providers:
+      level: INFO
+      handlers: [ console ]
+      propagate: false
   root:
     level: INFO
     handlers: [console]

@@ -7,12 +7,13 @@ class ICVAnalyzer(ABC):
     """Interface defining a CV analyzer."""
 
     @abstractmethod
-    async def analyze(self, content: str) -> CVData:
+    async def analyze(self, content: str, operation_id: str) -> CVData:
         """
         Analyzes the raw text content of a resume.
 
         Raises:
-            ModelOutputParsingException: If the LLM response cannot be parsed into CVData.
-            CVParserException: Any other unexpected errors produced during invocation.
+            LLMRateLimitError: If a limit of the LLM provider is reached.
+            TransientAnalysisError: If the LLM provider does not answer.
+            LLMParseError: If there is no valid CV data for any other reason.
         """
         pass

@@ -4,17 +4,3 @@
 # TEMP(step-3.5): the CV worker moves to the structure of the plan.
 [rule-1]
 "workers/cv-analysis/src/domain/models/pdf_extraction_result.py" = ["pydantic"]
-
-# TEMP(step-3.6): the calls move to libs/ai_providers.
-[rule-5]
-"workers/cv-analysis/src/agent/llm.py" = [
-    "langchain_core.language_models",
-    "langchain_google_genai",
-    "langchain_openai",
-]
-"workers/cv-analysis/src/agent/services/cv_analyzer.py" = [
-    "langchain_core.exceptions",
-    "langchain_core.language_models",
-    "langchain_core.messages",
-    "langchain_core.prompts",
-]

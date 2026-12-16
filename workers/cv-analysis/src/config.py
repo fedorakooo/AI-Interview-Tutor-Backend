@@ -1,5 +1,6 @@
 from enum import Enum
 
+from ai_providers import AiProviderSettings
 from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -88,22 +89,16 @@ class Settings(BaseSettings):
 
     llm_provider: LLMProvider = LLMProvider.OPENAI
 
-    openai_api_key: str = ""
     openai_llm: LLMConfig = Field(default_factory=lambda: LLMConfig(model="gpt-4o-mini"))
 
-    openrouter_api_key: str = ""
-    openrouter_llm: LLMConfig = Field(
-        default_factory=lambda: LLMConfig(
-            model="openai/gpt-4o-mini",
-            api_base="https://openrouter.ai/api/v1",
-        )
-    )
+    openrouter_llm: LLMConfig = Field(default_factory=lambda: LLMConfig(model="openai/gpt-4o-mini"))
 
-    google_api_key: str = ""
     google_llm: LLMConfig = Field(default_factory=lambda: LLMConfig(model="gemini-2.0-flash"))
 
     analyze_llm_temperature: float | None = Field(default=0.2, validation_alias="ANALYZE_LLM__TEMPERATURE")
+    analyze_llm_fallback_models: str = ""
 
+    ai_provider_settings: AiProviderSettings = AiProviderSettings()
     s3_settings: S3Settings = S3Settings()
     rabbitmq_settings: RabbitMQSettings = RabbitMQSettings()
     mongo_settings: MongoSettings = MongoSettings()

@@ -4,8 +4,14 @@ from unittest.mock import AsyncMock, Mock
 import pytest
 from shared_models.cv.cv_data import CVData
 from shared_models.messaging.cv_analysis import CVAnalysisJobMessage
-from src.agent.errors import ModelOutputParsingException
-from src.domain.errors.cv_analysis import EmptyExtractionError, LLMParseError, LLMRateLimitError, S3DownloadError
+from src.domain.errors.cv_analysis import (
+    CVAnalysisError,
+    EmptyExtractionError,
+    LLMParseError,
+    LLMRateLimitError,
+    S3DownloadError,
+    TransientAnalysisError,
+)
 from src.domain.models.pdf_extraction_result import PDFExtractionResult
 from src.use_cases.cv_analyze_use_case import CVAnalyzeUseCase
 
@@ -84,7 +90,7 @@ async def test_upserts_and_publishes_success(job_message: CVAnalysisJobMessage, 
 
     await use_case(job_message.model_dump(mode="json"))
 
-    cv_analyzer.analyze.assert_awaited_once_with(content=text)
+    cv_analyzer.analyze.assert_awaited_once_with(content=text, operation_id=str(job_message.correlation_id))
     mongo_repository.upsert_by_correlation_id.assert_awaited_once()
     rabbitmq_producer.send_message.assert_awaited_once()
     payload = rabbitmq_producer.send_message.await_args.args[0]
@@ -134,9 +140,19 @@ def _build_success_pipeline_mocks() -> tuple[AsyncMock, Mock, AsyncMock, AsyncMo
 
 
 @pytest.mark.asyncio
-async def test_raises_llm_parse_error_and_publishes_failed(job_message: CVAnalysisJobMessage) -> None:
+@pytest.mark.parametrize(
+    ("error", "code"),
+    [
+        (LLMParseError("no data"), "LLM_PARSE_ERROR"),
+        (LLMRateLimitError("limit"), "LLM_RATE_LIMIT"),
+        (TransientAnalysisError("down"), "TRANSIENT_ERROR"),
+    ],
+)
+async def test_publishes_the_code_of_an_analysis_error(
+    job_message: CVAnalysisJobMessage, error: CVAnalysisError, code: str
+) -> None:
     s3_client, pdf_loader, cv_analyzer, mongo_repository, rabbitmq_producer = _build_success_pipeline_mocks()
-    cv_analyzer.analyze.side_effect = ModelOutputParsingException("invalid schema")
+    cv_analyzer.analyze.side_effect = error
 
     use_case = CVAnalyzeUseCase(
         s3_client=s3_client,
@@ -146,34 +162,13 @@ async def test_raises_llm_parse_error_and_publishes_failed(job_message: CVAnalys
         rabbitmq_producer=rabbitmq_producer,
     )
 
-    with pytest.raises(LLMParseError):
+    with pytest.raises(type(error)):
         await use_case(job_message.model_dump(mode="json"))
 
     rabbitmq_producer.send_message.assert_awaited_once()
     payload = rabbitmq_producer.send_message.await_args.args[0]
     assert '"status":"failed"' in payload
-    assert "LLM_PARSE_ERROR" in payload
-
-
-@pytest.mark.asyncio
-async def test_raises_rate_limit_error_on_rate_limit_message(job_message: CVAnalysisJobMessage) -> None:
-    s3_client, pdf_loader, cv_analyzer, mongo_repository, rabbitmq_producer = _build_success_pipeline_mocks()
-    cv_analyzer.analyze.side_effect = Exception("Rate limit exceeded for model")
-
-    use_case = CVAnalyzeUseCase(
-        s3_client=s3_client,
-        cv_analyzer=cv_analyzer,
-        pdf_loader=pdf_loader,
-        mongo_repository=mongo_repository,
-        rabbitmq_producer=rabbitmq_producer,
-    )
-
-    with pytest.raises(LLMRateLimitError):
-        await use_case(job_message.model_dump(mode="json"))
-
-    rabbitmq_producer.send_message.assert_awaited_once()
-    payload = rabbitmq_producer.send_message.await_args.args[0]
-    assert "LLM_RATE_LIMIT" in payload
+    assert code in payload
 
 
 @pytest.mark.asyncio

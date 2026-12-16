@@ -6,10 +6,6 @@ authors = ["Aliaksandr Fedaraka <fedorakooo@gmain.com>"]
 
 [tool.poetry.dependencies]
 python = ">=3.12,<4.0,!=3.14.1"
-langchain = "^0.3.27"
-langchain-google-genai = "^2.1.9"
-langchain-openai = "^0.3.31"
-langchain-community = "^0.3.27"
 docling = {version = "^2.0", extras = ["tesserocr"]}
 aioboto3 = "^15.1.0"
 types-aiobotocore-s3 = "^2.24.1"
@@ -20,6 +16,7 @@ pydantic-settings = "^2.10.1"
 # Docling needs these. The default PyPI build for Linux pulls in the proprietary NVIDIA CUDA packages.
 torch = { version = "~2.12.1", source = "pytorch-cpu" }
 torchvision = { version = "~0.27.1", source = "pytorch-cpu" }
+ai-providers = { path = "../../libs/ai_providers", develop = true }
 shared-models = { path = "../../libs/contracts", develop = true }
 
 [tool.poetry.group.dev.dependencies]

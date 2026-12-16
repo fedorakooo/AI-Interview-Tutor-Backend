@@ -9,7 +9,7 @@ from src.adapters.outbound.mongo import MongoRepository
 from src.adapters.outbound.pdf_loader import DoclingPDFLoader
 from src.adapters.outbound.rabbitmq_producer import RabbitMQProducer
 from src.adapters.outbound.s3 import S3Client
-from src.agent.llm import LLMFactory
+from src.agent.llm import analysis_temperature, create_models
 from src.agent.services.cv_analyzer import CVAnalyzer
 from src.config import settings
 from src.use_cases.cv_analyze_use_case import CVAnalyzeUseCase
@@ -24,8 +24,10 @@ class Container(DeclarativeContainer):
 
     agent_logger = providers.Singleton(logging.getLogger, name="agent")
 
-    llm = providers.Resource(LLMFactory.create_llm)
-    cv_analyzer = providers.Singleton(CVAnalyzer, model=llm, logger=agent_logger)
+    ai_models = providers.Resource(create_models, settings)
+    cv_analyzer = providers.Singleton(
+        CVAnalyzer, models=ai_models, temperature=analysis_temperature(settings), logger=agent_logger
+    )
 
     mongo_client = providers.Factory(AsyncIOMotorClient, settings.mongo_settings.url)
     mongo_cv_analysis_repository = providers.Factory(

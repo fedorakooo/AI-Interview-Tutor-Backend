@@ -8,7 +8,6 @@ from shared_models.cv.cv_data import CVData
 from shared_models.messaging.common import AnalysisStatus, ExtractionMetadata
 from shared_models.messaging.cv_analysis import CVAnalysisDocument, CVAnalysisJobMessage, CVAnalysisResultMessage
 
-from src.agent.errors import CVParserException, ModelOutputParsingException
 from src.agent.interfaces.cv_analyzer import ICVAnalyzer
 from src.config import settings
 from src.domain.adapters.outbound.mongo import IMongoRepository
@@ -18,10 +17,7 @@ from src.domain.adapters.outbound.s3 import IS3Client
 from src.domain.errors.cv_analysis import (
     CVAnalysisError,
     EmptyExtractionError,
-    LLMParseError,
-    LLMRateLimitError,
     S3DownloadError,
-    TransientAnalysisError,
 )
 from src.domain.models.pdf_extraction_result import PDFExtractionResult
 from src.domain.services.pdf_validator import validate_pdf_bytes
@@ -55,7 +51,9 @@ class CVAnalyzeUseCase:
             if not extraction.text.strip():
                 raise EmptyExtractionError("No text could be extracted from the PDF")
 
-            analysis_result = await self._analyze_cv(extraction.text)
+            analysis_result = await self.cv_analyzer.analyze(
+                content=extraction.text, operation_id=str(job.correlation_id)
+            )
             document = self._build_mongo_document(job, analysis_result, extraction, started_at)
             doc_id = await self.mongo_repository.upsert_by_correlation_id(
                 correlation_id=str(job.correlation_id),
@@ -86,21 +84,6 @@ class CVAnalyzeUseCase:
             return payload
         except Exception as exc:
             raise S3DownloadError(f"Failed to download PDF from S3: {exc}") from exc
-
-    async def _analyze_cv(self, content: str) -> CVData:
-        try:
-            return await self.cv_analyzer.analyze(content=content)
-        except ModelOutputParsingException as exc:
-            raise LLMParseError(str(exc)) from exc
-        except CVParserException as exc:
-            raise LLMParseError(str(exc)) from exc
-        except Exception as exc:
-            message = str(exc).lower()
-            if "rate" in message and "limit" in message:
-                raise LLMRateLimitError(str(exc)) from exc
-            if isinstance(exc, TimeoutError):
-                raise TransientAnalysisError(str(exc)) from exc
-            raise
 
     def _build_mongo_document(
         self,

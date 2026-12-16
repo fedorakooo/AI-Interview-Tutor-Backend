@@ -1,55 +1,41 @@
-from dotenv import load_dotenv
-from langchain_core.language_models import BaseChatModel
-from langchain_openai import ChatOpenAI
+from ai_providers import AiModels, AiProviderSettings
 
-from src.config import LLMProvider, settings
+from src.config import LLMConfig, LLMProvider, Settings
 
-load_dotenv()
+# The Chat Completions API of OpenAI, which CV analysis has always used.
+MODEL_PREFIXES = {
+    LLMProvider.OPENAI: "openai-chat",
+    LLMProvider.OPENROUTER: "openrouter",
+    LLMProvider.GOOGLE: "google",
+}
 
 
-class LLMFactory:
-    @staticmethod
-    def _provider_temperature(provider: LLMProvider) -> float:
-        match provider:
-            case LLMProvider.OPENAI:
-                return settings.openai_llm.temperature
-            case LLMProvider.OPENROUTER:
-                return settings.openrouter_llm.temperature
-            case LLMProvider.GOOGLE:
-                return settings.google_llm.temperature
+def _selected(settings: Settings) -> LLMConfig:
+    return {
+        LLMProvider.OPENAI: settings.openai_llm,
+        LLMProvider.OPENROUTER: settings.openrouter_llm,
+        LLMProvider.GOOGLE: settings.google_llm,
+    }[settings.llm_provider]
 
-    @staticmethod
-    def create_llm() -> BaseChatModel:
-        provider = settings.llm_provider
-        temperature = settings.analyze_llm_temperature or LLMFactory._provider_temperature(provider)
 
-        match provider:
-            case LLMProvider.OPENAI:
-                if not settings.openai_api_key:
-                    raise ValueError("OPENAI_API_KEY is required when LLM_PROVIDER=openai")
-                return ChatOpenAI(
-                    api_key=settings.openai_api_key,
-                    model=settings.openai_llm.model,
-                    temperature=temperature,
-                )
-            case LLMProvider.OPENROUTER:
-                if not settings.openrouter_api_key:
-                    raise ValueError("OPENROUTER_API_KEY is required when LLM_PROVIDER=openrouter")
-                return ChatOpenAI(
-                    openai_api_base=settings.openrouter_llm.api_base,
-                    openai_api_key=settings.openrouter_api_key,
-                    model=settings.openrouter_llm.model,
-                    temperature=temperature,
-                )
-            case LLMProvider.GOOGLE:
-                if not settings.google_api_key:
-                    raise ValueError("GOOGLE_API_KEY is required when LLM_PROVIDER=google")
-                from langchain_google_genai import ChatGoogleGenerativeAI
+def create_models(settings: Settings) -> AiModels:
+    """Build the model of LLM_PROVIDER with its fallbacks. Fail at start when one of them has no key."""
+    providers: AiProviderSettings = settings.ai_provider_settings.model_copy(
+        update={
+            name: address
+            for name, address in (
+                ("openai_base_url", settings.openai_llm.api_base),
+                ("openrouter_base_url", settings.openrouter_llm.api_base),
+                ("google_base_url", settings.google_llm.api_base),
+            )
+            if address
+        }
+    )
+    primary = f"{MODEL_PREFIXES[settings.llm_provider]}:{_selected(settings).model}"
+    models = AiModels([primary, *settings.analyze_llm_fallback_models.split(",")], providers)
+    models.ensure_configured()
+    return models
 
-                return ChatGoogleGenerativeAI(
-                    model=settings.google_llm.model,
-                    temperature=temperature,
-                )
-            case _:
-                valid = ", ".join(p.value for p in LLMProvider)
-                raise ValueError(f"Unknown LLM_PROVIDER: {provider!r}. Valid values: {valid}")
+
+def analysis_temperature(settings: Settings) -> float:
+    return settings.analyze_llm_temperature or _selected(settings).temperature
