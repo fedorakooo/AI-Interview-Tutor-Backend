@@ -8,6 +8,7 @@ from shared_models.messaging.cv_events import (
 )
 from shared_models.messaging.delayed_retry import DEFAULT_RETRY_DELAYS, DelayedRetryPolicy, RejectedMessageError
 from shared_models.messaging.envelope import EventEnvelope
+from shared_models.messaging.hiring_events import CandidateAssessmentCompleted, CandidateAssessmentCompletedPayload
 from shared_models.messaging.notifications import NotificationEmailMessage, VerifyEmailMessage
 from shared_models.messaging.reset_password import ResetPasswordMessage
 from shared_models.messaging.retry_policy import (
@@ -25,6 +26,8 @@ from shared_models.messaging.send_email import EmailCategory, EmailTemplate, Sen
 __all__ = [
     "AnalysisStatus",
     "CVAnalysisJobMessage",
+    "CandidateAssessmentCompleted",
+    "CandidateAssessmentCompletedPayload",
     "CvAnalysisCompleted",
     "CvAnalysisCompletedPayload",
     "CvAnalysisFailed",
