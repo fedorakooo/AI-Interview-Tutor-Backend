@@ -1,6 +1,4 @@
-from datetime import UTC, datetime
 from typing import Any
-from uuid import uuid4
 
 import pytest
 from pydantic import BaseModel, ValidationError
@@ -13,10 +11,9 @@ from shared_models.cv import (
     PetProjectItem,
     SkillItem,
 )
-from shared_models.messaging.cv_analysis import CVAnalysisDocument
 
 
-def test_detailed_cv_survives_json_and_mongo_serialization() -> None:
+def test_detailed_cv_survives_json_serialization() -> None:
     payload = {
         "user_name": "Анна Иванова",
         "experience": [
@@ -39,21 +36,6 @@ def test_detailed_cv_survives_json_and_mongo_serialization() -> None:
     }
     cv = CVData.model_validate(payload)
     assert CVData.model_validate_json(cv.model_dump_json()) == cv
-
-    document = CVAnalysisDocument(
-        correlation_id=uuid4(),
-        user_id=uuid4(),
-        s3_object_key="cvs/synthetic/resume.pdf",
-        published_at=datetime.now(UTC),
-        analyzed_at=datetime.now(UTC),
-        cv=cv,
-    ).to_mongo_dict()
-
-    assert "cv" not in document
-    assert document["experience"] == payload["experience"]
-    assert document["user_name"] == payload["user_name"]
-    cv_payload = {field: document[field] for field in CVData.model_fields}
-    assert CVData.model_validate(cv_payload) == cv
 
 
 @pytest.mark.parametrize("value", [None, "", " \t\n", "  Анна Иванова  "])

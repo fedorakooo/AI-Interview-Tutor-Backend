@@ -1,9 +1,5 @@
 from shared_models.messaging.common import AnalysisStatus, ExtractionMetadata
-from shared_models.messaging.cv_analysis import (
-    CVAnalysisDocument,
-    CVAnalysisJobMessage,
-    CVAnalysisResultMessage,
-)
+from shared_models.messaging.cv_analysis import CVAnalysisJobMessage
 from shared_models.messaging.cv_events import (
     CvAnalysisCompleted,
     CvAnalysisCompletedPayload,
@@ -25,13 +21,10 @@ from shared_models.messaging.retry_policy import (
     get_retry_count,
 )
 from shared_models.messaging.send_email import EmailCategory, EmailTemplate, SendEmailRequested
-from shared_models.messaging.user_deleted import UserDeletedMessage
 
 __all__ = [
     "AnalysisStatus",
-    "CVAnalysisDocument",
     "CVAnalysisJobMessage",
-    "CVAnalysisResultMessage",
     "CvAnalysisCompleted",
     "CvAnalysisCompletedPayload",
     "CvAnalysisFailed",
@@ -52,7 +45,6 @@ __all__ = [
     "RejectedMessageError",
     "ResetPasswordMessage",
     "SendEmailRequested",
-    "UserDeletedMessage",
     "VerifyEmailMessage",
     "compute_backoff_delay",
     "get_retry_count",

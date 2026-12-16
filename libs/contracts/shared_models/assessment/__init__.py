@@ -20,7 +20,6 @@ from shared_models.assessment.evidence import EvidenceLevel, Verdict
 from shared_models.assessment.views import (
     AssessmentCoverageView,
     AssessmentOverview,
-    ErasureRequest,
     ErasureResult,
     EvidenceView,
     FeedbackEditRequest,
@@ -43,7 +42,6 @@ __all__ = [
     "FocusAssessmentView",
     "QuoteView",
     "ReviewEntryView",
-    "ErasureRequest",
     "ErasureResult",
     "FeedbackEditRequest",
     "FeedbackView",

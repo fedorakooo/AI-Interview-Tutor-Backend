@@ -21,9 +21,8 @@ from shared_models.messaging import (
     notifications,
     reset_password,
     send_email,
-    user_deleted,
 )
-from shared_models.messaging.cv_analysis import CVAnalysisResultMessage
+from shared_models.messaging.cv_analysis import CVAnalysisJobMessage
 from shared_models.messaging.envelope import EventEnvelope
 
 SAMPLES = sorted(Path(__file__).with_name("message_samples").glob("*.json"))
@@ -35,7 +34,6 @@ MODULES = (
     notifications,
     reset_password,
     send_email,
-    user_deleted,
 )
 
 
@@ -104,20 +102,20 @@ def get_sample(name: str) -> Path:
 
 
 def test_new_required_field_breaks_the_rule() -> None:
-    changed = create_model("CVAnalysisResultMessage", __base__=CVAnalysisResultMessage, attempt_id=(str, ...))
-    problem = find_problem(get_sample("CVAnalysisResultMessage.v1.failed.json"), changed)
+    changed = create_model("CVAnalysisJobMessage", __base__=CVAnalysisJobMessage, attempt_id=(str, ...))
+    problem = find_problem(get_sample("CVAnalysisJobMessage.v1.json"), changed)
     assert problem == (
-        f"CVAnalysisResultMessage.v1.failed.json cannot be read by {changed.__module__}.CVAnalysisResultMessage."
+        f"CVAnalysisJobMessage.v1.json cannot be read by {changed.__module__}.CVAnalysisJobMessage."
         " Rule 7: a contract reads the messages of its earlier versions. Rejected: attempt_id"
     )
 
 
 def test_renamed_optional_field_breaks_the_rule() -> None:
     fields = {
-        "failure_code" if name == "error_code" else name: (field.annotation, field)
-        for name, field in CVAnalysisResultMessage.model_fields.items()
+        "file_name" if name == "original_filename" else name: (field.annotation, field)
+        for name, field in CVAnalysisJobMessage.model_fields.items()
     }
-    changed: type[BaseModel] = create_model("CVAnalysisResultMessage", **fields)  # type: ignore[call-overload]
-    problem = find_problem(get_sample("CVAnalysisResultMessage.v1.failed.json"), changed)
+    changed: type[BaseModel] = create_model("CVAnalysisJobMessage", **fields)  # type: ignore[call-overload]
+    problem = find_problem(get_sample("CVAnalysisJobMessage.v1.json"), changed)
     assert problem is not None
-    assert problem.endswith("Lost: error_code")
+    assert problem.endswith("Lost: original_filename")
