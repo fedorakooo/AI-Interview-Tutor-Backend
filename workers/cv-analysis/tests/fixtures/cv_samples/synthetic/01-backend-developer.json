@@ -1,0 +1,58 @@
+{
+  "user_name": "Casey Example",
+  "specialization": "Backend Developer",
+  "pet_projects": [
+    {
+      "name": "Recipe Box",
+      "tools": ["FastAPI", "Vue"],
+      "description": "A recipe catalogue.",
+      "link": "https://example.com/recipe-box"
+    }
+  ],
+  "education": [
+    {
+      "institution": "Sample State University",
+      "faculty": "Faculty of Computer Science",
+      "degree": "BSc",
+      "start_year": 2015,
+      "end_year": 2019
+    }
+  ],
+  "experience": [
+    {
+      "company": "Northwind Sample Ltd",
+      "role": "Backend Developer",
+      "start_date": "2021-03",
+      "end_date": "Present",
+      "responsibilities": ["Developed REST APIs for order processing.", "Maintained PostgreSQL schemas and migrations."],
+      "achievements": [
+        {
+          "description": "Reduced report generation time.",
+          "metric_as_stated": "From 20 to 5 seconds."
+        }
+      ],
+      "technologies": ["Python", "FastAPI", "PostgreSQL"]
+    },
+    {
+      "company": "Contoso Demo GmbH",
+      "role": "Junior Developer",
+      "start_date": "2019",
+      "end_date": "2021-02",
+      "responsibilities": ["Fixed defects in a Django monolith."],
+      "achievements": [],
+      "technologies": ["Django"]
+    }
+  ],
+  "additional_competitive_non_work_achievements": [],
+  "skills": [
+    {"name": "Python", "category": "programming_language"},
+    {"name": "FastAPI", "category": "framework"},
+    {"name": "Django", "category": "framework"},
+    {"name": "PostgreSQL", "category": "database"},
+    {"name": "Docker", "category": "devops"}
+  ],
+  "languages": [
+    {"language": "English", "proficiency": "C1"},
+    {"language": "German", "proficiency": "A2"}
+  ]
+}

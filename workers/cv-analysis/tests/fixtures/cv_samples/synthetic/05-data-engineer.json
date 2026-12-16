@@ -1,0 +1,48 @@
+{
+  "user_name": "Jordan Specimen",
+  "specialization": "Data Engineer",
+  "pet_projects": [],
+  "education": [],
+  "experience": [
+    {
+      "company": "Specimen Analytics",
+      "role": "Data Engineer",
+      "start_date": "2020-09",
+      "end_date": "2024-05",
+      "responsibilities": ["Owned the daily batch pipelines."],
+      "achievements": [
+        {
+          "description": "The team cut the cloud bill.",
+          "metric_as_stated": "18% in a year."
+        },
+        {
+          "description": "Moved tables to BigQuery without downtime.",
+          "metric_as_stated": "120 tables."
+        }
+      ],
+      "technologies": ["Airflow", "Spark", "Kafka", "BigQuery"]
+    },
+    {
+      "company": "Fabrikam Test Co",
+      "role": "Database Administrator",
+      "start_date": "2016",
+      "end_date": "2020",
+      "responsibilities": ["Administered Oracle and PostgreSQL databases."],
+      "achievements": [],
+      "technologies": ["Oracle", "PostgreSQL"]
+    }
+  ],
+  "additional_competitive_non_work_achievements": ["Finalist of the Sample Data Cup 2022."],
+  "skills": [
+    {"name": "Airflow", "category": "tool"},
+    {"name": "Spark", "category": "framework"},
+    {"name": "Kafka", "category": "messaging"},
+    {"name": "BigQuery", "category": "database"},
+    {"name": "Oracle", "category": "database"},
+    {"name": "PostgreSQL", "category": "database"}
+  ],
+  "languages": [
+    {"language": "English", "proficiency": "fluent"},
+    {"language": "Polish", "proficiency": "Native"}
+  ]
+}

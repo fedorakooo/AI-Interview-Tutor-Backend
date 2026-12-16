@@ -48,20 +48,6 @@ class LoggerSettings(BaseSettings):
             return config.get("logger", {})
 
 
-class RedisSettings(BaseSettings):
-    """Redis connection settings."""
-
-    port: str
-    host: str
-    password: str
-    user: str
-    user_password: str
-
-    decode_responses: bool = True
-
-    model_config = SettingsConfigDict(env_prefix="REDIS_", env_file=".env", extra="ignore")
-
-
 class JWTSettings(BaseSettings):
     """JWT settings."""
 
@@ -69,35 +55,6 @@ class JWTSettings(BaseSettings):
     private_key: str
 
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
-
-
-class FrontendSettings(BaseSettings):
-    """Frontend URLs used in outbound notification payloads."""
-
-    reset_password_url: str = "http://localhost:3000/reset-password"
-    verify_email_url: str = "http://localhost:3000/verify-email"
-    oauth_callback_url: str = "http://localhost:3000/oauth/callback"
-
-    model_config = SettingsConfigDict(env_prefix="FRONTEND_", env_file=".env", extra="ignore")
-
-
-class OAuthSettings(BaseSettings):
-    """OAuth provider client credentials."""
-
-    google_oauth_client_id: str = ""
-    google_oauth_client_secret: str = ""
-    github_oauth_client_id: str = ""
-    github_oauth_client_secret: str = ""
-
-    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
-
-    @property
-    def google_configured(self) -> bool:
-        return bool(self.google_oauth_client_id.strip() and self.google_oauth_client_secret.strip())
-
-    @property
-    def github_configured(self) -> bool:
-        return bool(self.github_oauth_client_id.strip() and self.github_oauth_client_secret.strip())
 
 
 class AssessmentSettings(BaseSettings):
@@ -126,6 +83,15 @@ class InterviewServiceSettings(BaseSettings):
     model_config = SettingsConfigDict(env_prefix="INTERVIEW_SERVICE_", env_file=".env", extra="ignore")
 
 
+class PlatformCoreSettings(BaseSettings):
+    """Location of the internal API of Platform Core."""
+
+    url: str = "http://platform-core:8000"
+    timeout_seconds: float = 10.0
+
+    model_config = SettingsConfigDict(env_prefix="PLATFORM_CORE_", env_file=".env", extra="ignore")
+
+
 class S3Settings(BaseSettings):
     """S3 connection settings."""
 
@@ -148,13 +114,9 @@ class RabbitMQSettings(BaseSettings):
     password: str
 
     cv_analyzer_queue_name: str = "cv-analyze-stream"
-    cv_analysis_results_queue_name: str = "cv-analysis-results"
-    reset_password_queue_name: str = "reset-password-stream"
-    email_verify_queue_name: str = "email-verify-stream"
-    user_deleted_queue_name: str = "user-deleted-stream"
+    cv_results_queue_name: str = "user-management.cv-results"
     assessment_completed_queue_name: str = "assessment-completed"
-    employer_notification_queue_name: str = "employer-notification-requested"
-    notifications_queue_name: str = "notifications-stream"
+    send_email_queue_name: str = "send-email-requested"
 
     timeout: float = 30
 
@@ -176,12 +138,10 @@ class Settings(BaseSettings):
     sql_alchemy_settings: SQLAlchemySettings = SQLAlchemySettings()
     logger_settings: LoggerSettings = LoggerSettings()
     jwt_settings: JWTSettings = JWTSettings()
-    redis_settings: RedisSettings = RedisSettings()
     rabbitmq_settings: RabbitMQSettings = RabbitMQSettings()
-    frontend_settings: FrontendSettings = FrontendSettings()
-    oauth_settings: OAuthSettings = OAuthSettings()
     assessment_settings: AssessmentSettings = AssessmentSettings()
     interview_service_settings: InterviewServiceSettings = InterviewServiceSettings()
+    platform_core_settings: PlatformCoreSettings = PlatformCoreSettings()
     s3_settings: S3Settings = S3Settings()
 
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")

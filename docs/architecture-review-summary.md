@@ -5,6 +5,12 @@
 **Method:** Architecture review based on the `improve-codebase-architecture` skill, plus a "grill-me" interview with four rounds in Stage A and one round in Stage B (Stage B round 5 is only partly answered in the source)
 **Status:** Architecture proposals are **not approved** as a final decision. No project code was changed during the review.
 
+> **Update 2026-12-16.** The text below describes the state at the time of the review. Later changes are added as dated notes:
+>
+> - Round 5 is closed: all its recommendations were accepted as R1. See [section 11.1](#111-round-5-status).
+> - `practice-service` was removed in commit `fad47eb`. Its replacement is planned as two features written from scratch: quizzes (R6, R23) and practice with code execution (R24), both after the MVP.
+> - Current decisions R1-R32 are in [section 2 of the migration plan](migration-plan.md#2-принятые-решения), with details in [`docs/adr/`](adr/).
+
 ---
 
 ## 1. Purpose
@@ -46,11 +52,17 @@ The review was done in two stages:
 
 **Code**
 
-- Five independently deployable backend applications: `user-management-service`, `interview-service`, `analyze-service`, `notification-service`, `practice-service`, plus `shared_models`.
+- Five independently deployable backend applications: `user-management-service`, `interview-service`, `analyze-service`, `notification-service`, `practice-service`, plus `shared_models`. (**2026-12-16:** `practice-service` was removed in `fad47eb`; four applications remain.)
 - Frontend WebSocket hook and voice input component.
 - Tests of each service.
 
 **Note:** The source conversation links to HTML reports stored under `/tmp/` and to files under `/home/aliaksandr/...`. These paths are not part of this repository and are not reproduced here.
+
+> **Update 2026-12-16: lost documents.** These documents from the table above are considered lost: `docs/PRD.md`, `docs/candidate-beta-spec.md`, `docs/functional-specification.md`, `docs/mvp-gap-analysis.md`, `docs/mvp-cleanup-audit.md`, `PROJECT_TOPICS.md`, `docs/medium-article.md` and the Frontend `STEP.md`. The runbook `docs/runbooks/ws-sticky-sessions.md` cited in section 7.2 is lost too.
+>
+> They were searched for by file name in the working trees and the git history of the Backend, Frontend and Infra repositories, including all local and fetched remote branches, stashes, reflogs and dangling commits. No version was found. Copies outside these repositories were not searched for.
+>
+> The `GLOSSARY.md` used in the review was not found either; the current [GLOSSARY.md](../GLOSSARY.md) was created anew on 2026-12-16. MVP behaviour is now defined by the [MVP specification](mvp-spec.md).
 
 ---
 
@@ -154,6 +166,8 @@ Key characteristics:
 - **Interview Runtime** is a separate application because it has long-lived connections and a different load profile.
 - **Workers** handle asynchronous work: CV analysis, report generation, practice generation, notifications.
 
+> **2026-12-16:** Practice in this diagram and list is a target, not existing code: `practice-service` was removed in `fad47eb`. The planned Core module is `learning`.
+
 ### 4.3 Technology stack
 
 | Technology | Recommendation | Rationale |
@@ -180,7 +194,7 @@ Key characteristics:
 | `interview-service` | Keep as an independent application with strict domain isolation | Interview Runtime |
 | `analyze-service` | Keep as an asynchronous handler | CV Analysis Worker |
 | `notification-service` | Keep as an independent notification handler | Notification Worker |
-| `practice-service` | Keep the implementation; integrate into Core. Earlier it was excluded from the employer demo; that exclusion applies only to the corporate demo | Practice module of Platform Core |
+| `practice-service` | Keep the implementation; integrate into Core. Earlier it was excluded from the employer demo; that exclusion applies only to the corporate demo | Practice module of Platform Core. **2026-12-16:** no longer applies, the service was removed in `fad47eb`. Quizzes will be written from scratch in Core (R6) |
 | `shared_models` | Limit to inter-service contracts | Contracts library |
 
 ### 4.5 Data isolation
@@ -188,7 +202,7 @@ Key characteristics:
 | Topic | Decision (round 4) |
 |---|---|
 | Isolation of organisation data | Shared PostgreSQL with logical isolation by `workspace_id`. Row-Level Security added where justified (round 4, Q2 = A) |
-| Practice placement | Business module of Platform Core with separate AI workers (round 4, Q4 = B). Reason: tightly coupled with Knowledge Profile, progress, goals and training results |
+| Practice placement | Business module of Platform Core with separate AI workers (round 4, Q4 = B). Reason: tightly coupled with Knowledge Profile, progress, goals and training results. **2026-12-16:** the service was removed in `fad47eb`. Quizzes do not change the Knowledge Profile (R23) |
 | AI integrations | Shared library of provider integrations. Domain AI agents belong to their modules (round 4, Q5 = B). AI Gateway may be considered later if centralised routing, complex budgeting or independent scaling is needed |
 | Migration strategy | Build the new architecture **in parallel**, reusing proven logic after compliance checks (round 4, Q6 = B). Existing authorisation, audit logging, CV processing, AI evaluation and infrastructure should be reused after verification |
 
@@ -238,6 +252,8 @@ When the active Workspace changes, a session that is already in progress keeps i
 
 Round 5 Q1 recommendation: **option B** (DDD + Vertical Slice + selective Clean and Hexagonal). Source answer: `1.`, no explicit choice visible. See section 11.
 
+> **2026-12-16:** option B was accepted as part of R1.
+
 ### 5.3 Bounded contexts (preliminary)
 
 | Bounded context | Responsibility |
@@ -253,6 +269,8 @@ Round 5 Q1 recommendation: **option B** (DDD + Vertical Slice + selective Clean 
 | Notification | Preferences and delivery of notifications |
 
 Some contexts may be merged or refined during detailed modelling.
+
+> **2026-12-16:** Practice in the Learning context has no existing code: `practice-service` was removed in `fad47eb`.
 
 ### 5.4 Ports for Hexagonal architecture
 
@@ -295,6 +313,8 @@ src/
     ├── submit_answer/
     └── get_progress/
 ```
+
+> **2026-12-16:** `practice/` above is only a layout example. `practice-service` was removed in `fad47eb`.
 
 Rule: a small scenario may be a single file. Creating three files and a directory per action is not required.
 
@@ -392,6 +412,8 @@ Adaptive rule: structural complexity should match behavioural complexity.
 
 Source answer for round 5 Q7 was not given explicitly; recommendation is to approve the full set.
 
+> **2026-12-16:** the full set was accepted as part of R1.
+
 ---
 
 ## 6. Approved decisions register
@@ -419,13 +441,13 @@ Source answer for round 5 Q7 was not given explicitly; recommendation is to appr
 | D19 | System architecture | Hybrid: Modular Monolith + Interview Runtime + Workers | Round 4 Q1 |
 | D20 | Data store isolation | Shared PostgreSQL, `workspace_id`, RLS where justified | Round 4 Q2 |
 | D21 | Database (target) | PostgreSQL as primary store, including JSONB and interview journal | Round 4 Q3 (A) |
-| D22 | Database (migration) | Keep PostgreSQL and MongoDB until comparison study | Round 4 Q3 (C) |
-| D23 | Practice placement | Platform Core module with separate AI workers | Round 4 Q4 |
+| D22 | Database (migration) | Keep PostgreSQL and MongoDB until comparison study. **2026-12-16:** superseded by R7, [ADR-0002](adr/0002-replace-mongodb-with-postgresql.md) | Round 4 Q3 (C) |
+| D23 | Practice placement | Platform Core module with separate AI workers. **2026-12-16:** `practice-service` was removed in `fad47eb`; see R6, R23 and R24 | Round 4 Q4 |
 | D24 | AI integrations | Shared provider library; domain agents in modules; AI Gateway deferred | Round 4 Q5 |
 | D25 | Migration strategy | Build new architecture in parallel, reuse proven logic | Round 4 Q6 |
-| D26 | Internal architecture | DDD + Vertical Slice + selective Clean and Hexagonal (recommended; answer not explicit) | Round 5 Q1 (pending) |
+| D26 | Internal architecture | DDD + Vertical Slice + selective Clean and Hexagonal (recommended; answer not explicit). **2026-12-16:** accepted as R1 | Round 5 Q1 (pending) |
 
-Recommendations from round 5 that were not explicitly confirmed in the source are listed in section 11.
+Recommendations from round 5 that were not explicitly confirmed in the source are listed in section 11. **2026-12-16:** they were all accepted as R1.
 
 ---
 
@@ -438,7 +460,7 @@ Priority reflects the review's assessment. "Static" means found by reading code,
 | Priority | Problem | Evidence | Status |
 |---|---|---|---|
 | High | Possible loss of a CV analysis task between a PostgreSQL transaction and RabbitMQ publish | Dual write without outbox | Static finding |
-| High | Starting Nginx depends on Practice, although the specification excludes Practice from the employer demo | Infra dependency | Static finding; the scope point applies to the corporate demo only |
+| High | Starting Nginx depends on Practice, although the specification excludes Practice from the employer demo | Infra dependency | Static finding; the scope point applies to the corporate demo only. **2026-12-16:** obsolete, the service was removed in `fad47eb` and the current Infra has no such dependency |
 | Medium | Interview recovery differs between reconnection and resend of an answer | Behaviour comparison | Static finding; expected behaviour must be verified |
 
 ### 7.2 From the internal review (Stage A follow-up and Stage B)
@@ -446,10 +468,10 @@ Priority reflects the review's assessment. "Static" means found by reading code,
 | Priority | Problem | Evidence | Status |
 |---|---|---|---|
 | High | **Incompatible interview contracts.** Frontend WebSocket uses the personal connection model. Backend WebSocket expects employer assessment and checks a corresponding feature flag | `use-interview-socket.ts` (line 163) vs `interview.py` (line 159) | Static finding |
-| High | **Practice depends on Interview's internal storage.** Practice context reader reads the sessions collection directly and expects an embedded report. Assessment repository stores separate documents by `attempt_id` | `context_reader.py` (line 69); `assessment_repository.py` (line 20) | Static finding; data ownership violation |
+| High | **Practice depends on Interview's internal storage.** Practice context reader reads the sessions collection directly and expects an embedded report. Assessment repository stores separate documents by `attempt_id` | `context_reader.py` (line 69); `assessment_repository.py` (line 20) | Static finding; data ownership violation. **2026-12-16:** `practice-service` was removed in `fad47eb`. Quizzes must not read Interview Runtime data (plan step 6.2) |
 | High | **Voice architecture does not match requirements.** Frontend voice input works as one-shot dictation. Backend waits for full answer processing before reading the next message, so interruption of generation is not possible | `voice-input-toggle.tsx` (line 59); `interview.py` (line 188) | Static finding |
 | Medium | **Outdated architecture documentation.** WebSocket runbook describes LangGraph checkpoints and `resume_session_id`. Current `InterviewSessionService` restores state through the event journal | `docs/runbooks/ws-sticky-sessions.md`; `interview_session_service.py` (line 85) | Static finding |
-| Medium | **Quota race condition in Practice.** Counter is incremented in memory, reset happens in the repository, and saving is separate. Concurrent requests may lose one decrement | `quota_service.py` (line 12); `plan_use_cases.py` (line 33); `repositories.py` (line 189) | Code reading only; concurrent scenario **not reproduced** |
+| Medium | **Quota race condition in Practice.** Counter is incremented in memory, reset happens in the repository, and saving is separate. Concurrent requests may lose one decrement | `quota_service.py` (line 12); `plan_use_cases.py` (line 33); `repositories.py` (line 189) | Code reading only; concurrent scenario **not reproduced**. **2026-12-16:** `practice-service` was removed in `fad47eb`. The new limits are covered by [ADR-0005](adr/0005-interview-limits-and-internal-credits.md) |
 | Medium | **Duplicated models in Notification.** Reset-password use case, mapper, domain entity and local model coexist. The working path uses `shared_models` directly. No other representations found in sources and tests | `notification-service/src/...` | Candidate for simplification after compatibility check |
 | Medium | **Duplicated authorisation rule in Organisations.** Admin check is inline in `add_member` and separate in role change and deactivation (`_require_active_admin`) | `organization_use_cases.py` (line 37) | Static finding |
 
@@ -468,13 +490,13 @@ Priority reflects the review's assessment. "Static" means found by reading code,
 |---|---|
 | Interview: architectural constraints and domain services | 82 passed |
 | User Management: Organisation use cases | 3 passed |
-| Practice: Core and Worker use cases | 21 passed |
+| Practice: Core and Worker use cases | 21 passed (**2026-12-16:** these tests were removed with the service in `fad47eb`) |
 | Analyze: CV analyze use case | **Collection error**: test imports `src.agent.errors.cv_parser`, which does not exist; the current code has `src/agent/errors.py` |
 | **Total passed** | **106** |
 
 Warnings and environment notes:
 
-- Practice emits a warning: an `AsyncMock` was called but not awaited.
+- Practice emits a warning: an `AsyncMock` was called but not awaited. (**2026-12-16:** obsolete, removed with the service in `fad47eb`.)
 - The Interview working tree still contains previously deleted build files (`container.py`, `lifespan.py` referenced in the source). Running the Interview service tests in an isolated copy was blocked by these deletions and a missing `pydantic_ai` dependency.
 - Two architecture tests passed with the local libraries connected.
 
@@ -483,7 +505,7 @@ Warnings and environment notes:
 - Full system run
 - Integration tests
 - Load and performance tests
-- Concurrency reproduction (Practice quota)
+- Concurrency reproduction (Practice quota). **2026-12-16:** no longer possible on current code, the service was removed in `fad47eb`
 - Verification of expected interview recovery behaviour
 
 ### 8.3 Changes to project code
@@ -505,7 +527,7 @@ None. Only documentation (`GLOSSARY.md` in the Interview-Tutor repository) was u
 | Monetisation | Free private beta | Personal and Corporate |
 | Administration | Deferred | Part of Corporate MVP |
 | Interview format | Voice or text depending on document | Both |
-| Practice | Excluded from employer demo | Part of the main product |
+| Practice | Excluded from employer demo | Part of the main product. **2026-12-16:** the service was removed in `fad47eb`; quizzes and practice with code execution come after the MVP (R23, R24) |
 | Knowledge profile | Shared per user | Independent per Workspace |
 | Candidate assessment | Real hiring process | Assigned training interviews |
 | Quotas | Trial and Beta Tester | Renewable limits and internal credits |
@@ -513,6 +535,8 @@ None. Only documentation (`GLOSSARY.md` in the Interview-Tutor repository) was u
 ---
 
 ## 10. Recommended next steps
+
+> **2026-12-16:** these steps are replaced by the [migration plan](migration-plan.md). Round 5 is closed (section 11.1). The items about Practice and its mock warning no longer apply because `practice-service` was removed in `fad47eb`.
 
 1. **Close round 5** of the grill-me interview (Q1–Q8). See section 11.
 2. **Stage B.2 — detailed internal design:** module structure of each domain, ORM choice, Unit of Work and transaction boundaries, dependency injection, AI agents, event handling (outbox, idempotency, retry, DLQ), exceptions and HTTP mapping, test organisation.
@@ -535,18 +559,20 @@ None. Only documentation (`GLOSSARY.md` in the Interview-Tutor repository) was u
 
 ### 11.1 Round 5 status
 
-| Question | Recommendation | Source answer |
+| Question | Recommendation | Resolution |
 |---|---|---|
-| Q1. Combination of approaches | B: DDD + Vertical Slice + selective Clean and Hexagonal | `1.` only; **not confirmed** |
-| Q2. Top-level structure of Platform Core | B: by business module | Not answered |
-| Q3. Uniform module structure | B: common rules, adaptive internal structure | Not answered |
-| Q4. Interfaces and DI | B: interfaces for significant external dependencies and public contracts. Later compare Protocol vs ABC | Not answered |
-| Q5. Lightweight CQRS | B: separate commands and queries, shared PostgreSQL | Not answered |
-| Q6. Inter-module interaction | B: public Python interfaces and domain events | Not answered |
-| Q7. Architecture test enforcement | Approve the full set and add to CI | Not answered |
-| Q8. Repository layout | A: one backend monorepo with `apps/`, `workers/`, `libs/` (Frontend and Infra stay separate) | Not answered |
+| Q1. Combination of approaches | B: DDD + Vertical Slice + selective Clean and Hexagonal | Accepted: [R1](migration-plan.md#2-принятые-решения) |
+| Q2. Top-level structure of Platform Core | B: by business module | Accepted: [R1](migration-plan.md#2-принятые-решения) |
+| Q3. Uniform module structure | B: common rules, adaptive internal structure | Accepted: [R1](migration-plan.md#2-принятые-решения) |
+| Q4. Interfaces and DI | B: interfaces for significant external dependencies and public contracts. Later compare Protocol vs ABC | Accepted: [R1](migration-plan.md#2-принятые-решения). Ports stay ABC with the `I` prefix, and dependencies are wired by hand |
+| Q5. Lightweight CQRS | B: separate commands and queries, shared PostgreSQL | Accepted: [R1](migration-plan.md#2-принятые-решения) |
+| Q6. Inter-module interaction | B: public Python interfaces and domain events | Accepted: [R1](migration-plan.md#2-принятые-решения) |
+| Q7. Architecture test enforcement | Approve the full set and add to CI | Accepted: [R1](migration-plan.md#2-принятые-решения) |
+| Q8. Repository layout | A: one backend monorepo with `apps/`, `workers/`, `libs/` (Frontend and Infra stay separate) | Accepted: [R1](migration-plan.md#2-принятые-решения) |
 
-The source ends after `1.`, so these answers are **open**.
+> **2026-12-16:** the source conversation ends after `1.`, so these answers were open at the time of the review. They are now closed: R1 accepts all round 5 recommendations.
+
+Related decisions recorded as ADRs: [ADR-0001](adr/0001-incremental-migration-to-platform-core.md) (migration approach, R2), [ADR-0002](adr/0002-replace-mongodb-with-postgresql.md) (MongoDB, R7), [ADR-0003](adr/0003-workspace-as-isolation-boundary.md) (Workspace, R8), [ADR-0004](adr/0004-core-creates-interview-sessions.md) (interview start, R9) and [ADR-0005](adr/0005-interview-limits-and-internal-credits.md) (limits, R11).
 
 ### 11.2 Unresolved technical questions
 
@@ -555,6 +581,8 @@ The source ends after `1.`, so these answers are **open**.
 - Voice pipeline: full-duplex and interruption support needed for MVP or later?
 - Protocol vs ABC for Python ports.
 - Exact Practice quota behaviour under concurrency.
+
+> **2026-12-16:** MongoDB is decided in [ADR-0002](adr/0002-replace-mongodb-with-postgresql.md). Ports stay ABC ([plan, section 2](migration-plan.md#2-принятые-решения)). The Practice question no longer applies because the service was removed in `fad47eb`.
 
 ### 11.3 Product questions still implicit
 
@@ -570,4 +598,4 @@ The source ends after `1.`, so these answers are **open**.
 - Several findings are **static**: they come from reading code and must be reproduced or verified before fixing.
 - Architecture proposals are **not yet approved** as a final target, except the decisions in section 6.
 - The source conversation contains references to external HTML reports and local paths that are not included in this repository.
-- Stage B round 5 answers are incomplete in the source.
+- Stage B round 5 answers are incomplete in the source. **2026-12-16:** resolved by R1, see section 11.1.

@@ -1,0 +1,138 @@
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass, field
+from typing import Any
+
+from redis.asyncio import Redis
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
+
+from platform_core.billing.module import BillingModule, build_billing
+from platform_core.candidate_profile.module import CandidateProfileModule, build_candidate_profile
+from platform_core.config import Settings
+from platform_core.identity.module import IdentityModule, build_identity
+from platform_core.notifications.module import NotificationsModule, build_notifications
+from platform_core.platform.background import BackgroundTask
+from platform_core.platform.db.engine import create_engine, create_session_factory
+from platform_core.platform.db.unit_of_work import SqlAlchemyUnitOfWork
+from platform_core.platform.extensions import (
+    Extension,
+    ExtensionContext,
+    Registration,
+    check_queues,
+    merge_dependencies,
+)
+from platform_core.platform.http.health import ReadinessCheck
+from platform_core.platform.messaging.broker import BrokerConnection
+from platform_core.platform.messaging.cleanup import OutboxCleanup
+from platform_core.platform.messaging.consumer import EventConsumer, Subscription
+from platform_core.platform.messaging.dispatcher import OutboxDispatcher
+from platform_core.workspaces.module import WorkspacesModule, build_workspaces
+
+
+@dataclass(frozen=True)
+class Container:
+    """Dependencies of one process, wired by hand. Nothing connects before the first use."""
+
+    settings: Settings
+    engine: AsyncEngine
+    session_factory: async_sessionmaker[AsyncSession]
+    redis: Redis
+    broker: BrokerConnection
+    identity: IdentityModule
+    workspaces: WorkspacesModule
+    billing: BillingModule
+    candidate_profile: CandidateProfileModule
+    notifications: NotificationsModule
+    subscriptions: Sequence[Subscription]
+    registrations: Sequence[Registration] = ()
+    extension_dependencies: Mapping[type[Any], object] = field(default_factory=dict)
+
+    def dependency[T](self, interface: type[T], default: T) -> T:
+        """Return the implementation that an extension registered, or the one of Core."""
+        implementation = self.extension_dependencies.get(interface, default)
+        assert isinstance(implementation, interface)
+        return implementation
+
+    def unit_of_work(self) -> SqlAlchemyUnitOfWork:
+        return SqlAlchemyUnitOfWork(self.session_factory)
+
+    def readiness_checks(self) -> dict[str, ReadinessCheck]:
+        return {"postgres": self._check_postgres, "redis": self._check_redis, "rabbitmq": self.broker.check}
+
+    def background_tasks(self) -> list[BackgroundTask]:
+        consumers = [EventConsumer(item, self.broker, self.unit_of_work) for item in self.subscriptions]
+        dispatcher = OutboxDispatcher(self.session_factory, self.broker, consumers)
+        cleanup = OutboxCleanup(self.session_factory)
+        return [
+            *(BackgroundTask(f"consumer {item.queue_name}", item.consume, interval_seconds=1) for item in consumers),
+            BackgroundTask("outbox dispatcher", dispatcher.dispatch, interval_seconds=1),
+            BackgroundTask("outbox cleanup", cleanup.delete_old, interval_seconds=3600),
+            BackgroundTask("outbox secrets", cleanup.delete_expired_secrets, interval_seconds=60),
+            *self.candidate_profile.background_tasks,
+        ]
+
+    async def close(self) -> None:
+        await self.broker.close()
+        await self.redis.aclose()
+        await self.engine.dispose()
+
+    async def _check_postgres(self) -> None:
+        async with self.engine.connect() as connection:
+            await connection.execute(text("SELECT 1"))
+
+    async def _check_redis(self) -> None:
+        await self.redis.ping()
+
+
+def build_container(
+    settings: Settings,
+    subscriptions: Sequence[Subscription] = (),
+    extensions: Sequence[Extension] = (),
+) -> Container:
+    engine = create_engine(settings.postgres)
+    session_factory = create_session_factory(engine)
+    context = ExtensionContext(unit_of_work=lambda: SqlAlchemyUnitOfWork(session_factory))
+    registrations = [item.register(context) for item in extensions]
+    candidate_profile = build_candidate_profile(settings, session_factory)
+    notifications = build_notifications(settings, session_factory)
+    subscriptions = [
+        candidate_profile.subscription,
+        notifications.subscription,
+        *subscriptions,
+        *(item for added in registrations for item in added.subscriptions),
+    ]
+    check_queues(subscriptions)
+    redis = Redis(
+        host=settings.redis.host,
+        port=settings.redis.port,
+        username=settings.redis.user,
+        password=settings.redis.password.get_secret_value(),
+        decode_responses=True,
+    )
+    billing = build_billing(settings.billing, session_factory)
+    workspaces = build_workspaces(
+        session_factory,
+        notifications.invitation_sender,
+        [billing.workspace_step, candidate_profile.workspace_step],
+    )
+    return Container(
+        settings=settings,
+        engine=engine,
+        session_factory=session_factory,
+        redis=redis,
+        broker=BrokerConnection(settings.rabbitmq),
+        identity=build_identity(
+            settings,
+            session_factory,
+            redis,
+            [workspaces.registration_step],
+            [candidate_profile.deletion_step, workspaces.deletion_step],
+        ),
+        workspaces=workspaces,
+        billing=billing,
+        candidate_profile=candidate_profile,
+        notifications=notifications,
+        subscriptions=subscriptions,
+        registrations=registrations,
+        extension_dependencies=merge_dependencies(registrations),
+    )

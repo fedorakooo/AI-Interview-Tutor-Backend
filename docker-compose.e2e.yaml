@@ -1,0 +1,166 @@
+# End-to-end test overlay. Start it with scripts/run_e2e.sh, see tests/e2e/README.md.
+# It publishes no ports, has no route to the internet, and ignores the local .env file.
+
+x-openai: &fake-openai
+  OPENAI_API_KEY: e2e-not-a-real-key
+  OPENAI_BASE_URL: http://fake-llm:8080/v1
+
+x-e2e-image: &e2e-image
+  image: ai-interview-tutor/e2e-tests:${E2E_IMAGE_TAG:-e2e}
+  pull_policy: never
+  volumes:
+    - ./tests/e2e:/e2e
+  networks:
+    - backend
+
+x-fake: &fake
+  <<: *e2e-image
+  restart: "no"
+  init: true
+  healthcheck:
+    test: ["CMD", "python", "-c", "import urllib.request as r; r.urlopen('http://localhost:8080/health', timeout=2)"]
+    interval: 2s
+    timeout: 3s
+    retries: 15
+
+services:
+  postgres:
+    restart: "no"
+    ports: !reset []
+
+  redis:
+    restart: "no"
+    ports: !reset []
+
+  rabbitmq:
+    restart: "no"
+    ports: !reset []
+    healthcheck:
+      # A check that runs before the first start has written the Erlang cookie creates a root-owned one,
+      # and the server then fails to start. The default check has this race on an empty volume.
+      test: ["CMD-SHELL", "test -s /var/lib/rabbitmq/.erlang.cookie && rabbitmq-diagnostics -q ping"]
+      retries: 30
+
+  mongodb:
+    # The registry has no version tags any more, so MongoDB 9.0.9 is pinned by digest.
+    image: bitnami/mongodb@sha256:18adc906ebdb94cee26c1043b9970d5abb139efb4f424228dc28a998d565d9f2
+    restart: "no"
+    ports: !reset []
+
+  localstack:
+    restart: "no"
+    ports: !reset []
+    healthcheck:
+      # The default health check passes before the init script has created the bucket.
+      test: ["CMD", "awslocal", "s3api", "head-bucket", "--bucket", "cv-uploads"]
+      retries: 30
+
+  platform-core-migrations:
+    image: ai-interview-tutor/platform-core-migrations:${E2E_IMAGE_TAG:-e2e}
+
+  platform-core:
+    image: ai-interview-tutor/platform-core:${E2E_IMAGE_TAG:-e2e}
+    restart: "no"
+    environment:
+      PUBLIC_KEY: ${PUBLIC_KEY:?run the suite with scripts/run_e2e.sh}
+      PRIVATE_KEY: ${PRIVATE_KEY:?run the suite with scripts/run_e2e.sh}
+      INTERNAL_SERVICE_TOKEN: e2e-internal-token
+
+  user-management:
+    image: ai-interview-tutor/user-management-service:${E2E_IMAGE_TAG:-e2e}
+    restart: "no"
+    environment:
+      PUBLIC_KEY: ${PUBLIC_KEY:?run the suite with scripts/run_e2e.sh}
+      PRIVATE_KEY: ${PRIVATE_KEY:?run the suite with scripts/run_e2e.sh}
+      FEATURE_EMPLOYER_ASSESSMENT_DEMO: "true"
+      ASSESSMENT_INTERNAL_SERVICE_TOKEN: e2e-internal-token
+      ASSESSMENT_INVITATION_TOKEN_PEPPER: e2e-pepper
+
+  interview-service:
+    image: ai-interview-tutor/interview-service:${E2E_IMAGE_TAG:-e2e}
+    restart: "no"
+    environment:
+      <<: *fake-openai
+      FEATURE_EMPLOYER_ASSESSMENT_DEMO: "true"
+      USER_MANAGEMENT_INTERNAL_SERVICE_TOKEN: e2e-internal-token
+      PLATFORM_CORE_INTERNAL_SERVICE_TOKEN: e2e-internal-token
+      INTERNAL_SERVICE_TOKEN: e2e-internal-token
+    depends_on:
+      fake-llm:
+        condition: service_healthy
+
+  analyze-service:
+    image: ai-interview-tutor/analyze-service:${E2E_IMAGE_TAG:-e2e}
+    restart: "no"
+    environment:
+      <<: *fake-openai
+      # The test PDF has a text layer and no tables, so only the pinned layout model is needed.
+      DOCLING_DO_OCR: "false"
+      DOCLING_DO_TABLE_STRUCTURE: "false"
+      DOCLING_ARTIFACTS_PATH: /models
+      HF_HUB_OFFLINE: "1"
+    volumes:
+      - docling_models:/models:ro
+    depends_on:
+      fake-llm:
+        condition: service_healthy
+      docling-models:
+        condition: service_healthy
+
+  notification-service:
+    image: ai-interview-tutor/notification-service:${E2E_IMAGE_TAG:-e2e}
+    restart: "no"
+    environment:
+      SES_AWS_ACCESS_KEY: e2e
+      SES_AWS_SECRET_ACCESS_KEY: e2e
+      # Standard botocore variable: every SES call goes to the test sink instead of AWS.
+      AWS_ENDPOINT_URL_SES: http://fake-ses:8080
+    depends_on:
+      fake-ses:
+        condition: service_healthy
+
+  fake-llm:
+    <<: *fake
+    command: ["python", "-m", "fakes.llm_server"]
+
+  fake-ses:
+    <<: *fake
+    command: ["python", "-m", "fakes.ses_server"]
+
+  # Holds the pinned layout model; Docker copies it from the image into the empty volume.
+  docling-models:
+    image: ai-interview-tutor/e2e-docling-models:${E2E_IMAGE_TAG:-e2e}
+    build:
+      context: tests/e2e
+      dockerfile: docling-models.Dockerfile
+    pull_policy: never
+    restart: "no"
+    init: true
+    command: ["sleep", "infinity"]
+    healthcheck:
+      test: ["CMD", "test", "-f", "/models/docling-project--docling-layout-heron/model.safetensors"]
+      interval: 2s
+      timeout: 2s
+      retries: 15
+    volumes:
+      - docling_models:/models
+    networks:
+      - backend
+
+  e2e-tests:
+    <<: *e2e-image
+    build:
+      context: .
+      dockerfile: tests/e2e/Dockerfile
+    profiles: ["tests"]
+    env_file:
+      - .env.example
+    environment:
+      E2E_UPDATE_SNAPSHOTS: ${E2E_UPDATE_SNAPSHOTS:-}
+
+networks:
+  backend:
+    internal: true
+
+volumes:
+  docling_models:

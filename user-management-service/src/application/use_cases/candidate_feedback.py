@@ -9,7 +9,6 @@ from src.domain.interfaces.reports.interview_feedback_client import IInterviewFe
 from src.infrastructure.postgres.schemas.assessment_flow import AssessmentOutboxORM, AuditLogORM
 
 FEEDBACK_NAMESPACE = UUID("9c1d2e3f-4a5b-4c6d-8e7f-a1b2c3d4e5f6")
-FEEDBACK_SUBJECT = "Feedback on your interview"
 
 
 class FeedbackNotAvailableError(Exception):
@@ -54,7 +53,6 @@ class ApproveCandidateFeedbackUseCase:
                     # The candidate address is resolved at dispatch time and is never copied here.
                     payload={
                         "attempt_id": str(attempt_id),
-                        "subject": FEEDBACK_SUBJECT,
                         "body": feedback.text,
                         "version": feedback.version,
                     },

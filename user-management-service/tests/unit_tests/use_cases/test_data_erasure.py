@@ -15,24 +15,39 @@ from src.application.use_cases.data_erasure import (
     erased_email,
     is_erased,
 )
+from src.domain.exceptions.cv_analysis_errors import CvAnalysisErasureError
 from src.domain.exceptions.interview_report_errors import InterviewReportUnavailableError
 from src.domain.exceptions.not_found_error import NotFoundError
+from src.domain.interfaces.reports.cv_analysis_eraser import ICvAnalysisEraser
 from src.domain.interfaces.reports.interview_data_eraser import IInterviewDataEraser
 from src.domain.interfaces.storage.s3_client import IS3Client
 from src.infrastructure.interview_service.erasure_client import InterviewServiceErasureClient
+from src.infrastructure.platform_core.cv_analysis_eraser import PlatformCoreCvAnalysisEraser
 from src.infrastructure.postgres.repositories.assessment_repository import AssessmentPostgresRepository
+from src.infrastructure.postgres.schemas.assessment_flow import AuditLogORM
 
 
 class FakeEraser(IInterviewDataEraser):
     def __init__(self, error: Exception | None = None) -> None:
         self.error = error
-        self.calls: list[tuple[UUID, UUID | None]] = []
+        self.calls: list[UUID] = []
 
-    async def erase(self, attempt_id: UUID, cv_correlation_id: UUID | None) -> ErasureResult:
-        self.calls.append((attempt_id, cv_correlation_id))
+    async def erase(self, attempt_id: UUID) -> ErasureResult:
+        self.calls.append(attempt_id)
         if self.error:
             raise self.error
-        return ErasureResult(attempt_id=attempt_id, deleted={"events": 4, "cv_documents": 1})
+        return ErasureResult(attempt_id=attempt_id, deleted={"events": 4})
+
+
+class FakeCvEraser(ICvAnalysisEraser):
+    def __init__(self, error: Exception | None = None) -> None:
+        self.error = error
+        self.erased: list[UUID] = []
+
+    async def erase(self, cv_correlation_id: UUID) -> None:
+        if self.error:
+            raise self.error
+        self.erased.append(cv_correlation_id)
 
 
 class FakeS3(IS3Client):
@@ -50,7 +65,7 @@ class FakeRepository:
     def __init__(self, *records) -> None:
         self.records = list(records)
         self.notes_cleared: list[UUID] = []
-        self.audit_entries = []
+        self.audit_entries: list[AuditLogORM] = []
 
     def _find(self, attempt_id):
         return next((r for r in self.records if r[0].id == attempt_id), None)
@@ -118,14 +133,16 @@ def records(with_upload: bool = True):
 @pytest.mark.asyncio
 async def test_erasure_removes_remote_data_and_anonymizes_every_personal_field():
     attempt, invitation, upload, repository = records()
-    cv_correlation_id, eraser, s3, actor = attempt.cv_correlation_id, FakeEraser(), FakeS3(), uuid4()
+    cv_correlation_id, actor = attempt.cv_correlation_id, uuid4()
+    eraser, cv_eraser, s3 = FakeEraser(), FakeCvEraser(), FakeS3()
 
-    erased = await EraseAttemptDataUseCase(FakeUow(repository), eraser, s3)(
+    erased = await EraseAttemptDataUseCase(FakeUow(repository), eraser, cv_eraser, s3)(
         invitation.organization_id, attempt.id, actor, "request"
     )
 
     assert erased is True
-    assert eraser.calls == [(attempt.id, cv_correlation_id)] and s3.deleted == ["assessment-cvs/a/b.pdf"]
+    assert (eraser.calls, cv_eraser.erased) == ([attempt.id], [cv_correlation_id])
+    assert s3.deleted == ["assessment-cvs/a/b.pdf"]
     assert attempt.candidate_email_normalized == erased_email(attempt.id) and is_erased(
         attempt.candidate_email_normalized
     )
@@ -141,7 +158,7 @@ async def test_erasure_removes_remote_data_and_anonymizes_every_personal_field()
     assert (entry.action, entry.actor_id, entry.after) == (
         "assessment.data_erased",
         actor,
-        {"reason": "request", "deleted": {"events": 4, "cv_documents": 1}},
+        {"reason": "request", "deleted": {"events": 4}},
     )
     assert "ada" not in str(entry.after).lower()
 
@@ -150,22 +167,33 @@ async def test_erasure_removes_remote_data_and_anonymizes_every_personal_field()
 async def test_erasure_is_idempotent_and_skips_remote_calls_the_second_time():
     attempt, invitation, _, repository = records(with_upload=False)
     eraser, s3 = FakeEraser(), FakeS3()
-    use_case = EraseAttemptDataUseCase(FakeUow(repository), eraser, s3)
+    attempt.cv_correlation_id = None
+    cv_eraser = FakeCvEraser()
+    use_case = EraseAttemptDataUseCase(FakeUow(repository), eraser, cv_eraser, s3)
 
     assert await use_case(invitation.organization_id, attempt.id, None, "retention") is True
     assert await use_case(invitation.organization_id, attempt.id, None, "retention") is False
 
+    assert cv_eraser.erased == []
     assert len(eraser.calls) == 1 and s3.deleted == [] and len(repository.audit_entries) == 1
     assert repository.audit_entries[0].actor_type == "service"
 
 
+@pytest.mark.parametrize(
+    ("eraser", "cv_eraser", "error"),
+    [
+        (FakeEraser(InterviewReportUnavailableError()), FakeCvEraser(), InterviewReportUnavailableError),
+        (FakeEraser(), FakeCvEraser(CvAnalysisErasureError()), CvAnalysisErasureError),
+    ],
+    ids=["interview service", "platform core"],
+)
 @pytest.mark.asyncio
-async def test_failed_remote_erasure_keeps_the_local_data_so_the_run_can_be_retried():
+async def test_failed_remote_erasure_keeps_the_local_data_so_the_run_can_be_retried(eraser, cv_eraser, error):
     attempt, invitation, upload, repository = records()
     s3 = FakeS3()
 
-    with pytest.raises(InterviewReportUnavailableError):
-        await EraseAttemptDataUseCase(FakeUow(repository), FakeEraser(InterviewReportUnavailableError()), s3)(
+    with pytest.raises(error):
+        await EraseAttemptDataUseCase(FakeUow(repository), eraser, cv_eraser, s3)(
             invitation.organization_id, attempt.id, None, "retention"
         )
 
@@ -179,7 +207,9 @@ async def test_attempt_of_another_organization_is_not_found_and_not_erased():
     eraser = FakeEraser()
 
     with pytest.raises(NotFoundError):
-        await EraseAttemptDataUseCase(FakeUow(repository), eraser, FakeS3())(uuid4(), attempt.id, uuid4(), "request")
+        await EraseAttemptDataUseCase(FakeUow(repository), eraser, FakeCvEraser(), FakeS3())(
+            uuid4(), attempt.id, uuid4(), "request"
+        )
     assert eraser.calls == [] and attempt.candidate_email_normalized == "ada@example.com"
 
 
@@ -205,12 +235,14 @@ async def test_purge_erases_due_records_and_continues_after_a_failure():
         yield FakeUow(repository)
 
     class FailingFirst(FakeEraser):
-        async def erase(self, attempt_id, cv_correlation_id):
+        async def erase(self, attempt_id):
             if attempt_id == failing[0].id:
                 raise InterviewReportUnavailableError()
-            return await super().erase(attempt_id, cv_correlation_id)
+            return await super().erase(attempt_id)
 
-    purge = PurgeExpiredAssessmentDataUseCase(factory, FailingFirst(), FakeS3(), logging.getLogger("test"))
+    purge = PurgeExpiredAssessmentDataUseCase(
+        factory, FailingFirst(), FakeCvEraser(), FakeS3(), logging.getLogger("test")
+    )
 
     assert await purge(10) == 1
     assert failing[0].candidate_email_normalized == "ada@example.com"
@@ -219,24 +251,50 @@ async def test_purge_erases_due_records_and_continues_after_a_failure():
 
 
 @pytest.mark.asyncio
-async def test_erasure_client_posts_the_cv_reference_with_the_internal_token():
-    attempt_id, correlation_id = uuid4(), uuid4()
+async def test_erasure_client_posts_with_the_internal_token():
+    attempt_id = uuid4()
     seen = []
 
     def handler(request: httpx.Request) -> httpx.Response:
-        seen.append((request.method, request.url.path, request.headers["X-Internal-Service-Token"], request.content))
+        seen.append((request.method, request.url.path, request.headers["X-Internal-Service-Token"]))
         return httpx.Response(200, json={"attempt_id": str(attempt_id), "deleted": {"events": 2}})
 
     client = InterviewServiceErasureClient(
         "http://interview-service:8001", "secret", transport=httpx.MockTransport(handler)
     )
 
-    result = await client.erase(attempt_id, correlation_id)
+    result = await client.erase(attempt_id)
 
     assert result.deleted == {"events": 2}
-    method, path, token, content = seen[0]
-    assert (method, path, token) == ("POST", f"/api/internal/erasure/{attempt_id}", "secret")
-    assert str(correlation_id).encode() in content
+    assert seen == [("POST", f"/api/internal/erasure/{attempt_id}", "secret")]
+
+
+@pytest.mark.asyncio
+async def test_cv_data_is_erased_in_platform_core_with_the_internal_token():
+    correlation_id, seen = uuid4(), []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append((request.method, request.url.path, request.headers["X-Internal-Service-Token"]))
+        return httpx.Response(204)
+
+    await PlatformCoreCvAnalysisEraser("http://core:8000/", "secret", 1, httpx.MockTransport(handler)).erase(
+        correlation_id
+    )
+
+    assert seen == [("DELETE", f"/api/internal/cv-analyses/{correlation_id}", "secret")]
+
+
+@pytest.mark.parametrize("outcome", [401, 404, 500, httpx.ConnectError("no route")], ids=str)
+@pytest.mark.asyncio
+async def test_unconfirmed_erasure_of_the_cv_data_is_an_error(outcome):
+    def handler(request: httpx.Request) -> httpx.Response:
+        if isinstance(outcome, Exception):
+            raise outcome
+        return httpx.Response(outcome)
+
+    eraser = PlatformCoreCvAnalysisEraser("http://core:8000", "secret", 1, httpx.MockTransport(handler))
+    with pytest.raises(CvAnalysisErasureError):
+        await eraser.erase(uuid4())
 
 
 def test_due_queries_use_the_organization_retention_days_and_skip_erased_records():

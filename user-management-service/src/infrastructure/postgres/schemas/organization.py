@@ -4,12 +4,14 @@ from uuid import UUID
 from sqlalchemy import CheckConstraint, ForeignKey, String, UniqueConstraint, text
 from sqlalchemy.orm import Mapped, mapped_column
 
-from src.domain.entities.organization import Organization, OrganizationMember
+from src.domain.entities.organization import OrganizationMember
 from src.domain.value_objects.organization_role import OrganizationRole
 from src.infrastructure.postgres.database import Base
 
 
 class OrganizationORM(Base):
+    """A copy that Platform Core writes for the hiring flow."""
+
     __tablename__ = "organizations"
 
     id: Mapped[UUID] = mapped_column(primary_key=True)
@@ -21,27 +23,6 @@ class OrganizationORM(Base):
     updated_at: Mapped[datetime] = mapped_column(
         server_default=text("TIMEZONE('utc', now())"), onupdate=text("TIMEZONE('utc', now())")
     )
-
-    def to_entity(self) -> Organization:
-        return Organization(
-            id=self.id,
-            name=self.name,
-            owner_user_id=self.owner_user_id,
-            plan=self.plan,
-            retention_days=self.retention_days,
-            created_at=self.created_at,
-            updated_at=self.updated_at,
-        )
-
-    @classmethod
-    def from_entity(cls, entity: Organization) -> "OrganizationORM":
-        return cls(
-            id=entity.id,
-            name=entity.name,
-            owner_user_id=entity.owner_user_id,
-            plan=entity.plan,
-            retention_days=entity.retention_days,
-        )
 
 
 class OrganizationMemberORM(Base):
@@ -68,17 +49,4 @@ class OrganizationMemberORM(Base):
             user_id=self.user_id,
             role=OrganizationRole(self.role),
             status=self.status,
-            invited_by=self.invited_by,
-            created_at=self.created_at,
-            updated_at=self.updated_at,
-        )
-
-    @classmethod
-    def from_entity(cls, entity: OrganizationMember) -> "OrganizationMemberORM":
-        return cls(
-            organization_id=entity.organization_id,
-            user_id=entity.user_id,
-            role=entity.role.value,
-            status=entity.status,
-            invited_by=entity.invited_by,
         )

@@ -1,0 +1,51 @@
+import asyncio
+import logging
+import signal
+
+import asyncpg
+
+from src.adapters.delivery_repository import PostgresDeliveryRepository
+from src.adapters.email_consumer import EmailConsumer
+from src.adapters.ses_sender import SESEmailSender, create_ses_client
+from src.application.send_email import SendEmail
+from src.config import PostgresSettings, Settings
+
+
+def configure_logging(level: str) -> None:
+    logging.basicConfig(level=level, format="%(asctime)s - %(name)s - %(levelname)s - %(message)s")
+    # At the debug level these libraries log whole requests and messages with the links.
+    for name in ("aio_pika", "aiormq", "boto3", "botocore", "urllib3"):
+        logging.getLogger(name).setLevel(logging.WARNING)
+
+
+def create_pool(settings: PostgresSettings) -> asyncpg.Pool:
+    """The pool connects on the first use."""
+    return asyncpg.create_pool(
+        host=settings.host,
+        port=settings.port,
+        user=settings.user,
+        password=settings.password.get_secret_value(),
+        database=settings.name,
+        min_size=0,
+        max_size=2,
+        timeout=5,
+        command_timeout=10,
+    )
+
+
+async def main(settings: Settings) -> None:
+    async with create_pool(settings.postgres) as pool:
+        sender = SESEmailSender(create_ses_client(settings.ses), settings.ses.sender_email)
+        consumer = EmailConsumer(settings.rabbitmq, SendEmail(PostgresDeliveryRepository(pool), sender))
+        stopped = asyncio.Event()
+        for name in (signal.SIGINT, signal.SIGTERM):
+            asyncio.get_running_loop().add_signal_handler(name, stopped.set)
+        task = asyncio.create_task(consumer.run())
+        await stopped.wait()
+        await consumer.stop(task)
+
+
+if __name__ == "__main__":
+    settings = Settings()
+    configure_logging(settings.log_level)
+    asyncio.run(main(settings))

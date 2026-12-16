@@ -1,6 +1,7 @@
 import pytest
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
+from jwt_handler.exceptions import InvalidTokenError
 from jwt_handler.handlers import CandidateInterviewTokenVerifier
 from jwt_handler.value_objects import TokenType
 from src.domain.exceptions.candidate_attempt_token_errors import CandidateAttemptTokenError
@@ -15,10 +16,14 @@ def token_handler() -> CandidateAttemptTokenHandler:
         format=serialization.PrivateFormat.PKCS8,
         encryption_algorithm=serialization.NoEncryption(),
     ).decode()
-    public_key = key.public_key().public_bytes(
-        encoding=serialization.Encoding.PEM,
-        format=serialization.PublicFormat.SubjectPublicKeyInfo,
-    ).decode()
+    public_key = (
+        key.public_key()
+        .public_bytes(
+            encoding=serialization.Encoding.PEM,
+            format=serialization.PublicFormat.SubjectPublicKeyInfo,
+        )
+        .decode()
+    )
     return CandidateAttemptTokenHandler(public_key=public_key, private_key=private_key)
 
 
@@ -52,7 +57,7 @@ def test_interview_token_is_verified_by_the_shared_verifier(token_handler):
 def test_start_token_cannot_open_an_interview(token_handler):
     token = token_handler.mint("attempt-1")
 
-    with pytest.raises(Exception):
+    with pytest.raises(InvalidTokenError):
         CandidateInterviewTokenVerifier(token_handler.public_key).verify(token)
 
 

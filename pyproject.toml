@@ -14,6 +14,16 @@ pre-commit = "^4.2.0"
 black = "25.1.0"
 mypy = "^1.15.0"
 ruff = "^0.12.7"
+pytest = "^8.4.2"
+
+[tool.poetry.group.e2e]
+optional = true
+
+[tool.poetry.group.e2e.dependencies]
+pytest = "^8.4.2"
+httpx = "^0.28.1"
+websockets = "^15.0.1"
+asyncpg = "^0.30.0"
 
 [tool.black]
 line-length = 120
@@ -22,8 +32,8 @@ line-length = 120
 target-version = "py312"
 line-length = 120
 exclude = [
-    "user-management-service/src/migrations",
-    "analyze-service/src/agent/prompts"
+    "apps/platform-core/migrations/versions",
+    "workers/cv-analysis/src/agent/prompts.py"
 ]
 fix = true
 
@@ -31,6 +41,9 @@ fix = true
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "UP"]
 ignore = ["B008"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["platform_core", "sample_extension"]
 
 [build-system]
 requires = ["poetry-core"]
