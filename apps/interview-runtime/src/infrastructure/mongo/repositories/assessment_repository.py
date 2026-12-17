@@ -1,3 +1,4 @@
+from datetime import UTC
 from uuid import UUID
 
 from motor.motor_asyncio import AsyncIOMotorCollection
@@ -45,7 +46,9 @@ class AssessmentRepository(IAssessmentRepository):
         cursor = self._reviews.find({"attempt_id": str(session_id)}, {"_id": 0}).sort("created_at", ASCENDING)
         grouped: dict[str, list[ReviewEntry]] = {}
         for document in await cursor.to_list(length=None):
+            # MongoDB keeps a date in UTC with milliseconds and returns it without a time zone.
+            created_at = document["created_at"].replace(tzinfo=UTC)
             grouped.setdefault(document["focus_id"], []).append(
-                ReviewEntryMapper.to_domain(ReviewEntryDocument.model_validate(document))
+                ReviewEntryMapper.to_domain(ReviewEntryDocument.model_validate({**document, "created_at": created_at}))
             )
         return grouped
