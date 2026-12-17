@@ -110,6 +110,7 @@ class InterviewSession:
         self._drops = plan_drops(config, number)
         self.result.planned_drops = len(self._drops)
         self._client: LoadClient | None = None
+        self._replay_token: str | None = None
         self._streamed = ""
         self._known: set[str] = set()
         self._last_event_id: str | None = None
@@ -158,6 +159,9 @@ class InterviewSession:
     def _answer(self, turn: int, drop: Drop | None) -> None:
         answer = Answer(turn, str(uuid4()), answer_text(self._config.seed, self.result.number, turn))
         self.result.answers.append(answer)
+        if turn == self._config.answer_count:
+            # Issue a fresh token while the attempt still allows it, before the final reply can complete it.
+            self._replay_token = self._issue_token()
         sent_at = time.monotonic()
         self._current_client.send_answer(answer.text, answer.turn_id)
         self._wait_for_reply(answer, sent_at, drop if drop == Drop.DURING_REPLY else None)
@@ -281,7 +285,9 @@ class InterviewSession:
         for attempt in range(1, CONNECT_ATTEMPTS + 1):
             try:
                 # A token lives for 30 minutes, so every connection asks for a new one, as a reloaded page would.
-                self._client = LoadClient(self._issue_token(), self._last_event_id)
+                token = self._issue_token()
+                self._client = LoadClient(token, self._last_event_id)
+                self._replay_token = token
                 return
             except Exception as exc:
                 self.result.errors.append(f"connection attempt {attempt} failed: {type(exc).__name__}: {exc}")
@@ -291,7 +297,8 @@ class InterviewSession:
     def _read_replay(self) -> None:
         """Open a finished interview as a new client, which must get the whole transcript."""
         self._current_client.close()
-        self._client = LoadClient(self._issue_token())
+        assert self._replay_token is not None
+        self._client = LoadClient(self._replay_token)
         while (frame := self._client.receive()[0])["type"] == "transcript_entry":
             self.result.replay.append(_delivery(frame, frame["role"]))
         if frame["type"] != "session_completed":
