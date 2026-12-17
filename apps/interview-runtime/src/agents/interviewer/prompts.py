@@ -25,6 +25,12 @@ def render_interviewer_context(request: InterviewerRequest) -> str:
             speaker = "Interviewer" if message.role == "interviewer" else "Candidate"
             lines.append(f"{speaker}: {message.text}")
 
+    if request.transcript and request.transcript[-1].is_skipped:
+        lines.append(
+            "The candidate did not know the answer and skipped the last question. Move on without any comment on that "
+            "question: do not explain it, do not say what a good answer is and do not ask it again in other words."
+        )
+
     action = request.action
     if isinstance(action, AskIntro):
         lines.append(
@@ -63,7 +69,9 @@ def _focus_task(request: InterviewerRequest, action: AskFocus) -> list[str]:
             f"to the conversation: {request.custom_question.text}"
         )
         return lines
-    if action.kind == MessageKind.FOLLOW_UP:
+    if action.kind == MessageKind.FOLLOW_UP and request.transcript and request.transcript[-1].is_skipped:
+        lines.append("Task: ask one question about another side of this topic.")
+    elif action.kind == MessageKind.FOLLOW_UP:
         lines.append("Task: ask a follow-up question that deepens the candidate's previous answer on this topic.")
     else:
         lines.append("Task: ask one open question about this topic.")

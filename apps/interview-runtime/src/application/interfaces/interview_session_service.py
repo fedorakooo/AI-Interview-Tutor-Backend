@@ -2,9 +2,8 @@ from abc import ABC, abstractmethod
 from collections.abc import AsyncGenerator
 from uuid import UUID
 
-from src.application.dtos.session_finished import SessionFinished
+from src.application.dtos.session_entry import SessionEntry
 from src.application.dtos.session_output import SessionOutput
-from src.application.dtos.transcript_entry import TranscriptEntry
 from src.domain.entities.interview_connection import InterviewConnection
 
 
@@ -20,9 +19,7 @@ class IInterviewSessionService(ABC):
         """Make the connection the only one that may write to the session and return it with its epoch."""
 
     @abstractmethod
-    async def transcript(
-        self, connection: InterviewConnection, last_event_id: UUID | None
-    ) -> list[TranscriptEntry | SessionFinished]:
+    async def transcript(self, connection: InterviewConnection, last_event_id: UUID | None) -> list[SessionEntry]:
         """Return the visible transcript entries that follow the last event the client already has."""
 
     @abstractmethod
