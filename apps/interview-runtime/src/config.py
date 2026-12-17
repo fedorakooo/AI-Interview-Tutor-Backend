@@ -130,8 +130,8 @@ class Settings(BaseSettings):
     # Where the journal, reports, feedback and the outbox are stored. Nothing is copied between the two.
     journal_backend: Literal["postgres", "mongo"] = "postgres"
     interview_hello_timeout_seconds: float = 10.0
-    # A replaced connection notices it after this time. It must be well below the time that a turn waits for the lock.
-    interview_connection_check_seconds: float = Field(default=0.5, gt=0)
+    # A replaced connection notices it after this time. It must be below the time that a turn waits for the lock.
+    interview_connection_check_seconds: float = Field(default=1.0, gt=0)
     internal_service_token: str = Field(default="", validation_alias="INTERNAL_SERVICE_TOKEN")
     interview_evaluator_models: str = Field(default="openai:gpt-4o-mini", validation_alias="INTERVIEW_EVALUATOR_MODELS")
     interview_interviewer_models: str = Field(
