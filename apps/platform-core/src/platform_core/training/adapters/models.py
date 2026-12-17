@@ -54,3 +54,52 @@ class TrainingTemplateVersionORM(Base):
     content: Mapped[dict[str, Any]] = mapped_column(JSONB)
     published_by: Mapped[UUID | None]
     published_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class InterviewSessionORM(Base):
+    """The session keeps its context, so later changes of the template or the CV do not reach it.
+
+    A deleted workspace takes its sessions and its templates with it. Otherwise a version with sessions stays. The
+    two partial indexes serve the rule of one active session and the search for the overdue ones.
+    """
+
+    __tablename__ = "interview_sessions"
+    __table_args__ = (
+        UniqueConstraint(
+            "workspace_id", "user_id", "idempotency_key", name="uq_interview_sessions_workspace_id_user_id_key"
+        ),
+        CheckConstraint(
+            "status IN ('created', 'in_progress', 'completed', 'abandoned', 'failed', 'expired')",
+            name="ck_interview_sessions_status",
+        ),
+        CheckConstraint("(source_kind IS NULL) = (source_id IS NULL)", name="ck_interview_sessions_source"),
+        CheckConstraint("user_id IS NOT NULL OR context IS NULL", name="ck_interview_sessions_erased"),
+        Index(
+            "uq_interview_sessions_active",
+            "workspace_id",
+            "user_id",
+            unique=True,
+            postgresql_where=text("status IN ('created', 'in_progress')"),
+        ),
+        Index("ix_interview_sessions_start_deadline", "start_deadline", postgresql_where=text("status = 'created'")),
+        Index("ix_interview_sessions_user_id", "user_id"),
+        Index("ix_interview_sessions_template_version_id", "template_version_id"),
+    )
+
+    id: Mapped[UUID] = mapped_column(primary_key=True)
+    workspace_id: Mapped[UUID] = mapped_column(ForeignKey("workspaces.id", ondelete="CASCADE"))
+    user_id: Mapped[UUID | None] = mapped_column(ForeignKey("users.id", ondelete="RESTRICT"))
+    template_version_id: Mapped[UUID | None] = mapped_column(
+        ForeignKey("training_template_versions.id", ondelete="RESTRICT")
+    )
+    title: Mapped[str] = mapped_column(String(200))
+    status: Mapped[str] = mapped_column(String(16))
+    source_kind: Mapped[str | None] = mapped_column(String(64))
+    source_id: Mapped[UUID | None]
+    context: Mapped[dict[str, Any] | None] = mapped_column(JSONB(none_as_null=True))
+    idempotency_key: Mapped[str] = mapped_column(String(255))
+    request_hash: Mapped[str] = mapped_column(String(64))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    start_deadline: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

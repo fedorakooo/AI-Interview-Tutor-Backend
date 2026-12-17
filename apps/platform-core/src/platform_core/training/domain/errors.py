@@ -1,3 +1,6 @@
+from uuid import UUID
+
+
 class TemplateNotFoundError(Exception):
     """The template does not exist, or the person may not see it. The answer never tells which."""
 
@@ -24,6 +27,42 @@ class TemplateChoiceRequiredError(Exception):
 
 class TemplateChoiceFixedError(Exception):
     """The version of an organization sets the level and the language."""
+
+
+class SessionNotFoundError(Exception):
+    """There is no such session, or it belongs to another person or workspace. The answer never tells which."""
+
+
+class SessionExpiredError(Exception):
+    """The interview did not start in time."""
+
+
+class SessionFinishedError(Exception):
+    """The interview has ended, so nobody can connect to it again."""
+
+
+class SelfTrainingDisabledError(Exception):
+    """The organization does not let its members start interviews on their own."""
+
+
+class ActiveSessionError(Exception):
+    """A person has one active interview in a workspace at a time."""
+
+    def __init__(self, active_session_id: UUID) -> None:
+        super().__init__()
+        self.active_session_id = active_session_id
+
+
+class IdempotencyConflictError(Exception):
+    """The key was already used for another request."""
+
+
+class SessionCvRequiredError(Exception):
+    """The template needs a CV, and the request has none."""
+
+
+class SessionCvNotAcceptedError(Exception):
+    """The template takes no CV, and the request has one."""
 
 
 class EmptyDraftError(Exception):
