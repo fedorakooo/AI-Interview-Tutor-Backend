@@ -1,25 +1,13 @@
-from dataclasses import dataclass
 from uuid import UUID
 
-from shared_models.interview import InterviewLanguage, InterviewLevel, TrainingTemplateSnapshot
+from shared_models.interview import InterviewLanguage, InterviewLevel
 from sqlalchemy import select
 
 from platform_core.platform.db.unit_of_work import SqlAlchemyUnitOfWork
 from platform_core.training.adapters.models import TrainingTemplateORM, TrainingTemplateVersionORM
 from platform_core.training.application.content import CatalogueTemplate, TemplateContent
+from platform_core.training.application.interfaces import PublishedTemplateVersion
 from platform_core.training.domain.errors import TemplateArchivedError, TemplateVersionNotFoundError
-
-
-@dataclass(frozen=True)
-class PublishedTemplateVersion:
-    """``snapshot`` holds the level, the language and the duration of the interview."""
-
-    id: UUID
-    template_id: UUID
-    number: int
-    title: str
-    is_system: bool
-    snapshot: TrainingTemplateSnapshot
 
 
 async def get_published_version(

@@ -111,6 +111,104 @@
         "title": "AssessmentMode",
         "type": "string"
       },
+      "AssessmentTemplateSnapshot": {
+        "description": "Interview specification that upcasts version 1 payloads on validation.",
+        "properties": {
+          "attempt_limit": {
+            "maximum": 5.0,
+            "minimum": 1.0,
+            "title": "Attempt Limit",
+            "type": "integer"
+          },
+          "brief": {
+            "default": "",
+            "maxLength": 8000,
+            "title": "Brief",
+            "type": "string"
+          },
+          "candidate_feedback": {
+            "default": false,
+            "title": "Candidate Feedback",
+            "type": "boolean"
+          },
+          "criteria": {
+            "items": {
+              "$ref": "#/components/schemas/FocusArea"
+            },
+            "minItems": 1,
+            "title": "Criteria",
+            "type": "array"
+          },
+          "custom_questions": {
+            "items": {
+              "$ref": "#/components/schemas/CustomQuestion"
+            },
+            "maxItems": 20,
+            "title": "Custom Questions",
+            "type": "array"
+          },
+          "cv_policy": {
+            "$ref": "#/components/schemas/CvPolicy",
+            "default": "required"
+          },
+          "duration_minutes": {
+            "maximum": 180.0,
+            "minimum": 5.0,
+            "title": "Duration Minutes",
+            "type": "integer"
+          },
+          "language": {
+            "default": "en",
+            "pattern": "^[a-z]{2,3}(-[A-Za-z]{2,4})?$",
+            "title": "Language",
+            "type": "string"
+          },
+          "mode": {
+            "$ref": "#/components/schemas/AssessmentMode"
+          },
+          "question_count": {
+            "maximum": 30.0,
+            "minimum": 1.0,
+            "title": "Question Count",
+            "type": "integer"
+          },
+          "red_flags": {
+            "items": {
+              "maxLength": 300,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 20,
+            "title": "Red Flags",
+            "type": "array"
+          },
+          "schema_version": {
+            "const": 2,
+            "default": 2,
+            "title": "Schema Version",
+            "type": "integer"
+          },
+          "skip": {
+            "items": {
+              "maxLength": 300,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 20,
+            "title": "Skip",
+            "type": "array"
+          }
+        },
+        "required": [
+          "mode",
+          "question_count",
+          "duration_minutes",
+          "attempt_limit",
+          "criteria"
+        ],
+        "title": "AssessmentTemplateSnapshot",
+        "type": "object"
+      },
       "AuthType": {
         "enum": [
           "BEARER"
@@ -585,6 +683,25 @@
         "title": "CheckoutSessionResponse",
         "type": "object"
       },
+      "ConnectionTokenResponse": {
+        "properties": {
+          "expires_at": {
+            "format": "date-time",
+            "title": "Expires At",
+            "type": "string"
+          },
+          "token": {
+            "title": "Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "token",
+          "expires_at"
+        ],
+        "title": "ConnectionTokenResponse",
+        "type": "object"
+      },
       "ConsentKind": {
         "enum": [
           "cv_ai_provider"
@@ -857,6 +974,78 @@
         "title": "CvResponse",
         "type": "object"
       },
+      "CvSnapshot": {
+        "additionalProperties": false,
+        "description": "The part of a CV that an interview needs.\n\nIt has no place for a name or contacts, and an unknown field is an error, so they cannot get in by mistake.",
+        "properties": {
+          "experience": {
+            "items": {
+              "$ref": "#/components/schemas/CvSnapshotExperience"
+            },
+            "title": "Experience",
+            "type": "array"
+          },
+          "skills": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Skills",
+            "type": "array"
+          },
+          "specialization": {
+            "anyOf": [
+              {
+                "maxLength": 256,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Specialization"
+          }
+        },
+        "title": "CvSnapshot",
+        "type": "object"
+      },
+      "CvSnapshotExperience": {
+        "additionalProperties": false,
+        "properties": {
+          "company": {
+            "anyOf": [
+              {
+                "maxLength": 256,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Company"
+          },
+          "role": {
+            "anyOf": [
+              {
+                "maxLength": 256,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Role"
+          },
+          "technologies": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Technologies",
+            "type": "array"
+          }
+        },
+        "title": "CvSnapshotExperience",
+        "type": "object"
+      },
       "CvStatus": {
         "enum": [
           "pending",
@@ -1119,6 +1308,107 @@
         "title": "ExperienceItem",
         "type": "object"
       },
+      "FocusArea": {
+        "description": "One thing the recruiter wants to learn, with an id stable across template versions.",
+        "properties": {
+          "expected_level": {
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Expected Level",
+            "type": "string"
+          },
+          "guidance": {
+            "default": "",
+            "maxLength": 1000,
+            "title": "Guidance",
+            "type": "string"
+          },
+          "id": {
+            "pattern": "^[a-z0-9][a-z0-9_-]{0,63}$",
+            "title": "Id",
+            "type": "string"
+          },
+          "max_questions": {
+            "default": 3,
+            "maximum": 10.0,
+            "minimum": 1.0,
+            "title": "Max Questions",
+            "type": "integer"
+          },
+          "method": {
+            "$ref": "#/components/schemas/FocusMethod",
+            "default": "questions"
+          },
+          "min_evidence": {
+            "default": 1,
+            "maximum": 5.0,
+            "minimum": 1.0,
+            "title": "Min Evidence",
+            "type": "integer"
+          },
+          "must_cover": {
+            "items": {
+              "maxLength": 300,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 10,
+            "title": "Must Cover",
+            "type": "array"
+          },
+          "required": {
+            "title": "Required",
+            "type": "boolean"
+          },
+          "skill": {
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Skill",
+            "type": "string"
+          },
+          "strong_signals": {
+            "items": {
+              "maxLength": 300,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 10,
+            "title": "Strong Signals",
+            "type": "array"
+          },
+          "weak_signals": {
+            "items": {
+              "maxLength": 300,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 10,
+            "title": "Weak Signals",
+            "type": "array"
+          },
+          "weight": {
+            "maximum": 100.0,
+            "minimum": 1.0,
+            "title": "Weight",
+            "type": "integer"
+          },
+          "what_to_learn": {
+            "default": "",
+            "maxLength": 1000,
+            "title": "What To Learn",
+            "type": "string"
+          }
+        },
+        "required": [
+          "skill",
+          "required",
+          "weight",
+          "expected_level",
+          "id"
+        ],
+        "title": "FocusArea",
+        "type": "object"
+      },
       "FocusMethod": {
         "enum": [
           "questions",
@@ -1151,6 +1441,101 @@
           }
         },
         "title": "Health",
+        "type": "object"
+      },
+      "InterviewContext": {
+        "description": "Immutable context of one interview session, which Platform Core hands to Interview Runtime.\n\nIt does not tell whether the session is personal or corporate.",
+        "properties": {
+          "cv": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CvSnapshot"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "cv_policy": {
+            "$ref": "#/components/schemas/CvPolicy"
+          },
+          "language": {
+            "description": "Language of the interview. It wins over the language of the template.",
+            "pattern": "^[a-z]{2,3}(-[A-Za-z]{2,4})?$",
+            "title": "Language",
+            "type": "string"
+          },
+          "level": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/InterviewLevel"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "locale": {
+            "anyOf": [
+              {
+                "maxLength": 35,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Locale of the participant, such as en-GB.",
+            "title": "Locale"
+          },
+          "schema_version": {
+            "const": 3,
+            "default": 3,
+            "title": "Schema Version",
+            "type": "integer"
+          },
+          "session_id": {
+            "format": "uuid",
+            "title": "Session Id",
+            "type": "string"
+          },
+          "start_deadline": {
+            "format": "date-time",
+            "title": "Start Deadline",
+            "type": "string"
+          },
+          "template": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TrainingTemplateSnapshot"
+              },
+              {
+                "$ref": "#/components/schemas/AssessmentTemplateSnapshot"
+              }
+            ],
+            "title": "Template"
+          },
+          "template_version": {
+            "minimum": 1.0,
+            "title": "Template Version",
+            "type": "integer"
+          },
+          "workspace_id": {
+            "format": "uuid",
+            "title": "Workspace Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "session_id",
+          "workspace_id",
+          "template",
+          "template_version",
+          "cv_policy",
+          "language",
+          "start_deadline"
+        ],
+        "title": "InterviewContext",
         "type": "object"
       },
       "InterviewLanguage": {
@@ -2038,6 +2423,113 @@
         ],
         "title": "SeatsResponse",
         "type": "object"
+      },
+      "SessionRequest": {
+        "description": "A system template needs ``level`` and ``language``. A template of an organization already has them.",
+        "properties": {
+          "cv_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cv Id"
+          },
+          "language": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/InterviewLanguage"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "level": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/InterviewLevel"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "template_version_id": {
+            "format": "uuid",
+            "title": "Template Version Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "template_version_id"
+        ],
+        "title": "SessionRequest",
+        "type": "object"
+      },
+      "SessionResponse": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "start_deadline": {
+            "format": "date-time",
+            "title": "Start Deadline",
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/SessionStatus"
+          },
+          "template_version_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Template Version Id"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "title",
+          "template_version_id",
+          "created_at",
+          "start_deadline"
+        ],
+        "title": "SessionResponse",
+        "type": "object"
+      },
+      "SessionStatus": {
+        "enum": [
+          "created",
+          "in_progress",
+          "completed",
+          "abandoned",
+          "failed",
+          "expired"
+        ],
+        "title": "SessionStatus",
+        "type": "string"
       },
       "SkillItem": {
         "additionalProperties": false,
@@ -3114,6 +3606,74 @@
           }
         },
         "summary": "Get Analysis",
+        "tags": [
+          "Internal"
+        ]
+      }
+    },
+    "/api/internal/interview-sessions/{session_id}/context": {
+      "get": {
+        "operationId": "get_session_context_api_internal_interview_sessions__session_id__context_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Session Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Internal-Service-Token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Internal-Service-Token"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InterviewContext"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "The token of the internal services is missing or wrong"
+          },
+          "404": {
+            "description": "Unknown or erased session, or the person may not take part any more"
+          },
+          "409": {
+            "description": "The interview did not start in time"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Session Context",
         "tags": [
           "Internal"
         ]
@@ -5708,6 +6268,165 @@
         "summary": "Get One",
         "tags": [
           "CV"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspace_id}/interview-sessions": {
+      "post": {
+        "description": "Prepare an interview. It must start before ``start_deadline``, or it returns to the limit.",
+        "operationId": "create_session_api_v1_workspaces__workspace_id__interview_sessions_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "workspace_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Workspace Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "A new random value for every new interview. A repeated request with it returns the same session.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "description": "A new random value for every new interview. A repeated request with it returns the same session.",
+              "maxLength": 255,
+              "minLength": 1,
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SessionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionResponse"
+                }
+              }
+            },
+            "description": "The session that the first request with this key created"
+          },
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "description": "The role does not allow it, the organization has turned self-training off (SELF_TRAINING_DISABLED) or the trial needs a verified email (EMAIL_NOT_VERIFIED)"
+          },
+          "404": {
+            "description": "Unknown workspace, template version or CV"
+          },
+          "409": {
+            "description": "Another interview is active: its id is in active_session_id (INTERVIEW_SESSION_ACTIVE). The CV is not analyzed (CV_NOT_READY) or has no consent (CV_CONSENT_REQUIRED). The template is in the archive. The interviews are used up (USAGE_LIMIT_EXCEEDED) or there is no plan (PLAN_REQUIRED). The key belongs to another request (IDEMPOTENCY_KEY_REUSED)"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Create Session",
+        "tags": [
+          "Interview sessions"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspace_id}/interview-sessions/{session_id}/connection-token": {
+      "post": {
+        "description": "Return a token for the first message of the interview WebSocket. Never put it into an address.",
+        "operationId": "create_connection_token_api_v1_workspaces__workspace_id__interview_sessions__session_id__connection_token_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "workspace_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Workspace Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Session Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConnectionTokenResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "description": "The role in the workspace does not allow this"
+          },
+          "404": {
+            "description": "Not found, or the workspace belongs to other people"
+          },
+          "409": {
+            "description": "INTERVIEW_SESSION_EXPIRED or INTERVIEW_SESSION_FINISHED"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Create Connection Token",
+        "tags": [
+          "Interview sessions"
         ]
       }
     },

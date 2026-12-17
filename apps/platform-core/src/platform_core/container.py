@@ -27,6 +27,7 @@ from platform_core.platform.messaging.cleanup import OutboxCleanup
 from platform_core.platform.messaging.consumer import EventConsumer, Subscription
 from platform_core.platform.messaging.dispatcher import OutboxDispatcher
 from platform_core.training.module import TrainingModule, build_training
+from platform_core.training.public import IInterviewSessions
 from platform_core.workspaces.module import WorkspacesModule, build_workspaces
 
 
@@ -95,10 +96,14 @@ def build_container(
 ) -> Container:
     engine = create_engine(settings.postgres)
     session_factory = create_session_factory(engine)
-    context = ExtensionContext(unit_of_work=lambda: SqlAlchemyUnitOfWork(session_factory))
-    registrations = [item.register(context) for item in extensions]
     candidate_profile = build_candidate_profile(settings, session_factory)
     notifications = build_notifications(settings, session_factory)
+    billing = build_billing(settings.billing, session_factory, notifications.plan_notifier)
+    training = build_training(settings, session_factory, billing.interview_usage)
+    context = ExtensionContext(
+        unit_of_work=lambda: SqlAlchemyUnitOfWork(session_factory), services={IInterviewSessions: training.sessions}
+    )
+    registrations = [item.register(context) for item in extensions]
     subscriptions = [
         candidate_profile.subscription,
         notifications.subscription,
@@ -113,7 +118,6 @@ def build_container(
         password=settings.redis.password.get_secret_value(),
         decode_responses=True,
     )
-    billing = build_billing(settings.billing, session_factory, notifications.plan_notifier)
     workspaces = build_workspaces(
         session_factory,
         notifications.invitation_sender,
@@ -130,13 +134,13 @@ def build_container(
             session_factory,
             redis,
             [workspaces.registration_step],
-            [candidate_profile.deletion_step, workspaces.deletion_step],
+            [candidate_profile.deletion_step, workspaces.deletion_step, training.deletion_step],
         ),
         workspaces=workspaces,
         billing=billing,
         candidate_profile=candidate_profile,
         notifications=notifications,
-        training=build_training(settings.training, session_factory),
+        training=training,
         subscriptions=subscriptions,
         registrations=registrations,
         extension_dependencies=merge_dependencies(registrations),

@@ -1,0 +1,113 @@
+from datetime import datetime
+from uuid import UUID
+
+from shared_models.interview import InterviewContext
+from sqlalchemy import select, update
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from platform_core.training.adapters.models import InterviewSessionORM
+from platform_core.training.application.interfaces import ISessionRepository, Session
+from platform_core.training.domain.session import ACTIVE_STATUSES, InterviewSession, SessionSource, SessionStatus
+
+
+class SessionRepository(ISessionRepository):
+    def __init__(self, session: AsyncSession) -> None:
+        self._session = session
+
+    async def get(self, session_id: UUID, *, for_update: bool = False) -> Session | None:
+        query = select(InterviewSessionORM).where(InterviewSessionORM.id == session_id)
+        if for_update:
+            query = query.with_for_update()
+        row = await self._session.scalar(query.execution_options(populate_existing=True))
+        return _to_session(row) if row else None
+
+    async def get_by_key(self, workspace_id: UUID, user_id: UUID, idempotency_key: str) -> Session | None:
+        row = await self._session.scalar(
+            select(InterviewSessionORM).where(
+                InterviewSessionORM.workspace_id == workspace_id,
+                InterviewSessionORM.user_id == user_id,
+                InterviewSessionORM.idempotency_key == idempotency_key,
+            )
+        )
+        return _to_session(row) if row else None
+
+    async def get_active_id(self, workspace_id: UUID, user_id: UUID) -> UUID | None:
+        found: UUID | None = await self._session.scalar(
+            select(InterviewSessionORM.id).where(
+                InterviewSessionORM.workspace_id == workspace_id,
+                InterviewSessionORM.user_id == user_id,
+                InterviewSessionORM.status.in_(ACTIVE_STATUSES),
+            )
+        )
+        return found
+
+    async def take_overdue(self, deadline_before: datetime) -> Session | None:
+        row = await self._session.scalar(
+            select(InterviewSessionORM)
+            .where(
+                InterviewSessionORM.status == SessionStatus.CREATED,
+                InterviewSessionORM.start_deadline <= deadline_before,
+            )
+            .order_by(InterviewSessionORM.start_deadline)
+            .limit(1)
+            .with_for_update(skip_locked=True)
+        )
+        return _to_session(row) if row else None
+
+    async def add(self, session: Session) -> None:
+        assert session.context is not None
+        self._session.add(
+            InterviewSessionORM(
+                id=session.id,
+                workspace_id=session.workspace_id,
+                user_id=session.user_id,
+                template_version_id=session.template_version_id,
+                title=session.title,
+                status=session.status,
+                source_kind=session.source.kind if session.source else None,
+                source_id=session.source.id if session.source else None,
+                context=session.context.model_dump(mode="json"),
+                idempotency_key=session.idempotency_key,
+                request_hash=session.request_hash,
+                created_at=session.created_at,
+                start_deadline=session.start_deadline,
+                started_at=session.started_at,
+                finished_at=session.finished_at,
+            )
+        )
+        await self._session.flush()
+
+    async def save(self, session: Session) -> None:
+        row = await self._session.get_one(InterviewSessionORM, session.id)
+        row.status, row.started_at, row.finished_at = session.status, session.started_at, session.finished_at
+        await self._session.flush()
+
+    async def erase_person(self, user_id: UUID) -> None:
+        await self._session.execute(
+            update(InterviewSessionORM)
+            .where(InterviewSessionORM.user_id == user_id)
+            .values(user_id=None, context=None)
+            .execution_options(synchronize_session=False)
+        )
+
+
+def _to_session(row: InterviewSessionORM) -> Session:
+    source = None
+    if row.source_kind is not None and row.source_id is not None:
+        source = SessionSource(row.source_kind, row.source_id)
+    return InterviewSession(
+        id=row.id,
+        workspace_id=row.workspace_id,
+        user_id=row.user_id,
+        title=row.title,
+        template_version_id=row.template_version_id,
+        source=source,
+        context=InterviewContext.model_validate(row.context) if row.context is not None else None,
+        idempotency_key=row.idempotency_key,
+        request_hash=row.request_hash,
+        created_at=row.created_at,
+        start_deadline=row.start_deadline,
+        status=SessionStatus(row.status),
+        started_at=row.started_at,
+        finished_at=row.finished_at,
+    )

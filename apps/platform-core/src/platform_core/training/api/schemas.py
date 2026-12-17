@@ -8,6 +8,7 @@ from shared_models.interview import InterviewLanguage, InterviewLevel, TrainingD
 
 from platform_core.training.application.content import CATALOGUE_DURATION, CatalogueKind, TemplateContent
 from platform_core.training.application.interfaces import CatalogueEntry, DraftRequest, TemplateDetails
+from platform_core.training.domain.session import SessionStatus
 from platform_core.training.domain.template import OrganizationTemplate, TemplateStatus, TemplateVersion
 
 MAX_TEXT_LENGTH = 20_000
@@ -142,3 +143,26 @@ class TemplateFromTextRequest(BaseModel):
 
     def to_request(self) -> DraftRequest:
         return DraftRequest(self.text, self.level, self.language, self.duration_minutes)
+
+
+class SessionRequest(BaseModel):
+    """A system template needs ``level`` and ``language``. A template of an organization already has them."""
+
+    template_version_id: UUID
+    level: InterviewLevel | None = None
+    language: InterviewLanguage | None = None
+    cv_id: UUID | None = None
+
+
+class SessionResponse(BaseModel):
+    id: UUID
+    status: SessionStatus
+    title: str
+    template_version_id: UUID | None
+    created_at: datetime
+    start_deadline: datetime
+
+
+class ConnectionTokenResponse(BaseModel):
+    token: str = Field(repr=False)
+    expires_at: datetime

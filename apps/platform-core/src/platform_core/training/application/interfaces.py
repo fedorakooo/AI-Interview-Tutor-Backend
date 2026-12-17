@@ -1,14 +1,24 @@
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
+from datetime import datetime
 from uuid import UUID
 
-from shared_models.interview import InterviewLanguage, InterviewLevel, TrainingDuration
+from shared_models.interview import (
+    InterviewContext,
+    InterviewLanguage,
+    InterviewLevel,
+    TrainingDuration,
+    TrainingTemplateSnapshot,
+)
 
 from platform_core.platform.audit.log import IAuditLog
 from platform_core.platform.db.unit_of_work import SqlAlchemyUnitOfWork
 from platform_core.training.application.content import CatalogueTemplate, TemplateContent
 from platform_core.training.application.generated_draft import GeneratedDraft
+from platform_core.training.domain.session import InterviewSession, SessionSource, SessionStatus
 from platform_core.training.domain.template import OrganizationTemplate, TemplateVersion
+
+type Session = InterviewSession[InterviewContext]
 
 
 @dataclass(frozen=True)
@@ -35,6 +45,64 @@ class DraftRequest:
     level: InterviewLevel
     language: InterviewLanguage
     duration_minutes: TrainingDuration | None = None
+
+
+@dataclass(frozen=True)
+class PublishedTemplateVersion:
+    """``snapshot`` holds the level, the language and the duration of the interview."""
+
+    id: UUID
+    template_id: UUID
+    number: int
+    title: str
+    is_system: bool
+    snapshot: TrainingTemplateSnapshot
+
+
+@dataclass(frozen=True, kw_only=True)
+class NewInterviewSession:
+    """``idempotency_key`` belongs to the person and the workspace. ``source`` is empty when the person starts alone."""
+
+    workspace_id: UUID
+    user_id: UUID
+    idempotency_key: str
+    template_version_id: UUID
+    level: InterviewLevel | None = None
+    language: InterviewLanguage | None = None
+    cv_id: UUID | None = None
+    source: SessionSource | None = None
+
+
+@dataclass(frozen=True, kw_only=True)
+class CreatedSession:
+    """``is_new`` is false when the key has already created this session, whose status may have changed since."""
+
+    id: UUID
+    status: SessionStatus
+    title: str
+    template_version_id: UUID | None
+    created_at: datetime
+    start_deadline: datetime
+    is_new: bool
+
+
+@dataclass(frozen=True)
+class ConnectionToken:
+    token: str = field(repr=False)
+    expires_at: datetime
+
+
+class IInterviewSessions(ABC):
+    @abstractmethod
+    async def create(self, request: NewInterviewSession, uow: SqlAlchemyUnitOfWork) -> CreatedSession:
+        """Create a session and reserve its interview in the transaction of the caller.
+
+        It checks everything itself: the access, the active session, the template, the CV and the limit. After any
+        error the caller must roll back. An organization can turn off interviews without a ``source``.
+
+        It locks the account and then the workspace. A caller with rows of its own takes the same locks before them:
+        ``get_account(..., for_update=True)``, ``hold_open_workspace``, its rows, and then this method.
+        """
 
 
 class ITemplateRepository(ABC):
@@ -81,6 +149,33 @@ class ICatalogueRepository(ABC):
     async def add_version(self, version: TemplateVersion[CatalogueTemplate]) -> None: ...
 
 
+class ISessionRepository(ABC):
+    @abstractmethod
+    async def get(self, session_id: UUID, *, for_update: bool = False) -> Session | None:
+        """Check no owner. The caller compares the workspace and the person."""
+
+    @abstractmethod
+    async def get_by_key(self, workspace_id: UUID, user_id: UUID, idempotency_key: str) -> Session | None: ...
+
+    @abstractmethod
+    async def get_active_id(self, workspace_id: UUID, user_id: UUID) -> UUID | None: ...
+
+    @abstractmethod
+    async def take_overdue(self, deadline_before: datetime) -> Session | None:
+        """Lock the oldest session that has not started in time. A session that another transaction holds is skipped."""
+
+    @abstractmethod
+    async def add(self, session: Session) -> None: ...
+
+    @abstractmethod
+    async def save(self, session: Session) -> None:
+        """Store the status and the times. Nothing else of a session changes."""
+
+    @abstractmethod
+    async def erase_person(self, user_id: UUID) -> None:
+        """Remove the link to the person and the context with the copy of the CV."""
+
+
 class ITrainingUnitOfWork(SqlAlchemyUnitOfWork):
     """Extends the common unit of work, because the functions of Workspaces join its transaction."""
 
@@ -94,7 +189,17 @@ class ITrainingUnitOfWork(SqlAlchemyUnitOfWork):
 
     @property
     @abstractmethod
+    def sessions(self) -> ISessionRepository: ...
+
+    @property
+    @abstractmethod
     def audit(self) -> IAuditLog: ...
+
+    @abstractmethod
+    async def get_published_version(
+        self, version_id: UUID, workspace_id: UUID, *, level: InterviewLevel | None, language: InterviewLanguage | None
+    ) -> PublishedTemplateVersion:
+        """Read a version of any template that the workspace may use for a new interview."""
 
 
 class ITemplateDrafter(ABC):

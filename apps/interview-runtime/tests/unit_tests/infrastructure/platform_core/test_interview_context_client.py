@@ -93,7 +93,7 @@ async def test_training_template_becomes_the_template_of_the_interview_and_survi
 
 
 async def test_reads_the_context_that_core_builds_from_the_contract_models() -> None:
-    """Core answers with exactly this model, and tests/unit_tests/training/test_session_context.py there checks it."""
+    """Core declares this model as the answer of the route."""
     template = TrainingTemplateSnapshot(
         level=ContractInterviewLevel.JUNIOR,
         language=InterviewLanguage.RU,

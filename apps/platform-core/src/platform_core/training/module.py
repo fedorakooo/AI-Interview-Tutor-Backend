@@ -5,17 +5,33 @@ from dataclasses import dataclass
 
 from ai_providers import AiModels, AiProviderSettings
 from fastapi import APIRouter
+from jwt_handler.handlers import InterviewSessionTokenIssuer
+from shared_models.interview import INTERVIEW_SESSION_AUDIENCE
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from platform_core.config import TrainingSettings
+from platform_core.billing.public import IInterviewUsage
+from platform_core.config import Settings
+from platform_core.identity.public import IAccountDeletionStep
 from platform_core.platform.background import BackgroundTask
+from platform_core.platform.clock import Clock, utc_now
 from platform_core.platform.http.errors import ErrorTable
+from platform_core.platform.http.internal import InternalServiceGuard
 from platform_core.training.adapters.catalogue_files import read_catalogue
 from platform_core.training.adapters.template_drafter import AiTemplateDrafter
 from platform_core.training.adapters.unit_of_work import TrainingUnitOfWork
 from platform_core.training.api.errors import TRAINING_ERRORS
 from platform_core.training.api.routes import create_catalogue_router, create_templates_router
+from platform_core.training.api.session_routes import create_internal_sessions_router, create_sessions_router
 from platform_core.training.application.catalogue import ListCatalogue, LoadCatalogue
+from platform_core.training.application.interfaces import IInterviewSessions
+from platform_core.training.application.sessions import (
+    EraseSessionsOfAccount,
+    ExpireSessions,
+    GetSessionContext,
+    InterviewSessions,
+    IssueConnectionToken,
+    StartSession,
+)
 from platform_core.training.application.templates import (
     ArchiveTemplate,
     CreateTemplate,
@@ -34,19 +50,29 @@ class TrainingModule:
     router: APIRouter
     errors: ErrorTable
     background_tasks: Sequence[BackgroundTask]
+    sessions: IInterviewSessions
+    deletion_step: IAccountDeletionStep
 
 
-def build_training(settings: TrainingSettings, session_factory: async_sessionmaker[AsyncSession]) -> TrainingModule:
+def build_training(
+    settings: Settings,
+    session_factory: async_sessionmaker[AsyncSession],
+    usage: IInterviewUsage,
+    clock: Clock = utc_now,
+) -> TrainingModule:
     def unit_of_work() -> TrainingUnitOfWork:
         return TrainingUnitOfWork(session_factory)
 
     # A missing key does not stop Core. It only switches off the drafts from text.
-    models = AiModels(settings.draft_models, AiProviderSettings())
-    drafter = AiTemplateDrafter(models, settings.draft_timeout_seconds)
+    models = AiModels(settings.training.draft_models, AiProviderSettings())
+    drafter = AiTemplateDrafter(models, settings.training.draft_timeout_seconds)
 
-    router = APIRouter(prefix="/api/v1")
-    router.include_router(create_catalogue_router(ListCatalogue(unit_of_work)))
-    router.include_router(
+    sessions = InterviewSessions(TrainingUnitOfWork.sharing, usage, clock)
+    issuer = InterviewSessionTokenIssuer(settings.jwt.private_key.get_secret_value(), INTERVIEW_SESSION_AUDIENCE)
+
+    public = APIRouter(prefix="/api/v1")
+    public.include_router(create_catalogue_router(ListCatalogue(unit_of_work)))
+    public.include_router(
         create_templates_router(
             list_templates=ListTemplates(unit_of_work),
             get_template=GetTemplate(unit_of_work),
@@ -59,9 +85,26 @@ def build_training(settings: TrainingSettings, session_factory: async_sessionmak
             archive_template=ArchiveTemplate(unit_of_work),
         )
     )
+    public.include_router(
+        create_sessions_router(StartSession(unit_of_work, sessions), IssueConnectionToken(unit_of_work, issuer, clock))
+    )
+    router = APIRouter()
+    router.include_router(public)
+    router.include_router(
+        create_internal_sessions_router(
+            GetSessionContext(unit_of_work), InternalServiceGuard(settings.internal_service_token)
+        )
+    )
     load_catalogue = LoadCatalogue(unit_of_work, read_catalogue)
     return TrainingModule(
         router=router,
         errors=TRAINING_ERRORS,
-        background_tasks=(BackgroundTask("training catalogue", load_catalogue, interval_seconds=3600),),
+        background_tasks=(
+            BackgroundTask("training catalogue", load_catalogue, interval_seconds=3600),
+            BackgroundTask(
+                "overdue interview sessions", ExpireSessions(unit_of_work, usage, clock), interval_seconds=30
+            ),
+        ),
+        sessions=sessions,
+        deletion_step=EraseSessionsOfAccount(TrainingUnitOfWork.sharing),
     )
