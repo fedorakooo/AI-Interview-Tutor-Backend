@@ -141,6 +141,8 @@ jobs:
           - name: platform-core
             working-directory: apps/platform-core
             database: platform_core_test
+            test-timeout: 15
+            pytest-args: -v --durations=10
           - name: user-management
             working-directory: user-management-service
             database: user_management_test
@@ -228,6 +230,7 @@ jobs:
         run: poetry install --no-interaction --no-ansi
 
       - name: Run integration tests
+        timeout-minutes: ${{ matrix.test-timeout || 360 }}
         env:
           POSTGRES_HOST: localhost
           POSTGRES_PORT: 5432
@@ -253,7 +256,7 @@ jobs:
             export PUBLIC_KEY="$(cat "${GITHUB_WORKSPACE}/tests/fixtures/dev_rsa_public.pem")"
             export PRIVATE_KEY="$(cat "${GITHUB_WORKSPACE}/tests/fixtures/dev_rsa_private.pem")"
           fi
-          poetry run pytest tests/integration_tests -q
+          poetry run pytest tests/integration_tests ${{ matrix.pytest-args || '-q' }}
 
   e2e-tests:
     name: End-to-end tests
