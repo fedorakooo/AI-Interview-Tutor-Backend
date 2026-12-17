@@ -13,12 +13,16 @@ logger = logging.getLogger(__name__)
 
 @dataclass(frozen=True)
 class ErrorResponse:
-    """HTTP answer for a domain exception. Without ``detail``, the client sees the exception message."""
+    """HTTP answer for a domain exception. Without ``detail``, the client sees the exception message.
+
+    ``fields`` names the attributes of the exception that the body shows as strings next to the code.
+    """
 
     status: int
     code: str
     detail: str | None = None
     headers: Mapping[str, str] | None = None
+    fields: tuple[str, ...] = ()
 
 
 ErrorTable = Mapping[type[Exception], ErrorResponse]
@@ -37,7 +41,8 @@ def merge_error_tables(*tables: ErrorTable) -> dict[type[Exception], ErrorRespon
 def install_error_handlers(app: FastAPI, errors: ErrorTable) -> None:
     async def handle_domain_error(request: Request, exc: Exception) -> JSONResponse:
         response = next(errors[error_type] for error_type in type(exc).__mro__ if error_type in errors)
-        return _error(response.status, response.code, response.detail or str(exc), response.headers)
+        fields = {name: str(getattr(exc, name)) for name in response.fields}
+        return _error(response.status, response.code, response.detail or str(exc), response.headers, fields)
 
     for error_type in errors:
         app.add_exception_handler(error_type, handle_domain_error)
@@ -46,11 +51,17 @@ def install_error_handlers(app: FastAPI, errors: ErrorTable) -> None:
     app.add_exception_handler(Exception, _handle_unexpected_error)
 
 
-def _error(status: int, code: str, detail: str, headers: Mapping[str, str] | None = None) -> JSONResponse:
+def _error(
+    status: int,
+    code: str,
+    detail: str,
+    headers: Mapping[str, str] | None = None,
+    fields: Mapping[str, str] | None = None,
+) -> JSONResponse:
     return JSONResponse(
         status_code=status,
         # TEMP(step-5.12): the frontend reads the code from "error_code".
-        content={"code": code, "detail": detail, "error_code": code},
+        content={"code": code, "detail": detail, "error_code": code, **(fields or {})},
         headers=headers,
     )
 
