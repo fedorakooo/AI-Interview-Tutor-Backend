@@ -1,6 +1,7 @@
 # AI Interview Tutor — Candidate Beta PRD
 
-**Status:** Product baseline for the private beta  
+**Status:** Product baseline for the private beta
+
 **Audience:** Junior and mid-level developers preparing to change jobs
 
 ## Product vision
