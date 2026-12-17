@@ -3,6 +3,7 @@
 It implements only what the services call: chat completions with a JSON schema (analyze-service), and responses
 with an output tool or streamed text (interview-service). A reply depends only on the request and on scenario.py.
 A request that does not match the scenario gets HTTP 400 and is listed at GET /unexpected.
+GET /calls lists the usage of every reply that was sent to the end.
 """
 
 import json
@@ -13,6 +14,8 @@ from scenario import (
     CV_DATA,
     CV_PHRASE,
     DRAFT_BRIEF,
+    HINT,
+    HINT_REQUEST,
     REPORT_TEXTS,
     RUSSIAN_QUESTION,
     RUSSIAN_REQUEST,
@@ -33,6 +36,7 @@ USAGE = {
     "total_tokens": 2,
 }
 UNEXPECTED: list[str] = []
+CALLS: list[dict] = []
 
 
 class UnexpectedRequestError(Exception):
@@ -86,12 +90,23 @@ def response_object(body: dict, output: list[dict], status: str = "completed") -
     }
 
 
+def text_output(text: str) -> dict:
+    part = {"type": "output_text", "text": text, "annotations": [], "logprobs": []}
+    return {"type": "message", "id": "msg_e2e", "role": "assistant", "status": "completed", "content": [part]}
+
+
+def record_call(model: str) -> None:
+    CALLS.append({"model": model, "input_tokens": USAGE["input_tokens"], "output_tokens": USAGE["output_tokens"]})
+
+
 class LlmHandler(FakeHandler):
     def do_GET(self) -> None:
         if self.path == "/health":
             self.send_json({"status": "ok"})
         elif self.path == "/unexpected":
             self.send_json(UNEXPECTED)
+        elif self.path == "/calls":
+            self.send_json(CALLS)
         else:
             self.send_json({"error": "not found"}, 404)
 
@@ -115,6 +130,7 @@ class LlmHandler(FakeHandler):
             raise UnexpectedRequestError("chat completion without a JSON schema")
         fields = set(response_format["json_schema"]["schema"]["properties"])
         message = {"role": "assistant", "content": json.dumps(structured_output(fields, prompt)), "refusal": None}
+        record_call(body["model"])
         self.send_json(
             {
                 "id": "chatcmpl-e2e",
@@ -140,13 +156,20 @@ class LlmHandler(FakeHandler):
                 "arguments": json.dumps(arguments),
                 "status": "completed",
             }
+            record_call(body["model"])
             self.send_json(response_object(body, [call]))
+        elif not tools and not body.get("stream"):
+            # JSON may escape the text, but this phrase has only ASCII characters.
+            if HINT_REQUEST not in prompt:
+                raise UnexpectedRequestError("a request for a text that is not a hint")
+            record_call(body["model"])
+            self.send_json(response_object(body, [text_output(HINT)]))
         else:
             raise UnexpectedRequestError(f"unsupported response request with {len(tools)} tools")
 
     def _stream_text(self, body: dict, text: str) -> None:
-        part = {"type": "output_text", "text": text, "annotations": [], "logprobs": []}
-        item = {"type": "message", "id": "msg_e2e", "role": "assistant", "status": "completed", "content": [part]}
+        item = text_output(text)
+        [part] = item["content"]
         position = {"item_id": "msg_e2e", "output_index": 0, "content_index": 0}
         events = [
             {"type": "response.created", "response": response_object(body, [], "in_progress")},
@@ -175,6 +198,8 @@ class LlmHandler(FakeHandler):
                 first_delta = False
                 time.sleep(DELTA_DELAY_SECONDS)
             payload = json.dumps({**event, "sequence_number": number})
+            if event["type"] == "response.completed":
+                record_call(body["model"])
             self.wfile.write(f"event: {event['type']}\ndata: {payload}\n\n".encode())
             self.wfile.flush()
 

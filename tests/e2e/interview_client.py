@@ -49,6 +49,25 @@ class InterviewClient:
         self._send(type="candidate_message", turn_id=turn_id, text=text)
         return turn_id
 
+    def send_hint_request(self, turn_id: str) -> None:
+        self._send(type="request_hint", turn_id=turn_id)
+
+    def send_skip(self, turn_id: str) -> None:
+        self._send(type="skip_question", turn_id=turn_id)
+
+    def send_end(self) -> None:
+        self._send(type="end_session")
+
+    def read_hint(self) -> dict[str, Any]:
+        frame = self._receive()
+        assert frame["type"] == "hint", frame
+        return frame
+
+    def read_error(self) -> str:
+        frame = self._receive()
+        assert frame["type"] == "error", frame
+        return frame["code"]
+
     def wait_for_delta(self) -> None:
         """Return as soon as the next interviewer message has started to arrive."""
         while (frame := self._receive())["type"] != "interviewer_message_delta":
