@@ -2,7 +2,7 @@ from datetime import datetime
 from uuid import UUID
 
 from shared_models.interview import InterviewContext
-from sqlalchemy import select, update
+from sqlalchemy import case, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from platform_core.training.adapters.models import InterviewSessionORM
@@ -83,10 +83,12 @@ class SessionRepository(ISessionRepository):
         await self._session.flush()
 
     async def erase_person(self, user_id: UUID) -> None:
+        # Without a template the title comes from the text that the person pasted.
+        title = case((InterviewSessionORM.template_version_id.is_(None), ""), else_=InterviewSessionORM.title)
         await self._session.execute(
             update(InterviewSessionORM)
             .where(InterviewSessionORM.user_id == user_id)
-            .values(user_id=None, context=None)
+            .values(user_id=None, context=None, title=title)
             .execution_options(synchronize_session=False)
         )
 
