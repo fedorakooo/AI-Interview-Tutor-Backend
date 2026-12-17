@@ -1,0 +1,38 @@
+from platform_core.platform.http.errors import ErrorResponse, ErrorTable
+from platform_core.training.domain.errors import (
+    DraftNotReviewedError,
+    DraftUnavailableError,
+    EmptyDraftError,
+    TemplateArchivedError,
+    TemplateChoiceFixedError,
+    TemplateChoiceRequiredError,
+    TemplateDraftNotFoundError,
+    TemplateNotFoundError,
+    TemplateVersionNotFoundError,
+)
+
+TRAINING_ERRORS: ErrorTable = {
+    TemplateNotFoundError: ErrorResponse(404, "TRAINING_TEMPLATE_NOT_FOUND", "Training template not found"),
+    TemplateVersionNotFoundError: ErrorResponse(
+        404, "TRAINING_TEMPLATE_VERSION_NOT_FOUND", "Training template version not found"
+    ),
+    TemplateDraftNotFoundError: ErrorResponse(
+        404, "TRAINING_TEMPLATE_DRAFT_NOT_FOUND", "The template has no unpublished changes"
+    ),
+    DraftNotReviewedError: ErrorResponse(
+        409, "TRAINING_TEMPLATE_DRAFT_NOT_REVIEWED", "Check the generated draft and save it before the publication"
+    ),
+    TemplateArchivedError: ErrorResponse(409, "TRAINING_TEMPLATE_ARCHIVED", "The template is in the archive"),
+    TemplateChoiceRequiredError: ErrorResponse(
+        422, "TRAINING_TEMPLATE_CHOICE_REQUIRED", "Choose the level and the language of the interview"
+    ),
+    TemplateChoiceFixedError: ErrorResponse(
+        422, "TRAINING_TEMPLATE_CHOICE_FIXED", "The template already sets the level and the language"
+    ),
+    EmptyDraftError: ErrorResponse(
+        422, "TRAINING_TEMPLATE_TEXT_UNSUITABLE", "The text gives no topics for a technical interview"
+    ),
+    DraftUnavailableError: ErrorResponse(
+        503, "TRAINING_TEMPLATE_DRAFT_UNAVAILABLE", "The draft was not created. Try again later"
+    ),
+}

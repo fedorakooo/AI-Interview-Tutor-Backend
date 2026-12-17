@@ -26,6 +26,7 @@ from platform_core.platform.messaging.broker import BrokerConnection
 from platform_core.platform.messaging.cleanup import OutboxCleanup
 from platform_core.platform.messaging.consumer import EventConsumer, Subscription
 from platform_core.platform.messaging.dispatcher import OutboxDispatcher
+from platform_core.training.module import TrainingModule, build_training
 from platform_core.workspaces.module import WorkspacesModule, build_workspaces
 
 
@@ -43,6 +44,7 @@ class Container:
     billing: BillingModule
     candidate_profile: CandidateProfileModule
     notifications: NotificationsModule
+    training: TrainingModule
     subscriptions: Sequence[Subscription]
     registrations: Sequence[Registration] = ()
     extension_dependencies: Mapping[type[Any], object] = field(default_factory=dict)
@@ -70,6 +72,7 @@ class Container:
             BackgroundTask("outbox secrets", cleanup.delete_expired_secrets, interval_seconds=60),
             *self.billing.background_tasks,
             *self.candidate_profile.background_tasks,
+            *self.training.background_tasks,
         ]
 
     async def close(self) -> None:
@@ -133,6 +136,7 @@ def build_container(
         billing=billing,
         candidate_profile=candidate_profile,
         notifications=notifications,
+        training=build_training(settings.training, session_factory),
         subscriptions=subscriptions,
         registrations=registrations,
         extension_dependencies=merge_dependencies(registrations),

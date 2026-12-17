@@ -12,6 +12,7 @@ from src.domain.exceptions.interview_context_errors import (
     InterviewNotReadyError,
 )
 from src.domain.value_objects.candidate_cv import CandidateCv
+from src.infrastructure.mappers.interview_context_mapper import InterviewContextMapper
 from src.infrastructure.platform_core.interview_context_client import CoreInterviewContextClient
 
 SERVICE_TOKEN = "internal-secret"
@@ -56,6 +57,29 @@ async def test_returns_the_neutral_context_and_sends_the_internal_token() -> Non
     assert context.cv == CandidateCv(specialization="Backend", skills=("Python",))
     assert context.language == context.template.language == "ru"
     assert (context.cv_reference, context.source_reference) == (None, None)
+
+
+async def test_training_template_becomes_the_template_of_the_interview_and_survives_the_journal() -> None:
+    template = {
+        "level": "senior",
+        "language": "ru",
+        "duration_minutes": 45,
+        "mode": "technical",
+        "question_count": 9,
+        "topics": [{"id": "sql", "skill": "SQL", "required": True, "weight": 100, "must_cover": ["Индексы"]}],
+        "cv_policy": "required",
+    }
+    body = payload(template=template)
+
+    context = await build_client(httpx.MockTransport(lambda request: httpx.Response(200, json=body))).get_context(
+        SESSION_ID
+    )
+
+    [topic] = context.template.criteria
+    assert (topic.id, topic.expected_level, topic.must_cover) == ("sql", "senior", ("Индексы",))
+    assert (context.template.duration_minutes, context.template.red_flags) == (45, ())
+    document = InterviewContextMapper.to_model(context)
+    assert InterviewContextMapper.model_to_domain(SESSION_ID, document) == context
 
 
 @pytest.mark.parametrize(
