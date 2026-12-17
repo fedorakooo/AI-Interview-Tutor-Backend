@@ -167,19 +167,6 @@ jobs:
           --health-interval 5s
           --health-timeout 5s
           --health-retries 10
-      # Only the interview uses it, until the old storage is removed.
-      mongodb:
-        image: mongo:8.0
-        env:
-          MONGO_INITDB_ROOT_USERNAME: app
-          MONGO_INITDB_ROOT_PASSWORD: app
-        ports:
-          - 27017:27017
-        options: >-
-          --health-cmd "mongosh --quiet --eval 'db.version()'"
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 10
       redis:
         image: redis:8
         ports:
@@ -247,12 +234,6 @@ jobs:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
           POSTGRES_NAME: ${{ matrix.database }}
-          MONGODB_HOST: localhost
-          MONGODB_PORT: 27017
-          MONGODB_USER: app
-          MONGODB_PASSWORD: app
-          MONGODB_AUTH_SOURCE: admin
-          MONGODB_DB_NAME: interview_test
           REDIS_HOST: localhost
           REDIS_PORT: 6379
           REDIS_PASSWORD: ""
