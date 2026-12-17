@@ -6,3 +6,4 @@ class SessionStatus(StrEnum):
     PAUSED = "paused"
     COMPLETED = "completed"
     FAILED = "failed"
+    ABANDONED = "abandoned"

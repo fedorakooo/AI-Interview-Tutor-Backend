@@ -16,6 +16,8 @@ class EvidenceItem:
     matched_signals: tuple[str, ...]
     quotes: tuple[QuoteRef, ...]
     reasoning: str
+    # The answer followed a hint, so it does not show independent knowledge.
+    is_assisted: bool = False
 
     def __post_init__(self) -> None:
         if self.answer_seq <= self.question_seq:

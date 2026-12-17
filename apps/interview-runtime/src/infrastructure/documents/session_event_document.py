@@ -73,6 +73,14 @@ class CandidateMessageDocument(SessionEventBaseDocument):
     type: Literal["candidate_message"] = "candidate_message"
     turn_id: UUID
     text: str = Field(min_length=1, max_length=8000)
+    skipped: bool = False
+
+
+class HintGivenDocument(SessionEventBaseDocument):
+    type: Literal["hint_given"] = "hint_given"
+    turn_id: UUID
+    question_seq: int = Field(ge=1)
+    text: str = Field(min_length=1, max_length=1000)
 
 
 class EvidenceRecordedDocument(SessionEventBaseDocument):
@@ -103,15 +111,21 @@ class SessionFailedDocument(SessionEventBaseDocument):
     error_code: str = Field(min_length=1, max_length=64)
 
 
+class SessionAbandonedDocument(SessionEventBaseDocument):
+    type: Literal["session_abandoned"] = "session_abandoned"
+
+
 SessionEventDocument = Annotated[
     SessionStartedDocument
     | InterviewerMessageDocument
     | CandidateMessageDocument
+    | HintGivenDocument
     | EvidenceRecordedDocument
     | FocusCoverageChangedDocument
     | SessionPausedDocument
     | SessionCompletedDocument
-    | SessionFailedDocument,
+    | SessionFailedDocument
+    | SessionAbandonedDocument,
     Field(discriminator="type"),
 ]
 

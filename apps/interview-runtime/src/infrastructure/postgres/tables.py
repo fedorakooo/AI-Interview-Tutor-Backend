@@ -36,6 +36,17 @@ sessions = Table(
     Column("updated_at", DateTime(timezone=True), nullable=False, server_default=func.now()),
     # The row outlives its data, so that a late write or a new connection cannot bring the session back.
     Column("erased_at", DateTime(timezone=True)),
+    # These tell the state of a session without its journal. The writes of the journal keep them up to date.
+    Column("first_answer_at", DateTime(timezone=True)),
+    Column("finished_at", DateTime(timezone=True)),
+    # The failed attempts to reply since the last message of the interviewer.
+    Column("reply_failures", Integer, nullable=False, server_default=text("0")),
+    Column("failing_since", DateTime(timezone=True)),
+    Index(
+        "ix_sessions_open_updated_at",
+        "updated_at",
+        postgresql_where=text("first_answer_at IS NOT NULL AND finished_at IS NULL AND workspace_id IS NOT NULL"),
+    ),
 )
 
 session_events = Table(

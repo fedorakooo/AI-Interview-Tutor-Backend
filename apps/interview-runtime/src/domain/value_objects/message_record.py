@@ -12,3 +12,4 @@ class MessageRecord:
     kind: MessageKind | None = None
     focus_id: str | None = None
     custom_question_index: int | None = None
+    is_skipped: bool = False
