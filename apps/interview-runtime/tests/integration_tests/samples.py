@@ -1,0 +1,74 @@
+from dataclasses import replace
+from datetime import UTC, datetime, timedelta
+from uuid import UUID, uuid4
+
+from src.domain.entities.assessment import Assessment
+from src.domain.entities.feedback_entry import FeedbackEntry
+from src.domain.entities.review_entry import ReviewEntry
+from src.domain.enums.pause_reason import PauseReason
+from src.domain.enums.verdict import Verdict
+from src.domain.events.assessment_completed import AssessmentCompleted
+from src.domain.events.session_event import SessionEvent
+from src.domain.events.session_failed import SessionFailed
+from src.domain.events.session_paused import SessionPaused
+
+from tests.fakes.builders import build_assessment, build_events
+
+NOW = datetime(2026, 12, 1, 9, 30, 15, 123456, tzinfo=UTC)
+# MongoDB stores dates with milliseconds.
+NOW_IN_MILLISECONDS = NOW.replace(microsecond=123000)
+
+
+def journal(session_id: UUID) -> list[SessionEvent]:
+    """Build a journal with every type of event."""
+    events: list[SessionEvent] = [replace(event, session_id=session_id) for event in build_events()]
+    last_seq = events[-1].seq
+    events += [
+        SessionPaused(
+            event_id=uuid4(), session_id=session_id, seq=last_seq + 1, occurred_at=NOW, reason=PauseReason.DISCONNECT
+        ),
+        SessionFailed(
+            event_id=uuid4(), session_id=session_id, seq=last_seq + 2, occurred_at=NOW, error_code="engine_unavailable"
+        ),
+    ]
+    return [
+        replace(event, event_id=uuid4(), occurred_at=NOW + timedelta(seconds=number))
+        for number, event in enumerate(events)
+    ]
+
+
+def report(session_id: UUID) -> Assessment:
+    return replace(build_assessment(), session_id=session_id)
+
+
+def review(comment: str, minute: int = 0) -> ReviewEntry:
+    return ReviewEntry(
+        review_id=uuid4(),
+        author_id=uuid4(),
+        created_at=NOW_IN_MILLISECONDS + timedelta(minutes=minute),
+        comment=comment,
+        manual_verdict=Verdict.ADEQUATE,
+    )
+
+
+def feedback(session_id: UUID, version: int) -> FeedbackEntry:
+    return FeedbackEntry(
+        session_id=session_id,
+        version=version,
+        text=f"Text {version}",
+        source="edited",
+        created_at=NOW,
+        editor_id=uuid4(),
+    )
+
+
+def completion(minute: int = 0) -> AssessmentCompleted:
+    session_id = uuid4()
+    return AssessmentCompleted(
+        event_id=uuid4(),
+        occurred_at=NOW + timedelta(minutes=minute),
+        correlation_id=uuid4(),
+        session_id=session_id,
+        source_reference={key: str(uuid4()) for key in ("organization_id", "vacancy_id", "invitation_id")},
+        report_reference=f"interview-report:{session_id}",
+    )
