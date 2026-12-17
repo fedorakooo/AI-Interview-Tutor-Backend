@@ -7,6 +7,7 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 RUN pip install --no-cache-dir poetry==2.1.3
 
+COPY libs/ai_providers /libs/ai_providers
 COPY libs/contracts /libs/contracts
 COPY libs/jwt_handler /libs/jwt_handler
 COPY apps/platform-core/poetry.lock apps/platform-core/pyproject.toml ./
@@ -28,6 +29,7 @@ RUN apt-get update && \
     rm -rf /var/lib/apt/lists/*
 
 COPY --from=builder /venv /venv
+COPY --from=builder /libs/ai_providers /libs/ai_providers
 COPY --from=builder /libs/contracts /libs/contracts
 COPY --from=builder /libs/jwt_handler /libs/jwt_handler
 
