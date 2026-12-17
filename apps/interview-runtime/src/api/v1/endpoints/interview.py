@@ -4,6 +4,7 @@ from collections.abc import AsyncGenerator, Awaitable
 from contextlib import aclosing
 from uuid import UUID
 
+from anyio import CancelScope
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect, status
 from pydantic import ValidationError
 from starlette.websockets import WebSocketState
@@ -197,7 +198,8 @@ async def _serve_until_refused(
         # A model call of a replaced connection must stop, because the new connection waits for the session lock.
         serving.cancel()
         watching.cancel()
-        await asyncio.gather(serving, watching, return_exceptions=True)
+        with CancelScope(shield=True):
+            await asyncio.gather(serving, watching, return_exceptions=True)
     if is_served:
         return serving.result()
     refusal = watching.exception()
@@ -239,6 +241,7 @@ async def interview_ws(websocket: WebSocket) -> None:
     finally:
         try:
             if registered is not None:
-                await service.pause(registered)
+                with CancelScope(shield=True):
+                    await service.pause(registered)
         except Exception:
             logger.exception("Pausing the interview session failed for session %s", connection.session_id)
