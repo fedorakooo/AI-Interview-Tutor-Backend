@@ -86,6 +86,9 @@ jobs:
           - name: analyze
             working-directory: workers/cv-analysis
             pytest-args: tests/unit_tests
+          - name: ai-processing
+            working-directory: workers/ai-processing
+            pytest-args: tests/unit_tests
           - name: notification
             working-directory: workers/notification
             pytest-args: tests/unit_tests
@@ -150,6 +153,9 @@ jobs:
           - name: analyze
             working-directory: workers/cv-analysis
             database: cv_analysis_test
+          - name: ai-processing
+            working-directory: workers/ai-processing
+            database: ai_processing_test
           - name: notification
             working-directory: workers/notification
             database: notification_test
@@ -308,6 +314,8 @@ jobs:
             directory: apps/interview-runtime
           - service: analyze-service
             directory: workers/cv-analysis
+          - service: ai-processing-service
+            directory: workers/ai-processing
           - service: notification-service
             directory: workers/notification
     steps:
