@@ -19,6 +19,7 @@ LAST_USER_MANAGEMENT_REVISION = "6df8a9b0c1d2"
 BEFORE_WORKSPACES, WORKSPACES, SUBSCRIPTIONS = "a1c2e3f4a5b6", "b4d6f8a0c2e4", "c5e7a9b1d3f6"
 BEFORE_CV_DOCUMENTS = SUBSCRIPTIONS
 BEFORE_OUTBOX_EXPIRY = "e1a3c5d7f9b2"
+BEFORE_USAGE, USAGE = "a7c9e1b3d5f8", "b8d0f2a4c6e9"
 HISTORY = [
     "0167f6ba46f8",
     "a1b2c3d4e5f6",
@@ -331,6 +332,24 @@ def test_waiting_secrets_of_the_old_version_expire(clean_database: None, alembic
     command.upgrade(alembic_config, "head")
     lifetimes = query("SELECT secret_expires_at - created_at = interval '1 day' FROM outbox_messages ORDER BY id")
     assert lifetimes == [(True,), (None,), (None,)]
+
+
+def test_usage_changes_no_subscription_and_can_be_rolled_back(clean_database: None, alembic_config: Config) -> None:
+    subscriptions = "SELECT workspace_id, plan, status, period_start, period_end, seats FROM subscriptions ORDER BY 1"
+    command.upgrade(alembic_config, BEFORE_WORKSPACES)
+    asyncio.run(execute(insert_user(ALICE, "alice"), insert_user(BORIS, "boris")))
+    command.upgrade(alembic_config, BEFORE_USAGE)
+    tables = "SELECT tablename FROM pg_tables WHERE schemaname = 'public' ORDER BY tablename"
+    stored, before = query(subscriptions), query(tables)
+    assert [row.plan for row in stored] == ["trial", "trial"]
+    command.upgrade(alembic_config, USAGE)
+    assert query(subscriptions) == stored
+    # A period appears with its first interview, so the old accounts start with an unused trial.
+    assert query("SELECT count(*) FROM usage_periods") == [(0,)]
+    assert query("SELECT count(*) FROM model_prices") == [(0,)]
+    command.downgrade(alembic_config, BEFORE_USAGE)
+    assert (query(subscriptions), query(tables)) == (stored, before)
+    assert query("SELECT count(*) FROM pg_proc WHERE proname = 'refuse_credit_ledger_change'") == [(0,)]
 
 
 def test_repeated_upgrade_changes_nothing(clean_database: None, alembic_config: Config) -> None:
