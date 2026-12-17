@@ -43,7 +43,7 @@ class InterviewContext(BaseModel):
     schema_version: Literal[3] = INTERVIEW_CONTEXT_SCHEMA_VERSION
     session_id: UUID
     workspace_id: UUID
-    # TEMP(step-5.12): only TrainingTemplateSnapshot stays. The required fields differ, so one is never read as the other.
+    # TEMP(step-5.12): only the training template stays. One is never read as the other, as their fields differ.
     template: TrainingTemplateSnapshot | AssessmentTemplateSnapshot
     template_version: int = Field(ge=1)
     level: InterviewLevel | None = None
