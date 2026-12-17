@@ -58,7 +58,9 @@ class ReportLoader:
         if assessment is None:
             assessment = await self._generate(template, events, state)
             await self._assessment_repository.save(assessment)
-            assessment = await self._assessment_repository.get(session_id) or assessment
+            assessment = await self._assessment_repository.get(session_id)
+            if assessment is None:
+                raise ReportNotReadyError()
         return await self._with_reviews(session_id, assessment), state
 
     async def _generate(
