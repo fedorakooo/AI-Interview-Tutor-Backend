@@ -11,6 +11,10 @@ class IWorkspaceRepository(ABC):
     async def get(self, workspace_id: UUID, *, for_update: bool = False) -> Workspace | None: ...
 
     @abstractmethod
+    async def hold(self, workspace_id: UUID) -> Workspace | None:
+        """Lock the workspace against transactions that get it with ``for_update``, but not against other holders."""
+
+    @abstractmethod
     async def get_many(self, workspace_ids: Iterable[UUID]) -> list[Workspace]: ...
 
     @abstractmethod

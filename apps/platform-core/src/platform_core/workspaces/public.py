@@ -6,6 +6,7 @@ from platform_core.workspaces.access import (
     get_open_workspace,
     get_personal_workspace,
     get_workspaces,
+    hold_open_workspace,
     require_access,
 )
 from platform_core.workspaces.entities import (
@@ -39,5 +40,6 @@ __all__ = [
     "get_open_workspace",
     "get_personal_workspace",
     "get_workspaces",
+    "hold_open_workspace",
     "require_access",
 ]

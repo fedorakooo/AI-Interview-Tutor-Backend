@@ -34,6 +34,12 @@ class WorkspaceRepository(IWorkspaceRepository):
         row = await self._session.scalar(query, execution_options=FRESH)
         return _to_workspace(row) if row else None
 
+    async def hold(self, workspace_id: UUID) -> Workspace | None:
+        # FOR KEY SHARE, the lock that the foreign keys of the other tables take too.
+        query = select(WorkspaceORM).where(WorkspaceORM.id == workspace_id).with_for_update(read=True, key_share=True)
+        row = await self._session.scalar(query, execution_options=FRESH)
+        return _to_workspace(row) if row else None
+
     async def get_many(self, workspace_ids: Iterable[UUID]) -> list[Workspace]:
         rows = await self._session.scalars(select(WorkspaceORM).where(WorkspaceORM.id.in_(list(workspace_ids))))
         return [_to_workspace(row) for row in rows]
