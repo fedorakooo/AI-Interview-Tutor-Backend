@@ -78,7 +78,9 @@ class CatalogueTopicText(_CatalogueModel):
 
 
 class CatalogueTopic(_CatalogueModel):
-    id: str
+    """The id has no hyphen, because a topic from the description of a job always has one."""
+
+    id: str = Field(pattern=r"^[a-z0-9][a-z0-9_]{0,63}$")
     required: bool
     weight: int
     method: FocusMethod = FocusMethod.QUESTIONS

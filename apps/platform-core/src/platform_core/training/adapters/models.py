@@ -56,6 +56,31 @@ class TrainingTemplateVersionORM(Base):
     published_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 
 
+class InterviewDraftORM(Base):
+    """A draft lives for a short time: it goes with its interview, after its expiry or with its owner."""
+
+    __tablename__ = "interview_drafts"
+    __table_args__ = (Index("ix_interview_drafts_expires_at", "expires_at"),)
+
+    id: Mapped[UUID] = mapped_column(primary_key=True)
+    workspace_id: Mapped[UUID] = mapped_column(ForeignKey("workspaces.id", ondelete="CASCADE"))
+    user_id: Mapped[UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    content: Mapped[dict[str, Any]] = mapped_column(JSONB)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class DraftAttemptORM(Base):
+    """One request for a draft from a text, also a failed one."""
+
+    __tablename__ = "training_draft_attempts"
+    __table_args__ = (Index("ix_training_draft_attempts_user_id_attempted_at", "user_id", "attempted_at"),)
+
+    id: Mapped[UUID] = mapped_column(primary_key=True)
+    user_id: Mapped[UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    attempted_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
 class InterviewSessionORM(Base):
     """The session keeps its context, so later changes of the template or the CV do not reach it.
 

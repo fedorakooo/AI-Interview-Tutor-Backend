@@ -3,6 +3,7 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from uuid import UUID
 
+from ai_providers import ModelCall
 from shared_models.interview import (
     InterviewContext,
     InterviewLanguage,
@@ -15,10 +16,12 @@ from platform_core.platform.audit.log import IAuditLog
 from platform_core.platform.db.unit_of_work import SqlAlchemyUnitOfWork
 from platform_core.training.application.content import CatalogueTemplate, TemplateContent
 from platform_core.training.application.generated_draft import GeneratedDraft
+from platform_core.training.domain.interview_draft import InterviewDraft
 from platform_core.training.domain.session import InterviewSession, SessionSource, SessionStatus
 from platform_core.training.domain.template import OrganizationTemplate, TemplateVersion
 
 type Session = InterviewSession[InterviewContext]
+type Draft = InterviewDraft[TemplateContent]
 
 
 @dataclass(frozen=True)
@@ -59,18 +62,34 @@ class PublishedTemplateVersion:
     snapshot: TrainingTemplateSnapshot
 
 
+@dataclass(frozen=True)
+class DraftChoice:
+    """The topics that the person keeps from their draft."""
+
+    draft_id: UUID
+    topic_ids: frozenset[str]
+
+
 @dataclass(frozen=True, kw_only=True)
 class NewInterviewSession:
-    """``idempotency_key`` belongs to the person and the workspace. ``source`` is empty when the person starts alone."""
+    """The interview follows either ``template_version_id`` or ``draft``, which already has a level and a language.
+
+    ``idempotency_key`` belongs to the person and the workspace. ``source`` is empty when the person starts alone.
+    """
 
     workspace_id: UUID
     user_id: UUID
     idempotency_key: str
-    template_version_id: UUID
+    template_version_id: UUID | None = None
+    draft: DraftChoice | None = None
     level: InterviewLevel | None = None
     language: InterviewLanguage | None = None
     cv_id: UUID | None = None
     source: SessionSource | None = None
+
+    def __post_init__(self) -> None:
+        if (self.template_version_id is None) == (self.draft is None):
+            raise ValueError("Exactly one of template_version_id and draft is needed")
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -176,6 +195,35 @@ class ISessionRepository(ABC):
         """Remove the link to the person and the context with the copy of the CV."""
 
 
+class IInterviewDraftRepository(ABC):
+    @abstractmethod
+    async def get(self, workspace_id: UUID, user_id: UUID, draft_id: UUID) -> Draft | None:
+        """Return an expired draft too, until it is deleted."""
+
+    @abstractmethod
+    async def add(self, draft: Draft) -> None: ...
+
+    @abstractmethod
+    async def delete(self, draft_id: UUID) -> None: ...
+
+    @abstractmethod
+    async def delete_expired(self, now: datetime) -> None: ...
+
+
+class IDraftAttemptRepository(ABC):
+    """A caller that counts and adds holds the lock of the account."""
+
+    @abstractmethod
+    async def get_latest(self, user_id: UUID, *, since: datetime, skip: int) -> datetime | None:
+        """Return the time of the newest attempt after leaving out ``skip`` newer ones."""
+
+    @abstractmethod
+    async def add(self, user_id: UUID, attempted_at: datetime) -> None: ...
+
+    @abstractmethod
+    async def delete_before(self, moment: datetime) -> None: ...
+
+
 class ITrainingUnitOfWork(SqlAlchemyUnitOfWork):
     """Extends the common unit of work, because the functions of Workspaces join its transaction."""
 
@@ -193,6 +241,14 @@ class ITrainingUnitOfWork(SqlAlchemyUnitOfWork):
 
     @property
     @abstractmethod
+    def interview_drafts(self) -> IInterviewDraftRepository: ...
+
+    @property
+    @abstractmethod
+    def draft_attempts(self) -> IDraftAttemptRepository: ...
+
+    @property
+    @abstractmethod
     def audit(self) -> IAuditLog: ...
 
     @abstractmethod
@@ -204,8 +260,10 @@ class ITrainingUnitOfWork(SqlAlchemyUnitOfWork):
 
 class ITemplateDrafter(ABC):
     @abstractmethod
-    async def draft(self, request: DraftRequest) -> GeneratedDraft:
+    async def draft(self, request: DraftRequest, calls: list[ModelCall]) -> GeneratedDraft:
         """Call a model. It can take most of a minute, so no transaction may be open.
+
+        Every call that may cost money is added to ``calls``, also when this method raises.
 
         Raises DraftUnavailableError, or EmptyDraftError when the provider refuses the text.
         """

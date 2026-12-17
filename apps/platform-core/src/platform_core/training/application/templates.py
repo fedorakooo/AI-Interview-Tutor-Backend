@@ -5,10 +5,10 @@ from datetime import UTC, datetime
 from uuid import UUID
 
 from platform_core.training.application.content import TemplateContent
+from platform_core.training.application.drafting import Drafting
 from platform_core.training.application.generated_draft import build_content
 from platform_core.training.application.interfaces import (
     DraftRequest,
-    ITemplateDrafter,
     ITrainingUnitOfWork,
     TemplateDetails,
 )
@@ -78,15 +78,16 @@ class CreateTemplate(_UseCase):
 class CreateTemplateFromText:
     """Asks a model for a draft. A person must save it once before it can be published."""
 
-    def __init__(self, unit_of_work: Callable[[], ITrainingUnitOfWork], drafter: ITemplateDrafter) -> None:
+    def __init__(self, unit_of_work: Callable[[], ITrainingUnitOfWork], drafting: Drafting) -> None:
         self._unit_of_work = unit_of_work
-        self._drafter = drafter
+        self._drafting = drafting
 
     async def __call__(self, workspace_id: UUID, user_id: UUID, request: DraftRequest) -> TemplateDetails:
         async with self._unit_of_work() as uow:
             await require_access(workspace_id, user_id, Permission.MANAGE_TEMPLATES, uow)
+            await self._drafting.count_attempt(user_id, uow)
         # The model answers slowly, so the connection goes back to the pool before the call.
-        draft = await self._drafter.draft(request)
+        draft = await self._drafting.draft(workspace_id, request)
         content = build_content(
             draft, level=request.level, language=request.language, duration_minutes=request.duration_minutes
         )

@@ -1,10 +1,15 @@
 from platform_core.platform.http.errors import ErrorResponse, ErrorTable
+from platform_core.training.application.pasted_text import MAX_TEXT_LENGTH
 from platform_core.training.domain.errors import (
     ActiveSessionError,
+    DraftLimitReachedError,
     DraftNotReviewedError,
+    DraftTextEmptyError,
+    DraftTextTooLongError,
     DraftUnavailableError,
     EmptyDraftError,
     IdempotencyConflictError,
+    InterviewDraftNotFoundError,
     SelfTrainingDisabledError,
     SessionCvNotAcceptedError,
     SessionCvRequiredError,
@@ -17,6 +22,7 @@ from platform_core.training.domain.errors import (
     TemplateDraftNotFoundError,
     TemplateNotFoundError,
     TemplateVersionNotFoundError,
+    UnknownDraftTopicError,
 )
 
 TRAINING_ERRORS: ErrorTable = {
@@ -40,6 +46,17 @@ TRAINING_ERRORS: ErrorTable = {
     EmptyDraftError: ErrorResponse(
         422, "TRAINING_TEMPLATE_TEXT_UNSUITABLE", "The text gives no topics for a technical interview"
     ),
+    DraftTextEmptyError: ErrorResponse(422, "INTERVIEW_TEXT_EMPTY", "Paste the description of the job"),
+    DraftTextTooLongError: ErrorResponse(
+        422, "INTERVIEW_TEXT_TOO_LONG", f"The text is longer than {MAX_TEXT_LENGTH} characters"
+    ),
+    DraftLimitReachedError: ErrorResponse(
+        429, "DRAFT_LIMIT_REACHED", "Too many drafts. Try again later", fields=("available_at",)
+    ),
+    InterviewDraftNotFoundError: ErrorResponse(
+        404, "INTERVIEW_DRAFT_NOT_FOUND", "The draft is not available. Create a new one"
+    ),
+    UnknownDraftTopicError: ErrorResponse(422, "INTERVIEW_DRAFT_TOPIC_UNKNOWN", "Choose among the topics of the draft"),
     DraftUnavailableError: ErrorResponse(
         503, "TRAINING_TEMPLATE_DRAFT_UNAVAILABLE", "The draft was not created. Try again later"
     ),

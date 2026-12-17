@@ -2,7 +2,7 @@ import asyncio
 import logging
 from secrets import token_hex
 
-from ai_providers import AiAgent, AiError, AiModels, AiRequestRejectedError
+from ai_providers import AiAgent, AiError, AiModels, AiRequestRejectedError, ModelCall
 
 from platform_core.training.application.generated_draft import GeneratedDraft
 from platform_core.training.application.interfaces import DraftRequest, ITemplateDrafter
@@ -55,10 +55,10 @@ class AiTemplateDrafter(ITemplateDrafter):
         )
         self._timeout_seconds = timeout_seconds
 
-    async def draft(self, request: DraftRequest) -> GeneratedDraft:
+    async def draft(self, request: DraftRequest, calls: list[ModelCall]) -> GeneratedDraft:
         try:
             async with asyncio.timeout(self._timeout_seconds):
-                return (await self._agent.run(render_request(request))).output
+                return (await self._agent.run(render_request(request), calls=calls)).output
         except AiRequestRejectedError as error:
             raise EmptyDraftError() from error
         except AiError as error:
