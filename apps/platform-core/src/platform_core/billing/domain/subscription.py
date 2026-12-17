@@ -11,6 +11,7 @@ from platform_core.billing.domain.errors import (
     SeatsTakenError,
 )
 from platform_core.billing.domain.plans import InterviewLimit, Plan, PlanLimits
+from platform_core.billing.domain.usage_period import UsagePeriod, month_around
 
 
 class SubscriptionStatus(StrEnum):
@@ -89,6 +90,20 @@ class Subscription:
                 return InterviewLimit(limits.team_pilot_interviews, is_monthly=False)
             case _:
                 return InterviewLimit((self.seats or 0) * (self.interviews_per_seat or 0), is_monthly=True)
+
+    def current_period(self, limits: PlanLimits, now: datetime) -> UsagePeriod | None:
+        """Return the period as it is before its first interview, or None without a plan in force."""
+        if self.plan is None or self.period_start is None or not self.is_in_force(now):
+            return None
+        limit = self.interview_limit(limits, now)
+        start, end = month_around(self.period_start, now) if limit.is_monthly else (self.period_start, None)
+        return UsagePeriod(self.workspace_id, self.plan, start, end, limit.amount)
+
+    def renews_at(self, period: UsagePeriod) -> datetime | None:
+        """Return the start of the next period, or None when the plan gives no more interviews before its end."""
+        if period.ends_at is None or (self.period_end is not None and self.period_end <= period.ends_at):
+            return None
+        return period.ends_at
 
 
 def check_plan_is_available(plan: Plan, *, is_organization: bool) -> None:

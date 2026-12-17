@@ -18,6 +18,7 @@ class EvidenceBuilder:
         question_seq: int,
         answer_seq: int,
         answer_text: str,
+        is_assisted: bool = False,
     ) -> list[EvidenceItem]:
         items: list[EvidenceItem] = []
         seen_focus: set[str] = set()
@@ -40,6 +41,7 @@ class EvidenceBuilder:
                     matched_signals=tuple(signal for signal in draft.matched_signals if signal in known_signals),
                     quotes=tuple(quotes),
                     reasoning=draft.reasoning[:MAX_REASONING_LENGTH],
+                    is_assisted=is_assisted,
                 )
             )
             seen_focus.add(draft.focus_id)

@@ -1,0 +1,218 @@
+# Content of a system template. Change "version" together with the content.
+version = 1
+kind = "speciality"
+mode = "technical"
+question_count = 10
+
+[texts.en]
+title = "DevOps engineer"
+description = "Delivery and operation of services: Linux and networks, containers, delivery pipelines, infrastructure as code, and incidents."
+[texts.ru]
+title = "DevOps-инженер"
+description = "Поставка и эксплуатация сервисов: Linux и сети, контейнеры, конвейеры поставки, инфраструктура как код и инциденты."
+
+[[topics]]
+id = "linux_network"
+required = true
+weight = 20
+[topics.texts.en]
+skill = "Linux and networks"
+what_to_learn = "Whether the participant finds the cause of a problem on a server step by step."
+[topics.texts.en.levels.junior]
+guidance = "Expect basic commands, processes, permissions and the path of a request."
+must_cover = ["processes and logs", "file permissions", "DNS and ports"]
+strong_signals = ["Checks that a service runs and listens on its port before other theories"]
+weak_signals = ["Restarts the server as the first and only step"]
+[topics.texts.en.levels.middle]
+guidance = "Expect diagnosis of memory, disk and network problems."
+must_cover = ["memory, disk and processor", "TCP connections", "TLS certificates"]
+strong_signals = ["Separates a DNS, a connection and a TLS problem with suitable tools", "Explains what the OOM killer did"]
+weak_signals = ["Reads the average load and draws no further conclusion"]
+[topics.texts.en.levels.senior]
+guidance = "Expect limits of the system, network design and work under load."
+must_cover = ["kernel and connection limits", "load balancing", "network segmentation"]
+strong_signals = ["Finds exhausted ports or descriptors from the symptoms", "Explains how a balancer treats a slow instance"]
+weak_signals = ["Copies kernel settings without knowing their effect"]
+[topics.texts.ru]
+skill = "Linux и сети"
+what_to_learn = "Находит ли участник причину проблемы на сервере шаг за шагом."
+[topics.texts.ru.levels.junior]
+guidance = "Ожидайте базовых команд, процессов, прав и понимания пути запроса."
+must_cover = ["процессы и журналы", "права на файлы", "DNS и порты"]
+strong_signals = ["Сначала проверяет, что сервис запущен и слушает свой порт"]
+weak_signals = ["Перезапуск сервера для него первый и единственный шаг"]
+[topics.texts.ru.levels.middle]
+guidance = "Ожидайте диагностики проблем с памятью, диском и сетью."
+must_cover = ["память, диск и процессор", "соединения TCP", "сертификаты TLS"]
+strong_signals = ["Подходящими средствами различает проблемы DNS, соединения и TLS", "Объясняет, что сделал OOM killer"]
+weak_signals = ["Смотрит на среднюю нагрузку и не делает дальнейших выводов"]
+[topics.texts.ru.levels.senior]
+guidance = "Ожидайте знания пределов системы, проектирования сети и работы под нагрузкой."
+must_cover = ["лимиты ядра и соединений", "балансировка нагрузки", "сегментация сети"]
+strong_signals = ["По симптомам находит исчерпание портов или дескрипторов", "Объясняет, как балансировщик обходится с медленным экземпляром"]
+weak_signals = ["Копирует настройки ядра, не зная их эффекта"]
+
+[[topics]]
+id = "containers"
+required = true
+weight = 25
+[topics.texts.en]
+skill = "Containers and orchestration"
+what_to_learn = "Whether services of the participant start, update and recover in containers without manual work."
+[topics.texts.en.levels.junior]
+guidance = "Expect images, containers and a simple Dockerfile. Kubernetes is not required."
+must_cover = ["image and container", "Dockerfile and layers", "volumes and ports"]
+strong_signals = ["Explains why data disappears together with a container"]
+weak_signals = ["Treats a container as a virtual machine and changes it by hand"]
+[topics.texts.en.levels.middle]
+guidance = "Expect small images, probes, limits and the basic objects of Kubernetes."
+must_cover = ["readiness and liveness probes", "requests and limits", "Deployment and Service"]
+strong_signals = ["Explains how a wrong liveness probe makes an outage worse", "Keeps secrets out of an image"]
+weak_signals = ["Runs everything as root with the tag latest"]
+[topics.texts.en.levels.senior]
+guidance = "Expect capacity, isolation and updates of the platform itself."
+must_cover = ["scaling and its signals", "isolation of workloads", "update of a cluster"]
+strong_signals = ["Chooses a scaling metric that reflects the real load", "Keeps a service available while nodes are replaced"]
+weak_signals = ["Proposes Kubernetes for every system regardless of its size"]
+[topics.texts.ru]
+skill = "Контейнеры и оркестрация"
+what_to_learn = "Запускаются, обновляются и восстанавливаются ли сервисы участника в контейнерах без ручной работы."
+[topics.texts.ru.levels.junior]
+guidance = "Ожидайте образов, контейнеров и простого Dockerfile. Kubernetes не обязателен."
+must_cover = ["образ и контейнер", "Dockerfile и слои", "тома и порты"]
+strong_signals = ["Объясняет, почему данные исчезают вместе с контейнером"]
+weak_signals = ["Обращается с контейнером как с виртуальной машиной и меняет его вручную"]
+[topics.texts.ru.levels.middle]
+guidance = "Ожидайте небольших образов, проверок, ограничений и основных объектов Kubernetes."
+must_cover = ["проверки готовности и живости", "запросы и лимиты ресурсов", "Deployment и Service"]
+strong_signals = ["Объясняет, как неверная проверка живости усугубляет сбой", "Не помещает секреты в образ"]
+weak_signals = ["Запускает всё от root с тегом latest"]
+[topics.texts.ru.levels.senior]
+guidance = "Ожидайте планирования мощностей, изоляции и обновления самой платформы."
+must_cover = ["масштабирование и его сигналы", "изоляция нагрузок", "обновление кластера"]
+strong_signals = ["Выбирает для масштабирования метрику, отражающую реальную нагрузку", "Сохраняет доступность сервиса при замене узлов"]
+weak_signals = ["Предлагает Kubernetes для любой системы независимо от размера"]
+
+[[topics]]
+id = "delivery"
+required = true
+weight = 20
+[topics.texts.en]
+skill = "Delivery pipelines"
+what_to_learn = "Whether a change reaches users quickly and can be taken back."
+[topics.texts.en.levels.junior]
+guidance = "Expect the stages of a pipeline and their purpose."
+must_cover = ["build, test and deployment", "what happens after a failed check"]
+strong_signals = ["Explains why the same build goes through all environments"]
+weak_signals = ["Copies files to a server by hand"]
+[topics.texts.en.levels.middle]
+guidance = "Expect safe deployment, artefacts and secrets."
+must_cover = ["rolling, blue-green or canary deployment", "rollback", "secrets in a pipeline"]
+strong_signals = ["Takes database changes into account in a rollback", "Gives a pipeline only the rights it needs"]
+weak_signals = ["Has no way back except a new fix"]
+[topics.texts.en.levels.senior]
+guidance = "Expect delivery as a product for teams, with measured results."
+must_cover = ["metrics of delivery", "security of the supply chain", "common templates for teams"]
+strong_signals = ["Shortens a pipeline after its slowest part is measured", "Can prove which source an artefact was built from"]
+weak_signals = ["Adds manual approvals as the answer to every incident"]
+[topics.texts.ru]
+skill = "Конвейеры поставки"
+what_to_learn = "Быстро ли изменение доходит до пользователей и можно ли его вернуть."
+[topics.texts.ru.levels.junior]
+guidance = "Ожидайте этапов конвейера и понимания их назначения."
+must_cover = ["сборка, тесты и развёртывание", "что происходит после неудачной проверки"]
+strong_signals = ["Объясняет, почему через все среды проходит одна и та же сборка"]
+weak_signals = ["Вручную копирует файлы на сервер"]
+[topics.texts.ru.levels.middle]
+guidance = "Ожидайте безопасного развёртывания, работы с артефактами и секретами."
+must_cover = ["постепенное, сине-зелёное или канареечное развёртывание", "откат", "секреты в конвейере"]
+strong_signals = ["Учитывает изменения базы данных при откате", "Даёт конвейеру только нужные права"]
+weak_signals = ["Не имеет пути назад, кроме нового исправления"]
+[topics.texts.ru.levels.senior]
+guidance = "Ожидайте отношения к поставке как к продукту для команд с измеримым результатом."
+must_cover = ["метрики поставки", "безопасность цепочки поставки", "общие шаблоны для команд"]
+strong_signals = ["Ускоряет конвейер, измерив его самую медленную часть", "Может доказать, из какого исходного кода собран артефакт"]
+weak_signals = ["На каждый инцидент отвечает новым ручным согласованием"]
+
+[[topics]]
+id = "infrastructure_code"
+required = false
+weight = 15
+[topics.texts.en]
+skill = "Infrastructure as code"
+what_to_learn = "Whether an environment can be created again and every change of it is visible."
+[topics.texts.en.levels.junior]
+guidance = "Expect the idea and its benefit. Experience with one tool is enough."
+must_cover = ["why infrastructure is described in files", "review of a change before it is applied"]
+strong_signals = ["Names repeatability and history as benefits"]
+weak_signals = ["Sees no difference from a script that is run once"]
+[topics.texts.en.levels.middle]
+guidance = "Expect state, modules and differences between code and reality."
+must_cover = ["state and its lock", "drift", "separation of environments"]
+strong_signals = ["Reads a plan and notices that a resource will be replaced", "Protects the state file, because it can hold secrets"]
+weak_signals = ["Fixes resources by hand and leaves the code unchanged"]
+[topics.texts.en.levels.senior]
+guidance = "Expect borders of responsibility and safe changes of critical resources."
+must_cover = ["size of a change and its risk", "policies and checks", "move of existing resources into code"]
+strong_signals = ["Splits the state to limit the damage of a mistake", "Protects a database from an accidental replacement"]
+weak_signals = ["Keeps the whole company in one state"]
+[topics.texts.ru]
+skill = "Инфраструктура как код"
+what_to_learn = "Можно ли создать среду заново и видно ли каждое её изменение."
+[topics.texts.ru.levels.junior]
+guidance = "Ожидайте понимания идеи и её пользы. Достаточно опыта с одним инструментом."
+must_cover = ["зачем описывать инфраструктуру в файлах", "проверка изменения до применения"]
+strong_signals = ["Называет среди преимуществ повторяемость и историю"]
+weak_signals = ["Не видит отличия от скрипта, который запускают один раз"]
+[topics.texts.ru.levels.middle]
+guidance = "Ожидайте понимания состояния, модулей и расхождений между кодом и реальностью."
+must_cover = ["состояние и его блокировка", "расхождение с кодом (drift)", "разделение сред"]
+strong_signals = ["Читает план и замечает, что ресурс будет пересоздан", "Защищает файл состояния, потому что в нём могут быть секреты"]
+weak_signals = ["Исправляет ресурсы вручную и не меняет код"]
+[topics.texts.ru.levels.senior]
+guidance = "Ожидайте границ ответственности и безопасных изменений критичных ресурсов."
+must_cover = ["размер изменения и его риск", "политики и проверки", "перенос существующих ресурсов в код"]
+strong_signals = ["Разделяет состояние, чтобы ограничить ущерб от ошибки", "Защищает базу данных от случайного пересоздания"]
+weak_signals = ["Держит всю компанию в одном состоянии"]
+
+[[topics]]
+id = "observability_incidents"
+required = true
+weight = 20
+method = "probe"
+[topics.texts.en]
+skill = "Monitoring and incidents"
+what_to_learn = "How the participant learns about a failure and acts during it. Ask about a real case from their experience."
+[topics.texts.en.levels.junior]
+guidance = "Expect metrics, logs and a calm order of actions."
+must_cover = ["metrics and logs", "first steps during a failure"]
+strong_signals = ["Asks what changed before the failure"]
+weak_signals = ["Learns about failures only from users and sees no problem in it"]
+[topics.texts.en.levels.middle]
+guidance = "Expect alerts that lead to an action, and backups that were checked."
+must_cover = ["useful alerts", "dashboards for a service", "backups and recovery"]
+strong_signals = ["Alerts on the symptoms that users feel", "Has restored a backup to check it"]
+weak_signals = ["Considers a backup reliable although nobody has restored it"]
+[topics.texts.en.levels.senior]
+guidance = "Expect goals for reliability and improvement without blame."
+must_cover = ["service level objectives", "roles during an incident", "time and point of recovery"]
+strong_signals = ["Uses an error budget to choose between speed and reliability", "Turns an incident into a checked improvement"]
+weak_signals = ["Promises full availability and does not discuss its price"]
+[topics.texts.ru]
+skill = "Мониторинг и инциденты"
+what_to_learn = "Как участник узнаёт о сбое и действует во время него. Спросите о реальном случае из его опыта."
+[topics.texts.ru.levels.junior]
+guidance = "Ожидайте метрик, журналов и спокойного порядка действий."
+must_cover = ["метрики и журналы", "первые шаги при сбое"]
+strong_signals = ["Спрашивает, что изменилось перед сбоем"]
+weak_signals = ["Узнаёт о сбоях только от пользователей и не видит в этом проблемы"]
+[topics.texts.ru.levels.middle]
+guidance = "Ожидайте оповещений, после которых понятно, что делать, и проверенных резервных копий."
+must_cover = ["полезные оповещения", "панели наблюдения за сервисом", "резервные копии и восстановление"]
+strong_signals = ["Настраивает оповещения на симптомы, которые чувствуют пользователи", "Восстанавливал резервную копию, чтобы её проверить"]
+weak_signals = ["Считает резервную копию надёжной, хотя никто её не восстанавливал"]
+[topics.texts.ru.levels.senior]
+guidance = "Ожидайте целей по надёжности и улучшений без поиска виноватых."
+must_cover = ["целевые уровни обслуживания (SLO)", "роли во время инцидента", "время и точка восстановления"]
+strong_signals = ["Использует бюджет ошибок, чтобы выбирать между скоростью и надёжностью", "Превращает инцидент в проверенное улучшение"]
+weak_signals = ["Обещает полную доступность и не обсуждает её цену"]

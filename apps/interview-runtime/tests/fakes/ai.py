@@ -5,6 +5,7 @@ from src.domain.enums.evidence_level import EvidenceLevel
 from src.domain.interfaces.ai.answer_evaluator import IAnswerEvaluator
 from src.domain.interfaces.ai.assessment_text_writer import IAssessmentTextWriter
 from src.domain.interfaces.ai.feedback_writer import IFeedbackWriter
+from src.domain.interfaces.ai.hint_writer import IHintWriter
 from src.domain.interfaces.ai.interviewer_agent import IInterviewerAgent
 from src.domain.interfaces.ai.spec_drafter import ISpecDrafter
 from src.domain.value_objects.ask_focus import AskFocus
@@ -16,6 +17,7 @@ from src.domain.value_objects.evaluation_request import EvaluationRequest
 from src.domain.value_objects.evaluation_result import EvaluationResult
 from src.domain.value_objects.evidence_draft import EvidenceDraft
 from src.domain.value_objects.feedback_digest import FeedbackDigest
+from src.domain.value_objects.hint_request import HintRequest
 from src.domain.value_objects.interviewer_request import InterviewerRequest
 from src.domain.value_objects.spec_draft import SpecDraft
 
@@ -54,12 +56,15 @@ class ScriptedInterviewer(IInterviewerAgent):
     def __init__(self) -> None:
         self.requests: list[InterviewerRequest] = []
         self.empty = False
+        self.fail = False
         self.open_streams = 0
         # Holds every reply after its first part until a test opens it.
         self.gate: asyncio.Event | None = None
 
     async def stream_message(self, request: InterviewerRequest) -> AsyncGenerator[str, None]:
         self.requests.append(request)
+        if self.fail:
+            raise RuntimeError("model unavailable")
         if self.empty:
             return
         action = request.action
@@ -74,6 +79,19 @@ class ScriptedInterviewer(IInterviewerAgent):
             yield " please."
         finally:
             self.open_streams -= 1
+
+
+class ScriptedHintWriter(IHintWriter):
+    def __init__(self, text: str = "Think about what happens under load first.") -> None:
+        self.text = text
+        self.requests: list[HintRequest] = []
+        self.fail = False
+
+    async def write(self, request: HintRequest) -> str:
+        self.requests.append(request)
+        if self.fail:
+            raise RuntimeError("model unavailable")
+        return self.text
 
 
 class ScriptedTextWriter(IAssessmentTextWriter):

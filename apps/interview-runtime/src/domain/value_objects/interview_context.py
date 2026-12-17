@@ -27,6 +27,11 @@ class InterviewContext:
     cv_reference: UUID | None = None
     source_reference: Mapping[str, str] | None = None
 
+    @property
+    def is_reported_to_core(self) -> bool:
+        """Tell whether Core created the session. The old path has no workspace and no events about its progress."""
+        return self.workspace_id is not None
+
     def __post_init__(self) -> None:
         if self.cv_policy != self.template.cv_policy:
             raise InvalidDomainValueError("Context cv_policy must match the template cv_policy")

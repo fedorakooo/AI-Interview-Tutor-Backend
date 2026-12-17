@@ -16,6 +16,7 @@ def test_every_component_is_found_and_has_code() -> None:
         "apps/platform-core",
         "libs/contracts",
         "libs/jwt_handler",
+        "workers/ai-processing",
         "workers/cv-analysis",
         "workers/notification",
     } <= components.keys()

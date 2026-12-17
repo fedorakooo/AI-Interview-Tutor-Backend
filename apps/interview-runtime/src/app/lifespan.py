@@ -16,6 +16,9 @@ async def lifespan(app: FastAPI):
     async with httpx.AsyncClient(timeout=settings.user_management_settings.timeout_seconds) as http_client:
         container = build_container(storage, redis_client, http_client)
         await container.completion_dispatcher.start()
+        container.usage_writer.start()
+        for task in container.periodic_tasks:
+            task.start()
 
         app.state.container = container
         app.state.storage = storage
@@ -23,7 +26,12 @@ async def lifespan(app: FastAPI):
         try:
             yield
         finally:
+            for task in container.periodic_tasks:
+                await task.stop()
             await container.completion_dispatcher.stop()
+            # The events that are stored here are published by another instance or after the next start.
+            await container.usage_writer.stop()
+            await container.event_publisher.close()
             await container.completed_publisher.close()
     await redis_client.aclose()
     await storage.close()

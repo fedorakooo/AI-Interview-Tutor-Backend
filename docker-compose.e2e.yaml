@@ -56,6 +56,7 @@ services:
     image: ai-interview-tutor/platform-core:${E2E_IMAGE_TAG:-e2e}
     restart: "no"
     environment:
+      <<: *fake-openai
       PUBLIC_KEY: ${PUBLIC_KEY:?run the suite with scripts/run_e2e.sh}
       PRIVATE_KEY: ${PRIVATE_KEY:?run the suite with scripts/run_e2e.sh}
       INTERNAL_SERVICE_TOKEN: e2e-internal-token
@@ -102,6 +103,16 @@ services:
       fake-llm:
         condition: service_healthy
       docling-models:
+        condition: service_healthy
+
+  ai-processing-service:
+    image: ai-interview-tutor/ai-processing-service:${E2E_IMAGE_TAG:-e2e}
+    restart: "no"
+    environment:
+      <<: *fake-openai
+      PLATFORM_CORE_INTERNAL_SERVICE_TOKEN: e2e-internal-token
+    depends_on:
+      fake-llm:
         condition: service_healthy
 
   notification-service:

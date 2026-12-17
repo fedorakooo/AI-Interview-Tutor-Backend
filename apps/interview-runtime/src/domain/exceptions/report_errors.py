@@ -17,5 +17,9 @@ class SessionNotCompletedError(ReportError):
     """Raised when a report is built for an interview session that is not completed."""
 
 
+class SessionResultNotFoundError(ReportError):
+    """Raised when Platform Core asks about a session that is unknown, erased or not its own."""
+
+
 class InconsistentReportError(ReportError):
     """Raised when a generated report contradicts the session journal or the template."""

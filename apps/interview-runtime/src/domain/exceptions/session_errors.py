@@ -9,6 +9,22 @@ class SessionCompletedError(SessionError):
     """Raised when a candidate answer arrives after the interview session is completed."""
 
 
+class SessionFailedError(SessionError):
+    """Raised when the interview session has ended because the service could not continue it."""
+
+
+class SessionAbandonedError(SessionError):
+    """Raised when the interview session has ended because the candidate did nothing for too long."""
+
+
+class SessionExpiredError(SessionError):
+    """Raised when the first answer arrives after the deadline for the start of the interview."""
+
+
+class HintUnavailableError(SessionError):
+    """Raised when the open question checks no topic of the rubric, so there is nothing to give a hint about."""
+
+
 class SessionBusyError(SessionError):
     """Raised when the exclusive turn lock of the session cannot be acquired in time."""
 
@@ -22,7 +38,7 @@ class SessionErasedError(SessionError):
 
 
 class TurnConflictError(SessionError):
-    """Raised when an answer repeats the id of a stored turn with a different text."""
+    """Raised when a command repeats the id of a stored turn with different content."""
 
 
 class NoPendingQuestionError(SessionError):

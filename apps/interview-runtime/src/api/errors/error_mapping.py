@@ -17,15 +17,20 @@ from src.domain.exceptions.report_errors import (
     InconsistentReportError,
     ReportNotReadyError,
     SessionNotCompletedError,
+    SessionResultNotFoundError,
 )
 from src.domain.exceptions.session_errors import (
     EmptyInterviewerMessageError,
     EventSeqConflictError,
+    HintUnavailableError,
     InconsistentJournalError,
     NoPendingQuestionError,
+    SessionAbandonedError,
     SessionBusyError,
     SessionCompletedError,
     SessionErasedError,
+    SessionExpiredError,
+    SessionFailedError,
     SessionReplacedError,
     TurnConflictError,
 )
@@ -72,6 +77,7 @@ ERROR_MAPPING: dict[type[BaseException], ErrorSpec] = {
     ),
     ReportNotReadyError: ErrorSpec(status.HTTP_409_CONFLICT, "Report is not ready"),
     SessionNotCompletedError: ErrorSpec(status.HTTP_409_CONFLICT, "Report is not ready"),
+    SessionResultNotFoundError: ErrorSpec(status.HTTP_404_NOT_FOUND, "Session result not found"),
     FocusNotFoundError: ErrorSpec(status.HTTP_404_NOT_FOUND, "Focus area not found"),
     FeedbackDisabledError: ErrorSpec(status.HTTP_404_NOT_FOUND, "Candidate feedback is disabled"),
     FeedbackLeakError: ErrorSpec(status.HTTP_422_UNPROCESSABLE_ENTITY, "Text contains internal details"),
@@ -99,6 +105,27 @@ ERROR_MAPPING: dict[type[BaseException], ErrorSpec] = {
         status.HTTP_409_CONFLICT, "This turn already has another answer", ErrorCode.TURN_CONFLICT
     ),
     SessionCompletedError: ErrorSpec(status.HTTP_409_CONFLICT, "Interview is completed", ErrorCode.SESSION_COMPLETED),
+    SessionExpiredError: ErrorSpec(
+        status.HTTP_409_CONFLICT,
+        "The time to start the interview is over",
+        ErrorCode.SESSION_EXPIRED,
+        status.WS_1008_POLICY_VIOLATION,
+    ),
+    SessionFailedError: ErrorSpec(
+        status.HTTP_409_CONFLICT,
+        "The interview could not be continued",
+        ErrorCode.SESSION_FAILED,
+        status.WS_1008_POLICY_VIOLATION,
+    ),
+    SessionAbandonedError: ErrorSpec(
+        status.HTTP_409_CONFLICT,
+        "The interview ended because of inactivity",
+        ErrorCode.SESSION_ABANDONED,
+        status.WS_1008_POLICY_VIOLATION,
+    ),
+    HintUnavailableError: ErrorSpec(
+        status.HTTP_409_CONFLICT, "There is no hint for this question", ErrorCode.HINT_UNAVAILABLE
+    ),
     DependencyUnavailableError: ErrorSpec(
         status.HTTP_503_SERVICE_UNAVAILABLE, "Service temporarily unavailable", ErrorCode.INTERNAL_ERROR, retryable=True
     ),

@@ -28,6 +28,7 @@ class EvidenceDocument(BaseModel):
     matched_signals: list[str] = Field(default_factory=list, max_length=10)
     quotes: list[QuoteDocument] = Field(min_length=1, max_length=5)
     reasoning: str = Field(min_length=1, max_length=1000)
+    assisted: bool = False
 
     @model_validator(mode="after")
     def answer_follows_question(self) -> "EvidenceDocument":

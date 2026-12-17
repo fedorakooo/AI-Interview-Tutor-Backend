@@ -9,6 +9,7 @@ from platform_core.billing.domain.errors import PlanRequestNotFoundError
 from platform_core.billing.domain.plan_request import PlanRequest, PlanRequestStatus
 from platform_core.billing.domain.plans import Plan, PlanLimits
 from platform_core.billing.domain.subscription import PlanTerms, check_plan_is_available
+from platform_core.platform.clock import Clock
 from platform_core.workspaces.public import Permission, Workspace, WorkspaceKind, get_workspaces, require_access
 
 
@@ -62,9 +63,10 @@ class ListPlanRequests:
 class ClosePlanRequest:
     """Gives the requested plan and closes the request in one transaction."""
 
-    def __init__(self, unit_of_work: Callable[[], IBillingUnitOfWork], limits: PlanLimits) -> None:
+    def __init__(self, unit_of_work: Callable[[], IBillingUnitOfWork], limits: PlanLimits, clock: Clock) -> None:
         self._unit_of_work = unit_of_work
         self._limits = limits
+        self._clock = clock
 
     async def __call__(self, request_id: UUID, terms: PlanTerms, *, actor_user_id: UUID) -> PlanRequestDetails:
         async with self._unit_of_work() as uow:
@@ -76,10 +78,13 @@ class ClosePlanRequest:
             request = await uow.plan_requests.get(request_id)
             if request is None:
                 raise PlanRequestNotFoundError()
-            request.approve(actor_user_id, datetime.now(UTC))
+            now = self._clock()
+            request.approve(actor_user_id, now)
             await uow.plan_requests.save(request)
             _record(uow, "billing.plan_request_approved", request, actor_user_id)
-            await assign_plan(uow, workspace, request.requested_plan, terms, self._limits, actor_user_id=actor_user_id)
+            await assign_plan(
+                uow, workspace, request.requested_plan, terms, self._limits, actor_user_id=actor_user_id, now=now
+            )
         return PlanRequestDetails(request, workspace)
 
 

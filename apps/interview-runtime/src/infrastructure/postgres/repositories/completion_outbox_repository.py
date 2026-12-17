@@ -1,7 +1,7 @@
 from uuid import UUID
 
 from shared_models.assessment import AssessmentCompleted as ContractAssessmentCompleted
-from sqlalchemy import func, select, text, update
+from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from src.domain.events.assessment_completed import AssessmentCompleted
@@ -9,10 +9,8 @@ from src.domain.interfaces.repositories.completion_outbox_repository import ICom
 from src.infrastructure.mappers.assessment_completed_mapper import AssessmentCompletedMapper
 from src.infrastructure.mappers.outbox_message_row_mapper import ASSESSMENT_COMPLETED
 from src.infrastructure.postgres.errors import storage_errors
+from src.infrastructure.postgres.outbox_schedule import NEXT_ATTEMPT_AT
 from src.infrastructure.postgres.tables import outbox_messages
-
-# Two seconds after the first failure, then twice as long every time, up to five minutes, as in Platform Core.
-NEXT_ATTEMPT_AT = text("now() + make_interval(secs => least(2 ^ least(attempts + 1, 10), 300))")
 
 
 class CompletionOutboxRepository(ICompletionOutboxRepository):

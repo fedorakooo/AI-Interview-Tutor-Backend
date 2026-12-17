@@ -1,14 +1,32 @@
 """Deterministic replacement for the OpenAI API.
 
 It implements only what the services call: chat completions with a JSON schema (analyze-service), and responses
-with an output tool or streamed text (interview-service). A reply depends only on the request and on scenario.py.
+with an output tool or streamed text (interview-service, ai-processing-service).
+A reply depends only on the request and on scenario.py.
 A request that does not match the scenario gets HTTP 400 and is listed at GET /unexpected.
+GET /calls lists the usage of every reply that was sent to the end.
 """
 
 import json
+import re
 import time
 
-from scenario import CLOSING, CV_DATA, CV_PHRASE, DRAFT_BRIEF, REPORT_TEXTS, TEMPLATE_DRAFT, TURNS
+from scenario import (
+    CLOSING,
+    CV_DATA,
+    CV_PHRASE,
+    DRAFT_BRIEF,
+    HINT,
+    HINT_REQUEST,
+    JOB_DRAFT,
+    JOB_TEXT,
+    REPORT_TEXTS,
+    RUSSIAN_QUESTION,
+    RUSSIAN_REQUEST,
+    RUSSIAN_SUMMARY,
+    TEMPLATE_DRAFT,
+    TURNS,
+)
 
 from fakes.http import FakeHandler, serve
 
@@ -22,7 +40,10 @@ USAGE = {
     "output_tokens_details": {"reasoning_tokens": 0},
     "total_tokens": 2,
 }
+# The data of a report is JSON inside of the JSON of the request, so its quotation marks are escaped.
+TOPIC_ID = re.compile(r'\\"topic_id\\": \\"(\w+)\\"')
 UNEXPECTED: list[str] = []
+CALLS: list[dict] = []
 
 
 class UnexpectedRequestError(Exception):
@@ -42,10 +63,22 @@ def structured_output(fields: set[str], prompt: str) -> dict:
         }
     if "overall_summary" in fields:
         return REPORT_TEXTS
+    if "topic_texts" in fields:
+        if "Language of the report: Russian" not in prompt:
+            raise UnexpectedRequestError("report request without the language of the interview")
+        texts = {"explanation": "Вопрос пропущен.", "improvement": "Повторите основы темы."}
+        return {
+            "summary": RUSSIAN_SUMMARY,
+            "topic_texts": [{"topic_id": topic_id, **texts} for topic_id in TOPIC_ID.findall(prompt)],
+        }
     if "focus_areas" in fields:
         if DRAFT_BRIEF not in prompt:
             raise UnexpectedRequestError("template draft request without the scripted brief")
         return TEMPLATE_DRAFT
+    if {"topics", "custom_questions"} <= fields:
+        if JOB_TEXT not in prompt:
+            raise UnexpectedRequestError("training draft request without the scripted text")
+        return JOB_DRAFT
     if "user_name" in fields:
         if CV_PHRASE not in prompt:
             raise UnexpectedRequestError("CV request without the text of the test PDF")
@@ -55,6 +88,8 @@ def structured_output(fields: set[str], prompt: str) -> dict:
 
 def interviewer_text(prompt: str) -> str:
     """Return the message that follows the answers already in the conversation."""
+    if RUSSIAN_REQUEST in prompt:
+        return RUSSIAN_QUESTION
     answered = sum(turn.answer in prompt for turn in TURNS)
     return TURNS[answered].question if answered < len(TURNS) else CLOSING
 
@@ -74,12 +109,23 @@ def response_object(body: dict, output: list[dict], status: str = "completed") -
     }
 
 
+def text_output(text: str) -> dict:
+    part = {"type": "output_text", "text": text, "annotations": [], "logprobs": []}
+    return {"type": "message", "id": "msg_e2e", "role": "assistant", "status": "completed", "content": [part]}
+
+
+def record_call(model: str) -> None:
+    CALLS.append({"model": model, "input_tokens": USAGE["input_tokens"], "output_tokens": USAGE["output_tokens"]})
+
+
 class LlmHandler(FakeHandler):
     def do_GET(self) -> None:
         if self.path == "/health":
             self.send_json({"status": "ok"})
         elif self.path == "/unexpected":
             self.send_json(UNEXPECTED)
+        elif self.path == "/calls":
+            self.send_json(CALLS)
         else:
             self.send_json({"error": "not found"}, 404)
 
@@ -103,6 +149,7 @@ class LlmHandler(FakeHandler):
             raise UnexpectedRequestError("chat completion without a JSON schema")
         fields = set(response_format["json_schema"]["schema"]["properties"])
         message = {"role": "assistant", "content": json.dumps(structured_output(fields, prompt)), "refusal": None}
+        record_call(body["model"])
         self.send_json(
             {
                 "id": "chatcmpl-e2e",
@@ -128,13 +175,20 @@ class LlmHandler(FakeHandler):
                 "arguments": json.dumps(arguments),
                 "status": "completed",
             }
+            record_call(body["model"])
             self.send_json(response_object(body, [call]))
+        elif not tools and not body.get("stream"):
+            # JSON may escape the text, but this phrase has only ASCII characters.
+            if HINT_REQUEST not in prompt:
+                raise UnexpectedRequestError("a request for a text that is not a hint")
+            record_call(body["model"])
+            self.send_json(response_object(body, [text_output(HINT)]))
         else:
             raise UnexpectedRequestError(f"unsupported response request with {len(tools)} tools")
 
     def _stream_text(self, body: dict, text: str) -> None:
-        part = {"type": "output_text", "text": text, "annotations": [], "logprobs": []}
-        item = {"type": "message", "id": "msg_e2e", "role": "assistant", "status": "completed", "content": [part]}
+        item = text_output(text)
+        [part] = item["content"]
         position = {"item_id": "msg_e2e", "output_index": 0, "content_index": 0}
         events = [
             {"type": "response.created", "response": response_object(body, [], "in_progress")},
@@ -163,6 +217,8 @@ class LlmHandler(FakeHandler):
                 first_delta = False
                 time.sleep(DELTA_DELAY_SECONDS)
             payload = json.dumps({**event, "sequence_number": number})
+            if event["type"] == "response.completed":
+                record_call(body["model"])
             self.wfile.write(f"event: {event['type']}\ndata: {payload}\n\n".encode())
             self.wfile.flush()
 

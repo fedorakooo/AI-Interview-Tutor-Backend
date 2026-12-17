@@ -29,6 +29,10 @@ After a failure, redacted container logs are in `e2e-logs/`.
 Before the tests, the script compares the names of the secret variables in each container with a list of allowed names.
 If a service needs a new secret, add it to `check_credentials` in `scripts/run_e2e.sh`.
 
+After the suite, the script runs the test with the marker `core_outage` alone. The test prints `CORE_OUTAGE: stop` and
+`CORE_OUTAGE: start`, and the script stops and starts Platform Core at these lines. Its output is in
+`e2e-logs/core-outage.txt`.
+
 ## Update the OpenAPI snapshots
 
 `test_openapi_snapshots.py` compares `/openapi.json` of the HTTP services with `snapshots/` and prints the diff.
@@ -45,7 +49,7 @@ OpenAPI does not describe the interview WebSocket. The employer flow checks that
 
 | Dependency | Replacement |
 | --- | --- |
-| OpenAI API | `fakes/llm_server.py`, reached through `OPENAI_BASE_URL`. It answers from `scenario.py` and records every request that it does not expect, which fails the tests. |
+| OpenAI API | `fakes/llm_server.py`, reached through `OPENAI_BASE_URL`. It answers from `scenario.py` and records every request that it does not expect, which fails the tests. `GET /calls` lists the tokens of its replies. |
 | Amazon SES | `fakes/ses_server.py`, reached through `AWS_ENDPOINT_URL_SES`. It keeps emails in memory. |
 | Amazon S3 | LocalStack, as in the main Compose file |
 | Docling model download | The `docling-models` image, with the revision and checksum of the model pinned |
@@ -53,6 +57,8 @@ OpenAPI does not describe the interview WebSocket. The employer flow checks that
 The tokens of the email verification, the password reset and the workspace invitation exist only in the emails, so the
 tests read them from the fake SES server.
 Production code has no test hooks.
+
+`test_interview_lifecycle.py` also checks that the report is ready within 60 seconds after the end of an interview.
 
 ## A missing service fails the suite
 

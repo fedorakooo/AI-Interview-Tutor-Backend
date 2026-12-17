@@ -6,7 +6,9 @@ from src.domain.enums.session_status import SessionStatus
 from src.domain.events.candidate_message import CandidateMessage
 from src.domain.events.evidence_recorded import EvidenceRecorded
 from src.domain.events.focus_coverage_changed import FocusCoverageChanged
+from src.domain.events.hint_given import HintGiven
 from src.domain.events.interviewer_message import InterviewerMessage
+from src.domain.events.session_abandoned import SessionAbandoned
 from src.domain.events.session_completed import SessionCompleted
 from src.domain.events.session_event import SessionEvent
 from src.domain.events.session_failed import SessionFailed
@@ -17,6 +19,8 @@ from src.domain.services.evidence_verifier import EvidenceVerifier
 from src.domain.value_objects.focus_coverage import FocusCoverage
 from src.domain.value_objects.interview_context import InterviewContext
 from src.domain.value_objects.message_record import MessageRecord
+
+TERMINAL_STATUSES = (SessionStatus.COMPLETED, SessionStatus.FAILED, SessionStatus.ABANDONED)
 
 
 class JournalFolder:
@@ -47,7 +51,7 @@ class JournalFolder:
 
     @staticmethod
     def _apply(state: SessionState, event: SessionEvent) -> None:
-        if state.status in (SessionStatus.COMPLETED, SessionStatus.FAILED):
+        if state.status in TERMINAL_STATUSES:
             raise InconsistentJournalError("No events are allowed after a terminal event")
         if event.session_id != state.session_id:
             raise InconsistentJournalError("Event belongs to a different session")
@@ -76,7 +80,14 @@ class JournalFolder:
             if event.kind in (MessageKind.QUESTION, MessageKind.FOLLOW_UP):
                 state.questions_asked += 1
         elif isinstance(event, CandidateMessage):
-            state.messages[event.seq] = MessageRecord(seq=event.seq, role="candidate", text=event.text)
+            state.messages[event.seq] = MessageRecord(
+                seq=event.seq, role="candidate", text=event.text, is_skipped=event.is_skipped
+            )
+        elif isinstance(event, HintGiven):
+            question = state.messages.get(event.question_seq)
+            if question is None or question.role != "interviewer":
+                raise InconsistentJournalError(f"Hint question_seq {event.question_seq} is not an interviewer message")
+            state.hinted_questions.add(event.question_seq)
         elif isinstance(event, EvidenceRecorded):
             EvidenceVerifier.verify_evidence(event.evidence, state.messages)
             state.evidence.append(event.evidence)
@@ -96,3 +107,5 @@ class JournalFolder:
         elif isinstance(event, SessionFailed):
             state.status = SessionStatus.FAILED
             state.failure_code = event.error_code
+        elif isinstance(event, SessionAbandoned):
+            state.status = SessionStatus.ABANDONED

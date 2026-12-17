@@ -42,8 +42,17 @@ class ApiClient:
     def __init__(self, http: httpx.Client) -> None:
         self._http = http
 
-    def call(self, method: str, url: str, *, expect: int = 200, token: str | None = None, **kwargs: Any) -> Any:
-        headers = {"Authorization": f"Bearer {token}"} if token else {}
+    def call(
+        self,
+        method: str,
+        url: str,
+        *,
+        expect: int = 200,
+        token: str | None = None,
+        headers: dict[str, str] | None = None,
+        **kwargs: Any,
+    ) -> Any:
+        headers = {**(headers or {}), **({"Authorization": f"Bearer {token}"} if token else {})}
         url = absolute_url(url) if url.startswith("/") else url
         response = self._http.request(method, url, headers=headers, **kwargs)
         route = f"{method} {response.url.host}{response.url.path}"
@@ -90,6 +99,11 @@ class ApiClient:
         user = self.sign_up()
         self.call("POST", f"/api/v1/auth/verify-email/{self.wait_for_email_token(user['email'])}")
         return user, self.log_in(user["username"])["access_token"]
+
+    def count_llm_tokens(self) -> tuple[int, int]:
+        """Return the input and the output tokens of all the replies of the fake LLM server."""
+        calls = self.call("GET", f"{FAKE_LLM_URL}/calls")
+        return sum(call["input_tokens"] for call in calls), sum(call["output_tokens"] for call in calls)
 
     def assert_llm_requests_expected(self) -> None:
         assert self.call("GET", f"{FAKE_LLM_URL}/unexpected") == []

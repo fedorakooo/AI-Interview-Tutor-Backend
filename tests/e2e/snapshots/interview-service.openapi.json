@@ -895,6 +895,200 @@
         "title": "ReviewRequest",
         "type": "object"
       },
+      "SessionCoverageView": {
+        "properties": {
+          "covered_must_cover": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Covered Must Cover",
+            "type": "array"
+          },
+          "focus_id": {
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Focus Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "focus_id",
+          "covered_must_cover"
+        ],
+        "title": "SessionCoverageView",
+        "type": "object"
+      },
+      "SessionEvidenceView": {
+        "properties": {
+          "answer_seq": {
+            "minimum": 1.0,
+            "title": "Answer Seq",
+            "type": "integer"
+          },
+          "focus_id": {
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Focus Id",
+            "type": "string"
+          },
+          "is_assisted": {
+            "description": "The answer followed a hint.",
+            "title": "Is Assisted",
+            "type": "boolean"
+          },
+          "level": {
+            "$ref": "#/components/schemas/EvidenceLevel"
+          },
+          "matched_signals": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Matched Signals",
+            "type": "array"
+          },
+          "question_seq": {
+            "minimum": 1.0,
+            "title": "Question Seq",
+            "type": "integer"
+          },
+          "quotes": {
+            "items": {
+              "$ref": "#/components/schemas/SessionQuoteView"
+            },
+            "minItems": 1,
+            "title": "Quotes",
+            "type": "array"
+          },
+          "reasoning": {
+            "title": "Reasoning",
+            "type": "string"
+          }
+        },
+        "required": [
+          "focus_id",
+          "question_seq",
+          "answer_seq",
+          "level",
+          "matched_signals",
+          "quotes",
+          "reasoning",
+          "is_assisted"
+        ],
+        "title": "SessionEvidenceView",
+        "type": "object"
+      },
+      "SessionMessageView": {
+        "properties": {
+          "is_skipped": {
+            "default": false,
+            "description": "The person skipped the question, and the text only says so.",
+            "title": "Is Skipped",
+            "type": "boolean"
+          },
+          "role": {
+            "enum": [
+              "interviewer",
+              "candidate"
+            ],
+            "title": "Role",
+            "type": "string"
+          },
+          "seq": {
+            "minimum": 1.0,
+            "title": "Seq",
+            "type": "integer"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "seq",
+          "role",
+          "text"
+        ],
+        "title": "SessionMessageView",
+        "type": "object"
+      },
+      "SessionQuoteView": {
+        "properties": {
+          "end": {
+            "minimum": 1.0,
+            "title": "End",
+            "type": "integer"
+          },
+          "event_seq": {
+            "minimum": 1.0,
+            "title": "Event Seq",
+            "type": "integer"
+          },
+          "start": {
+            "minimum": 0.0,
+            "title": "Start",
+            "type": "integer"
+          },
+          "text": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "event_seq",
+          "start",
+          "end",
+          "text"
+        ],
+        "title": "SessionQuoteView",
+        "type": "object"
+      },
+      "SessionResultView": {
+        "description": "What Platform Core gets about an interview that has ended. Verdicts and scores are its own work.",
+        "properties": {
+          "coverage": {
+            "items": {
+              "$ref": "#/components/schemas/SessionCoverageView"
+            },
+            "title": "Coverage",
+            "type": "array"
+          },
+          "evidence": {
+            "items": {
+              "$ref": "#/components/schemas/SessionEvidenceView"
+            },
+            "title": "Evidence",
+            "type": "array"
+          },
+          "messages": {
+            "items": {
+              "$ref": "#/components/schemas/SessionMessageView"
+            },
+            "title": "Messages",
+            "type": "array"
+          },
+          "session_id": {
+            "format": "uuid",
+            "title": "Session Id",
+            "type": "string"
+          },
+          "template_version": {
+            "minimum": 1.0,
+            "title": "Template Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "session_id",
+          "template_version",
+          "messages",
+          "evidence",
+          "coverage"
+        ],
+        "title": "SessionResultView",
+        "type": "object"
+      },
       "TemplateDraftRequest": {
         "properties": {
           "brief": {
@@ -1442,6 +1636,65 @@
         "summary": "Add Focus Review",
         "tags": [
           "Internal reports"
+        ]
+      }
+    },
+    "/api/internal/session-results/{session_id}": {
+      "get": {
+        "operationId": "get_session_result_api_internal_session_results__session_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Session Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Internal-Service-Token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Internal-Service-Token"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionResultView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Session Result",
+        "tags": [
+          "Internal session results"
         ]
       }
     },

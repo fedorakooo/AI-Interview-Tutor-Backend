@@ -6,6 +6,7 @@ from sqlalchemy import pool
 from sqlalchemy.engine import Connection
 from sqlalchemy.ext.asyncio import create_async_engine
 
+from platform_core.assessment.adapters import models as assessment_models  # noqa: F401
 from platform_core.billing.adapters import models as billing_models  # noqa: F401
 from platform_core.candidate_profile import models as candidate_profile_models  # noqa: F401
 from platform_core.config import ExtensionSettings, PostgresSettings
@@ -19,6 +20,7 @@ from platform_core.platform.db.base import Base
 from platform_core.platform.db.legacy_tables import LEGACY_TABLES
 from platform_core.platform.extensions import load_extensions
 from platform_core.platform.messaging import models as messaging_models  # noqa: F401
+from platform_core.training.adapters import models as training_models  # noqa: F401
 from platform_core.workspaces import models as workspaces_models  # noqa: F401
 from platform_core.workspaces.legacy_orgs import models as legacy_organization_models  # noqa: F401
 

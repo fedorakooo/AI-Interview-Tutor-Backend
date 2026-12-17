@@ -1,0 +1,23 @@
+{
+  "event_id": "00000000-0000-4000-8000-000000000021",
+  "event_type": "report_texts.completed",
+  "schema_version": 1,
+  "occurred_at": "2026-12-17T10:01:00Z",
+  "correlation_id": "00000000-0000-4000-8000-000000000005",
+  "workspace_id": "00000000-0000-4000-8000-000000000003",
+  "payload": {
+    "assessment_id": "00000000-0000-4000-8000-000000000005",
+    "texts": {
+      "summary": "You explain concurrency well. Indexes need more practice.",
+      "topics": [
+        {
+          "topic_id": "python",
+          "explanation": "You named a semaphore and said why it helps.",
+          "improvement": "Try the same task with a bounded queue."
+        }
+      ]
+    },
+    "prompt_version": "report-texts-1",
+    "model": "openai:gpt-4o-mini"
+  }
+}
