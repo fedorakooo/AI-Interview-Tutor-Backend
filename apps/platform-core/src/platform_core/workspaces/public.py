@@ -17,7 +17,7 @@ from platform_core.workspaces.entities import (
 )
 from platform_core.workspaces.errors import WorkspaceAccessDeniedError, WorkspaceNotFoundError
 from platform_core.workspaces.legacy_orgs.copy import copy_organization_plan
-from platform_core.workspaces.policies import Permission
+from platform_core.workspaces.policies import Permission, is_allowed
 from platform_core.workspaces.schemas import ACCESS_RESPONSES
 from platform_core.workspaces.steps import IInvitationSender, IWorkspaceStep
 
@@ -39,5 +39,6 @@ __all__ = [
     "get_open_workspace",
     "get_personal_workspace",
     "get_workspaces",
+    "is_allowed",
     "require_access",
 ]
