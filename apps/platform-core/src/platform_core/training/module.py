@@ -16,6 +16,7 @@ from platform_core.platform.background import BackgroundTask
 from platform_core.platform.clock import Clock, utc_now
 from platform_core.platform.http.errors import ErrorTable
 from platform_core.platform.http.internal import InternalServiceGuard
+from platform_core.platform.messaging.consumer import Subscription
 from platform_core.training.adapters.catalogue_files import read_catalogue
 from platform_core.training.adapters.template_drafter import AiTemplateDrafter
 from platform_core.training.adapters.unit_of_work import TrainingUnitOfWork
@@ -24,6 +25,7 @@ from platform_core.training.api.routes import create_catalogue_router, create_te
 from platform_core.training.api.session_routes import create_internal_sessions_router, create_sessions_router
 from platform_core.training.application.catalogue import ListCatalogue, LoadCatalogue
 from platform_core.training.application.interfaces import IInterviewSessions
+from platform_core.training.application.session_events import SessionEvents
 from platform_core.training.application.sessions import (
     EraseSessionsOfAccount,
     ExpireSessions,
@@ -50,6 +52,7 @@ class TrainingModule:
     router: APIRouter
     errors: ErrorTable
     background_tasks: Sequence[BackgroundTask]
+    subscription: Subscription
     sessions: IInterviewSessions
     deletion_step: IAccountDeletionStep
 
@@ -104,6 +107,9 @@ def build_training(
             BackgroundTask(
                 "overdue interview sessions", ExpireSessions(unit_of_work, usage, clock), interval_seconds=30
             ),
+        ),
+        subscription=SessionEvents(TrainingUnitOfWork.sharing, usage).subscription(
+            settings.rabbitmq.interview_events_queue_name
         ),
         sessions=sessions,
         deletion_step=EraseSessionsOfAccount(TrainingUnitOfWork.sharing),
