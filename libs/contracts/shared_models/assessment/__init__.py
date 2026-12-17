@@ -18,7 +18,6 @@ from shared_models.assessment.contracts import (
 )
 from shared_models.assessment.evidence import EvidenceLevel, Verdict
 from shared_models.assessment.report_texts import (
-    ReportAnswerInput,
     ReportEvidenceInput,
     ReportTexts,
     ReportTextsInput,
@@ -61,7 +60,6 @@ __all__ = [
     "FocusDetail",
     "FocusOverview",
     "RedFlagOverview",
-    "ReportAnswerInput",
     "ReportEvidenceInput",
     "ReportTexts",
     "ReportTextsInput",
