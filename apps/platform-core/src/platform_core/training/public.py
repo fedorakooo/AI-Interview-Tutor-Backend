@@ -1,6 +1,7 @@
 """What the other modules may use from Training."""
 
 from platform_core.training.adapters.published_versions import get_published_version
+from platform_core.training.adapters.session_details import SessionDetails, get_session_details
 from platform_core.training.application.interfaces import (
     CreatedSession,
     IInterviewSessions,
@@ -30,6 +31,7 @@ __all__ = [
     "SelfTrainingDisabledError",
     "SessionCvNotAcceptedError",
     "SessionCvRequiredError",
+    "SessionDetails",
     "SessionSource",
     "SessionStatus",
     "TemplateArchivedError",
@@ -37,4 +39,5 @@ __all__ = [
     "TemplateChoiceRequiredError",
     "TemplateVersionNotFoundError",
     "get_published_version",
+    "get_session_details",
 ]

@@ -6,6 +6,7 @@ from sqlalchemy import pool
 from sqlalchemy.engine import Connection
 from sqlalchemy.ext.asyncio import create_async_engine
 
+from platform_core.assessment.adapters import models as assessment_models  # noqa: F401
 from platform_core.billing.adapters import models as billing_models  # noqa: F401
 from platform_core.candidate_profile import models as candidate_profile_models  # noqa: F401
 from platform_core.config import ExtensionSettings, PostgresSettings
