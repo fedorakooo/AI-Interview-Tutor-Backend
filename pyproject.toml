@@ -7,7 +7,6 @@ package-mode = false
 
 [tool.poetry.dependencies]
 python = "^3.12"
-motor = "^3.7.1"
 
 [tool.poetry.group.dev.dependencies]
 pre-commit = "^4.2.0"
