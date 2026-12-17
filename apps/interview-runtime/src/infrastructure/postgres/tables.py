@@ -79,7 +79,7 @@ outbox_messages = Table(
     Index("ix_outbox_messages_published_at", "published_at", postgresql_where=text("published_at IS NOT NULL")),
 )
 
-# TEMP(step-5.12): reports, reviews and feedback of the old path. Their documents are the same as in MongoDB.
+# TEMP(step-5.12): reports, reviews and feedback of the old path.
 assessments = Table(
     "assessments",
     metadata,

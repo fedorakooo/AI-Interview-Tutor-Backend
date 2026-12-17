@@ -17,21 +17,20 @@ async def test_health_route_and_removed_legacy_routes():
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("name", ["postgres", "mongodb"])
-async def test_readiness_checks_redis_and_the_storage_in_use(monkeypatch, name):
+async def test_readiness_checks_redis_and_postgres(monkeypatch):
     redis = SimpleNamespace(ping=AsyncMock(return_value=True))
-    storage = SimpleNamespace(name=name, ping=AsyncMock())
+    storage = SimpleNamespace(ping=AsyncMock())
     monkeypatch.setattr(app.state, "redis_client", redis, raising=False)
     monkeypatch.setattr(app.state, "storage", storage, raising=False)
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
         response = await client.get("/health/ready")
         assert response.status_code == 200
-        assert response.json()["checks"] == {"redis": "ok", name: "ok"}
+        assert response.json()["checks"] == {"redis": "ok", "postgres": "ok"}
 
         storage.ping.side_effect = ConnectionError("storage down")
         response = await client.get("/health/ready")
         assert response.status_code == 503
-        assert response.json()["checks"] == {"redis": "ok", name: "unavailable"}
+        assert response.json()["checks"] == {"redis": "ok", "postgres": "unavailable"}
         storage.ping.side_effect = None
 
         redis.ping.return_value = False

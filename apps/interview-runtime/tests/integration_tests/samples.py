@@ -16,8 +16,6 @@ from src.domain.events.session_paused import SessionPaused
 from tests.fakes.builders import build_assessment, build_events
 
 NOW = datetime(2026, 12, 1, 9, 30, 15, 123456, tzinfo=UTC)
-# MongoDB stores dates with milliseconds.
-NOW_IN_MILLISECONDS = NOW.replace(microsecond=123000)
 
 
 def journal(session_id: UUID) -> list[SessionEvent]:
@@ -54,7 +52,7 @@ def review(comment: str, minute: int = 0) -> ReviewEntry:
     return ReviewEntry(
         review_id=uuid4(),
         author_id=uuid4(),
-        created_at=NOW_IN_MILLISECONDS + timedelta(minutes=minute),
+        created_at=NOW + timedelta(minutes=minute),
         comment=comment,
         manual_verdict=Verdict.ADEQUATE,
     )

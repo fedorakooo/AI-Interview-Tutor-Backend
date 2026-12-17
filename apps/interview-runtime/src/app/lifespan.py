@@ -15,7 +15,6 @@ async def lifespan(app: FastAPI):
 
     async with httpx.AsyncClient(timeout=settings.user_management_settings.timeout_seconds) as http_client:
         container = build_container(storage, redis_client, http_client)
-        await storage.prepare()
         await container.completion_dispatcher.start()
 
         app.state.container = container

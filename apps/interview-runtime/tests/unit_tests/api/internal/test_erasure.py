@@ -1,4 +1,6 @@
-from uuid import uuid4
+import asyncio
+from dataclasses import replace
+from uuid import UUID, uuid4
 
 import pytest
 from fastapi import FastAPI
@@ -6,10 +8,11 @@ from fastapi.testclient import TestClient
 from src.api.exception_handler import exception_container
 from src.api.internal.router import router as internal_router
 from src.config import settings
-from src.infrastructure.mongo.repositories.session_data_repository import SessionDataRepository
+from src.domain.entities.feedback_entry import FeedbackEntry
+from src.domain.entities.review_entry import ReviewEntry
 
-from tests.fakes.stack import FakeStack
-from tests.unit_tests.infrastructure.mongo.test_session_data_repository import stores
+from tests.fakes.builders import build_assessment, build_events
+from tests.fakes.stack import FIXED_NOW, FakeStack
 
 TOKEN = "internal-secret"
 
@@ -27,11 +30,32 @@ def internal_token(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(settings, "internal_service_token", TOKEN)
 
 
+def stack_with_data(*attempt_ids: UUID) -> FakeStack:
+    """Store two events, a report with one review and two versions of the feedback for every attempt."""
+    stack = FakeStack()
+
+    async def store() -> None:
+        for attempt_id in attempt_ids:
+            stack.event_repository.events[attempt_id] = [
+                replace(event, session_id=attempt_id) for event in build_events()[:2]
+            ]
+            await stack.assessment_repository.save(replace(build_assessment(), session_id=attempt_id))
+            review = ReviewEntry(review_id=uuid4(), author_id=uuid4(), created_at=FIXED_NOW, comment="Checked")
+            await stack.assessment_repository.add_review(attempt_id, "databases", review)
+            for version in (1, 2):
+                await stack.feedback_repository.append(
+                    FeedbackEntry(
+                        session_id=attempt_id, version=version, text="Text", source="generated", created_at=FIXED_NOW
+                    )
+                )
+
+    asyncio.run(store())
+    return stack
+
+
 def test_internal_api_erases_under_the_session_lock_and_requires_the_token() -> None:
-    attempt_id = uuid4()
-    collections = stores(str(attempt_id), "x")
-    stack = FakeStack(session_data_repository=SessionDataRepository(**collections))
-    lock = stack.lock
+    attempt_id, other_id = uuid4(), uuid4()
+    stack = stack_with_data(attempt_id, other_id)
     client = api(stack)
 
     response = client.post(f"/api/internal/erasure/{attempt_id}")
@@ -41,15 +65,17 @@ def test_internal_api_erases_under_the_session_lock_and_requires_the_token() -> 
         "attempt_id": str(attempt_id),
         "deleted": {"events": 2, "assessments": 1, "reviews": 1, "feedback": 2},
     }
-    assert lock.held == set()
+    assert set(stack.event_repository.events) == {other_id}
+    assert stack.lock.held == set()
     client.headers.pop("X-Internal-Service-Token")
     assert client.post(f"/api/internal/erasure/{attempt_id}").status_code == 401
 
 
 def test_a_running_interview_is_not_erased() -> None:
     attempt_id = uuid4()
-    stack = FakeStack(session_data_repository=SessionDataRepository(**stores(str(attempt_id), "x")))
+    stack = stack_with_data(attempt_id)
     stack.lock.held.add(attempt_id)
     client = api(stack)
 
     assert client.post(f"/api/internal/erasure/{attempt_id}").status_code == 409
+    assert attempt_id in stack.event_repository.events

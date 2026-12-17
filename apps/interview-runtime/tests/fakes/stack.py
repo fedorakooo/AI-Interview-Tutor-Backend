@@ -8,7 +8,6 @@ from src.domain.interfaces.ai.answer_evaluator import IAnswerEvaluator
 from src.domain.interfaces.ai.assessment_text_writer import IAssessmentTextWriter
 from src.domain.interfaces.ai.feedback_writer import IFeedbackWriter
 from src.domain.interfaces.ai.spec_drafter import ISpecDrafter
-from src.domain.interfaces.repositories.session_data_repository import ISessionDataRepository
 from src.domain.interfaces.session.session_lock import ISessionLock
 from src.domain.value_objects.candidate_cv import CandidateCv
 from src.domain.value_objects.interview_context import InterviewContext
@@ -48,7 +47,6 @@ class FakeStack:
         text_writer: IAssessmentTextWriter | None = None,
         feedback_writer: IFeedbackWriter | None = None,
         spec_drafter: ISpecDrafter | None = None,
-        session_data_repository: ISessionDataRepository | None = None,
         storage: Storage | None = None,
         lock: ISessionLock | None = None,
     ) -> None:
@@ -58,7 +56,7 @@ class FakeStack:
         self.feedback_repository = InMemoryFeedbackRepository()
         self.completion_outbox_repository = InMemoryCompletionOutboxRepository()
         self.event_repository = InMemoryInterviewEventRepository(self.completion_outbox_repository)
-        self.session_data_repository = session_data_repository or InMemorySessionDataRepository(
+        self.session_data_repository = InMemorySessionDataRepository(
             self.event_repository, self.assessment_repository, self.feedback_repository
         )
         self.cv_repository = FakeCvRepository(cv)
@@ -78,7 +76,6 @@ class FakeStack:
         self.container: AppContainer = build_container(
             storage
             or Storage(
-                name="fake",
                 events=self.event_repository,
                 assessments=self.assessment_repository,
                 feedback=self.feedback_repository,

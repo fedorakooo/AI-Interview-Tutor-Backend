@@ -14,7 +14,7 @@ from tests.fakes.builders import build_context
 from tests.fakes.harness import TEST_CV
 from tests.integration_tests.samples import completion, feedback, journal, report, review, write
 
-# Every test here runs for the fake of the unit tests, MongoDB and PostgreSQL.
+# Every test here runs for the fake of the unit tests and for PostgreSQL.
 PARALLEL_WRITES = 10
 
 
@@ -105,17 +105,17 @@ async def test_events_and_a_message_are_stored_together(storage: Storage) -> Non
     assert await storage.completion_outbox.list_pending(10) == [message]
 
 
-async def test_conflict_of_one_event_stores_none_of_them(atomic_storage: Storage) -> None:
+async def test_conflict_of_one_event_stores_none_of_them(storage: Storage) -> None:
     first, second, third = journal(uuid4())[:3]
-    await write(atomic_storage, first)
-    epoch = await atomic_storage.events.claim_epoch(first.session_id)
+    await write(storage, first)
+    epoch = await storage.events.claim_epoch(first.session_id)
 
     for conflict in (replace(third, seq=first.seq), replace(third, event_id=first.event_id)):
         with pytest.raises(EventSeqConflictError):
-            await atomic_storage.events.append_many(first.session_id, epoch, [second, conflict], [completion()])
+            await storage.events.append_many(first.session_id, epoch, [second, conflict], [completion()])
 
-    assert await atomic_storage.events.list_events(first.session_id) == [first]
-    assert await atomic_storage.completion_outbox.list_pending(10) == []
+    assert await storage.events.list_events(first.session_id) == [first]
+    assert await storage.completion_outbox.list_pending(10) == []
 
 
 async def test_epoch_grows_with_every_connection_of_a_session(storage: Storage) -> None:
@@ -155,45 +155,45 @@ async def test_session_that_no_connection_opened_cannot_be_written(storage: Stor
     assert await storage.events.list_events(event.session_id) == []
 
 
-async def test_takeover_stops_the_writes_that_are_under_way(atomic_storage: Storage) -> None:
+async def test_takeover_stops_the_writes_that_are_under_way(storage: Storage) -> None:
     events = journal(uuid4())
     session_id = events[0].session_id
-    old = await atomic_storage.events.claim_epoch(session_id)
-    writes = [asyncio.create_task(atomic_storage.events.append_many(session_id, old, [event])) for event in events]
+    old = await storage.events.claim_epoch(session_id)
+    writes = [asyncio.create_task(storage.events.append_many(session_id, old, [event])) for event in events]
     await asyncio.sleep(0)
 
-    await atomic_storage.events.claim_epoch(session_id)
-    stored = await atomic_storage.events.list_events(session_id)
+    await storage.events.claim_epoch(session_id)
+    stored = await storage.events.list_events(session_id)
     results = await asyncio.gather(*writes, return_exceptions=True)
 
-    assert await atomic_storage.events.list_events(session_id) == stored
+    assert await storage.events.list_events(session_id) == stored
     assert results.count(None) == len(stored)
     assert all(result is None or isinstance(result, SessionReplacedError) for result in results)
 
 
-async def test_late_write_or_connection_does_not_bring_an_erased_session_back(atomic_storage: Storage) -> None:
+async def test_late_write_or_connection_does_not_bring_an_erased_session_back(storage: Storage) -> None:
     first, second = journal(uuid4())[:2]
     session_id = first.session_id
-    epoch = await atomic_storage.events.claim_epoch(session_id)
-    await atomic_storage.events.append_many(session_id, epoch, [first])
-    await atomic_storage.session_data.erase(session_id)
+    epoch = await storage.events.claim_epoch(session_id)
+    await storage.events.append_many(session_id, epoch, [first])
+    await storage.session_data.erase(session_id)
 
     for late_epoch in (epoch, epoch + 1):
         with pytest.raises(SessionErasedError):
-            await atomic_storage.events.append_many(session_id, late_epoch, [second], [completion()])
+            await storage.events.append_many(session_id, late_epoch, [second], [completion()])
     with pytest.raises(SessionErasedError):
-        await atomic_storage.events.claim_epoch(session_id)
+        await storage.events.claim_epoch(session_id)
 
-    assert await atomic_storage.events.list_events(session_id) == []
-    assert await atomic_storage.completion_outbox.list_pending(10) == []
+    assert await storage.events.list_events(session_id) == []
+    assert await storage.completion_outbox.list_pending(10) == []
 
 
-async def test_session_erased_before_its_first_connection_cannot_start(atomic_storage: Storage) -> None:
+async def test_session_erased_before_its_first_connection_cannot_start(storage: Storage) -> None:
     session_id = uuid4()
-    await atomic_storage.session_data.erase(session_id)
+    await storage.session_data.erase(session_id)
 
     with pytest.raises(SessionErasedError):
-        await atomic_storage.events.claim_epoch(session_id)
+        await storage.events.claim_epoch(session_id)
 
 
 async def test_unavailable_database_is_a_dependency_error(unavailable_storage: Storage) -> None:

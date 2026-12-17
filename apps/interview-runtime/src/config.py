@@ -1,5 +1,5 @@
 from pathlib import Path
-from typing import Any, Literal
+from typing import Any
 
 import yaml
 from ai_providers import AiProviderSettings
@@ -31,30 +31,6 @@ class PostgresSettings(BaseSettings):
         )
 
     model_config = SettingsConfigDict(env_prefix="POSTGRES_", env_file=".env", extra="ignore")
-
-
-class MongoSettings(BaseSettings):
-    host: str = "mongodb"
-    port: int = 27017
-    user: str = "app"
-    password: str = "app"
-    auth_source: str = "ai_interview"
-    db_name: str = "ai_interview"
-    interview_events_collection_name: str = "interview_events"
-    interview_sessions_collection_name: str = "interview_sessions"
-    interview_assessments_collection_name: str = "interview_assessments"
-    interview_feedback_collection_name: str = "interview_feedback"
-    interview_completion_outbox_collection_name: str = "interview_completion_outbox"
-    interview_assessment_reviews_collection_name: str = "interview_assessment_reviews"
-
-    @property
-    def url(self) -> str:
-        return (
-            f"mongodb://{self.user}:{self.password}@{self.host}:{self.port}/"
-            f"{self.db_name}?authSource={self.auth_source}"
-        )
-
-    model_config = SettingsConfigDict(env_prefix="MONGODB_", env_file=".env", extra="ignore")
 
 
 class JWTSettings(BaseSettings):
@@ -127,8 +103,6 @@ class Settings(BaseSettings):
     debug: bool = True
     cors_allowed_origins: list[str] = Field(default_factory=lambda: ["http://localhost:3000", "http://localhost"])
 
-    # Where the journal, reports, feedback and the outbox are stored. Nothing is copied between the two.
-    journal_backend: Literal["postgres", "mongo"] = "postgres"
     interview_hello_timeout_seconds: float = 10.0
     # A replaced connection notices it after this time. It must be below the time that a turn waits for the lock.
     interview_connection_check_seconds: float = Field(default=1.0, gt=0)
@@ -144,7 +118,6 @@ class Settings(BaseSettings):
     logger_settings: LoggerSettings = LoggerSettings()
     app_settings: AppSettings = AppSettings()
     postgres_settings: PostgresSettings = PostgresSettings()
-    mongo_settings: MongoSettings = MongoSettings()
     jwt_settings: JWTSettings = JWTSettings()
     redis_settings: RedisSettings = RedisSettings()
     rabbitmq_settings: RabbitMQSettings = RabbitMQSettings()

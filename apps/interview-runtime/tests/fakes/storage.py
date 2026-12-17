@@ -16,7 +16,6 @@ def in_memory_storage(*, unavailable: bool = False) -> Storage:
     feedback = InMemoryFeedbackRepository()
     events.unavailable = completion_outbox.unavailable = unavailable
     return Storage(
-        name="fake",
         events=events,
         assessments=assessments,
         feedback=feedback,

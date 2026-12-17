@@ -48,13 +48,12 @@ async def readiness(request: Request) -> JSONResponse:
         logger.exception("Redis readiness check failed")
         checks["redis"] = "unavailable"
 
-    storage = request.app.state.storage
     try:
-        await storage.ping()
-        checks[storage.name] = "ok"
+        await request.app.state.storage.ping()
+        checks["postgres"] = "ok"
     except Exception:
-        logger.exception("Storage readiness check failed")
-        checks[storage.name] = "unavailable"
+        logger.exception("PostgreSQL readiness check failed")
+        checks["postgres"] = "unavailable"
 
     if all(value == "ok" for value in checks.values()):
         return JSONResponse(content={"status": "ready", "checks": checks})
