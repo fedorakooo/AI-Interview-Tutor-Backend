@@ -44,6 +44,14 @@ async def write(storage: Storage, *events: SessionEvent) -> None:
         await storage.events.append_many(session_id, epoch, [event])
 
 
+async def send(storage: Storage, *messages: AssessmentCompleted) -> None:
+    """Put messages into the outbox one after another, as a new connection of some session."""
+    session_id = uuid4()
+    epoch = await storage.events.claim_epoch(session_id)
+    for message in messages:
+        await storage.events.append_many(session_id, epoch, [], [message])
+
+
 def report(session_id: UUID) -> Assessment:
     return replace(build_assessment(), session_id=session_id)
 

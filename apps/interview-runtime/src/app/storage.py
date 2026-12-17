@@ -50,7 +50,7 @@ def postgres_storage(engine: AsyncEngine, completed_queue_name: str) -> Storage:
         events=InterviewEventRepository(engine, message_mapper),
         assessments=AssessmentRepository(engine),
         feedback=FeedbackRepository(engine),
-        completion_outbox=CompletionOutboxRepository(engine, message_mapper),
+        completion_outbox=CompletionOutboxRepository(engine),
         session_data=SessionDataRepository(engine),
         ping=ping,
         close=engine.dispose,

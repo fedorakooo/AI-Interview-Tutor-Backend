@@ -55,8 +55,7 @@ class InMemoryInterviewEventRepository(IInterviewEventRepository):
                 raise EventSeqConflictError()
             event_ids.add(event.event_id)
             stored.append(event)
-        for message in messages:
-            await self._outbox.enqueue(message)
+        self._outbox.add(messages)
         if events:
             self.events[session_id] = stored
 
@@ -107,9 +106,11 @@ class InMemoryCompletionOutboxRepository(ICompletionOutboxRepository):
         self.postponed: dict[UUID, str] = {}
         self.unavailable = False
 
-    async def enqueue(self, event: AssessmentCompleted) -> None:
-        self._require_available()
-        self.events.setdefault(event.event_id, event)
+    def add(self, events: Sequence[OutboundEvent]) -> None:
+        if events:
+            self._require_available()
+        for event in events:
+            self.events.setdefault(event.event_id, event)
 
     async def list_pending(self, limit: int) -> list[AssessmentCompleted]:
         self._require_available()

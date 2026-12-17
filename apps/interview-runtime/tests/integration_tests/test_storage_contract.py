@@ -12,7 +12,7 @@ from src.domain.exceptions.session_errors import EventSeqConflictError, SessionE
 
 from tests.fakes.builders import build_context
 from tests.fakes.harness import TEST_CV
-from tests.integration_tests.samples import completion, feedback, journal, report, review, write
+from tests.integration_tests.samples import completion, feedback, journal, report, review, send, write
 
 # Every test here runs for the fake of the unit tests and for PostgreSQL.
 PARALLEL_WRITES = 10
@@ -204,9 +204,9 @@ async def test_unavailable_database_is_a_dependency_error(unavailable_storage: S
         unavailable_storage.events.require_epoch(event.session_id, 1),
         unavailable_storage.events.append_many(event.session_id, 1, [event]),
         unavailable_storage.events.list_events(event.session_id),
-        unavailable_storage.completion_outbox.enqueue(message),
         unavailable_storage.completion_outbox.list_pending(10),
         unavailable_storage.completion_outbox.mark_published(message.event_id),
+        unavailable_storage.completion_outbox.mark_failed(message.event_id, "ConnectionError"),
     ):
         with pytest.raises(DependencyUnavailableError):
             await call
@@ -271,15 +271,14 @@ async def test_only_one_of_parallel_feedback_versions_is_stored(storage: Storage
 async def test_completion_is_stored_once_and_waits_until_it_is_published(storage: Storage) -> None:
     outbox = storage.completion_outbox
     messages = [completion(minute) for minute in range(3)]
-    for message in (*messages, messages[0]):
-        await outbox.enqueue(message)
+    await send(storage, *messages, messages[0])
 
     assert await outbox.list_pending(10) == messages
     assert await outbox.list_pending(2) == messages[:2]
 
     await outbox.mark_published(messages[0].event_id)
     await outbox.mark_published(uuid4())
-    await outbox.enqueue(messages[0])
+    await send(storage, messages[0])
     assert await outbox.list_pending(10) == messages[1:]
 
 

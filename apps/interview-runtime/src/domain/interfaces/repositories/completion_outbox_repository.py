@@ -8,10 +8,6 @@ class ICompletionOutboxRepository(ABC):
     """Persistence port for the outbox of assessment completion events."""
 
     @abstractmethod
-    async def enqueue(self, event: AssessmentCompleted) -> None:
-        """Store a completion event durably, ignoring a repeat of the same event."""
-
-    @abstractmethod
     async def list_pending(self, limit: int) -> list[AssessmentCompleted]:
         """Return completion events that were not published yet and are due, oldest first."""
 

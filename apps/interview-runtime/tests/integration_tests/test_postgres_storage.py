@@ -13,7 +13,7 @@ from src.infrastructure.postgres.tables import outbox_messages, sessions
 
 from tests.fakes.builders import build_context
 from tests.integration_tests.conftest import COMPLETED_QUEUE
-from tests.integration_tests.samples import NOW, completion, feedback, journal, report, review, write
+from tests.integration_tests.samples import NOW, completion, feedback, journal, report, review, send, write
 
 
 async def session_row(engine: AsyncEngine, session_id: UUID) -> Row | None:
@@ -97,7 +97,7 @@ async def test_reviews_keep_microseconds_and_the_order_of_equal_times(postgres: 
 
 async def test_completion_is_a_general_message_for_the_queue(postgres: Storage, engine: AsyncEngine) -> None:
     event = completion()
-    await postgres.completion_outbox.enqueue(event)
+    await send(postgres, event)
 
     async with engine.connect() as connection:
         [message] = (await connection.execute(select(outbox_messages))).all()
@@ -111,8 +111,7 @@ async def test_completion_is_a_general_message_for_the_queue(postgres: Storage, 
 async def test_failed_attempt_is_counted_and_postpones_the_next_one(postgres: Storage, engine: AsyncEngine) -> None:
     outbox = postgres.completion_outbox
     event, other = completion(), completion()
-    await outbox.enqueue(event)
-    await outbox.enqueue(other)
+    await send(postgres, event, other)
 
     for _ in range(12):
         await outbox.mark_failed(event.event_id, "ConnectionError")

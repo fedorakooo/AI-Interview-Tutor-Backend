@@ -7,9 +7,8 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 from src.domain.events.assessment_completed import AssessmentCompleted
 from src.domain.interfaces.repositories.completion_outbox_repository import ICompletionOutboxRepository
 from src.infrastructure.mappers.assessment_completed_mapper import AssessmentCompletedMapper
-from src.infrastructure.mappers.outbox_message_row_mapper import ASSESSMENT_COMPLETED, OutboxMessageRowMapper
+from src.infrastructure.mappers.outbox_message_row_mapper import ASSESSMENT_COMPLETED
 from src.infrastructure.postgres.errors import storage_errors
-from src.infrastructure.postgres.statements import insert_messages
 from src.infrastructure.postgres.tables import outbox_messages
 
 # Two seconds after the first failure, then twice as long every time, up to five minutes, as in Platform Core.
@@ -17,14 +16,8 @@ NEXT_ATTEMPT_AT = text("now() + make_interval(secs => least(2 ^ least(attempts +
 
 
 class CompletionOutboxRepository(ICompletionOutboxRepository):
-    def __init__(self, engine: AsyncEngine, message_mapper: OutboxMessageRowMapper) -> None:
+    def __init__(self, engine: AsyncEngine) -> None:
         self._engine = engine
-        self._message_mapper = message_mapper
-
-    async def enqueue(self, event: AssessmentCompleted) -> None:
-        with storage_errors():
-            async with self._engine.begin() as connection:
-                await connection.execute(insert_messages(self._message_mapper, [event]))
 
     async def list_pending(self, limit: int) -> list[AssessmentCompleted]:
         query = (
