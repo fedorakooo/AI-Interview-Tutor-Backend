@@ -1,10 +1,36 @@
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 import yaml
 from ai_providers import AiProviderSettings
-from pydantic import Field, field_validator
+from pydantic import Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+from sqlalchemy import URL
+
+
+class PostgresSettings(BaseSettings):
+    host: str = "postgres"
+    port: int = 5432
+    user: str = "interview_app"
+    password: SecretStr = SecretStr("interview_app")
+    name: str = "user_management"
+    pool_size: int = 5
+    max_overflow: int = 10
+    # Limits a connection attempt, the wait for a free connection and one statement.
+    timeout_seconds: float = 10.0
+
+    @property
+    def url(self) -> URL:
+        return URL.create(
+            "postgresql+asyncpg",
+            username=self.user,
+            password=self.password.get_secret_value(),
+            host=self.host,
+            port=self.port,
+            database=self.name,
+        )
+
+    model_config = SettingsConfigDict(env_prefix="POSTGRES_", env_file=".env", extra="ignore")
 
 
 class MongoSettings(BaseSettings):
@@ -100,6 +126,8 @@ class Settings(BaseSettings):
     debug: bool = True
     cors_allowed_origins: list[str] = Field(default_factory=lambda: ["http://localhost:3000", "http://localhost"])
 
+    # Where the journal, reports, feedback and the outbox are stored. Nothing is copied between the two.
+    journal_backend: Literal["postgres", "mongo"] = "postgres"
     interview_hello_timeout_seconds: float = 10.0
     internal_service_token: str = Field(default="", validation_alias="INTERNAL_SERVICE_TOKEN")
     interview_evaluator_models: str = Field(default="openai:gpt-4o-mini", validation_alias="INTERVIEW_EVALUATOR_MODELS")
@@ -112,6 +140,7 @@ class Settings(BaseSettings):
 
     logger_settings: LoggerSettings = LoggerSettings()
     app_settings: AppSettings = AppSettings()
+    postgres_settings: PostgresSettings = PostgresSettings()
     mongo_settings: MongoSettings = MongoSettings()
     jwt_settings: JWTSettings = JWTSettings()
     redis_settings: RedisSettings = RedisSettings()
