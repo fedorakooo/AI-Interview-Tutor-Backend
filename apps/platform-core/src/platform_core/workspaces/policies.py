@@ -27,6 +27,8 @@ class Permission(StrEnum):
     MANAGE_OWN_CVS = auto()
     # Create, edit, publish and archive the training templates. Every member sees the published ones.
     MANAGE_TEMPLATES = auto()
+    # Take an interview and connect to it. Whether a member may start one alone is a setting of the organization.
+    TAKE_INTERVIEWS = auto()
 
 
 _PERMISSIONS = {
@@ -38,6 +40,7 @@ _PERMISSIONS = {
             Permission.VIEW_BILLING,
             Permission.REQUEST_PLAN,
             Permission.MANAGE_OWN_CVS,
+            Permission.TAKE_INTERVIEWS,
         }
     ),
     (WorkspaceKind.ORGANIZATION, WorkspaceRole.OWNER): frozenset(Permission),
@@ -50,9 +53,12 @@ _PERMISSIONS = {
             Permission.VIEW_BILLING,
             Permission.MANAGE_OWN_CVS,
             Permission.MANAGE_TEMPLATES,
+            Permission.TAKE_INTERVIEWS,
         }
     ),
-    (WorkspaceKind.ORGANIZATION, WorkspaceRole.MEMBER): frozenset({Permission.VIEW, Permission.MANAGE_OWN_CVS}),
+    (WorkspaceKind.ORGANIZATION, WorkspaceRole.MEMBER): frozenset(
+        {Permission.VIEW, Permission.MANAGE_OWN_CVS, Permission.TAKE_INTERVIEWS}
+    ),
 }
 
 
