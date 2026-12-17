@@ -2,6 +2,7 @@ from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from uuid import UUID, uuid4
 
+from src.app.storage import Storage
 from src.domain.entities.assessment import Assessment
 from src.domain.entities.feedback_entry import FeedbackEntry
 from src.domain.entities.review_entry import ReviewEntry
@@ -35,6 +36,14 @@ def journal(session_id: UUID) -> list[SessionEvent]:
         replace(event, event_id=uuid4(), occurred_at=NOW + timedelta(seconds=number))
         for number, event in enumerate(events)
     ]
+
+
+async def write(storage: Storage, *events: SessionEvent) -> None:
+    """Store the events of one session one after another, as a new connection."""
+    session_id = events[0].session_id
+    epoch = await storage.events.claim_epoch(session_id)
+    for event in events:
+        await storage.events.append_many(session_id, epoch, [event])
 
 
 def report(session_id: UUID) -> Assessment:

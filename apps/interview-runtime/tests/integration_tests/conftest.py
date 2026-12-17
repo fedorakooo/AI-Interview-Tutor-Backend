@@ -105,6 +105,12 @@ def storage(request: pytest.FixtureRequest) -> Storage:
     return request.getfixturevalue(request.param)
 
 
+@pytest.fixture(params=["fake", "postgres"])
+def atomic_storage(request: pytest.FixtureRequest) -> Storage:
+    """Leave MongoDB out: it has no transactions, and step 4.5 removes it."""
+    return request.getfixturevalue(request.param)
+
+
 @pytest.fixture(params=["fake", "mongo", "postgres"])
 def unavailable_storage(request: pytest.FixtureRequest) -> Storage:
     return request.getfixturevalue(f"unavailable_{request.param}")

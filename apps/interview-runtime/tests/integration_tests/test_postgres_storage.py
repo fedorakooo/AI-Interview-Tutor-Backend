@@ -2,20 +2,18 @@ from dataclasses import replace
 from datetime import timedelta
 from uuid import UUID, uuid4
 
-import pytest
-from sqlalchemy import Row, select, text
+from sqlalchemy import Row, func, select, text, update
 from sqlalchemy.ext.asyncio import AsyncEngine
 from src.app.storage import Storage
 from src.domain.events.candidate_message import CandidateMessage
 from src.domain.events.session_started import SessionStarted
-from src.domain.exceptions.session_errors import EventSeqConflictError
 from src.infrastructure.mappers.assessment_completed_mapper import AssessmentCompletedMapper
 from src.infrastructure.postgres.repositories.interview_event_repository import InterviewEventRepository
 from src.infrastructure.postgres.tables import outbox_messages, sessions
 
 from tests.fakes.builders import build_context
 from tests.integration_tests.conftest import COMPLETED_QUEUE
-from tests.integration_tests.samples import NOW, completion, journal, review
+from tests.integration_tests.samples import NOW, completion, feedback, journal, report, review, write
 
 
 async def session_row(engine: AsyncEngine, session_id: UUID) -> Row | None:
@@ -48,48 +46,39 @@ async def test_events_of_a_session_are_found_through_the_index(engine: AsyncEngi
     assert "Seq Scan" not in plan, plan
 
 
-async def test_first_event_creates_the_session_and_later_ones_keep_its_workspace(
+async def test_connection_creates_the_session_and_the_start_event_sets_its_workspace(
     postgres: Storage, engine: AsyncEngine
 ) -> None:
     context = build_context(kind="corporate")
     started, following = journal(context.session_id)[:2]
     assert isinstance(started, SessionStarted)
 
-    await postgres.events.append(replace(started, context=context))
+    epoch = await postgres.events.claim_epoch(context.session_id)
     created = await session_row(engine, context.session_id)
-    await postgres.events.append(following)
+    await postgres.events.append_many(context.session_id, epoch, [replace(started, context=context)])
+    await postgres.events.append_many(context.session_id, epoch, [following])
     updated = await session_row(engine, context.session_id)
 
     assert created is not None and updated is not None
-    assert created.workspace_id == updated.workspace_id == context.workspace_id is not None
-    assert created.connection_epoch == updated.connection_epoch == 0
+    assert (created.workspace_id, updated.workspace_id) == (None, context.workspace_id)
+    assert context.workspace_id is not None
+    assert created.connection_epoch == updated.connection_epoch == epoch
     assert updated.created_at == created.created_at
     assert updated.updated_at > created.updated_at
 
 
 async def test_session_of_the_old_path_has_no_workspace(postgres: Storage, engine: AsyncEngine) -> None:
     event = journal(uuid4())[0]
-    await postgres.events.append(event)
+    await write(postgres, event)
 
     row = await session_row(engine, event.session_id)
 
     assert row is not None and row.workspace_id is None
 
 
-async def test_refused_event_leaves_no_session(postgres: Storage, engine: AsyncEngine) -> None:
-    event = journal(uuid4())[0]
-    await postgres.events.append(event)
-    repeated = replace(event, session_id=uuid4())
-
-    with pytest.raises(EventSeqConflictError):
-        await postgres.events.append(repeated)
-
-    assert await session_row(engine, repeated.session_id) is None
-
-
 async def test_zero_character_is_replaced_by_one_character(postgres: Storage) -> None:
     event = next(event for event in journal(uuid4()) if isinstance(event, CandidateMessage))
-    await postgres.events.append(replace(event, text="before\x00after"))
+    await write(postgres, replace(event, text="before\x00after"))
 
     assert await postgres.events.list_events(event.session_id) == [replace(event, text="before\ufffdafter")]
 
@@ -119,12 +108,59 @@ async def test_completion_is_a_general_message_for_the_queue(postgres: Storage, 
     assert (message.attempts, message.last_error, message.published_at) == (0, None, None)
 
 
-async def test_erasure_removes_the_session_and_keeps_its_message(postgres: Storage, engine: AsyncEngine) -> None:
-    message = completion()
-    await postgres.events.append(journal(message.session_id)[0])
-    await postgres.completion_outbox.enqueue(message)
+async def test_failed_attempt_is_counted_and_postpones_the_next_one(postgres: Storage, engine: AsyncEngine) -> None:
+    outbox = postgres.completion_outbox
+    event, other = completion(), completion()
+    await outbox.enqueue(event)
+    await outbox.enqueue(other)
 
-    await postgres.session_data.erase(message.session_id)
+    for _ in range(12):
+        await outbox.mark_failed(event.event_id, "ConnectionError")
 
-    assert await session_row(engine, message.session_id) is None
+    async with engine.begin() as connection:
+        query = select(outbox_messages).where(outbox_messages.c.message_id == event.event_id)
+        row = (await connection.execute(query)).one()
+        now = await connection.scalar(select(func.now()))
+    assert now is not None
+    assert (row.attempts, row.last_error, row.published_at) == (12, "ConnectionError", None)
+    assert timedelta(minutes=4) < row.next_attempt_at - now <= timedelta(minutes=5)
+    assert await outbox.list_pending(10) == [other]
+
+    async with engine.begin() as connection:
+        await connection.execute(update(outbox_messages).values(next_attempt_at=func.now()))
+    assert await outbox.list_pending(10) == [event, other]
+
+
+async def test_erasure_keeps_only_the_mark_of_the_session_and_its_message(
+    postgres: Storage, engine: AsyncEngine
+) -> None:
+    context = build_context(kind="corporate")
+    started = journal(context.session_id)[0]
+    assert isinstance(started, SessionStarted)
+    message = replace(completion(), session_id=context.session_id)
+    epoch = await postgres.events.claim_epoch(context.session_id)
+    await postgres.events.append_many(context.session_id, epoch, [replace(started, context=context)], [message])
+
+    await postgres.session_data.erase(context.session_id)
+    first = await session_row(engine, context.session_id)
+    await postgres.session_data.erase(context.session_id)
+    second = await session_row(engine, context.session_id)
+
+    assert first is not None and second is not None
+    assert first.erased_at is not None and first.erased_at == second.erased_at
+    assert first.workspace_id is None
     assert await postgres.completion_outbox.list_pending(10) == [message]
+
+
+async def test_report_and_feedback_that_finish_after_the_erasure_are_not_stored(postgres: Storage) -> None:
+    session_id = uuid4()
+    await write(postgres, journal(session_id)[0])
+    await postgres.session_data.erase(session_id)
+
+    await postgres.assessments.save(report(session_id))
+    await postgres.assessments.add_review(session_id, "databases", review("Checked"))
+    assert await postgres.feedback.append(feedback(session_id, 1)) is False
+
+    assert await postgres.assessments.get(session_id) is None
+    assert await postgres.assessments.list_reviews(session_id) == {}
+    assert await postgres.feedback.latest(session_id) is None
