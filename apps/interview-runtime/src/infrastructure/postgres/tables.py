@@ -22,7 +22,8 @@ SCHEMA = "interview"
 
 metadata = MetaData(schema=SCHEMA)
 
-# One row per session that has events. Every write of the journal locks it, so the writes of a session never overlap.
+# One row per session that a client has opened. Every write of the journal locks it, so the writes of a session never
+# overlap.
 sessions = Table(
     "sessions",
     metadata,
@@ -33,6 +34,8 @@ sessions = Table(
     Column("connection_epoch", BigInteger, nullable=False, server_default=text("0")),
     Column("created_at", DateTime(timezone=True), nullable=False, server_default=func.now()),
     Column("updated_at", DateTime(timezone=True), nullable=False, server_default=func.now()),
+    # The row outlives its data, so that a late write or a new connection cannot bring the session back.
+    Column("erased_at", DateTime(timezone=True)),
 )
 
 session_events = Table(
