@@ -79,7 +79,8 @@ async def test_every_order_and_repeat_gives_the_same_state(
 ) -> None:
     states = set()
     for number, order in enumerate(itertools.permutations(range(4))):
-        person, personal, version = await prepare(interviews, f"person{number}")
+        # A fixed width, because the phone number is made from the name and must be unique.
+        person, personal, version = await prepare(interviews, f"person{number:02d}")
         session_id = await interviews.started(personal, person, version, **CHOICE)
         now = datetime.now(UTC)
         start, end = started(session_id, now), ended(session_id, outcome, now + timedelta(minutes=10))
