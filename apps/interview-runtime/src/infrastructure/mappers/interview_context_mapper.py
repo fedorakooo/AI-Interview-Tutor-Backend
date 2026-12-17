@@ -4,6 +4,7 @@ from uuid import UUID
 from shared_models.assessment import CvPolicy as ContractCvPolicy
 from shared_models.interview import InterviewContext as ContractInterviewContext
 from shared_models.interview import InterviewLevel as ContractInterviewLevel
+from shared_models.interview import TrainingTemplateSnapshot
 
 from src.domain.enums.cv_policy import CvPolicy
 from src.domain.enums.interview_level import InterviewLevel
@@ -16,8 +17,12 @@ from src.infrastructure.mappers.interview_template_mapper import InterviewTempla
 class InterviewContextMapper:
     @staticmethod
     def to_domain(context: ContractInterviewContext) -> InterviewContext:
+        if isinstance(context.template, TrainingTemplateSnapshot):
+            template = InterviewTemplateMapper.training_to_domain(context.template)
+        else:
+            template = InterviewTemplateMapper.to_domain(context.template)
         # The language of the session wins, and the prompts read it from the template.
-        template = replace(InterviewTemplateMapper.to_domain(context.template), language=context.language)
+        template = replace(template, language=context.language)
         return InterviewContext(
             session_id=context.session_id,
             workspace_id=context.workspace_id,
