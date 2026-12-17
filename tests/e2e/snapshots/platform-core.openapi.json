@@ -1222,6 +1222,15 @@
         "title": "EntitlementsResponse",
         "type": "object"
       },
+      "EvidenceLevel": {
+        "enum": [
+          "strong",
+          "adequate",
+          "weak"
+        ],
+        "title": "EvidenceLevel",
+        "type": "string"
+      },
       "ExperienceItem": {
         "additionalProperties": false,
         "properties": {
@@ -1306,6 +1315,157 @@
           }
         },
         "title": "ExperienceItem",
+        "type": "object"
+      },
+      "FeedbackEntryResponse": {
+        "properties": {
+          "assessment_id": {
+            "format": "uuid",
+            "title": "Assessment Id",
+            "type": "string"
+          },
+          "comment": {
+            "title": "Comment",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "is_partial": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Is Partial"
+          },
+          "overall_score": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Overall Score"
+          },
+          "session_id": {
+            "format": "uuid",
+            "title": "Session Id",
+            "type": "string"
+          },
+          "transcript_access_granted": {
+            "title": "Transcript Access Granted",
+            "type": "boolean"
+          },
+          "user_id": {
+            "format": "uuid",
+            "title": "User Id",
+            "type": "string"
+          },
+          "workspace_id": {
+            "format": "uuid",
+            "title": "Workspace Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "workspace_id",
+          "user_id",
+          "session_id",
+          "assessment_id",
+          "overall_score",
+          "is_partial",
+          "comment",
+          "transcript_access_granted",
+          "created_at"
+        ],
+        "title": "FeedbackEntryResponse",
+        "type": "object"
+      },
+      "FeedbackListResponse": {
+        "properties": {
+          "feedback": {
+            "items": {
+              "$ref": "#/components/schemas/FeedbackEntryResponse"
+            },
+            "title": "Feedback",
+            "type": "array"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "feedback",
+          "total"
+        ],
+        "title": "FeedbackListResponse",
+        "type": "object"
+      },
+      "FeedbackRequest": {
+        "properties": {
+          "comment": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "pattern": "^[^\\x00]*$",
+            "title": "Comment",
+            "type": "string"
+          },
+          "transcript_access_granted": {
+            "default": false,
+            "description": "Lets the platform team read the transcript of this interview",
+            "title": "Transcript Access Granted",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "comment"
+        ],
+        "title": "FeedbackRequest",
+        "type": "object"
+      },
+      "FeedbackResponse": {
+        "properties": {
+          "comment": {
+            "title": "Comment",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "transcript_access_granted": {
+            "title": "Transcript Access Granted",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "comment",
+          "transcript_access_granted",
+          "created_at"
+        ],
+        "title": "FeedbackResponse",
         "type": "object"
       },
       "FocusArea": {
@@ -2389,6 +2549,129 @@
         "title": "Readiness",
         "type": "object"
       },
+      "ReportEvidenceInput": {
+        "description": "A skipped question has no quotes, because the person said nothing of their own.",
+        "properties": {
+          "is_assisted": {
+            "title": "Is Assisted",
+            "type": "boolean"
+          },
+          "is_skipped": {
+            "title": "Is Skipped",
+            "type": "boolean"
+          },
+          "level": {
+            "$ref": "#/components/schemas/EvidenceLevel"
+          },
+          "quotes": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Quotes",
+            "type": "array"
+          },
+          "reasoning": {
+            "title": "Reasoning",
+            "type": "string"
+          }
+        },
+        "required": [
+          "level",
+          "quotes",
+          "reasoning",
+          "is_assisted",
+          "is_skipped"
+        ],
+        "title": "ReportEvidenceInput",
+        "type": "object"
+      },
+      "ReportTextsInput": {
+        "description": "The verdicts are final. ``topics`` are the ones with evidence, and each of them needs a text.\n\nThe whole answers are left out, because the quotes and the reasoning are enough. So are the reference answers,\nbecause the report must not repeat them.",
+        "properties": {
+          "assessment_id": {
+            "format": "uuid",
+            "title": "Assessment Id",
+            "type": "string"
+          },
+          "language": {
+            "title": "Language",
+            "type": "string"
+          },
+          "session_id": {
+            "format": "uuid",
+            "title": "Session Id",
+            "type": "string"
+          },
+          "topics": {
+            "items": {
+              "$ref": "#/components/schemas/ReportTopicInput"
+            },
+            "minItems": 1,
+            "title": "Topics",
+            "type": "array"
+          },
+          "workspace_id": {
+            "format": "uuid",
+            "title": "Workspace Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "assessment_id",
+          "session_id",
+          "workspace_id",
+          "language",
+          "topics"
+        ],
+        "title": "ReportTextsInput",
+        "type": "object"
+      },
+      "ReportTopicInput": {
+        "properties": {
+          "covered": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Covered",
+            "type": "array"
+          },
+          "evidence": {
+            "items": {
+              "$ref": "#/components/schemas/ReportEvidenceInput"
+            },
+            "title": "Evidence",
+            "type": "array"
+          },
+          "missed": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Missed",
+            "type": "array"
+          },
+          "skill": {
+            "title": "Skill",
+            "type": "string"
+          },
+          "topic_id": {
+            "title": "Topic Id",
+            "type": "string"
+          },
+          "verdict": {
+            "$ref": "#/components/schemas/Verdict"
+          }
+        },
+        "required": [
+          "topic_id",
+          "skill",
+          "verdict",
+          "covered",
+          "missed",
+          "evidence"
+        ],
+        "title": "ReportTopicInput",
+        "type": "object"
+      },
       "ResetPasswordRequest": {
         "properties": {
           "new_password": {
@@ -3066,6 +3349,49 @@
         "title": "TrainingTopic",
         "type": "object"
       },
+      "TranscriptMessageResponse": {
+        "properties": {
+          "is_skipped": {
+            "title": "Is Skipped",
+            "type": "boolean"
+          },
+          "role": {
+            "enum": [
+              "interviewer",
+              "candidate"
+            ],
+            "title": "Role",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "role",
+          "text",
+          "is_skipped"
+        ],
+        "title": "TranscriptMessageResponse",
+        "type": "object"
+      },
+      "TranscriptResponse": {
+        "properties": {
+          "messages": {
+            "items": {
+              "$ref": "#/components/schemas/TranscriptMessageResponse"
+            },
+            "title": "Messages",
+            "type": "array"
+          }
+        },
+        "required": [
+          "messages"
+        ],
+        "title": "TranscriptResponse",
+        "type": "object"
+      },
       "UsageResponse": {
         "properties": {
           "interviews_reserved": {
@@ -3322,6 +3648,16 @@
         "title": "ValidationError",
         "type": "object"
       },
+      "Verdict": {
+        "enum": [
+          "strong",
+          "adequate",
+          "weak",
+          "not_assessed"
+        ],
+        "title": "Verdict",
+        "type": "string"
+      },
       "VersionResponse": {
         "properties": {
           "content": {
@@ -3492,6 +3828,71 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/api/internal/assessments/{assessment_id}/report-texts-input": {
+      "get": {
+        "operationId": "get_report_texts_input_api_internal_assessments__assessment_id__report_texts_input_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "assessment_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Assessment Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Internal-Service-Token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Internal-Service-Token"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportTextsInput"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "The token of the internal services is missing or wrong"
+          },
+          "404": {
+            "description": "Unknown report, or it needs no texts any more"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Report Texts Input",
+        "tags": [
+          "Internal"
+        ]
+      }
+    },
     "/api/internal/cv-analyses/{correlation_id}": {
       "delete": {
         "description": "TEMP(step-5.12): erase the result of the hiring flow together with the other data of an attempt.",
@@ -3676,6 +4077,129 @@
         "summary": "Get Session Context",
         "tags": [
           "Internal"
+        ]
+      }
+    },
+    "/api/v1/assessments/admin/feedback": {
+      "get": {
+        "description": "Return the complaints about the reports, the newest first.",
+        "operationId": "get_feedback_api_v1_assessments_admin_feedback_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "minimum": 1,
+              "title": "Page",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 30,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FeedbackListResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "description": "Only for the platform team"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Get Feedback",
+        "tags": [
+          "Report administration"
+        ]
+      }
+    },
+    "/api/v1/assessments/admin/feedback/{feedback_id}/transcript": {
+      "get": {
+        "description": "Open the transcript that the author has permitted to read. Every opening is recorded in the audit.",
+        "operationId": "get_transcript_api_v1_assessments_admin_feedback__feedback_id__transcript_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "feedback_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Feedback Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TranscriptResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "description": "Only for the platform team and only with the permission of the author"
+          },
+          "404": {
+            "description": "Unknown feedback, or the transcript is deleted"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "description": "Interview Runtime does not answer"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Get Transcript",
+        "tags": [
+          "Report administration"
         ]
       }
     },
@@ -6427,6 +6951,84 @@
         "summary": "Create Connection Token",
         "tags": [
           "Interview sessions"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspace_id}/interview-sessions/{session_id}/report-feedback": {
+      "put": {
+        "description": "Tell the platform team that the own report is wrong. The scores stay as they are.\n\nAnother request replaces the comment and the permission.",
+        "operationId": "put_report_feedback_api_v1_workspaces__workspace_id__interview_sessions__session_id__report_feedback_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "workspace_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Workspace Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Session Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FeedbackRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FeedbackResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "description": "The role in the workspace does not allow this"
+          },
+          "404": {
+            "description": "Not found, or the workspace belongs to other people"
+          },
+          "409": {
+            "description": "The report is not ready (REPORT_NOT_READY)"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Put Report Feedback",
+        "tags": [
+          "Reports"
         ]
       }
     },
