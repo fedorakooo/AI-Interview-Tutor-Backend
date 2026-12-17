@@ -4,6 +4,7 @@ from shared_models.assessment import CustomQuestion as ContractCustomQuestion
 from shared_models.assessment import CvPolicy as ContractCvPolicy
 from shared_models.assessment import FocusArea as ContractFocusArea
 from shared_models.assessment import FocusMethod as ContractFocusMethod
+from shared_models.interview import TrainingTemplateSnapshot
 
 from src.domain.enums.assessment_mode import AssessmentMode
 from src.domain.enums.cv_policy import CvPolicy
@@ -54,6 +55,47 @@ class InterviewTemplateMapper:
             language=template.language,
             candidate_feedback=template.candidate_feedback,
             cv_policy=ContractCvPolicy(template.cv_policy.value),
+        )
+
+    # TEMP(step-5.12): the domain and the journal still have the fields of the hiring template, so they get the values
+    # that switch these fields off.
+    @staticmethod
+    def training_to_domain(template: TrainingTemplateSnapshot) -> InterviewTemplate:
+        return InterviewTemplate(
+            mode=AssessmentMode(template.mode.value),
+            question_count=template.question_count,
+            duration_minutes=template.duration_minutes,
+            attempt_limit=1,
+            criteria=tuple(
+                FocusArea(
+                    id=topic.id,
+                    skill=topic.skill,
+                    required=topic.required,
+                    weight=topic.weight,
+                    expected_level=template.level.value,
+                    guidance=topic.guidance,
+                    what_to_learn=topic.what_to_learn,
+                    method=FocusMethod(topic.method.value),
+                    strong_signals=tuple(topic.strong_signals),
+                    weak_signals=tuple(topic.weak_signals),
+                    must_cover=tuple(topic.must_cover),
+                    min_evidence=topic.min_evidence,
+                    max_questions=topic.max_questions,
+                )
+                for topic in template.topics
+            ),
+            skip=tuple(template.skip),
+            custom_questions=tuple(
+                CustomQuestion(
+                    focus_id=question.focus_id,
+                    text=question.text,
+                    reference_answer=question.reference_answer,
+                    required=question.required,
+                )
+                for question in template.custom_questions
+            ),
+            language=template.language.value,
+            cv_policy=CvPolicy(template.cv_policy.value),
         )
 
     @staticmethod
