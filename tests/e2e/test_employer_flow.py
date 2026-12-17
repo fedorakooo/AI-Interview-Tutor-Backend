@@ -125,6 +125,7 @@ def run_interview_with_reconnect(token: str) -> list[Message]:
             received += new_client.read_messages(1)
             new_client.read_session_completed()
             new_client.assert_nothing_pending()
+        assert client.read_close() == ("session_replaced", 4409)
     return received
 
 
