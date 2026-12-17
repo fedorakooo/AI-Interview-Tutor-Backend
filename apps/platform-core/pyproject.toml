@@ -20,6 +20,7 @@ aioboto3 = "^15.1.0"
 bcrypt = "^4.3.0"
 httpx = "^0.28.1"
 python-multipart = "^0.0.20"
+ai-providers = { path = "../../libs/ai_providers", develop = true }
 jwt-handler = { path = "../../libs/jwt_handler", develop = true }
 shared-models = { path = "../../libs/contracts", develop = true }
 
