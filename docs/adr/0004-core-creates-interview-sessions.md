@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted. Recorded 2026-12-16; implementation has not started.
+Accepted. Recorded 2026-12-16; Core creates the sessions since step 5.3, and the events of point 6 are written in step 5.4. Their tests have not been run.
 
 Sources: R9 in [migration plan, section 2](../migration-plan.md#2-принятые-решения), and its [section 3.4](../migration-plan.md#34-взаимодействие) and steps 4.1, 5.3 and 5.4; D12 and D19 and [section 4.6](../architecture-review-summary.md#46-target-data-ownership) of the architecture review; Q24 in the [MVP specification](../mvp-spec.md).
 

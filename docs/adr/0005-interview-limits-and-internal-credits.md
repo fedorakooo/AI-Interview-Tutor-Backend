@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted. Recorded 2026-12-16; implementation has not started.
+Accepted. Recorded 2026-12-16; the accounting of step 5.1 is written but its tests have not been run, step 5.3 reserves and releases interviews, and step 5.4 charges and refunds them and records the usage of the interview models; none of it has been tested. Drafts from a text and report texts record their model usage too.
 
 Sources: R11, R16, R26 and R27 in [migration plan, section 2](../migration-plan.md#2-принятые-решения), and its steps 5.1, 5.3 and 5.4; D16 in the [architecture review](../architecture-review-summary.md#6-approved-decisions-register); Q2, Q3, Q4, Q15, Q18 and Q22 in [section 2 of the MVP specification](../mvp-spec.md#2-тарифы).
 
