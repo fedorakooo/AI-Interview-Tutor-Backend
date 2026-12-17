@@ -840,8 +840,7 @@
             "description": "Inactive without a plan and after its end"
           },
           "usage": {
-            "$ref": "#/components/schemas/UsageResponse",
-            "description": "Not filled yet: always zeros until step 5.1 of the migration plan adds the accounting of usage"
+            "$ref": "#/components/schemas/UsageResponse"
           }
         },
         "required": [
@@ -850,7 +849,8 @@
           "period_start",
           "period_end",
           "seats",
-          "interviews"
+          "interviews",
+          "usage"
         ],
         "title": "EntitlementsResponse",
         "type": "object"
@@ -974,14 +974,34 @@
             "type": "boolean"
           },
           "limit": {
-            "description": "0 when no plan is in force. The limit is not enforced until step 5.1",
+            "description": "The interviews of the current period, 0 when no plan is in force",
             "title": "Limit",
             "type": "integer"
+          },
+          "needs_verified_email": {
+            "description": "True while the trial waits for a verified email",
+            "title": "Needs Verified Email",
+            "type": "boolean"
+          },
+          "renews_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The start of the next period. Empty when the plan gives no more interviews before its end",
+            "title": "Renews At"
           }
         },
         "required": [
           "limit",
-          "is_monthly"
+          "is_monthly",
+          "renews_at",
+          "needs_verified_email"
         ],
         "title": "InterviewLimitResponse",
         "type": "object"
@@ -1090,7 +1110,7 @@
             "additionalProperties": {
               "type": "integer"
             },
-            "description": "Not filled yet: always zeros until step 5.1 of the migration plan",
+            "description": "Interviews of the current period that were started",
             "title": "Usage",
             "type": "object"
           }
@@ -1972,16 +1992,20 @@
       "UsageResponse": {
         "properties": {
           "interviews_reserved": {
-            "default": 0,
+            "description": "Interviews that were created and have not started yet",
             "title": "Interviews Reserved",
             "type": "integer"
           },
           "interviews_used": {
-            "default": 0,
+            "description": "Interviews of the current period that were started",
             "title": "Interviews Used",
             "type": "integer"
           }
         },
+        "required": [
+          "interviews_used",
+          "interviews_reserved"
+        ],
         "title": "UsageResponse",
         "type": "object"
       },
