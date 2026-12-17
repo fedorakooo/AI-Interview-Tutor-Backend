@@ -1,0 +1,144 @@
+from datetime import datetime
+from typing import Annotated, Self
+from uuid import UUID
+
+from pydantic import BaseModel, Field, StringConstraints
+from shared_models.assessment import CvPolicy
+from shared_models.interview import InterviewLanguage, InterviewLevel, TrainingDuration, TrainingTopic
+
+from platform_core.training.application.content import CATALOGUE_DURATION, CatalogueKind, TemplateContent
+from platform_core.training.application.interfaces import CatalogueEntry, DraftRequest, TemplateDetails
+from platform_core.training.domain.template import OrganizationTemplate, TemplateStatus, TemplateVersion
+
+MAX_TEXT_LENGTH = 20_000
+
+
+class TopicSummary(BaseModel):
+    """What a participant may know before the interview. The expected answers are not here."""
+
+    id: str
+    skill: str
+    required: bool
+    weight: int
+
+    @classmethod
+    def from_topics(cls, topics: list[TrainingTopic]) -> list[Self]:
+        return [cls.model_validate(topic, from_attributes=True) for topic in topics]
+
+
+class CatalogueTemplateResponse(BaseModel):
+    id: UUID
+    version_id: UUID = Field(description="The id that an interview takes")
+    version: int
+    key: str
+    kind: CatalogueKind
+    title: str
+    description: str
+    levels: list[InterviewLevel]
+    languages: list[InterviewLanguage]
+    duration_minutes: TrainingDuration
+    cv_policy: CvPolicy
+    topics: list[TopicSummary]
+
+    @classmethod
+    def from_entry(cls, entry: CatalogueEntry, language: InterviewLanguage) -> Self:
+        version, content = entry.current, entry.current.content
+        # The names and the weights of the topics are the same at every level.
+        snapshot = content.snapshot_for(InterviewLevel.MIDDLE, language)
+        return cls(
+            id=version.template_id,
+            version_id=version.id,
+            version=version.number,
+            key=entry.key,
+            kind=content.kind,
+            title=content.texts[language].title,
+            description=content.texts[language].description,
+            levels=list(InterviewLevel),
+            languages=list(InterviewLanguage),
+            duration_minutes=CATALOGUE_DURATION,
+            cv_policy=content.cv_policy,
+            topics=TopicSummary.from_topics(snapshot.topics),
+        )
+
+
+class TemplateResponse(BaseModel):
+    id: UUID
+    status: TemplateStatus
+    version_id: UUID | None = Field(description="The published version that an interview takes")
+    version: int | None
+    has_draft: bool = Field(description="There are changes that are not published")
+    title: str
+    description: str
+    level: InterviewLevel
+    language: InterviewLanguage
+    duration_minutes: TrainingDuration
+    cv_policy: CvPolicy
+    topics: list[TopicSummary]
+    created_at: datetime
+    updated_at: datetime
+
+    @classmethod
+    def from_details(cls, details: TemplateDetails) -> Self:
+        """Describe the published version. Only a template that has none yet is described by its draft."""
+        template, current = details.template, details.current
+        content = current.content if current else template.get_draft()
+        return cls(
+            id=template.id,
+            status=template.status,
+            version_id=current.id if current else None,
+            version=current.number if current else None,
+            has_draft=template.draft is not None,
+            title=content.title,
+            description=content.description,
+            level=content.template.level,
+            language=content.template.language,
+            duration_minutes=content.template.duration_minutes,
+            cv_policy=content.template.cv_policy,
+            topics=TopicSummary.from_topics(content.template.topics),
+            created_at=template.created_at,
+            updated_at=template.updated_at,
+        )
+
+
+class DraftResponse(BaseModel):
+    template_id: UUID
+    needs_review: bool = Field(description="A model wrote the draft. Save it after a check, then it can be published")
+    content: TemplateContent
+    updated_at: datetime
+
+    @classmethod
+    def from_template(cls, template: OrganizationTemplate[TemplateContent]) -> Self:
+        return cls(
+            template_id=template.id,
+            needs_review=template.draft_needs_review,
+            content=template.get_draft(),
+            updated_at=template.updated_at,
+        )
+
+
+class VersionResponse(BaseModel):
+    id: UUID
+    template_id: UUID
+    number: int
+    content: TemplateContent
+    published_at: datetime
+
+    @classmethod
+    def from_version(cls, version: TemplateVersion[TemplateContent]) -> Self:
+        return cls(
+            id=version.id,
+            template_id=version.template_id,
+            number=version.number,
+            content=version.content,
+            published_at=version.published_at,
+        )
+
+
+class TemplateFromTextRequest(BaseModel):
+    text: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=MAX_TEXT_LENGTH)]
+    level: InterviewLevel
+    language: InterviewLanguage
+    duration_minutes: TrainingDuration | None = Field(default=None, description="Without it, the model proposes one")
+
+    def to_request(self) -> DraftRequest:
+        return DraftRequest(self.text, self.level, self.language, self.duration_minutes)

@@ -41,6 +41,7 @@ def create_app(settings: Settings | None = None, subscriptions: Sequence[Subscri
     app.include_router(container.billing.router)
     app.include_router(container.candidate_profile.router)
     app.include_router(container.notifications.router)
+    app.include_router(container.training.router)
     # A module adds its own error table here together with its router.
     install_error_handlers(
         app,
@@ -49,6 +50,7 @@ def create_app(settings: Settings | None = None, subscriptions: Sequence[Subscri
             container.workspaces.errors,
             container.billing.errors,
             container.candidate_profile.errors,
+            container.training.errors,
             *(item.errors for item in container.registrations),
         ),
     )
