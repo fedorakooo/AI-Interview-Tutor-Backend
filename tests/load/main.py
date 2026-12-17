@@ -80,11 +80,11 @@ def hold_sessions(config: LoadConfig, sessions: list[InterviewSession], journal:
     deadline = time.monotonic() + config.ramp_seconds + config.duration_seconds + SPARE_SECONDS
     first = sessions[0]
     threads = [start_thread(first.run, "session-1")]
-    # A wrong journal backend must not cost a run of half an hour.
+    # A service that stores nothing must not cost a run of half an hour.
     first.opened.wait(OPENING_TIMEOUT_SECONDS)
     if not journal.read([first.result.session_id])[first.result.session_id]:
-        problems = "; ".join(first.result.errors) or "check JOURNAL_BACKEND of interview-service"
-        raise RuntimeError(f"The first session wrote nothing to the PostgreSQL journal: {problems}")
+        problems = "; ".join(first.result.errors) or "see the log of interview-service"
+        raise RuntimeError(f"The first session wrote nothing to the journal: {problems}")
 
     pause = config.ramp_seconds / max(len(sessions) - 1, 1)
     for session in sessions[1:]:

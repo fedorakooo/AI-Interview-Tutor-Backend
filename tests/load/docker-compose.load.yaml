@@ -21,10 +21,6 @@ services:
       - -c
       - log_rotation_size=0
 
-  interview-service:
-    environment:
-      JOURNAL_BACKEND: postgres
-
   fake-llm:
     command: ["python", "-m", "load.fake_llm"]
     environment:
