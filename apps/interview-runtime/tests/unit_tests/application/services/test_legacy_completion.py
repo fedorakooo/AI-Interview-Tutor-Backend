@@ -39,7 +39,7 @@ async def test_interview_runs_to_completion_and_publishes_the_event() -> None:
     assert "Alex Candidate" not in dumped and "a considered answer" not in dumped
 
 
-async def test_completed_session_rejects_answers_and_republishes_idempotently_on_open() -> None:
+async def test_completed_session_rejects_answers_and_is_not_published_again_on_open() -> None:
     harness = Harness()
     await harness.run_to_completion()
 
@@ -47,8 +47,7 @@ async def test_completed_session_rejects_answers_and_republishes_idempotently_on
         await harness.answer()
     assert await harness.open() == []
 
-    assert len(harness.publisher.events) == 2
-    assert harness.publisher.events[0].event_id == harness.publisher.events[1].event_id
+    assert len(harness.publisher.events) == 1
 
 
 async def test_publish_failure_does_not_fail_the_completed_interview() -> None:

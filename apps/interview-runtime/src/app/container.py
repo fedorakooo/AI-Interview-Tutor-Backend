@@ -129,7 +129,6 @@ def build_container(
             cv_loader,
             EvidenceRecorder(storage.events, evaluator, clock),
             InterviewerTurn(storage.events, interviewer, cv_loader, completion_publisher, clock),
-            completion_publisher,
             clock,
         ),
         connection_watch_service=ConnectionWatchService(storage.events, settings.interview_connection_check_seconds),

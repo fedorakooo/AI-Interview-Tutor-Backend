@@ -9,7 +9,6 @@ from src.application.dtos.session_output import SessionOutput
 from src.application.dtos.transcript_entry import TranscriptEntry
 from src.application.interfaces.interview_session_service import IInterviewSessionService
 from src.application.mappers.session_output_mapper import SessionOutputMapper
-from src.application.services.completion_publisher import CompletionPublisher
 from src.application.services.context_loader import ContextLoader
 from src.application.services.cv_loader import CvLoader
 from src.application.services.evidence_recorder import EvidenceRecorder
@@ -46,7 +45,6 @@ class InterviewSessionService(IInterviewSessionService):
         cv_loader: CvLoader,
         evidence_recorder: EvidenceRecorder,
         interviewer_turn: InterviewerTurn,
-        completion_publisher: CompletionPublisher,
         clock: Callable[[], datetime],
     ) -> None:
         self._context_loader = context_loader
@@ -55,7 +53,6 @@ class InterviewSessionService(IInterviewSessionService):
         self._cv_loader = cv_loader
         self._evidence_recorder = evidence_recorder
         self._interviewer_turn = interviewer_turn
-        self._completion_publisher = completion_publisher
         self._clock = clock
 
     async def open_connection(self, token: str) -> InterviewConnection:
@@ -87,7 +84,6 @@ class InterviewSessionService(IInterviewSessionService):
                 yield entry
             state = JournalFolder.fold(events)
             if state.status == SessionStatus.COMPLETED:
-                await self._completion_publisher.republish(connection)
                 return
             if InterviewPlanner(connection.context.template).pending_question(state) is not None:
                 return
@@ -117,7 +113,7 @@ class InterviewSessionService(IInterviewSessionService):
 
             existing = self._find_answer(events, turn_id)
             if existing is not None:
-                if AnswerText.normalize(existing.text) != text:
+                if existing.text != text:
                     raise TurnConflictError()
                 replies = self._replies_to(events, existing)
                 if replies:

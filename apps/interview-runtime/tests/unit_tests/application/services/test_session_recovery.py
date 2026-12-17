@@ -329,19 +329,3 @@ async def test_stop_at_any_write_loses_and_repeats_nothing(is_stored: bool, monk
         if not was_stopped:
             assert stop_at > 5
             return
-
-
-async def test_evidence_that_mongodb_stored_without_its_coverage_is_not_evaluated_again() -> None:
-    harness = Harness()
-    await harness.open()
-    turn_id = uuid4()
-    await harness.answer("an answer", turn_id)
-    events = journal(harness)
-    while not isinstance(events[-1], EvidenceRecorded):
-        events.pop()
-
-    reply = (await reconnect(harness, events[-1].event_id))[-1]
-
-    assert isinstance(reply, MessageCompleted) and reply.turn_id == turn_id
-    assert len(harness.evaluator.requests) == 1
-    assert (await harness.state()).coverage["databases"].evidence_count == 1

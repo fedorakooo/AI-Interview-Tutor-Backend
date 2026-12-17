@@ -14,7 +14,6 @@ from src.domain.enums.evidence_level import EvidenceLevel
 from src.domain.enums.message_kind import MessageKind
 from src.domain.enums.session_status import SessionStatus
 from src.domain.events.candidate_message import CandidateMessage
-from src.domain.events.interviewer_message import InterviewerMessage
 from src.domain.events.session_paused import SessionPaused
 from src.domain.events.session_started import SessionStarted
 from src.domain.exceptions.session_errors import (
@@ -292,27 +291,6 @@ async def test_transcript_lists_visible_entries_after_the_last_known_event(new_h
     assert roles == ["interviewer", "candidate", "interviewer"]
     assert later == []
     assert await service.transcript(harness.connection, uuid4()) == entries
-
-
-async def test_reopening_after_a_crash_between_closing_and_completion_completes_without_a_second_closing(
-    new_harness: HarnessFactory,
-) -> None:
-    harness = new_harness()
-    await harness.run_to_completion()
-    events = harness.journal.events[harness.session_id]
-    closing = events[-2]
-    assert isinstance(closing, InterviewerMessage) and closing.kind == MessageKind.CLOSING
-    events.pop()
-    harness.publisher.events.clear()
-
-    outputs = await harness.open()
-
-    journal = harness.journal.events[harness.session_id]
-    assert [e.kind for e in journal if isinstance(e, InterviewerMessage)].count(MessageKind.CLOSING) == 1
-    assert isinstance(outputs[0], MessageCompleted) and outputs[0].event_id == closing.event_id
-    assert isinstance(outputs[-1], SessionFinished)
-    assert (await harness.state()).status == SessionStatus.COMPLETED
-    assert len(harness.publisher.events) == (0 if harness.context.source_reference is None else 1)
 
 
 async def test_a_reply_that_is_closed_midway_closes_the_model_stream_and_frees_the_session(

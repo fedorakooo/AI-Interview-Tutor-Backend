@@ -42,52 +42,48 @@ class EvidenceRecorder:
             return
 
         template = connection.context.template
-        planner = InterviewPlanner(template)
         focus = template.focus_by_id(question.focus_id or "")
-        items = [item for item in state.evidence if item.answer_seq == answer.seq]
-        covered_after = {
-            event.focus_id for event in events if isinstance(event, FocusCoverageChanged) and event.seq > answer.seq
-        }
-        topics: tuple[str, ...] = ()
-        new_events: list[SessionEvent] = []
-        # Evidence without its coverage exists only in MongoDB, after a crash. Step 4.5 removes this case.
-        if not items and focus.id not in covered_after:
-            try:
-                result = await self._evaluator.evaluate(
-                    EvaluationRequest(
-                        template=template,
-                        target_focus=focus,
-                        question_text=question.text,
-                        answer_text=answer.text,
-                        operation_id=str(answer.event_id),
-                    )
-                )
-            except Exception:
-                logger.exception("Answer evaluation failed for session %s", answer.session_id)
-                result = EvaluationResult(answer_was_complete=False)
+        # The coverage of the topic is stored together with the evidence, so an answer that has it is complete.
+        if any(
+            isinstance(event, FocusCoverageChanged) and event.seq > answer.seq and event.focus_id == focus.id
+            for event in events
+        ):
+            return
 
-            topics = result.covered_must_cover
-            items = EvidenceBuilder.build(
-                result.evidence, template, answer.session_id, question.seq, answer.seq, answer.text
+        try:
+            result = await self._evaluator.evaluate(
+                EvaluationRequest(
+                    template=template,
+                    target_focus=focus,
+                    question_text=question.text,
+                    answer_text=answer.text,
+                    operation_id=str(answer.event_id),
+                )
             )
-            for item in items:
-                new_events.append(
-                    EvidenceRecorded(
-                        event_id=uuid4(),
-                        session_id=answer.session_id,
-                        seq=events[-1].seq + len(new_events) + 1,
-                        occurred_at=self._clock(),
-                        evidence=item,
-                    )
-                )
+        except Exception:
+            logger.exception("Answer evaluation failed for session %s", answer.session_id)
+            result = EvaluationResult(answer_was_complete=False)
 
+        items = EvidenceBuilder.build(
+            result.evidence, template, answer.session_id, question.seq, answer.seq, answer.text
+        )
+        new_events: list[SessionEvent] = []
+        for item in items:
+            new_events.append(
+                EvidenceRecorded(
+                    event_id=uuid4(),
+                    session_id=answer.session_id,
+                    seq=events[-1].seq + len(new_events) + 1,
+                    occurred_at=self._clock(),
+                    evidence=item,
+                )
+            )
+
+        planner = InterviewPlanner(template)
         state = JournalFolder.fold([*events, *new_events])
-        touched = [focus.id] + [item.focus_id for item in items if item.focus_id != focus.id]
-        for focus_id in dict.fromkeys(touched):
-            if focus_id in covered_after:
-                continue
+        for focus_id in dict.fromkeys([focus.id, *(item.focus_id for item in items)]):
             status, count, covered = planner.coverage_after_answer(
-                state, focus_id, topics if focus_id == focus.id else ()
+                state, focus_id, result.covered_must_cover if focus_id == focus.id else ()
             )
             new_events.append(
                 FocusCoverageChanged(
@@ -101,6 +97,5 @@ class EvidenceRecorder:
                     covered_must_cover=covered,
                 )
             )
-        if new_events:
-            await self._event_repository.append_many(connection.session_id, connection.epoch, new_events)
-            events.extend(new_events)
+        await self._event_repository.append_many(connection.session_id, connection.epoch, new_events)
+        events.extend(new_events)

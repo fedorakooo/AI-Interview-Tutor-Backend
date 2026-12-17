@@ -50,14 +50,3 @@ class CompletionPublisher:
                 await self._outbox.mark_published(message.event_id)
             except Exception:
                 logger.exception("Publishing AssessmentCompleted failed for session %s", message.session_id)
-
-    async def republish(self, connection: InterviewConnection) -> None:
-        # Needed only for MongoDB, which can lose the message in a crash after SessionCompleted. Step 4.5 removes it.
-        messages = self.build(connection)
-        try:
-            for message in messages:
-                await self._outbox.enqueue(message)
-        except Exception:
-            logger.exception("Storing AssessmentCompleted failed for session %s", connection.session_id)
-            return
-        await self.publish(messages)
