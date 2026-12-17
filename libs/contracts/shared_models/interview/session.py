@@ -30,18 +30,5 @@ class InterviewSessionDocument(BaseModel):
     role_track: str | None = None
     transcript: list[dict] = Field(default_factory=list)
 
-    def to_mongo(self) -> dict:
-        data = self.model_dump(mode="json")
-        data["status"] = self.status.value
-        return data
-
-    @classmethod
-    def from_mongo(cls, data: dict) -> "InterviewSessionDocument":
-        payload = dict(data)
-        payload.pop("_id", None)
-        if isinstance(payload.get("status"), str):
-            payload["status"] = InterviewSessionStatus(payload["status"])
-        return cls.model_validate(payload)
-
 
 InterviewSessionStatusLiteral = Literal["active", "completed", "suspended", "failed"]
