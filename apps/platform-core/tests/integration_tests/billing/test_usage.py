@@ -106,6 +106,27 @@ async def test_refused_reservation_changes_nothing_even_if_the_caller_commits(bi
     assert len(await billing.identity.query("SELECT id FROM usage_reservations")) == 3
 
 
+async def test_check_refuses_what_a_reservation_would_refuse(billing: Billing, usage: Usage) -> None:
+    async def check(workspace_id: str) -> None:
+        async with usage.unit_of_work() as uow:
+            await usage.interviews.check_available(UUID(workspace_id), uow)
+
+    alice, boris = await billing.person("alice"), await billing.person("boris", verified=False)
+    personal = await billing.personal(alice)
+    await check(personal)
+    assert await usage.periods(personal) == []
+    await usage.use(personal, 2)
+    await usage.reserve(personal)
+    with pytest.raises(UsageLimitExceededError):
+        await check(personal)
+    with pytest.raises(TrialNotActivatedError):
+        await check(await billing.personal(boris))
+    with pytest.raises(PlanRequiredError):
+        await check(await billing.organization(alice, seats=None))
+    with pytest.raises(WorkspaceNotFoundError):
+        await check(str(uuid4()))
+
+
 async def test_release_and_refund_return_the_interview_once(billing: Billing, usage: Usage) -> None:
     alice = await billing.person("alice")
     personal = await billing.personal(alice)

@@ -2,16 +2,15 @@ from datetime import datetime
 from typing import Annotated, Self
 from uuid import UUID
 
-from pydantic import BaseModel, Field, StringConstraints
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 from shared_models.assessment import CvPolicy
 from shared_models.interview import InterviewLanguage, InterviewLevel, TrainingDuration, TrainingTopic
 
 from platform_core.training.application.content import CATALOGUE_DURATION, CatalogueKind, TemplateContent
-from platform_core.training.application.interfaces import CatalogueEntry, DraftRequest, TemplateDetails
+from platform_core.training.application.interfaces import CatalogueEntry, Draft, DraftRequest, TemplateDetails
+from platform_core.training.application.pasted_text import MAX_TEXT_LENGTH, check_text
 from platform_core.training.domain.session import SessionStatus
 from platform_core.training.domain.template import OrganizationTemplate, TemplateStatus, TemplateVersion
-
-MAX_TEXT_LENGTH = 20_000
 
 
 class TopicSummary(BaseModel):
@@ -143,6 +142,49 @@ class TemplateFromTextRequest(BaseModel):
 
     def to_request(self) -> DraftRequest:
         return DraftRequest(self.text, self.level, self.language, self.duration_minutes)
+
+
+class InterviewDraftRequest(BaseModel):
+    text: str = Field(repr=False, description=f"The description of a job, up to {MAX_TEXT_LENGTH} characters")
+    level: InterviewLevel
+    language: InterviewLanguage
+
+    def to_request(self) -> DraftRequest:
+        return DraftRequest(check_text(self.text), self.level, self.language, CATALOGUE_DURATION)
+
+
+class InterviewDraftResponse(BaseModel):
+    id: UUID
+    title: str
+    level: InterviewLevel
+    language: InterviewLanguage
+    duration_minutes: TrainingDuration
+    cv_policy: CvPolicy
+    topics: list[TopicSummary]
+    expires_at: datetime
+
+    @classmethod
+    def from_draft(cls, draft: Draft) -> Self:
+        template = draft.content.template
+        return cls(
+            id=draft.id,
+            title=draft.content.title,
+            level=template.level,
+            language=template.language,
+            duration_minutes=template.duration_minutes,
+            cv_policy=template.cv_policy,
+            topics=TopicSummary.from_topics(template.topics),
+            expires_at=draft.expires_at,
+        )
+
+
+class SessionFromDraftRequest(BaseModel):
+    """An unknown field is an error, so nobody can think that their own topics or questions were accepted."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    topic_ids: list[str] = Field(min_length=1, max_length=10, description="The topics of the draft to keep")
+    cv_id: UUID | None = None
 
 
 class SessionRequest(BaseModel):

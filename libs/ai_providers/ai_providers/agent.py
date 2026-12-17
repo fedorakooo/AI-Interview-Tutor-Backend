@@ -76,9 +76,17 @@ class AiAgent[DepsT, OutputT]:
                 return context(ctx.deps)
 
     async def run(
-        self, prompt: str, deps: DepsT | None = None, *, operation_id: str | None = None
+        self,
+        prompt: str,
+        deps: DepsT | None = None,
+        *,
+        operation_id: str | None = None,
+        calls: list[ModelCall] | None = None,
     ) -> AiResult[OutputT]:
+        """``calls`` receives every call as soon as it ends, so the caller keeps them when it cancels the run."""
         operation = self._operation(operation_id)
+        if calls is not None:
+            operation.calls = calls
         try:
             result = await self._agent.run(
                 prompt,
