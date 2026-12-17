@@ -41,12 +41,6 @@ services:
       test: ["CMD-SHELL", "test -s /var/lib/rabbitmq/.erlang.cookie && rabbitmq-diagnostics -q ping"]
       retries: 30
 
-  mongodb:
-    # The registry has no version tags any more, so MongoDB 9.0.9 is pinned by digest.
-    image: bitnami/mongodb@sha256:18adc906ebdb94cee26c1043b9970d5abb139efb4f424228dc28a998d565d9f2
-    restart: "no"
-    ports: !reset []
-
   localstack:
     restart: "no"
     ports: !reset []
@@ -75,6 +69,9 @@ services:
       FEATURE_EMPLOYER_ASSESSMENT_DEMO: "true"
       ASSESSMENT_INTERNAL_SERVICE_TOKEN: e2e-internal-token
       ASSESSMENT_INVITATION_TOKEN_PEPPER: e2e-pepper
+
+  interview-migrations:
+    image: ai-interview-tutor/interview-migrations:${E2E_IMAGE_TAG:-e2e}
 
   interview-service:
     image: ai-interview-tutor/interview-service:${E2E_IMAGE_TAG:-e2e}

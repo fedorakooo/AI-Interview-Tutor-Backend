@@ -46,7 +46,8 @@ export PUBLIC_KEY PRIVATE_KEY LOAD_STARTED_AT LOAD_RUN_ID LOAD_COMMIT LOAD_HOST 
 
 # Candidates have no CV here, so the CV analysis and its large images are not needed.
 services=(platform-core user-management interview-service notification-service fake-llm fake-ses)
-images=(platform-core-migrations platform-core user-management interview-service notification-service e2e-tests)
+images=(platform-core-migrations platform-core user-management interview-migrations interview-service notification-service
+  e2e-tests)
 logged_services=(interview-service user-management platform-core)
 results="tests/load/results/$LOAD_RUN_ID"
 

@@ -21,13 +21,12 @@ x-rabbitmq-env: &rabbitmq-env
   RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:-guest}
   RABBITMQ_TIMEOUT:
 
-x-mongodb-env: &mongodb-env
-  MONGODB_HOST: mongodb
-  MONGODB_PORT: 27017
-  MONGODB_USER: ${MONGODB_USER:-app}
-  MONGODB_PASSWORD: ${MONGODB_PASSWORD:-app}
-  MONGODB_DB_NAME: ${MONGODB_DB_NAME:-ai_interview}
-  MONGODB_AUTH_SOURCE: ${MONGODB_AUTH_SOURCE:-ai_interview}
+x-interview-db-env: &interview-db-env
+  POSTGRES_HOST: postgres
+  POSTGRES_PORT: 5432
+  POSTGRES_NAME: ${POSTGRES_NAME:-user_management}
+  POSTGRES_USER: interview_app
+  POSTGRES_PASSWORD: ${POSTGRES_INTERVIEW_APP_PASSWORD}
 
 x-s3-env: &s3-env
   S3_ENDPOINT_URL: http://localstack:4566
@@ -128,8 +127,10 @@ services:
     networks:
       - backend
 
+  # Only for a return of the interview to JOURNAL_BACKEND=mongo, see .env.example.
   mongodb:
     image: bitnami/mongodb:latest
+    profiles: ["mongo"]
     hostname: mongodb
     restart: unless-stopped
     logging: *default-logging
@@ -305,6 +306,26 @@ services:
     networks:
       - backend
 
+  # Applies the migrations of the interview schema and exits.
+  interview-migrations:
+    build:
+      context: .
+      dockerfile: apps/interview-runtime/Dockerfile
+    command: ["alembic", "upgrade", "head"]
+    restart: "no"
+    logging: *default-logging
+    healthcheck:
+      disable: true
+    environment:
+      <<: *interview-db-env
+      POSTGRES_USER: migrator
+      POSTGRES_PASSWORD: ${POSTGRES_MIGRATOR_PASSWORD}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - backend
+
   interview-service:
     build:
       context: .
@@ -313,7 +334,12 @@ services:
     init: true
     logging: *default-logging
     environment:
-      <<: [*http-env, *redis-env, *rabbitmq-env, *mongodb-env]
+      <<: [*http-env, *redis-env, *rabbitmq-env, *interview-db-env]
+      JOURNAL_BACKEND: ${JOURNAL_BACKEND:-postgres}
+      MONGODB_USER:
+      MONGODB_PASSWORD:
+      MONGODB_DB_NAME:
+      MONGODB_AUTH_SOURCE:
       RABBITMQ_ASSESSMENT_COMPLETED_QUEUE_NAME:
       PUBLIC_KEY:
       PLATFORM_CORE_URL: http://platform-core:8000
@@ -342,8 +368,11 @@ services:
     expose:
       - "8001"
     depends_on:
+      interview-migrations:
+        condition: service_completed_successfully
       mongodb:
         condition: service_healthy
+        required: false
       redis:
         condition: service_healthy
       rabbitmq:
