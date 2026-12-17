@@ -42,8 +42,17 @@ class ApiClient:
     def __init__(self, http: httpx.Client) -> None:
         self._http = http
 
-    def call(self, method: str, url: str, *, expect: int = 200, token: str | None = None, **kwargs: Any) -> Any:
-        headers = {"Authorization": f"Bearer {token}"} if token else {}
+    def call(
+        self,
+        method: str,
+        url: str,
+        *,
+        expect: int = 200,
+        token: str | None = None,
+        headers: dict[str, str] | None = None,
+        **kwargs: Any,
+    ) -> Any:
+        headers = {**(headers or {}), **({"Authorization": f"Bearer {token}"} if token else {})}
         url = absolute_url(url) if url.startswith("/") else url
         response = self._http.request(method, url, headers=headers, **kwargs)
         route = f"{method} {response.url.host}{response.url.path}"

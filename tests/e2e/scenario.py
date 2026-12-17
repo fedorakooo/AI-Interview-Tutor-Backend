@@ -47,6 +47,9 @@ TURNS = (
         },
     ),
 )
+# The model gets the language in its instructions, so this answer proves that the choice of the person reached it.
+RUSSIAN_REQUEST = "Conduct the interview in this language: ru."
+RUSSIAN_QUESTION = "Здравствуйте! Расскажите о своём опыте."
 CLOSING = "Thank you for your time. The interview is finished."
 
 TEMPLATE = {
