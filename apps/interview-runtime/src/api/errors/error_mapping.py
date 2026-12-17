@@ -17,6 +17,7 @@ from src.domain.exceptions.report_errors import (
     InconsistentReportError,
     ReportNotReadyError,
     SessionNotCompletedError,
+    SessionResultNotFoundError,
 )
 from src.domain.exceptions.session_errors import (
     EmptyInterviewerMessageError,
@@ -76,6 +77,7 @@ ERROR_MAPPING: dict[type[BaseException], ErrorSpec] = {
     ),
     ReportNotReadyError: ErrorSpec(status.HTTP_409_CONFLICT, "Report is not ready"),
     SessionNotCompletedError: ErrorSpec(status.HTTP_409_CONFLICT, "Report is not ready"),
+    SessionResultNotFoundError: ErrorSpec(status.HTTP_404_NOT_FOUND, "Session result not found"),
     FocusNotFoundError: ErrorSpec(status.HTTP_404_NOT_FOUND, "Focus area not found"),
     FeedbackDisabledError: ErrorSpec(status.HTTP_404_NOT_FOUND, "Candidate feedback is disabled"),
     FeedbackLeakError: ErrorSpec(status.HTTP_422_UNPROCESSABLE_ENTITY, "Text contains internal details"),

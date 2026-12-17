@@ -9,6 +9,7 @@ from src.application.interfaces.connection_watch_service import IConnectionWatch
 from src.application.interfaces.data_erasure_service import IDataErasureService
 from src.application.interfaces.interview_command_service import IInterviewCommandService
 from src.application.interfaces.interview_session_service import IInterviewSessionService
+from src.application.interfaces.session_result_service import ISessionResultService
 from src.application.interfaces.template_draft_service import ITemplateDraftService
 
 
@@ -20,6 +21,7 @@ class ApiContainer(Protocol):
     candidate_feedback_service: ICandidateFeedbackService
     template_draft_service: ITemplateDraftService
     data_erasure_service: IDataErasureService
+    session_result_service: ISessionResultService
 
 
 def get_container(connection: HTTPConnection) -> ApiContainer:
