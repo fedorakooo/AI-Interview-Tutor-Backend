@@ -68,6 +68,7 @@ class Container:
             BackgroundTask("outbox dispatcher", dispatcher.dispatch, interval_seconds=1),
             BackgroundTask("outbox cleanup", cleanup.delete_old, interval_seconds=3600),
             BackgroundTask("outbox secrets", cleanup.delete_expired_secrets, interval_seconds=60),
+            *self.billing.background_tasks,
             *self.candidate_profile.background_tasks,
         ]
 
@@ -109,7 +110,7 @@ def build_container(
         password=settings.redis.password.get_secret_value(),
         decode_responses=True,
     )
-    billing = build_billing(settings.billing, session_factory)
+    billing = build_billing(settings.billing, session_factory, notifications.plan_notifier)
     workspaces = build_workspaces(
         session_factory,
         notifications.invitation_sender,

@@ -84,6 +84,7 @@ class FrontendSettings(BaseSettings):
     reset_password_url: str = "http://localhost:3000/reset-password"
     verify_email_url: str = "http://localhost:3000/verify-email"
     workspace_invitation_url: str = "http://localhost:3000/workspace-invitation"
+    workspace_plan_url: str = "http://localhost:3000/workspace-plan"
     oauth_callback_url: str = "http://localhost:3000/oauth/callback"
 
     model_config = SettingsConfigDict(env_prefix="FRONTEND_", env_file=".env", extra="ignore")
