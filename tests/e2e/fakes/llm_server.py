@@ -16,6 +16,8 @@ from scenario import (
     DRAFT_BRIEF,
     HINT,
     HINT_REQUEST,
+    JOB_DRAFT,
+    JOB_TEXT,
     REPORT_TEXTS,
     RUSSIAN_QUESTION,
     RUSSIAN_REQUEST,
@@ -60,6 +62,10 @@ def structured_output(fields: set[str], prompt: str) -> dict:
         if DRAFT_BRIEF not in prompt:
             raise UnexpectedRequestError("template draft request without the scripted brief")
         return TEMPLATE_DRAFT
+    if {"topics", "custom_questions"} <= fields:
+        if JOB_TEXT not in prompt:
+            raise UnexpectedRequestError("training draft request without the scripted text")
+        return JOB_DRAFT
     if "user_name" in fields:
         if CV_PHRASE not in prompt:
             raise UnexpectedRequestError("CV request without the text of the test PDF")

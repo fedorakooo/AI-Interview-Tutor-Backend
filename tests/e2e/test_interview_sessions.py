@@ -6,7 +6,7 @@ from uuid import uuid4
 from api_client import PLATFORM_CORE_URL, ApiClient, wait_until
 from interview_client import InterviewClient, read_refusal
 from platform_admin import give_team_plan, sign_up_platform_admin
-from scenario import RUSSIAN_QUESTION
+from scenario import JOB_TEXT, RUSSIAN_QUESTION
 from test_workspaces import create_organization, invite_and_accept
 
 
@@ -46,6 +46,30 @@ def test_interview_from_the_creation_to_the_first_question(api: ApiClient) -> No
     api.call("DELETE", members, expect=204, token=owner_token)
     api.call("POST", f"{sessions}/{session['id']}/connection-token", expect=404, token=token)
     assert read_refusal(issued["token"]) == "assessment_unavailable"
+    api.assert_llm_requests_expected()
+
+
+def test_interview_from_the_description_of_a_job(api: ApiClient) -> None:
+    _, token = api.sign_up_verified()
+    personal = next(item for item in api.call("GET", "/api/v1/workspaces", token=token) if item["kind"] == "personal")
+    drafts = f"/api/v1/workspaces/{personal['id']}/interview-drafts"
+    request = {"text": JOB_TEXT, "level": "junior", "language": "ru"}
+    empty = api.call("POST", drafts, expect=422, token=token, json={**request, "text": " "})
+    assert empty["code"] == "INTERVIEW_TEXT_EMPTY"
+
+    draft = api.call("POST", drafts, expect=201, token=token, json=request)
+    assert [topic["skill"] for topic in draft["topics"]] == ["SQL", "REST", "Docker"]
+    kept = [topic["id"] for topic in draft["topics"][:2]]
+    start = f"{drafts}/{draft['id']}/interview-session"
+    chosen = {"headers": {"Idempotency-Key": str(uuid4())}, "json": {"topic_ids": kept}}
+    session = api.call("POST", start, expect=201, token=token, **chosen)
+    assert api.call("POST", start, token=token, **chosen) == session
+
+    sessions = f"/api/v1/workspaces/{personal['id']}/interview-sessions"
+    issued = api.call("POST", f"{sessions}/{session['id']}/connection-token", token=token)
+    with InterviewClient(issued["token"]) as interview:
+        [question] = interview.read_messages(1)
+    assert (question.role, question.text) == ("interviewer", RUSSIAN_QUESTION)
     api.assert_llm_requests_expected()
 
 
