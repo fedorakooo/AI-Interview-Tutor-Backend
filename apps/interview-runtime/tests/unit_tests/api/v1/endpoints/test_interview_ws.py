@@ -252,7 +252,11 @@ def test_erased_session_is_closed_and_cannot_be_opened_again(context: InterviewC
 
     with backend.client().websocket_connect(URL) as websocket:
         websocket.send_json(hello(token))
-        assert receive_close(websocket) == ("assessment_unavailable", 1011)
+        error = websocket.receive_json()
+        assert (error["type"], error["code"]) == ("error", "assessment_unavailable")
+        with pytest.raises(WebSocketDisconnect) as closed:
+            websocket.receive_json()
+        assert closed.value.code == 1011
 
 
 def test_other_text_for_a_stored_turn_is_reported_and_the_connection_stays_open(context: InterviewContext) -> None:

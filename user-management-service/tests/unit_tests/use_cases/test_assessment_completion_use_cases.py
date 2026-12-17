@@ -327,19 +327,21 @@ async def test_completed_attempt_context_stays_available_after_the_invitation_ex
 
 
 @pytest.mark.asyncio
-async def test_a_repeated_completion_event_is_ignored_after_the_attempt_was_erased():
+@pytest.mark.parametrize("status", [AttemptStatus.READY, AttemptStatus.IN_PROGRESS, AttemptStatus.COMPLETED])
+async def test_a_completion_event_is_ignored_after_the_attempt_was_erased(status):
     from src.application.use_cases.data_erasure import erased_email
 
     attempt, invitation = _state()
     repository = _AssessmentRepository(attempt, invitation)
     use_case = RegisterAssessmentCompletionUseCase(_Uow(repository))
-    event = _event(attempt, invitation)
-    await use_case(event)
+    attempt.status = status.value
     attempt.candidate_email_normalized = erased_email(attempt.id)
     attempt.report_reference = None
     attempt.interview_session_id = None
 
-    redelivered = event.model_copy(update={"event_id": uuid4()})
-
-    assert await use_case(redelivered) is attempt
+    assert await use_case(_event(attempt, invitation)) is attempt
+    assert attempt.status == status.value
     assert attempt.report_reference is None
+    assert attempt.interview_session_id is None
+    assert repository.outbox_messages == []
+    assert repository.audit_entries == []

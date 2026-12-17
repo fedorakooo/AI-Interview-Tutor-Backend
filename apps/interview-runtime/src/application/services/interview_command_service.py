@@ -56,6 +56,7 @@ class InterviewCommandService(IInterviewCommandService):
         session_id = connection.session_id
         async with self._lock.hold(session_id):
             events = await self._event_repository.list_events(session_id)
+            await self._event_repository.require_epoch(session_id, connection.epoch)
             if not events:
                 raise NoPendingQuestionError()
             if any(isinstance(event, CandidateMessage) and event.turn_id == turn_id for event in events):
@@ -102,6 +103,7 @@ class InterviewCommandService(IInterviewCommandService):
         session_id = connection.session_id
         async with self._lock.hold(session_id):
             events = await self._event_repository.list_events(session_id)
+            await self._event_repository.require_epoch(session_id, connection.epoch)
             if not events:
                 raise NoPendingQuestionError()
             connection = SessionRules.pinned(connection, events)
