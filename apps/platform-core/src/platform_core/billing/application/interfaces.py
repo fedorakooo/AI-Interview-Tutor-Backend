@@ -150,6 +150,13 @@ class IInterviewUsage(ABC):
     """
 
     @abstractmethod
+    async def check_available(self, workspace_id: UUID, uow: SqlAlchemyUnitOfWork) -> None:
+        """Raise the error that ``reserve`` would raise for a new operation now. It holds nothing and locks nothing.
+
+        It is for work that costs money before the interview exists. Later ``reserve`` still decides.
+        """
+
+    @abstractmethod
     async def reserve(
         self, workspace_id: UUID, operation_id: UUID, uow: SqlAlchemyUnitOfWork, *, expires_at: datetime
     ) -> Reservation:
