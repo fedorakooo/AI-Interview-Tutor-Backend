@@ -1538,6 +1538,84 @@
         "title": "InterviewContext",
         "type": "object"
       },
+      "InterviewDraftRequest": {
+        "properties": {
+          "language": {
+            "$ref": "#/components/schemas/InterviewLanguage"
+          },
+          "level": {
+            "$ref": "#/components/schemas/InterviewLevel"
+          },
+          "text": {
+            "description": "The description of a job, up to 20000 characters",
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text",
+          "level",
+          "language"
+        ],
+        "title": "InterviewDraftRequest",
+        "type": "object"
+      },
+      "InterviewDraftResponse": {
+        "properties": {
+          "cv_policy": {
+            "$ref": "#/components/schemas/CvPolicy"
+          },
+          "duration_minutes": {
+            "enum": [
+              15,
+              30,
+              45,
+              60
+            ],
+            "title": "Duration Minutes",
+            "type": "integer"
+          },
+          "expires_at": {
+            "format": "date-time",
+            "title": "Expires At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "language": {
+            "$ref": "#/components/schemas/InterviewLanguage"
+          },
+          "level": {
+            "$ref": "#/components/schemas/InterviewLevel"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "topics": {
+            "items": {
+              "$ref": "#/components/schemas/TopicSummary"
+            },
+            "title": "Topics",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "level",
+          "language",
+          "duration_minutes",
+          "cv_policy",
+          "topics",
+          "expires_at"
+        ],
+        "title": "InterviewDraftResponse",
+        "type": "object"
+      },
       "InterviewLanguage": {
         "enum": [
           "en",
@@ -2422,6 +2500,39 @@
           "taken"
         ],
         "title": "SeatsResponse",
+        "type": "object"
+      },
+      "SessionFromDraftRequest": {
+        "additionalProperties": false,
+        "description": "An unknown field is an error, so nobody can think that their own topics or questions were accepted.",
+        "properties": {
+          "cv_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cv Id"
+          },
+          "topic_ids": {
+            "description": "The topics of the draft to keep",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 10,
+            "minItems": 1,
+            "title": "Topic Ids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "topic_ids"
+        ],
+        "title": "SessionFromDraftRequest",
         "type": "object"
       },
       "SessionRequest": {
@@ -6271,6 +6382,167 @@
         ]
       }
     },
+    "/api/v1/workspaces/{workspace_id}/interview-drafts": {
+      "post": {
+        "description": "Propose the topics of an interview for the description of a job. It takes up to 50 seconds.\n\nThe text is not stored. The draft can start one interview before ``expires_at``. It uses none by itself.",
+        "operationId": "create_interview_draft_api_v1_workspaces__workspace_id__interview_drafts_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "workspace_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Workspace Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InterviewDraftRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InterviewDraftResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "description": "The role does not allow it, the organization has turned self-training off (SELF_TRAINING_DISABLED) or the trial needs a verified email (EMAIL_NOT_VERIFIED)"
+          },
+          "404": {
+            "description": "Workspace not found"
+          },
+          "409": {
+            "description": "The interviews are used up (USAGE_LIMIT_EXCEEDED) or there is no plan (PLAN_REQUIRED)"
+          },
+          "422": {
+            "description": "The text is empty (INTERVIEW_TEXT_EMPTY), longer than 20000 characters (INTERVIEW_TEXT_TOO_LONG) or gives no topics (TRAINING_TEMPLATE_TEXT_UNSUITABLE). Other wrong input has the code VALIDATION_ERROR"
+          },
+          "429": {
+            "description": "Too many drafts (DRAFT_LIMIT_REACHED). The next one is possible at available_at"
+          },
+          "503": {
+            "description": "The model gave no answer (TRAINING_TEMPLATE_DRAFT_UNAVAILABLE)"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Create Interview Draft",
+        "tags": [
+          "Interview sessions"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspace_id}/interview-drafts/{draft_id}/interview-session": {
+      "post": {
+        "description": "Prepare an interview about the topics that the person keeps. The level and the language are in the draft.",
+        "operationId": "create_session_from_draft_api_v1_workspaces__workspace_id__interview_drafts__draft_id__interview_session_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "workspace_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Workspace Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "draft_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Draft Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "A new random value for every new interview. A repeated request with it returns the same session.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "description": "A new random value for every new interview. A repeated request with it returns the same session.",
+              "maxLength": 255,
+              "minLength": 1,
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SessionFromDraftRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionResponse"
+                }
+              }
+            },
+            "description": "The session that the first request with this key created"
+          },
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "description": "The role does not allow it, the organization has turned self-training off (SELF_TRAINING_DISABLED) or the trial needs a verified email (EMAIL_NOT_VERIFIED)"
+          },
+          "404": {
+            "description": "Unknown workspace or CV. The draft is unknown, has expired or has already started an interview (INTERVIEW_DRAFT_NOT_FOUND)"
+          },
+          "409": {
+            "description": "Another interview is active: its id is in active_session_id (INTERVIEW_SESSION_ACTIVE). The CV is not analyzed (CV_NOT_READY) or has no consent (CV_CONSENT_REQUIRED). The template is in the archive. The interviews are used up (USAGE_LIMIT_EXCEEDED) or there is no plan (PLAN_REQUIRED). The key belongs to another request (IDEMPOTENCY_KEY_REUSED)"
+          },
+          "422": {
+            "description": "Wrong input, or a topic that the draft does not have (INTERVIEW_DRAFT_TOPIC_UNKNOWN)"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Create Session From Draft",
+        "tags": [
+          "Interview sessions"
+        ]
+      }
+    },
     "/api/v1/workspaces/{workspace_id}/interview-sessions": {
       "post": {
         "description": "Prepare an interview. It must start before ``start_deadline``, or it returns to the limit.",
@@ -7131,6 +7403,9 @@
           },
           "422": {
             "description": "Wrong input, or a text without topics (TRAINING_TEMPLATE_TEXT_UNSUITABLE)"
+          },
+          "429": {
+            "description": "Too many drafts (DRAFT_LIMIT_REACHED). The next one is possible at available_at"
           },
           "503": {
             "description": "The model gave no answer (TRAINING_TEMPLATE_DRAFT_UNAVAILABLE)"
