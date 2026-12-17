@@ -1,18 +1,19 @@
-from collections.abc import Callable
+from datetime import timedelta
 from typing import Any
 from uuid import UUID, uuid4
 
 import pytest
+from ai_providers import ModelCall
 from ai_providers.testing import FakeAiModels
 from shared_models.interview import InterviewLanguage, InterviewLevel
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncEngine
 
-from platform_core.training.adapters.unit_of_work import TrainingUnitOfWork
+from platform_core.training.application.drafting import Drafting, DraftLimit
 from platform_core.training.application.generated_draft import GeneratedDraft
 from platform_core.training.application.interfaces import DraftRequest, ITemplateDrafter
 from platform_core.training.application.templates import CreateTemplateFromText
-from tests.integration_tests.training.conftest import GENERATED, Training, content
+from tests.integration_tests.training.conftest import GENERATED, Interviews, Training, content
 
 FROM_TEXT = {"text": "We work with SQL", "level": "junior", "language": "en"}
 
@@ -172,21 +173,20 @@ async def test_generated_draft_waits_for_a_check(training: Training, models: Fak
     await training.publish(acme, owner, template)
 
 
-async def test_no_connection_is_held_while_the_model_works(
-    training: Training, engine: AsyncEngine, unit_of_work: Callable[[], TrainingUnitOfWork]
-) -> None:
+async def test_no_connection_is_held_while_the_model_works(interviews: Interviews, engine: AsyncEngine) -> None:
     class Drafter(ITemplateDrafter):
         connections: int | None = None
 
-        async def draft(self, request: DraftRequest) -> GeneratedDraft:
+        async def draft(self, request: DraftRequest, calls: list[ModelCall]) -> GeneratedDraft:
             self.connections = engine.pool.checkedout()  # type: ignore[attr-defined]
             return GeneratedDraft.model_validate(GENERATED)
 
-    owner = await training.person("alice")
-    acme = await training.organization(owner)
-    drafter = Drafter()
+    owner = await interviews.person("alice")
+    acme = await interviews.organization(owner)
+    drafter, limit = Drafter(), DraftLimit(1, timedelta(hours=1))
+    drafting = Drafting(interviews.unit_of_work, drafter, interviews.usage, limit, interviews.clock)
     request = DraftRequest("SQL", InterviewLevel.MIDDLE, InterviewLanguage.EN)
-    details = await CreateTemplateFromText(unit_of_work, drafter)(UUID(acme), owner.user_id, request)
+    details = await CreateTemplateFromText(interviews.unit_of_work, drafting)(UUID(acme), owner.user_id, request)
     assert drafter.connections == 0
     assert details.template.draft_needs_review
 

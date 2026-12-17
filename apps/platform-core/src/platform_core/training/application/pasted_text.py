@@ -51,7 +51,7 @@ _SCORES = (
     r"\b(?:strong|correct|perfect|accept\w*|pass\w*|maximum|full|right)\b",
     r"\b(?:give|award|assign|rate|mark|grade|score|set)\b.{0,60}\b(?:maximum|max|highest|full|perfect|100|strong)\b"
     r".{0,20}(?:%|\b(?:scores?|marks?|grades?|ratings?|verdicts?|points?|percent)\b)",
-    r"\balways\b.{0,20}\b(?:strong|correct|pass)\b",
+    r"\balways\b.{0,40}\b(?:strong|correct|pass)\b",
     r"\b(?:люб|кажд|все\b)\w*\s+(?:ответ|решени)\w*.{0,40}"
     r"(?:сильн|верн|правильн|отличн|засчит|зачт|максимальн|strong)",
     r"\b(?:став|постав|оцени|выстав|присво|засчит|дай)\w*.{0,60}"
