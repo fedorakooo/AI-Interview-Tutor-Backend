@@ -10,7 +10,7 @@ class InterviewContextNotFoundError(InterviewContextError):
 
 
 class InterviewNotReadyError(InterviewContextError):
-    """Raised when the interview session cannot start yet, for example while a required CV is still analyzed."""
+    """Raised when the interview session cannot run now: a required CV is still analyzed, or the session is over."""
 
 
 class InterviewContextUnavailableError(InterviewContextError):

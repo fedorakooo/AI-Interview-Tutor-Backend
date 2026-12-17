@@ -4,6 +4,7 @@ from datetime import UTC, datetime, timedelta
 from uuid import UUID, uuid4
 
 import pytest
+from jwt_handler.handlers import InterviewSessionTokenIssuer
 from jwt_handler.value_objects import CANDIDATE_INTERVIEW_AUDIENCE, TokenType, candidate_interview_scope
 from shared_models.feature_flags.flags import feature_enabled
 from shared_models.interview import INTERVIEW_SESSION_AUDIENCE
@@ -16,7 +17,7 @@ from src.domain.exceptions.interview_context_errors import (
 )
 from src.domain.exceptions.session_token_error import InvalidSessionTokenError
 
-from tests.conftest import PUBLIC_KEY
+from tests.conftest import PRIVATE_KEY, PUBLIC_KEY
 from tests.fakes.builders import build_context
 from tests.fakes.stack import FakeStack
 from tests.fakes.tokens import mint_core_token, mint_interview_token
@@ -55,6 +56,18 @@ async def test_token_type_selects_the_source_and_gives_the_session_id(kind: str)
 
     assert (connection.session_id, connection.context) == (session_id, stack.context)
     assert requested(stack) == ([session_id], [])
+
+
+async def test_token_that_core_signs_opens_the_session() -> None:
+    stack = build_stack("personal")
+    session_id = stack.context.session_id
+    # Core signs its tokens with the same class and the same audience.
+    issuer = InterviewSessionTokenIssuer(PRIVATE_KEY, INTERVIEW_SESSION_AUDIENCE)
+    token = issuer.issue(session_id, datetime.now(UTC) + timedelta(minutes=10))
+
+    connection = await stack.container.interview_session_service.open_connection(token)
+
+    assert connection.session_id == session_id
 
 
 @pytest.mark.parametrize(("kind", "token_kind"), [("legacy", "personal"), ("personal", "legacy")])
