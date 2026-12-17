@@ -57,12 +57,12 @@ async def test_token_type_selects_the_source_and_gives_the_session_id(kind: str)
     assert requested(stack) == ([session_id], [])
 
 
-@pytest.mark.parametrize(("kind", "mint"), [("legacy", mint_core_token), ("personal", mint_interview_token)])
-async def test_token_of_one_type_never_reaches_the_source_of_the_other(kind: str, mint: Callable[..., str]) -> None:
+@pytest.mark.parametrize(("kind", "token_kind"), [("legacy", "personal"), ("personal", "legacy")])
+async def test_token_of_one_type_never_reaches_the_source_of_the_other(kind: str, token_kind: str) -> None:
     stack = build_stack(kind)
 
     with pytest.raises(InterviewContextNotFoundError):
-        await stack.container.interview_session_service.open_connection(mint(stack.context.session_id))
+        await stack.container.interview_session_service.open_connection(TOKENS[token_kind](stack.context.session_id))
 
     # The source of the token does not know the session, and the source that knows it is not asked.
     assert requested(stack) == ([], [stack.context.session_id])
