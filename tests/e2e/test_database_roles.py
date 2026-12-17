@@ -6,7 +6,7 @@ from uuid import uuid4
 
 import asyncpg
 import pytest
-from api_client import ApiClient
+from api_client import INTERVIEW_URL, ApiClient
 
 APP_SCHEMAS = {"core_app": "public", "interview_app": "interview", "notification_app": "notification"}
 FOREIGN_SCHEMAS = [
@@ -58,18 +58,26 @@ def test_migrator_owns_every_migrated_table() -> None:
     assert {table["tableowner"] for table in tables} == {"migrator"}
     tables = run("notification_app", "SELECT tablename, tableowner FROM pg_tables WHERE schemaname = 'notification'")
     assert {tuple(table) for table in tables} == {("alembic_version", "migrator"), ("deliveries", "migrator")}
+    tables = run("interview_app", "SELECT tablename, tableowner FROM pg_tables WHERE schemaname = 'interview'")
+    assert {"alembic_version", "sessions", "session_events"} <= {table["tablename"] for table in tables}
+    assert {table["tableowner"] for table in tables} == {"migrator"}
 
 
 def test_applications_connect_with_their_own_roles(api: ApiClient) -> None:
     token = api.log_in(api.sign_up()["username"])["access_token"]
     api.call("GET", "/api/v1/privacy/export", token=token)
+    # The readiness check of the interview opens its connection.
+    assert api.call("GET", f"{INTERVIEW_URL}/health/ready") == {
+        "status": "ready",
+        "checks": {"redis": "ok", "postgres": "ok"},
+    }
     connections = run(
         "core_app",
         "SELECT usename FROM pg_stat_activity WHERE datname = current_database() AND pid <> pg_backend_pid()",
     )
     roles = {connection["usename"] for connection in connections}
     # The worker connects for its first email.
-    assert "core_app" in roles and roles <= {"core_app", "notification_app"}
+    assert {"core_app", "interview_app"} <= roles <= {"core_app", "interview_app", "notification_app"}
 
 
 @pytest.mark.parametrize("role", ["interview_app", "notification_app"])

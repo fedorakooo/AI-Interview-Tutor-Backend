@@ -7,7 +7,7 @@ class FeedbackMapper:
     @staticmethod
     def to_contract(entry: FeedbackEntry) -> FeedbackView:
         return FeedbackView(
-            attempt_id=entry.attempt_id,
+            attempt_id=entry.session_id,
             version=entry.version,
             text=entry.text,
             source=entry.source,
@@ -18,7 +18,7 @@ class FeedbackMapper:
     @staticmethod
     def to_domain(view: FeedbackView) -> FeedbackEntry:
         return FeedbackEntry(
-            attempt_id=view.attempt_id,
+            session_id=view.attempt_id,
             version=view.version,
             text=view.text,
             source=view.source,

@@ -24,23 +24,29 @@ class CompletionPublisher:
         self._publisher = publisher
         self._clock = clock
 
-    async def publish(self, connection: InterviewConnection, session_id: str) -> None:
-        context = connection.context
-        event = AssessmentCompleted(
-            event_id=uuid5(COMPLETION_NAMESPACE, f"{session_id}/completed"),
-            occurred_at=self._clock(),
-            correlation_id=uuid5(COMPLETION_NAMESPACE, session_id),
-            organization_id=context.organization_id,
-            vacancy_id=context.vacancy_id,
-            invitation_id=context.invitation_id,
-            attempt_id=connection.attempt_id,
-            session_id=session_id,
-            report_reference=f"interview-report:{session_id}",
-            report_version=1,
-        )
-        try:
-            await self._outbox.enqueue(event)
-            await self._publisher.publish(event)
-            await self._outbox.mark_published(event.event_id)
-        except Exception:
-            logger.exception("Publishing AssessmentCompleted failed for session %s", session_id)
+    def build(self, connection: InterviewConnection) -> list[AssessmentCompleted]:
+        session_id = connection.session_id
+        source_reference = connection.context.source_reference
+        if source_reference is None:
+            # TEMP(step-5.12): only the old path has a consumer. Sessions of Core get their own events in step 5.4.
+            return []
+        return [
+            AssessmentCompleted(
+                event_id=uuid5(COMPLETION_NAMESPACE, f"{session_id}/completed"),
+                occurred_at=self._clock(),
+                correlation_id=uuid5(COMPLETION_NAMESPACE, str(session_id)),
+                session_id=session_id,
+                source_reference=source_reference,
+                report_reference=f"interview-report:{session_id}",
+                report_version=1,
+            )
+        ]
+
+    # The messages are already in the outbox, so the dispatcher repeats what fails here.
+    async def publish(self, messages: list[AssessmentCompleted]) -> None:
+        for message in messages:
+            try:
+                await self._publisher.publish(message)
+                await self._outbox.mark_published(message.event_id)
+            except Exception:
+                logger.exception("Publishing AssessmentCompleted failed for session %s", message.session_id)

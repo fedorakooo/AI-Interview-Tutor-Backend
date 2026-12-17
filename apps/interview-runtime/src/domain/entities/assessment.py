@@ -10,8 +10,7 @@ from src.domain.value_objects.red_flag_finding import RedFlagFinding
 @dataclass(frozen=True)
 class Assessment:
     assessment_id: UUID
-    attempt_id: UUID
-    session_id: str
+    session_id: UUID
     template_version: int
     generator_version: str
     generated_at: datetime

@@ -11,8 +11,5 @@ services:
   rabbitmq:
     ports: !reset []
 
-  mongodb:
-    ports: !reset []
-
   localstack:
     ports: !reset []

@@ -37,7 +37,7 @@ class ReportViewMapper:
         return AssessmentOverview.model_validate(
             {
                 "assessment_id": assessment.assessment_id,
-                "attempt_id": assessment.attempt_id,
+                "attempt_id": assessment.session_id,
                 "template_version": assessment.template_version,
                 "report_version": assessment.report_version,
                 "generator_version": assessment.generator_version,

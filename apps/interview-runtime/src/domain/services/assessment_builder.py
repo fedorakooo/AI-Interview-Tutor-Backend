@@ -21,7 +21,6 @@ FALLBACK_SUMMARY = "Not enough evidence was collected to assess this focus area.
 class AssessmentBuilder:
     @staticmethod
     def build(
-        attempt_id: UUID,
         template: InterviewTemplate,
         state: SessionState,
         texts: AssessmentTexts | None,
@@ -66,7 +65,6 @@ class AssessmentBuilder:
         required_ids = {focus.id for focus in template.criteria if focus.required}
         return Assessment(
             assessment_id=uuid5(REPORT_NAMESPACE, f"{state.session_id}/{report_version}/{generator_version}"),
-            attempt_id=attempt_id,
             session_id=state.session_id,
             template_version=state.template_version,
             report_version=report_version,

@@ -1,0 +1,55 @@
+from dataclasses import replace
+
+import pytest
+from sqlalchemy.dialects.postgresql.asyncpg import dialect
+from src.domain.enums.cv_policy import CvPolicy
+from src.domain.events.session_event import SessionEvent
+from src.domain.events.session_started import SessionStarted
+from src.infrastructure.mappers.session_event_row_mapper import SessionEventRowMapper
+from src.infrastructure.postgres.json_document import storable
+from src.infrastructure.postgres.repositories.interview_event_repository import InterviewEventRepository
+
+from tests.fakes.builders import build_context, build_events
+from tests.fakes.harness import TEST_CV
+
+EVENTS = build_events()
+COLUMN_NAMES = {"session_id", "attempt_id", "seq", "event_id", "type", "occurred_at"}
+
+
+@pytest.mark.parametrize("event", EVENTS, ids=lambda event: f"{event.seq}-{type(event).__name__}")
+def test_row_holds_the_whole_event(event: SessionEvent) -> None:
+    row = SessionEventRowMapper.to_row(event)
+
+    assert SessionEventRowMapper.to_domain(row) == event
+    assert not COLUMN_NAMES & set(row["payload"])
+
+
+@pytest.mark.parametrize("kind", ["personal", "corporate", "legacy"])
+def test_start_event_stores_only_the_professional_data_of_the_cv(kind: str) -> None:
+    context = replace(build_context(CvPolicy.REQUIRED, kind, TEST_CV), cv=TEST_CV, cv_reference=None)
+    started = EVENTS[0]
+    assert isinstance(started, SessionStarted)
+
+    stored = SessionEventRowMapper.to_row(replace(started, session_id=context.session_id, context=context))
+
+    assert set(stored["payload"]["context"]["cv"]) == {"specialization", "skills", "experience"}
+
+
+def test_payload_has_the_fields_that_the_load_test_reads() -> None:
+    rows = {row["event_type"]: row["payload"] for row in map(SessionEventRowMapper.to_row, EVENTS)}
+
+    assert {"text", "turn_id"} <= set(rows["candidate_message"])
+    assert {"text", "turn_id"} <= set(rows["interviewer_message"])
+    assert isinstance(rows["evidence_recorded"]["evidence"]["answer_seq"], int)
+
+
+def test_event_is_inserted_into_the_schema_of_the_runtime() -> None:
+    statement = str(InterviewEventRepository.insert_events(EVENTS[:2]).compile(dialect=dialect()))
+
+    assert statement.startswith("INSERT INTO interview.session_events (")
+
+
+def test_zero_character_is_replaced_at_every_depth() -> None:
+    document = {"text": "a\x00b", "items": [{"text": "\x00"}], "number": 1, "nothing": None}
+
+    assert storable(document) == {"text": "a\ufffdb", "items": [{"text": "\ufffd"}], "number": 1, "nothing": None}

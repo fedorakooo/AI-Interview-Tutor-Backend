@@ -78,10 +78,10 @@ def test_valid_repository_has_no_violations(repository: Write) -> None:
         (
             Rule.DOMAIN,
             f"{RUNTIME}/domain/bad.py",
-            "from src.infrastructure.mongo import client",
-            "src.infrastructure.mongo.client",
+            "from src.infrastructure.postgres import tables",
+            "src.infrastructure.postgres.tables",
         ),
-        (Rule.DOMAIN, f"{CV_WORKER}/domain/models/bad.py", "import motor.motor_asyncio", "motor.motor_asyncio"),
+        (Rule.DOMAIN, f"{CV_WORKER}/domain/models/bad.py", "import sqlalchemy.ext.asyncio", "sqlalchemy.ext.asyncio"),
         (Rule.DOMAIN, f"{MAIL_WORKER}/domain/bad.py", "def f():\n    import boto3", "boto3"),
         (
             Rule.PUBLIC,

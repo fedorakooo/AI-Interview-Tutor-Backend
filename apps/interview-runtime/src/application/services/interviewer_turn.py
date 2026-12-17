@@ -11,7 +11,6 @@ from src.application.services.cv_loader import CvLoader
 from src.domain.entities.interview_connection import InterviewConnection
 from src.domain.entities.session_state import SessionState
 from src.domain.enums.message_kind import MessageKind
-from src.domain.events.candidate_message import CandidateMessage
 from src.domain.events.interviewer_message import InterviewerMessage
 from src.domain.events.session_completed import SessionCompleted
 from src.domain.events.session_event import SessionEvent
@@ -51,12 +50,7 @@ class InterviewerTurn:
         template = connection.context.template
         state = JournalFolder.fold(events)
         action = InterviewPlanner(template).next_action(state, state.active_elapsed(self._clock()))
-        if isinstance(action, Complete) and (closing := self._unfinished_closing(events)) is not None:
-            yield SessionOutputMapper.message_completed(closing)
-            async for output in self._complete(connection, events, state.session_id, action):
-                yield output
-            return
-        cv = await self._cv_loader.load(connection) if state.cv_attached else None
+        cv = await self._cv_loader.load(connection.context) if state.cv_attached else None
         request = self._request(connection, state, action, cv, turn_id)
 
         message_id = uuid4()
@@ -80,37 +74,35 @@ class InterviewerTurn:
             focus_id=action.focus_id if isinstance(action, AskFocus) else None,
             custom_question_index=action.custom_question_index if isinstance(action, AskFocus) else None,
         )
-        await self._event_repository.append(message)
+        if isinstance(action, Complete):
+            async for output in self._complete(connection, events, action, message):
+                yield output
+            return
+        await self._event_repository.append_many(connection.session_id, connection.epoch, [message])
         events.append(message)
         yield SessionOutputMapper.message_completed(message)
 
-        if isinstance(action, Complete):
-            async for output in self._complete(connection, events, state.session_id, action):
-                yield output
-
     async def _complete(
-        self, connection: InterviewConnection, events: list[SessionEvent], session_id: str, action: Complete
+        self,
+        connection: InterviewConnection,
+        events: list[SessionEvent],
+        action: Complete,
+        closing: InterviewerMessage,
     ) -> AsyncGenerator[SessionOutput, None]:
         completed = SessionCompleted(
             event_id=uuid4(),
-            session_id=session_id,
-            seq=events[-1].seq + 1,
+            session_id=connection.session_id,
+            seq=closing.seq + 1,
             occurred_at=self._clock(),
             reason=action.reason,
         )
-        await self._event_repository.append(completed)
-        events.append(completed)
+        new_events: list[SessionEvent] = [closing, completed]
+        messages = self._completion_publisher.build(connection)
+        await self._event_repository.append_many(connection.session_id, connection.epoch, new_events, messages)
+        events.extend(new_events)
+        yield SessionOutputMapper.message_completed(closing)
         yield SessionOutputMapper.session_finished(completed)
-        await self._completion_publisher.publish(connection, session_id)
-
-    @staticmethod
-    def _unfinished_closing(events: list[SessionEvent]) -> InterviewerMessage | None:
-        last_message = next(
-            (event for event in reversed(events) if isinstance(event, InterviewerMessage | CandidateMessage)), None
-        )
-        if isinstance(last_message, InterviewerMessage) and last_message.kind == MessageKind.CLOSING:
-            return last_message
-        return None
+        await self._completion_publisher.publish(messages)
 
     @staticmethod
     def _message_kind(action: NextAction) -> MessageKind:

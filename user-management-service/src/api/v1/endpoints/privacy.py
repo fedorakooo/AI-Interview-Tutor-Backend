@@ -54,5 +54,8 @@ async def export_my_data(
             }
             for upload in uploads
         ],
-        "note": ("Interview sessions and practice plans live in MongoDB; " "request full package via support."),
+        "note": (
+            "This export does not contain all data. CV files are in object storage; the data extracted from CVs and "
+            "the interview sessions are in PostgreSQL. Request the full package via support."
+        ),
     }

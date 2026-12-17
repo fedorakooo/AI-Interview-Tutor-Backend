@@ -1,7 +1,7 @@
 from src.domain.enums.evidence_level import EvidenceLevel
 from src.domain.value_objects.evidence_item import EvidenceItem
 from src.domain.value_objects.quote_ref import QuoteRef
-from src.infrastructure.mongo.documents.evidence_document import EvidenceDocument, QuoteDocument
+from src.infrastructure.documents.evidence_document import EvidenceDocument, QuoteDocument
 
 
 class EvidenceMapper:

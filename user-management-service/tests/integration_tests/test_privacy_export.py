@@ -38,3 +38,5 @@ async def test_export_lists_the_cvs_of_the_user_from_platform_core(test_client, 
         }
         for row in (rows[2], rows[0])
     ]
+    assert "CV files are in object storage" in response.json()["note"]
+    assert "interview sessions are in PostgreSQL" in response.json()["note"]

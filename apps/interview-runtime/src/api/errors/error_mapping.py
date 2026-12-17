@@ -3,15 +3,14 @@ from dataclasses import dataclass
 
 from fastapi import status
 
-from src.api.v1.schemas.interview_protocol import ErrorCode
-from src.domain.exceptions.assessment_context_errors import (
-    AssessmentContextNotFoundError,
-    AssessmentContextUnavailableError,
-    AssessmentNotReadyError,
-)
-from src.domain.exceptions.attempt_token_error import InvalidAttemptTokenError
+from src.api.v1.schemas.interview_protocol import SESSION_REPLACED_CLOSE_CODE, ErrorCode
 from src.domain.exceptions.dependency_errors import DependencyUnavailableError
 from src.domain.exceptions.feedback_errors import FeedbackDisabledError, FeedbackLeakError
+from src.domain.exceptions.interview_context_errors import (
+    InterviewContextNotFoundError,
+    InterviewContextUnavailableError,
+    InterviewNotReadyError,
+)
 from src.domain.exceptions.invalid_value_errors import InvalidDomainValueError
 from src.domain.exceptions.report_errors import (
     FocusNotFoundError,
@@ -26,7 +25,11 @@ from src.domain.exceptions.session_errors import (
     NoPendingQuestionError,
     SessionBusyError,
     SessionCompletedError,
+    SessionErasedError,
+    SessionReplacedError,
+    TurnConflictError,
 )
+from src.domain.exceptions.session_token_error import InvalidSessionTokenError
 from src.domain.exceptions.spec_errors import EmptySpecDraftError, SpecDraftGenerationError
 
 logger = logging.getLogger(__name__)
@@ -49,19 +52,19 @@ INTERNAL_ERROR_SPEC = ErrorSpec(
 )
 
 ERROR_MAPPING: dict[type[BaseException], ErrorSpec] = {
-    InvalidAttemptTokenError: ErrorSpec(
+    InvalidSessionTokenError: ErrorSpec(
         status.HTTP_401_UNAUTHORIZED, "Invalid interview token", ErrorCode.UNAUTHORIZED, status.WS_1008_POLICY_VIOLATION
     ),
-    AssessmentContextNotFoundError: ErrorSpec(
+    InterviewContextNotFoundError: ErrorSpec(
         status.HTTP_404_NOT_FOUND, "Attempt not found", ErrorCode.ASSESSMENT_UNAVAILABLE, status.WS_1011_INTERNAL_ERROR
     ),
-    AssessmentNotReadyError: ErrorSpec(
+    InterviewNotReadyError: ErrorSpec(
         status.HTTP_409_CONFLICT,
         "Assessment is not ready",
         ErrorCode.ASSESSMENT_NOT_READY,
         status.WS_1008_POLICY_VIOLATION,
     ),
-    AssessmentContextUnavailableError: ErrorSpec(
+    InterviewContextUnavailableError: ErrorSpec(
         status.HTTP_502_BAD_GATEWAY,
         "Context unavailable",
         ErrorCode.ASSESSMENT_UNAVAILABLE,
@@ -79,6 +82,21 @@ ERROR_MAPPING: dict[type[BaseException], ErrorSpec] = {
     ),
     EventSeqConflictError: ErrorSpec(
         status.HTTP_409_CONFLICT, "Session is busy", ErrorCode.SESSION_BUSY, retryable=True
+    ),
+    SessionReplacedError: ErrorSpec(
+        status.HTTP_409_CONFLICT,
+        "Interview was opened in another connection",
+        ErrorCode.SESSION_REPLACED,
+        SESSION_REPLACED_CLOSE_CODE,
+    ),
+    SessionErasedError: ErrorSpec(
+        status.HTTP_410_GONE,
+        "Interview data was erased",
+        ErrorCode.ASSESSMENT_UNAVAILABLE,
+        status.WS_1011_INTERNAL_ERROR,
+    ),
+    TurnConflictError: ErrorSpec(
+        status.HTTP_409_CONFLICT, "This turn already has another answer", ErrorCode.TURN_CONFLICT
     ),
     SessionCompletedError: ErrorSpec(status.HTTP_409_CONFLICT, "Interview is completed", ErrorCode.SESSION_COMPLETED),
     DependencyUnavailableError: ErrorSpec(

@@ -14,7 +14,7 @@ class EvidenceBuilder:
     def build(
         drafts: tuple[EvidenceDraft, ...],
         template: InterviewTemplate,
-        session_id: str,
+        session_id: UUID,
         question_seq: int,
         answer_seq: int,
         answer_text: str,

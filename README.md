@@ -23,7 +23,7 @@ The candidate beta needs backend support for voice interviews, evidence-based fe
 
 - **Employer assessment interviews.** Recruiter-defined assessments use invitation links and a text WebSocket protocol. The interview engine tracks topic coverage, question limits, and time, and stores conversation events for replay.
 - **Assessment reports.** The reporting pipeline extracts evidence from candidate answers, verifies quotes against the transcript, and uses structured evidence to compute assessment scores.
-- **PDF CV analysis.** A background worker fetches uploaded PDFs from S3-compatible storage, extracts text with Docling, and stores structured CV data in MongoDB.
+- **PDF CV analysis.** A background worker fetches uploaded PDFs from S3-compatible storage, extracts text with Docling, and returns structured CV data, which Platform Core stores in PostgreSQL.
 - **Accounts and notifications.** Platform Core handles authentication and accounts, and User Management handles assessment invitations. Transactional emails are delivered asynchronously through AWS SES.
 
 ---
@@ -56,7 +56,9 @@ curl --fail http://localhost:8001/health/ready
 curl --fail http://localhost:8002/health/ready
 ```
 
-The one-off `platform-core-migrations` job applies the [database migrations](apps/platform-core/migrations/) and those of the [delivery journal](workers/notification/migrations/) before the applications start.
+The one-off `platform-core-migrations` job applies the [database migrations](apps/platform-core/migrations/) and those of the [delivery journal](workers/notification/migrations/) before the applications start. The one-off `interview-migrations` job does the same for the [interview schema](apps/interview-runtime/migrations/).
+
+The interview stores its sessions, reports and feedback in PostgreSQL.
 
 Each container receives only the variables that are listed for it in [docker-compose.yaml](docker-compose.yaml), not the whole `.env` file. When a service needs a new variable, add it to that list too.
 
@@ -87,6 +89,25 @@ docker volume rm ai-interview-tutor_postgres_data
 
 Then start the stack again. With the Infra repository, the volume is `interview-tutor-infra_postgres_data`; stop that stack first with its own `down` command.
 
+### Update from a version with MongoDB
+
+The stack no longer uses MongoDB. Interviews that were stored there are not copied to PostgreSQL, and the services no longer show them. The old container and volume stay until you remove them.
+
+1. Delete `JOURNAL_BACKEND`, `COMPOSE_PROFILES=mongo` and the `MONGODB_*` lines from your `.env`. The services ignore `JOURNAL_BACKEND` and `MONGODB_*`.
+2. Remove the containers of this project that are no longer in the Compose file. This keeps all volumes:
+
+   ```bash
+   docker compose down --remove-orphans
+   ```
+
+3. When you no longer need the old interviews, remove the volume. **This deletes them permanently:**
+
+   ```bash
+   docker volume rm ai-interview-tutor_mongodb_data
+   ```
+
+With the Infra repository, add `--remove-orphans` to its `down` command. The volume is `interview-tutor-infra_mongodb_data`.
+
 ---
 
 ## Architecture
@@ -110,7 +131,7 @@ For CV analysis, Platform Core places the PDF in object storage and sends a job 
 | --- | --- |
 | Backend | Python 3.12, FastAPI, Pydantic |
 | AI and document processing | Pydantic AI, Docling |
-| Persistence | PostgreSQL, MongoDB, Redis, S3-compatible object storage |
+| Persistence | PostgreSQL, Redis, S3-compatible object storage |
 | Messaging and email | RabbitMQ, AWS SES |
 | Local development | Docker Compose |
 

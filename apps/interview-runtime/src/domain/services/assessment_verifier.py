@@ -25,7 +25,7 @@ class AssessmentVerifier:
     def _verify(assessment: Assessment, template: InterviewTemplate, state: SessionState) -> None:
         if state.status != SessionStatus.COMPLETED:
             raise InconsistentReportError("Assessment requires a completed session")
-        if assessment.session_id != state.session_id or assessment.attempt_id != state.attempt_id:
+        if assessment.session_id != state.session_id:
             raise InconsistentReportError("Assessment does not belong to this session")
         if assessment.template_version != state.template_version:
             raise InconsistentReportError("Assessment template_version differs from the session")

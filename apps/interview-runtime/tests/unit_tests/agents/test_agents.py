@@ -1,6 +1,7 @@
 import pytest
 from ai_providers import AiRateLimitError, AiTimeoutError
 from ai_providers.testing import FakeAiModels
+from shared_models.cv import CVData
 from src.agents.answer_evaluator.agent import AnswerEvaluator
 from src.agents.answer_evaluator.prompts import render_evaluator_context
 from src.agents.interviewer.agent import InterviewerAgent
@@ -17,6 +18,7 @@ from src.domain.value_objects.evaluation_request import EvaluationRequest
 from src.domain.value_objects.focus_coverage import FocusCoverage
 from src.domain.value_objects.interviewer_request import InterviewerRequest
 from src.domain.value_objects.message_record import MessageRecord
+from src.infrastructure.mappers.candidate_cv_mapper import CandidateCvMapper
 
 from tests.fakes.builders import build_template
 
@@ -170,3 +172,12 @@ def test_cv_summary_is_compact() -> None:
     assert "skill14" in summary and "skill15" not in summary
     assert "Developer at Acme; Python, Postgres" in summary
     assert render_cv_summary(CandidateCv()) == "No details available."
+
+
+def test_interviewer_context_has_no_name_from_the_cv() -> None:
+    cv = CandidateCvMapper.to_domain(CVData(user_name="Alex Candidate", specialization="Backend"))
+
+    context = render_interviewer_context(interviewer_request(AskFocus("databases", MessageKind.QUESTION), cv=cv))
+
+    assert "Backend" in context
+    assert "Alex" not in context

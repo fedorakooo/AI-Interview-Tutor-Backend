@@ -20,5 +20,5 @@ class AssessmentTextWriter(IAssessmentTextWriter):
         )
 
     async def write(self, digest: AssessmentDigest) -> AssessmentTexts:
-        result = await self._agent.run("Write the report texts.", digest, operation_id=digest.state.session_id)
+        result = await self._agent.run("Write the report texts.", digest, operation_id=str(digest.state.session_id))
         return AssessmentTextsMapper.to_domain(result.output)

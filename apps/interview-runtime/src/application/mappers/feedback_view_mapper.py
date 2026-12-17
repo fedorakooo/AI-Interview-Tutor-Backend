@@ -8,7 +8,7 @@ class FeedbackViewMapper:
     def to_view(entry: FeedbackEntry) -> FeedbackView:
         return FeedbackView.model_validate(
             {
-                "attempt_id": entry.attempt_id,
+                "attempt_id": entry.session_id,
                 "version": entry.version,
                 "text": entry.text,
                 "source": entry.source,

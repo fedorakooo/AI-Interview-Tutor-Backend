@@ -6,7 +6,7 @@ from uuid import UUID
 
 @dataclass(frozen=True)
 class FeedbackEntry:
-    attempt_id: UUID
+    session_id: UUID
     version: int
     text: str
     source: Literal["generated", "edited"]

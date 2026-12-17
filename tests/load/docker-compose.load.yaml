@@ -1,0 +1,52 @@
+# Load test overlay on top of docker-compose.e2e.yaml. Start it with scripts/run_load.sh.
+# Paths are relative to the root of the repository, the folder of the first Compose file.
+
+services:
+  postgres:
+    # The load test reads the duration of event writes from this log. It holds no parameter values.
+    command:
+      - postgres
+      - -c
+      - logging_collector=on
+      - -c
+      - log_destination=jsonlog
+      - -c
+      - log_min_duration_statement=0
+      - -c
+      - log_parameter_max_length=0
+      - -c
+      - log_timezone=UTC
+      - -c
+      - log_rotation_age=0
+      - -c
+      - log_rotation_size=0
+
+  fake-llm:
+    command: ["python", "-m", "load.fake_llm"]
+    environment:
+      PYTHONPATH: /tests:/e2e
+    volumes:
+      - ./tests/load:/tests/load:ro
+
+  load-runner:
+    image: ai-interview-tutor/e2e-tests:${E2E_IMAGE_TAG:-e2e}
+    pull_policy: never
+    profiles: ["load"]
+    init: true
+    entrypoint: ["python", "-m", "load.main"]
+    env_file:
+      - .env.example
+    environment:
+      PYTHONPATH: /tests:/e2e
+      LOAD_RESULT_DIR: /results/${LOAD_RUN_ID:-manual}
+      LOAD_STARTED_AT:
+      LOAD_COMMIT:
+      LOAD_HOST:
+      LOAD_DOCKER:
+    volumes:
+      - ./tests/e2e:/e2e:ro
+      - ./tests/load:/tests/load:ro
+      - ./tests/load/results:/results
+      - postgres_data:/postgres:ro
+    networks:
+      - backend
