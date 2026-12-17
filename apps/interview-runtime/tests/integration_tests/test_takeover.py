@@ -144,6 +144,22 @@ async def test_lock_is_kept_longer_than_its_time_to_live(redis: Redis) -> None:
     assert await redis.exists(f"interview:lock:{session_id}") == 0
 
 
+async def test_replaced_connection_cannot_replay_a_stored_reply(instances: tuple[Instance, Instance]) -> None:
+    first, second = instances
+    turn_id = uuid4()
+    answer = "I would run EXPLAIN first"
+    await first.connect()
+    await first.open()
+    reply = await first.answer(answer, turn_id)
+    await second.connect()
+
+    with pytest.raises(SessionReplacedError):
+        await first.answer(answer, turn_id)
+    with pytest.raises(SessionReplacedError):
+        await first.service.transcript(first.connection, None)
+    assert await second.answer(answer, turn_id) == [reply[-1]]
+
+
 async def test_erasure_on_one_instance_refuses_the_late_write_of_another(
     instances: tuple[Instance, Instance], redis: Redis, postgres: Storage
 ) -> None:

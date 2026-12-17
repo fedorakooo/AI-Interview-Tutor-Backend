@@ -220,24 +220,25 @@ async def interview_ws(websocket: WebSocket) -> None:
     if connection is None:
         return
 
-    await _send(
-        websocket,
-        ServerReady(
-            attempt_id=connection.session_id,
-            language=connection.language,
-            question_count=connection.question_count,
-            duration_minutes=connection.duration_minutes,
-            last_event_id=hello.last_event_id,
-        ),
-    )
-
     registered: InterviewConnection | None = None
     try:
         registered = await _connected_or_closed(websocket, service.register_connection(connection))
         if registered is not None:
+            await _send(
+                websocket,
+                ServerReady(
+                    attempt_id=registered.session_id,
+                    language=registered.language,
+                    question_count=registered.question_count,
+                    duration_minutes=registered.duration_minutes,
+                    last_event_id=hello.last_event_id,
+                ),
+            )
             await _serve_until_refused(websocket, container, registered, hello.last_event_id)
     except WebSocketDisconnect:
         pass
+    except InterviewServiceError as exc:
+        await _close_with_error(websocket, exc)
     finally:
         try:
             if registered is not None:
