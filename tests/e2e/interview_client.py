@@ -6,6 +6,7 @@ from typing import Any
 from uuid import uuid4
 
 from api_client import INTERVIEW_WS_URL
+from websockets.exceptions import ConnectionClosed
 from websockets.sync.client import connect
 
 RECEIVE_TIMEOUT_SECONDS = 30
@@ -74,6 +75,18 @@ class InterviewClient:
         self._send(type="ping")
         frame = self._receive()
         assert frame["type"] == "pong", frame
+
+    def read_close(self) -> tuple[str | None, int]:
+        """Read until the server closes the connection and return the code of the last error and of the close frame."""
+        error_code = None
+        try:
+            while True:
+                frame = self._receive()
+                if frame["type"] == "error":
+                    error_code = frame["code"]
+        except ConnectionClosed as closed:
+            assert closed.rcvd is not None, "the connection was lost without a close frame"
+            return error_code, closed.rcvd.code
 
     def drop(self) -> None:
         """Reset the TCP connection without a WebSocket close handshake, like a lost network."""

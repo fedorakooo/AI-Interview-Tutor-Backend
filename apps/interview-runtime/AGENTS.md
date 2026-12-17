@@ -10,7 +10,7 @@ Runs the AI-led structured interview of a candidate over WebSocket and builds th
 | Evidence collection, assessment report, candidate feedback | CV analysis (analyze-service) and the storage of its results (Platform Core, read over HTTP) |
 | Template draft generation from recruiter text | Notifications (notification-service) |
 
-Cross-service contracts live in `libs/contracts` (Python package `shared_models`) (template, context, `AssessmentCompleted`, views and requests, the `Verdict` and `EvidenceLevel` enums). The session journal, evidence and the assessment are the internal model of this service: the model lives in `domain` and the stored Mongo documents are described by pydantic schemas in `infrastructure/mongo/documents/`. The report views in `shared_models` (`EvidenceView`, `FocusAssessmentView` and others) are separate wire models with the same JSON shape.
+Cross-service contracts live in `libs/contracts` (Python package `shared_models`) (template, context, `AssessmentCompleted`, views and requests, the `Verdict` and `EvidenceLevel` enums). The session journal, evidence and the assessment are the internal model of this service: the model lives in `domain` and the stored documents are described by pydantic schemas in `infrastructure/documents/`. The report views in `shared_models` (`EvidenceView`, `FocusAssessmentView` and others) are separate wire models with the same JSON shape.
 
 ## 2. Layer map
 
@@ -21,7 +21,7 @@ src/
   application/     services, service interfaces, DTOs, mappers
   domain/          entities, value objects, enums, events, services, interfaces, exceptions
   agents/          LLM agents implementing domain ports
-  infrastructure/  Mongo, Redis, RabbitMQ, HTTP clients implementing domain ports
+  infrastructure/  PostgreSQL, Redis, RabbitMQ, HTTP clients implementing domain ports
   config.py        settings; top-level module outside the layers
   logger.py        logging setup; top-level module outside the layers
   main.py          entry point; top-level module outside the layers
@@ -61,19 +61,28 @@ Top-level modules `src/config.py`, `src/logger.py` and `src/main.py` stay where 
 | Domain service | `domain/services/` | Pure rule, no I/O: `InterviewPlanner`, `EvidenceBuilder`, `AssessmentBuilder`, `FeedbackLeakDetector` |
 | Port | `domain/interfaces/{repositories,ai,session,clients,messaging}/` | ABC with `I` prefix, accepts and returns domain types only |
 | Domain exception | `domain/exceptions/` | All inherit `InterviewServiceError` |
-| Application service | `application/services/` | One per area: `InterviewSessionService`, `AssessmentReportService`, `CandidateFeedbackService`, `TemplateDraftService`, `DataErasureService` |
+| Application service | `application/services/` | One per area: `InterviewSessionService`, `ConnectionWatchService`, `AssessmentReportService`, `CandidateFeedbackService`, `TemplateDraftService`, `DataErasureService` |
 | Service interface | `application/interfaces/` | `I…Service`, the only thing `api` depends on |
-| Internal helper | `application/services/` | Turn flow steps, `CompletionPublisher`, `ReportLoader`, `CompletionOutboxDispatcher`; not exposed to `api` |
+| Internal helper | `application/services/` | Turn flow steps, `ContextLoader`, `CompletionPublisher`, `ReportLoader`, `CompletionOutboxDispatcher`; not exposed to `api` |
 | DTO | `application/dtos/` | Stream outputs such as `MessageDelta`, `SessionOutput` |
 | Mapper | `application/mappers/` | Domain to contract views, draft to template, assessment to feedback digest |
-| Repository | `infrastructure/mongo/repositories/` | Maps documents to domain objects |
-| Index creation | `app/container.py` | The container collects `ensure_indexes` of the Mongo repositories it creates itself (not injected ones) into `index_creators`; the lifespan awaits them |
+| Repository | `infrastructure/postgres/repositories/` | Maps stored rows to domain objects. The repositories and their fakes pass the same `tests/integration_tests/test_storage_contract.py` |
+| Storage | `app/storage.py` | All PostgreSQL repositories with `ping` and `close` of their engine |
+| PostgreSQL table | `infrastructure/postgres/tables.py` | Schema `interview`; every change needs a migration in `migrations/`, applied by the `interview-migrations` job as the `migrator` role |
 | Adapter | `infrastructure/{redis,rabbitmq,user_management,platform_core,jwt}/` | Implements a port; uses the mappers for contract types |
-| Mongo document schema | `infrastructure/mongo/documents/` | Pydantic schemas of the stored journal events, evidence and assessment; the document format is fixed, change it only with a migration |
+| Document schema | `infrastructure/documents/` | Pydantic schemas of the stored journal events, evidence and assessment; the document format is fixed, change it only with a migration |
 | Infrastructure mapper | `infrastructure/mappers/` | Contract and document schemas to domain types and back, one class per aggregate (`to_model` builds a document schema, `to_domain` reads it); `AssessmentCompleted` has one mapper shared by the publisher and the outbox repository |
 | LLM agent | `agents/<role>/` | `agent.py` and `prompts.py`; `schemas.py` (pydantic output schema) and `mapper.py` (schema to domain) only when the agent returns structured output |
 | API schema | `api/v1/schemas/` | WebSocket protocol and HTTP bodies |
 | Error mapping | `api/errors/error_mapping.py` | One table for HTTP and WebSocket |
+
+Every write of the journal goes through `append_many`: one transaction checks the connection epoch, stores the events and puts outgoing messages into the outbox. Evidence is written together with the coverage change, and the closing message together with `SessionCompleted` and its message; the client hears about the end only after the commit. Because of this, no code recovers evidence without coverage, a closing message without `SessionCompleted` or a lost completion message: these states cannot be stored. A message that could not be published stays in the outbox, and `CompletionOutboxDispatcher` sends it later. Further message types join the `OutboundEvent` union and `OutboxMessageRowMapper`.
+
+Only the newest connection of a session may write. `claim_epoch` increases `sessions.connection_epoch` on every connection, and the update of that row in `append_many` finds nothing for an older epoch, so a late reply or evaluation is discarded. `ConnectionWatchService` polls the epoch to close an idle replaced connection (`session_replaced`, close code 4409) and to stop its model call. The Redis lock only prevents parallel model calls: it is renewed while a turn runs and may be lost without harm. Erasure keeps the `sessions` row with `erased_at` and no other data, so neither a late write nor a new connection brings the session back.
+
+The payload holds only the fields of the event type; the common fields have columns. JSONB cannot store the zero character, so `storable` replaces it by U+FFFD, and `AnswerText.normalize` does the same before an answer is compared with the stored one.
+
+The engine does not know who ordered an interview. `ContextLoader` picks the source of the `InterviewContext` by the token type: `CoreSessionTokenVerifier` with `CoreInterviewContextClient`, or `LegacyAttemptTokenVerifier` with `LegacyAssessmentContextClient` (`TEMP(step-5.12)`, also holds the `EMPLOYER_ASSESSMENT_DEMO` flag). The words of the old path (vacancy, invitation, organization) stay in `infrastructure`. `SessionStarted` stores the context, and the stored one always wins over a newly fetched one. Inside `domain` and `application` the id is `session_id`; `attempt_id` remains only in stored documents and external messages of the old path.
 
 ## 4. Naming and file layout
 
@@ -102,6 +111,7 @@ Top-level modules `src/config.py`, `src/logger.py` and `src/main.py` stay where 
 - `tests/unit_tests/` mirrors `src/`; fakes live in `tests/fakes/`, one file per port group.
 - Domain services are tested directly; application services through the public `I…Service` methods on fakes; agents with a substituted model; WebSocket through a container built by `build_container(...)` with fakes.
 - `error_mapping` has a completeness test: every `InterviewServiceError` subclass is mapped or explicitly excluded.
+- `tests/integration_tests/` needs PostgreSQL and Redis; the database name must end in `_test`, because the tests erase it.
 - No network, no real LLM in unit tests. pytest with pytest-asyncio.
 
 ## 7. Code style, docstrings and commits
@@ -125,8 +135,5 @@ Top-level modules `src/config.py`, `src/logger.py` and `src/main.py` stay where 
 
 | Deviation | Reason or plan |
 |---|---|
-| No Unit of Work, unlike the default | Append-only journal with unique `(session_id, seq)` and a Redis lock; revisit if two repositories need an atomic write and Mongo transactions are available |
-| `record_evidence` appends events one by one, so it is not atomic: the `covered_must_cover` topics of an interrupted evaluation are lost, and a crash in the middle of several `EvidenceRecorded` events drops the remaining ones. Lost topics show up as false `missed_must_cover` in the report (`assessment_builder.py`) and in the growth topics of the candidate feedback (`feedback_digest_builder.py`) | No fix keeps the journal format: the topics exist only in `FocusCoverageChanged`, which follows `EvidenceRecorded`, and reordering the writes loses the evidence instead. Persist the topics in the evidence event (new event shape) or use a Mongo transaction (check the replica set first) |
-| `InterviewerTurn.run` writes `InterviewerMessage(CLOSING)` and `SessionCompleted` as two appends. A reconnect after a crash between them replays the stored closing message and appends only `SessionCompleted`, so the turn is no longer repeated and no second closing message is written; the session stays open until the candidate reconnects | Atomic append of both events needs a Mongo transaction or a new event shape |
+| No Unit of Work, unlike the default | Append-only journal with unique `(session_id, seq)` and a connection epoch; `append_many` covers what has to be atomic |
 | Observability not wired | Separate task; `agents/` is the place for GenAI instrumentation |
-| Mongo replica-set status unknown | Check before any transaction-based change |

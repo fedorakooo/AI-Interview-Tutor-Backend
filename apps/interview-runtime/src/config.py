@@ -3,31 +3,34 @@ from typing import Any
 
 import yaml
 from ai_providers import AiProviderSettings
-from pydantic import Field, field_validator
+from pydantic import Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+from sqlalchemy import URL
 
 
-class MongoSettings(BaseSettings):
-    host: str = "mongodb"
-    port: int = 27017
-    user: str = "app"
-    password: str = "app"
-    auth_source: str = "ai_interview"
-    db_name: str = "ai_interview"
-    interview_events_collection_name: str = "interview_events"
-    interview_assessments_collection_name: str = "interview_assessments"
-    interview_feedback_collection_name: str = "interview_feedback"
-    interview_completion_outbox_collection_name: str = "interview_completion_outbox"
-    interview_assessment_reviews_collection_name: str = "interview_assessment_reviews"
+class PostgresSettings(BaseSettings):
+    host: str = "postgres"
+    port: int = 5432
+    user: str = "interview_app"
+    password: SecretStr = SecretStr("interview_app")
+    name: str = "user_management"
+    pool_size: int = 5
+    max_overflow: int = 10
+    # Limits a connection attempt, the wait for a free connection and one statement.
+    timeout_seconds: float = 10.0
 
     @property
-    def url(self) -> str:
-        return (
-            f"mongodb://{self.user}:{self.password}@{self.host}:{self.port}/"
-            f"{self.db_name}?authSource={self.auth_source}"
+    def url(self) -> URL:
+        return URL.create(
+            "postgresql+asyncpg",
+            username=self.user,
+            password=self.password.get_secret_value(),
+            host=self.host,
+            port=self.port,
+            database=self.name,
         )
 
-    model_config = SettingsConfigDict(env_prefix="MONGODB_", env_file=".env", extra="ignore")
+    model_config = SettingsConfigDict(env_prefix="POSTGRES_", env_file=".env", extra="ignore")
 
 
 class JWTSettings(BaseSettings):
@@ -101,6 +104,8 @@ class Settings(BaseSettings):
     cors_allowed_origins: list[str] = Field(default_factory=lambda: ["http://localhost:3000", "http://localhost"])
 
     interview_hello_timeout_seconds: float = 10.0
+    # A replaced connection notices it after this time. It must be below the time that a turn waits for the lock.
+    interview_connection_check_seconds: float = Field(default=1.0, gt=0)
     internal_service_token: str = Field(default="", validation_alias="INTERNAL_SERVICE_TOKEN")
     interview_evaluator_models: str = Field(default="openai:gpt-4o-mini", validation_alias="INTERVIEW_EVALUATOR_MODELS")
     interview_interviewer_models: str = Field(
@@ -112,7 +117,7 @@ class Settings(BaseSettings):
 
     logger_settings: LoggerSettings = LoggerSettings()
     app_settings: AppSettings = AppSettings()
-    mongo_settings: MongoSettings = MongoSettings()
+    postgres_settings: PostgresSettings = PostgresSettings()
     jwt_settings: JWTSettings = JWTSettings()
     redis_settings: RedisSettings = RedisSettings()
     rabbitmq_settings: RabbitMQSettings = RabbitMQSettings()

@@ -15,6 +15,7 @@ from src.domain.events.session_started import SessionStarted
 from src.domain.exceptions.session_errors import InconsistentJournalError
 from src.domain.services.evidence_verifier import EvidenceVerifier
 from src.domain.value_objects.focus_coverage import FocusCoverage
+from src.domain.value_objects.interview_context import InterviewContext
 from src.domain.value_objects.message_record import MessageRecord
 
 
@@ -29,7 +30,6 @@ class JournalFolder:
 
         state = SessionState(
             session_id=first.session_id,
-            attempt_id=first.attempt_id,
             template_version=first.template_version,
             cv_attached=first.cv_attached,
             started_at=first.occurred_at,
@@ -39,6 +39,11 @@ class JournalFolder:
         for event in events[1:]:
             JournalFolder._apply(state, event)
         return state
+
+    @staticmethod
+    def stored_context(events: Sequence[SessionEvent]) -> InterviewContext | None:
+        first = events[0] if events else None
+        return first.context if isinstance(first, SessionStarted) else None
 
     @staticmethod
     def _apply(state: SessionState, event: SessionEvent) -> None:

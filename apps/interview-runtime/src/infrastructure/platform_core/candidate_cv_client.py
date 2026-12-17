@@ -4,7 +4,7 @@ import httpx
 from pydantic import ValidationError
 from shared_models.cv import CvAnalysisView
 
-from src.domain.exceptions.assessment_context_errors import AssessmentContextUnavailableError
+from src.domain.exceptions.interview_context_errors import InterviewContextUnavailableError
 from src.domain.interfaces.repositories.candidate_cv_repository import ICandidateCvRepository
 from src.domain.value_objects.candidate_cv import CandidateCv
 from src.infrastructure.mappers.candidate_cv_mapper import CandidateCvMapper
@@ -21,14 +21,14 @@ class CandidateCvClient(ICandidateCvRepository):
         try:
             response = await self._client.get(url, headers={"X-Internal-Service-Token": self._service_token})
         except httpx.HTTPError as exc:
-            raise AssessmentContextUnavailableError() from exc
+            raise InterviewContextUnavailableError() from exc
 
         if response.status_code == httpx.codes.NOT_FOUND:
             return None
         if response.status_code != httpx.codes.OK:
-            raise AssessmentContextUnavailableError()
+            raise InterviewContextUnavailableError()
         try:
             view = CvAnalysisView.model_validate_json(response.content)
         except ValidationError as exc:
-            raise AssessmentContextUnavailableError() from exc
+            raise InterviewContextUnavailableError() from exc
         return CandidateCvMapper.to_domain(view.cv) if view.cv is not None else None

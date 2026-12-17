@@ -1,3 +1,4 @@
+import asyncio
 from collections.abc import AsyncGenerator, Callable
 
 from src.domain.enums.evidence_level import EvidenceLevel
@@ -54,6 +55,8 @@ class ScriptedInterviewer(IInterviewerAgent):
         self.requests: list[InterviewerRequest] = []
         self.empty = False
         self.open_streams = 0
+        # Holds every reply after its first part until a test opens it.
+        self.gate: asyncio.Event | None = None
 
     async def stream_message(self, request: InterviewerRequest) -> AsyncGenerator[str, None]:
         self.requests.append(request)
@@ -66,6 +69,8 @@ class ScriptedInterviewer(IInterviewerAgent):
         self.open_streams += 1
         try:
             yield f"Question about {subject}"
+            if self.gate is not None:
+                await self.gate.wait()
             yield " please."
         finally:
             self.open_streams -= 1

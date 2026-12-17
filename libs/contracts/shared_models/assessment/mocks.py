@@ -169,4 +169,4 @@ def mock_attempt_id(cv_policy: CvPolicy) -> UUID:
 
 
 def mock_session_id(cv_policy: CvPolicy) -> str:
-    return f"mock-session-{cv_policy.value}"
+    return str(mock_attempt_id(cv_policy))

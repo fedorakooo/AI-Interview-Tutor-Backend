@@ -49,11 +49,11 @@ async def readiness(request: Request) -> JSONResponse:
         checks["redis"] = "unavailable"
 
     try:
-        await request.app.state.mongo_client.admin.command("ping")
-        checks["mongodb"] = "ok"
+        await request.app.state.storage.ping()
+        checks["postgres"] = "ok"
     except Exception:
-        logger.exception("MongoDB readiness check failed")
-        checks["mongodb"] = "unavailable"
+        logger.exception("PostgreSQL readiness check failed")
+        checks["postgres"] = "unavailable"
 
     if all(value == "ok" for value in checks.values()):
         return JSONResponse(content={"status": "ready", "checks": checks})

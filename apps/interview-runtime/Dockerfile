@@ -33,7 +33,8 @@ COPY --from=builder /libs/ai_providers /libs/ai_providers
 COPY --from=builder /libs/jwt_handler /libs/jwt_handler
 COPY --from=builder /libs/contracts /libs/contracts
 
-COPY apps/interview-runtime/config.yaml ./
+COPY apps/interview-runtime/config.yaml apps/interview-runtime/alembic.ini ./
+COPY apps/interview-runtime/migrations ./migrations
 COPY apps/interview-runtime/src ./src
 
 EXPOSE 8001

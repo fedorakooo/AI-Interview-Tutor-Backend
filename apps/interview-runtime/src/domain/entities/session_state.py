@@ -11,8 +11,7 @@ from src.domain.value_objects.message_record import MessageRecord
 
 @dataclass
 class SessionState:
-    session_id: str
-    attempt_id: UUID
+    session_id: UUID
     template_version: int
     cv_attached: bool
     started_at: datetime

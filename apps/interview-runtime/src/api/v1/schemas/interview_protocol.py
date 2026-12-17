@@ -6,6 +6,8 @@ from uuid import UUID
 from pydantic import BaseModel, Field, TypeAdapter
 
 PROTOCOL_VERSION = 1
+# The interview was opened in another connection, so a client must not reconnect by itself.
+SESSION_REPLACED_CLOSE_CODE = 4409
 
 
 class ErrorCode(StrEnum):
@@ -17,6 +19,8 @@ class ErrorCode(StrEnum):
     ENGINE_UNAVAILABLE = "engine_unavailable"
     SESSION_COMPLETED = "session_completed"
     SESSION_BUSY = "session_busy"
+    SESSION_REPLACED = "session_replaced"
+    TURN_CONFLICT = "turn_conflict"
     INTERNAL_ERROR = "internal_error"
 
 

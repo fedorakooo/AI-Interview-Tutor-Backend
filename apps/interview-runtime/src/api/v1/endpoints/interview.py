@@ -1,12 +1,12 @@
 import asyncio
 import logging
-from collections.abc import AsyncGenerator
+from collections.abc import AsyncGenerator, Awaitable
 from contextlib import aclosing
 from uuid import UUID
 
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect, status
 from pydantic import ValidationError
-from shared_models.feature_flags.flags import feature_enabled
+from starlette.websockets import WebSocketState
 
 from src.api.dependencies.container import ApiContainer
 from src.api.errors.error_mapping import ErrorSpec, resolve_error_spec
@@ -88,14 +88,18 @@ async def _send_error(websocket: WebSocket, exc: BaseException) -> ErrorSpec:
     return spec
 
 
-async def _open_connection(
-    websocket: WebSocket, hello: ClientHello, container: ApiContainer
+async def _close_with_error(websocket: WebSocket, exc: BaseException) -> None:
+    spec = await _send_error(websocket, exc)
+    await websocket.close(code=spec.ws_close_code or status.WS_1011_INTERNAL_ERROR)
+
+
+async def _connected_or_closed(
+    websocket: WebSocket, connecting: Awaitable[InterviewConnection]
 ) -> InterviewConnection | None:
     try:
-        return await container.interview_session_service.open_connection(hello.token)
+        return await connecting
     except InterviewServiceError as exc:
-        spec = await _send_error(websocket, exc)
-        await websocket.close(code=spec.ws_close_code or status.WS_1011_INTERNAL_ERROR)
+        await _close_with_error(websocket, exc)
         return None
 
 
@@ -160,25 +164,64 @@ async def _stream_guarded(websocket: WebSocket, outputs: AsyncGenerator[SessionO
     return True
 
 
+async def _serve(
+    websocket: WebSocket, container: ApiContainer, connection: InterviewConnection, last_event_id: UUID | None
+) -> None:
+    service = container.interview_session_service
+    for entry in await service.transcript(connection, last_event_id):
+        await _send_entry(websocket, entry)
+        last_event_id = entry.event_id
+    if not await _stream_guarded(websocket, service.open_session(connection, last_event_id)):
+        return
+    while True:
+        message = _parse_client_message(await websocket.receive_text())
+        if isinstance(message, ClientPing):
+            await _send(websocket, ServerPong())
+        elif isinstance(message, ClientCandidateMessage):
+            if not await _stream_guarded(websocket, service.answer(connection, message.turn_id, message.text)):
+                return
+        else:
+            await _send(websocket, ServerError(code=ErrorCode.INVALID_MESSAGE, message="Unexpected message"))
+
+
+async def _serve_until_refused(
+    websocket: WebSocket, container: ApiContainer, connection: InterviewConnection, last_event_id: UUID | None
+) -> None:
+    serving = asyncio.create_task(_serve(websocket, container, connection, last_event_id))
+    watching = asyncio.create_task(container.connection_watch_service.wait_until_refused(connection))
+    is_served = False
+    try:
+        await asyncio.wait((serving, watching), return_when=asyncio.FIRST_COMPLETED)
+        is_served = serving.done()
+    finally:
+        # A model call of a replaced connection must stop, because the new connection waits for the session lock.
+        serving.cancel()
+        watching.cancel()
+        await asyncio.gather(serving, watching, return_exceptions=True)
+    if is_served:
+        return serving.result()
+    refusal = watching.exception()
+    # The refused write of a turn may have closed the socket already.
+    if refusal is not None and websocket.application_state == WebSocketState.CONNECTED:
+        await _close_with_error(websocket, refusal)
+
+
 @router.websocket("/ws")
 async def interview_ws(websocket: WebSocket) -> None:
-    if not feature_enabled("EMPLOYER_ASSESSMENT_DEMO", False):
-        await websocket.close(code=status.WS_1008_POLICY_VIOLATION)
-        return
-
     container: ApiContainer = websocket.app.state.container
     await websocket.accept()
     hello = await _receive_hello(websocket)
     if hello is None:
         return
-    connection = await _open_connection(websocket, hello, container)
+    service = container.interview_session_service
+    connection = await _connected_or_closed(websocket, service.open_connection(hello.token))
     if connection is None:
         return
 
     await _send(
         websocket,
         ServerReady(
-            attempt_id=connection.attempt_id,
+            attempt_id=connection.session_id,
             language=connection.language,
             question_count=connection.question_count,
             duration_minutes=connection.duration_minutes,
@@ -186,31 +229,16 @@ async def interview_ws(websocket: WebSocket) -> None:
         ),
     )
 
-    presence_token: str | None = None
+    registered: InterviewConnection | None = None
     try:
-        presence_token = await container.interview_session_service.register_connection(connection)
-        last_event_id = hello.last_event_id
-        for entry in await container.interview_session_service.transcript(connection, last_event_id):
-            await _send_entry(websocket, entry)
-            last_event_id = entry.event_id
-        outputs = container.interview_session_service.open_session(connection, last_event_id)
-        if not await _stream_guarded(websocket, outputs):
-            return
-        while True:
-            message = _parse_client_message(await websocket.receive_text())
-            if isinstance(message, ClientPing):
-                await _send(websocket, ServerPong())
-            elif isinstance(message, ClientCandidateMessage):
-                outputs = container.interview_session_service.answer(connection, message.turn_id, message.text)
-                if not await _stream_guarded(websocket, outputs):
-                    return
-            else:
-                await _send(websocket, ServerError(code=ErrorCode.INVALID_MESSAGE, message="Unexpected message"))
+        registered = await _connected_or_closed(websocket, service.register_connection(connection))
+        if registered is not None:
+            await _serve_until_refused(websocket, container, registered, hello.last_event_id)
     except WebSocketDisconnect:
         pass
     finally:
         try:
-            if presence_token is not None:
-                await container.interview_session_service.pause(connection, presence_token)
+            if registered is not None:
+                await service.pause(registered)
         except Exception:
-            logger.exception("Pausing the interview session failed for attempt %s", connection.attempt_id)
+            logger.exception("Pausing the interview session failed for session %s", connection.session_id)

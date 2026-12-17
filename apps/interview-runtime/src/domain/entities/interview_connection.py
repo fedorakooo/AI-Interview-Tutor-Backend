@@ -1,13 +1,15 @@
 from dataclasses import dataclass
 from uuid import UUID
 
-from src.domain.value_objects.assessment_context import AssessmentContext
+from src.domain.value_objects.interview_context import InterviewContext
 
 
 @dataclass(frozen=True)
 class InterviewConnection:
-    attempt_id: UUID
-    context: AssessmentContext
+    session_id: UUID
+    context: InterviewContext
+    # Grows with every connection of the session. Only the newest one may write; zero means not registered.
+    epoch: int = 0
 
     @property
     def language(self) -> str:

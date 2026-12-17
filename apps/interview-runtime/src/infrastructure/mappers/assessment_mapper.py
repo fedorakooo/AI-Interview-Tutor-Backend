@@ -3,14 +3,14 @@ from src.domain.entities.focus_assessment import FocusAssessment
 from src.domain.enums.verdict import Verdict
 from src.domain.value_objects.assessment_coverage import AssessmentCoverage
 from src.domain.value_objects.red_flag_finding import RedFlagFinding
-from src.infrastructure.mappers.evidence_mapper import EvidenceMapper
-from src.infrastructure.mappers.review_entry_mapper import ReviewEntryMapper
-from src.infrastructure.mongo.documents.assessment_document import (
+from src.infrastructure.documents.assessment_document import (
     AssessmentCoverageDocument,
     AssessmentDocument,
     FocusAssessmentDocument,
     RedFlagFindingDocument,
 )
+from src.infrastructure.mappers.evidence_mapper import EvidenceMapper
+from src.infrastructure.mappers.review_entry_mapper import ReviewEntryMapper
 
 
 class AssessmentMapper:
@@ -18,8 +18,8 @@ class AssessmentMapper:
     def to_model(assessment: Assessment) -> AssessmentDocument:
         return AssessmentDocument(
             assessment_id=assessment.assessment_id,
-            attempt_id=assessment.attempt_id,
-            session_id=assessment.session_id,
+            attempt_id=assessment.session_id,
+            session_id=str(assessment.session_id),
             template_version=assessment.template_version,
             report_version=assessment.report_version,
             generator_version=assessment.generator_version,
@@ -61,8 +61,7 @@ class AssessmentMapper:
     def to_domain(assessment: AssessmentDocument) -> Assessment:
         return Assessment(
             assessment_id=assessment.assessment_id,
-            attempt_id=assessment.attempt_id,
-            session_id=assessment.session_id,
+            session_id=assessment.attempt_id,
             template_version=assessment.template_version,
             report_version=assessment.report_version,
             generator_version=assessment.generator_version,

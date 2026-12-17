@@ -1,4 +1,5 @@
 from typing import Any
+from uuid import UUID
 
 from src.domain.enums.completion_reason import CompletionReason
 from src.domain.enums.coverage_status import CoverageStatus
@@ -13,8 +14,9 @@ from src.domain.events.session_event import SessionEvent
 from src.domain.events.session_failed import SessionFailed
 from src.domain.events.session_paused import SessionPaused
 from src.domain.events.session_started import SessionStarted
+from src.infrastructure.documents import session_event_document as document_model
 from src.infrastructure.mappers.evidence_mapper import EvidenceMapper
-from src.infrastructure.mongo.documents import session_event_document as document_model
+from src.infrastructure.mappers.interview_context_mapper import InterviewContextMapper
 
 
 class SessionEventMapper:
@@ -30,16 +32,17 @@ class SessionEventMapper:
     def to_model(event: SessionEvent) -> Any:
         base = {
             "event_id": event.event_id,
-            "session_id": event.session_id,
+            "session_id": str(event.session_id),
             "seq": event.seq,
             "occurred_at": event.occurred_at,
         }
         if isinstance(event, SessionStarted):
             return document_model.SessionStartedDocument(
                 **base,
-                attempt_id=event.attempt_id,
+                attempt_id=event.session_id,
                 template_version=event.template_version,
                 cv_attached=event.cv_attached,
+                context=InterviewContextMapper.to_model(event.context) if event.context else None,
             )
         if isinstance(event, InterviewerMessage):
             return document_model.InterviewerMessageDocument(
@@ -74,16 +77,20 @@ class SessionEventMapper:
     def to_domain(event: Any) -> SessionEvent:
         base = {
             "event_id": event.event_id,
-            "session_id": event.session_id,
+            "session_id": UUID(event.session_id),
             "seq": event.seq,
             "occurred_at": event.occurred_at,
         }
         if isinstance(event, document_model.SessionStartedDocument):
             return SessionStarted(
                 **base,
-                attempt_id=event.attempt_id,
                 template_version=event.template_version,
                 cv_attached=event.cv_attached,
+                context=(
+                    InterviewContextMapper.model_to_domain(UUID(event.session_id), event.context)
+                    if event.context
+                    else None
+                ),
             )
         if isinstance(event, document_model.InterviewerMessageDocument):
             return InterviewerMessage(

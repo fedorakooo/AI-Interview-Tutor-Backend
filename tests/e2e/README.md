@@ -66,6 +66,5 @@ Check it with, for example, `bash scripts/run_e2e.sh --no-build --stop interview
 - The flow reconnects once after a TCP reset and once while the server still holds the old connection. If a reply takes
   more than 2 seconds after such a reconnect, the server answers with the retryable error `session_busy` instead, and
   the client must send the turn again or reconnect. The suite does not cover that case.
-- MongoDB is pinned by digest, because the registry has no version tags for this image.
 - CI frees disk space before the build and removes the build cache after it, because of the analyze-service image.
   If the hosted runner still runs out of space, build that image separately and pull it from a registry.

@@ -4,7 +4,7 @@ import httpx
 import pytest
 from shared_models.cv import CvAnalysisView, CVData, ExperienceItem, SkillItem
 from shared_models.messaging import AnalysisStatus
-from src.domain.exceptions.assessment_context_errors import AssessmentContextUnavailableError
+from src.domain.exceptions.interview_context_errors import InterviewContextUnavailableError
 from src.domain.value_objects.candidate_cv import CandidateCv
 from src.domain.value_objects.cv_experience import CvExperience
 from src.infrastructure.platform_core.candidate_cv_client import CandidateCvClient
@@ -60,7 +60,7 @@ async def test_an_unknown_cv_is_not_available() -> None:
     "response", [httpx.Response(401), httpx.Response(500), httpx.Response(200, json={"status": "completed"})]
 )
 async def test_a_wrong_answer_is_a_temporary_failure(response: httpx.Response) -> None:
-    with pytest.raises(AssessmentContextUnavailableError):
+    with pytest.raises(InterviewContextUnavailableError):
         await build_client(httpx.MockTransport(lambda request: response)).get(uuid4())
 
 
@@ -68,5 +68,5 @@ async def test_a_network_failure_is_temporary() -> None:
     def handler(request: httpx.Request) -> httpx.Response:
         raise httpx.ConnectError("down", request=request)
 
-    with pytest.raises(AssessmentContextUnavailableError):
+    with pytest.raises(InterviewContextUnavailableError):
         await build_client(httpx.MockTransport(handler)).get(uuid4())

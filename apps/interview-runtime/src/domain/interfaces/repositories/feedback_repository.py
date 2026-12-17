@@ -8,8 +8,8 @@ class IFeedbackRepository(ABC):
     """Persistence port for versioned candidate feedback texts."""
 
     @abstractmethod
-    async def latest(self, attempt_id: UUID) -> FeedbackEntry | None:
-        """Return the newest stored feedback version of an attempt."""
+    async def latest(self, session_id: UUID) -> FeedbackEntry | None:
+        """Return the newest stored feedback version of a session."""
 
     @abstractmethod
     async def append(self, feedback: FeedbackEntry) -> bool:

@@ -9,4 +9,4 @@ class ICandidateCvRepository(ABC):
 
     @abstractmethod
     async def get(self, correlation_id: UUID) -> CandidateCv | None:
-        """Return the analyzed CV of an attempt, or nothing when it is not available."""
+        """Return the analyzed CV of a session, or nothing when it is not available."""

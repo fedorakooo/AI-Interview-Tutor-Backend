@@ -16,7 +16,7 @@ from tests.fakes.stack import completed_stack
 
 POLICY = CvPolicy.REQUIRED
 TEMPLATE = build_template(POLICY)
-ATTEMPT_ID = build_context(POLICY).attempt_id
+SESSION_ID = build_context(POLICY).session_id
 NOW = datetime(2026, 11, 3, tzinfo=UTC)
 FLAG = TEMPLATE.red_flags[1]
 
@@ -36,8 +36,8 @@ async def test_feedback_is_generated_once_and_cached() -> None:
     stack, _ = harness_for()
     service = stack.container.candidate_feedback_service
 
-    first = await service.get(ATTEMPT_ID)
-    second = await service.get(ATTEMPT_ID)
+    first = await service.get(SESSION_ID)
+    second = await service.get(SESSION_ID)
 
     assert first == second and first.version == 1 and first.source == "generated"
     assert len(stack.feedback_writer.digests) == 1 and len(stack.feedback_repository.versions) == 1
@@ -54,7 +54,7 @@ async def test_feedback_is_generated_once_and_cached() -> None:
 async def test_unsafe_or_failed_generation_falls_back_to_the_deterministic_text(writer) -> None:
     stack, template = harness_for(writer)
 
-    feedback = await stack.container.candidate_feedback_service.get(ATTEMPT_ID)
+    feedback = await stack.container.candidate_feedback_service.get(SESSION_ID)
 
     assert "Python fundamentals" in feedback.text and not FeedbackLeakDetector.find(feedback.text, template, [])
 
@@ -64,23 +64,23 @@ async def test_feedback_requires_the_template_to_allow_it_and_a_finished_intervi
     disabled = replace(template, candidate_feedback=False)
 
     with pytest.raises(FeedbackDisabledError):
-        await harness_for(template=disabled)[0].container.candidate_feedback_service.get(ATTEMPT_ID)
+        await harness_for(template=disabled)[0].container.candidate_feedback_service.get(SESSION_ID)
     stack.event_repository.events.clear()
     with pytest.raises(ReportNotReadyError):
-        await stack.container.candidate_feedback_service.get(ATTEMPT_ID)
+        await stack.container.candidate_feedback_service.get(SESSION_ID)
 
 
 async def test_edit_creates_a_new_version_and_rejects_internal_details() -> None:
     stack, _ = harness_for()
     editor = uuid4()
     await stack.container.assessment_report_service.add_review(
-        ATTEMPT_ID,
+        SESSION_ID,
         "async_io",
         ReviewRequest(author_id=editor, comment="Weak on loops", manual_verdict=ContractVerdict.WEAK),
     )
     service = stack.container.candidate_feedback_service
 
-    edited = await service.edit(ATTEMPT_ID, editor, "  Thanks, great talk!  ")
+    edited = await service.edit(SESSION_ID, editor, "  Thanks, great talk!  ")
 
     assert (edited.version, edited.source, edited.editor_id, edited.text) == (
         2,
@@ -88,8 +88,8 @@ async def test_edit_creates_a_new_version_and_rejects_internal_details() -> None
         editor,
         "Thanks, great talk!",
     )
-    assert (await stack.feedback_repository.latest(ATTEMPT_ID)).version == 2
+    assert (await stack.feedback_repository.latest(SESSION_ID)).version == 2
     for text in (f"Concern: {FLAG}", "As the reviewer wrote: weak on loops"):
         with pytest.raises(FeedbackLeakError):
-            await service.edit(ATTEMPT_ID, editor, text)
-    assert (await stack.feedback_repository.latest(ATTEMPT_ID)).version == 2
+            await service.edit(SESSION_ID, editor, text)
+    assert (await stack.feedback_repository.latest(SESSION_ID)).version == 2
