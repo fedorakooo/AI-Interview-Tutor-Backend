@@ -1,6 +1,7 @@
 from datetime import UTC, datetime
 
 from src.app.container import AppContainer, build_container
+from src.app.storage import Storage
 from src.domain.enums.cv_policy import CvPolicy
 from src.domain.exceptions.interview_context_errors import InterviewContextNotFoundError
 from src.domain.interfaces.ai.answer_evaluator import IAnswerEvaluator
@@ -54,7 +55,9 @@ class FakeStack:
         self.assessment_repository = InMemoryAssessmentRepository()
         self.feedback_repository = InMemoryFeedbackRepository()
         self.completion_outbox_repository = InMemoryCompletionOutboxRepository()
-        self.session_data_repository = session_data_repository or InMemorySessionDataRepository()
+        self.session_data_repository = session_data_repository or InMemorySessionDataRepository(
+            self.event_repository, self.assessment_repository, self.feedback_repository
+        )
         self.cv_repository = FakeCvRepository(cv)
         self.lock = InMemoryLock()
         self.presence = InMemoryPresence()
@@ -71,14 +74,16 @@ class FakeStack:
         self.core_context_client = other if is_legacy else served
         self.legacy_context_client = served if is_legacy else other
         self.container: AppContainer = build_container(
+            Storage(
+                name="fake",
+                events=self.event_repository,
+                assessments=self.assessment_repository,
+                feedback=self.feedback_repository,
+                completion_outbox=self.completion_outbox_repository,
+                session_data=self.session_data_repository,
+            ),
             None,
             None,
-            None,
-            event_repository=self.event_repository,
-            assessment_repository=self.assessment_repository,
-            feedback_repository=self.feedback_repository,
-            completion_outbox_repository=self.completion_outbox_repository,
-            session_data_repository=self.session_data_repository,
             cv_repository=self.cv_repository,
             lock=self.lock,
             presence=self.presence,

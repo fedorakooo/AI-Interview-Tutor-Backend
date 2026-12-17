@@ -48,12 +48,13 @@ async def readiness(request: Request) -> JSONResponse:
         logger.exception("Redis readiness check failed")
         checks["redis"] = "unavailable"
 
+    storage = request.app.state.storage
     try:
-        await request.app.state.mongo_client.admin.command("ping")
-        checks["mongodb"] = "ok"
+        await storage.ping()
+        checks[storage.name] = "ok"
     except Exception:
-        logger.exception("MongoDB readiness check failed")
-        checks["mongodb"] = "unavailable"
+        logger.exception("Storage readiness check failed")
+        checks[storage.name] = "unavailable"
 
     if all(value == "ok" for value in checks.values()):
         return JSONResponse(content={"status": "ready", "checks": checks})
