@@ -1,8 +1,8 @@
 import re
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from datetime import datetime
 from enum import StrEnum
-from typing import Annotated, Any, Literal
+from typing import Annotated, Any, Literal, Protocol, Self
 from uuid import UUID
 
 from pydantic import BaseModel, Field, StringConstraints, field_validator, model_validator
@@ -77,8 +77,8 @@ class FocusMethod(StrEnum):
     STAR = "star"
 
 
-class FocusArea(RubricCriterion):
-    """One thing the recruiter wants to learn, with an id stable across template versions."""
+class TopicDetails(BaseModel):
+    """What the interviewer looks for in one topic. The id is stable across template versions."""
 
     id: str = Field(pattern=FOCUS_ID_PATTERN)
     what_to_learn: str = Field(default="", max_length=1000)
@@ -89,6 +89,17 @@ class FocusArea(RubricCriterion):
     min_evidence: int = Field(default=1, ge=1, le=5)
     max_questions: int = Field(default=3, ge=1, le=10)
 
+    @model_validator(mode="after")
+    def evidence_fits_question_budget(self) -> Self:
+        if self.min_evidence > self.max_questions:
+            raise ValueError("min_evidence must not exceed max_questions")
+        return self
+
+
+# TEMP(step-5.12): the topic of the hiring flow. A training template has TrainingTopic.
+class FocusArea(TopicDetails, RubricCriterion):
+    """One thing the recruiter wants to learn, with an id stable across template versions."""
+
     @field_validator("skill")
     @classmethod
     def skill_not_blank(cls, value: str) -> str:
@@ -96,18 +107,31 @@ class FocusArea(RubricCriterion):
             raise ValueError("Focus area skill must not be blank")
         return value
 
-    @model_validator(mode="after")
-    def evidence_fits_question_budget(self) -> "FocusArea":
-        if self.min_evidence > self.max_questions:
-            raise ValueError("min_evidence must not exceed max_questions")
-        return self
-
 
 class CustomQuestion(BaseModel):
     focus_id: str = Field(pattern=FOCUS_ID_PATTERN)
     text: str = Field(min_length=1, max_length=1000)
     reference_answer: str | None = Field(default=None, max_length=2000)
     required: bool = False
+
+
+class WeightedTopic(Protocol):
+    id: str
+    required: bool
+    weight: int
+
+
+def check_topics(topics: Sequence[WeightedTopic], custom_questions: Sequence[CustomQuestion]) -> None:
+    """The rules that a hiring template and a training template share."""
+    if sum(topic.weight for topic in topics) != 100:
+        raise ValueError("Topic weights must total 100")
+    if not any(topic.required for topic in topics):
+        raise ValueError("At least one topic must be required")
+    ids = [topic.id for topic in topics]
+    if len(set(ids)) != len(ids):
+        raise ValueError("Topic ids must be unique")
+    if unknown := {question.focus_id for question in custom_questions} - set(ids):
+        raise ValueError(f"Custom questions reference unknown focus ids: {sorted(unknown)}")
 
 
 def slugify_focus_id(skill: str) -> str:
@@ -139,6 +163,7 @@ def upcast_template_v1(payload: Mapping[str, Any]) -> dict[str, Any]:
     return data
 
 
+# TEMP(step-5.12): the template of the hiring flow. Training templates use TrainingTemplateSnapshot.
 class AssessmentTemplateSnapshot(BaseModel):
     """Interview specification that upcasts version 1 payloads on validation."""
 
@@ -164,21 +189,8 @@ class AssessmentTemplateSnapshot(BaseModel):
         return data
 
     @model_validator(mode="after")
-    def weights_total_one_hundred(self) -> "AssessmentTemplateSnapshot":
-        if sum(criterion.weight for criterion in self.criteria) != 100:
-            raise ValueError("Rubric criterion weights must total 100")
-        if not any(criterion.required for criterion in self.criteria):
-            raise ValueError("At least one rubric criterion must be required")
-        return self
-
-    @model_validator(mode="after")
-    def focus_references_are_valid(self) -> "AssessmentTemplateSnapshot":
-        ids = [focus.id for focus in self.criteria]
-        if len(set(ids)) != len(ids):
-            raise ValueError("Focus area ids must be unique")
-        unknown = {question.focus_id for question in self.custom_questions} - set(ids)
-        if unknown:
-            raise ValueError(f"Custom questions reference unknown focus ids: {sorted(unknown)}")
+    def topics_are_consistent(self) -> Self:
+        check_topics(self.criteria, self.custom_questions)
         return self
 
     @property
