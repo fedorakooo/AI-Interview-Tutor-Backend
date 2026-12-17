@@ -9,6 +9,7 @@ from src.domain.interfaces.ai.assessment_text_writer import IAssessmentTextWrite
 from src.domain.interfaces.ai.feedback_writer import IFeedbackWriter
 from src.domain.interfaces.ai.spec_drafter import ISpecDrafter
 from src.domain.interfaces.repositories.session_data_repository import ISessionDataRepository
+from src.domain.interfaces.session.session_lock import ISessionLock
 from src.domain.value_objects.candidate_cv import CandidateCv
 from src.domain.value_objects.interview_context import InterviewContext
 
@@ -30,7 +31,7 @@ from tests.fakes.repositories import (
     InMemoryInterviewEventRepository,
     InMemorySessionDataRepository,
 )
-from tests.fakes.session import InMemoryLock, InMemoryPresence
+from tests.fakes.session import InMemoryLock
 
 FIXED_NOW = datetime(2026, 11, 2, 10, 0, tzinfo=UTC)
 
@@ -48,19 +49,20 @@ class FakeStack:
         feedback_writer: IFeedbackWriter | None = None,
         spec_drafter: ISpecDrafter | None = None,
         session_data_repository: ISessionDataRepository | None = None,
+        storage: Storage | None = None,
+        lock: ISessionLock | None = None,
     ) -> None:
         self.now = now
         self.context = context or build_context(CvPolicy.REQUIRED)
-        self.event_repository = InMemoryInterviewEventRepository()
         self.assessment_repository = InMemoryAssessmentRepository()
         self.feedback_repository = InMemoryFeedbackRepository()
         self.completion_outbox_repository = InMemoryCompletionOutboxRepository()
+        self.event_repository = InMemoryInterviewEventRepository(self.completion_outbox_repository)
         self.session_data_repository = session_data_repository or InMemorySessionDataRepository(
             self.event_repository, self.assessment_repository, self.feedback_repository
         )
         self.cv_repository = FakeCvRepository(cv)
         self.lock = InMemoryLock()
-        self.presence = InMemoryPresence()
         self.evaluator = evaluator or ScriptedEvaluator()
         self.interviewer = ScriptedInterviewer()
         self.text_writer = text_writer or ScriptedTextWriter()
@@ -74,7 +76,8 @@ class FakeStack:
         self.core_context_client = other if is_legacy else served
         self.legacy_context_client = served if is_legacy else other
         self.container: AppContainer = build_container(
-            Storage(
+            storage
+            or Storage(
                 name="fake",
                 events=self.event_repository,
                 assessments=self.assessment_repository,
@@ -85,8 +88,7 @@ class FakeStack:
             None,
             None,
             cv_repository=self.cv_repository,
-            lock=self.lock,
-            presence=self.presence,
+            lock=lock or self.lock,
             evaluator=self.evaluator,
             interviewer=self.interviewer,
             assessment_text_writer=self.text_writer,

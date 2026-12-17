@@ -49,3 +49,7 @@ class CompletionOutboxRepository(ICompletionOutboxRepository):
             await self._collection.update_one({"event_id": str(event_id)}, {"$set": {"published": True}})
         except PyMongoError as exc:
             raise DependencyUnavailableError() from exc
+
+    async def mark_failed(self, event_id: UUID, error: str) -> None:
+        # MongoDB keeps no attempts until step 4.5 removes it: the next run tries again.
+        return None

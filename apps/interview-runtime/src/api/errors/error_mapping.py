@@ -3,7 +3,7 @@ from dataclasses import dataclass
 
 from fastapi import status
 
-from src.api.v1.schemas.interview_protocol import ErrorCode
+from src.api.v1.schemas.interview_protocol import SESSION_REPLACED_CLOSE_CODE, ErrorCode
 from src.domain.exceptions.dependency_errors import DependencyUnavailableError
 from src.domain.exceptions.feedback_errors import FeedbackDisabledError, FeedbackLeakError
 from src.domain.exceptions.interview_context_errors import (
@@ -25,6 +25,9 @@ from src.domain.exceptions.session_errors import (
     NoPendingQuestionError,
     SessionBusyError,
     SessionCompletedError,
+    SessionErasedError,
+    SessionReplacedError,
+    TurnConflictError,
 )
 from src.domain.exceptions.session_token_error import InvalidSessionTokenError
 from src.domain.exceptions.spec_errors import EmptySpecDraftError, SpecDraftGenerationError
@@ -79,6 +82,21 @@ ERROR_MAPPING: dict[type[BaseException], ErrorSpec] = {
     ),
     EventSeqConflictError: ErrorSpec(
         status.HTTP_409_CONFLICT, "Session is busy", ErrorCode.SESSION_BUSY, retryable=True
+    ),
+    SessionReplacedError: ErrorSpec(
+        status.HTTP_409_CONFLICT,
+        "Interview was opened in another connection",
+        ErrorCode.SESSION_REPLACED,
+        SESSION_REPLACED_CLOSE_CODE,
+    ),
+    SessionErasedError: ErrorSpec(
+        status.HTTP_410_GONE,
+        "Interview data was erased",
+        ErrorCode.ASSESSMENT_UNAVAILABLE,
+        status.WS_1011_INTERNAL_ERROR,
+    ),
+    TurnConflictError: ErrorSpec(
+        status.HTTP_409_CONFLICT, "This turn already has another answer", ErrorCode.TURN_CONFLICT
     ),
     SessionCompletedError: ErrorSpec(status.HTTP_409_CONFLICT, "Interview is completed", ErrorCode.SESSION_COMPLETED),
     DependencyUnavailableError: ErrorSpec(

@@ -7,7 +7,6 @@ from redis.exceptions import RedisError
 from src.domain.exceptions.dependency_errors import DependencyUnavailableError
 from src.domain.exceptions.session_errors import SessionBusyError
 from src.infrastructure.redis.session_lock import RENEW_SCRIPT, SessionLock
-from src.infrastructure.redis.session_presence import SessionPresence
 
 SESSION_ID = uuid4()
 
@@ -20,7 +19,7 @@ class FakeRedis:
         self.renewals = 0
         self.failures = 0
 
-    async def set(self, key: str, value: str, nx: bool = False, px: int | None = None, ex: int | None = None) -> bool:
+    async def set(self, key: str, value: str, nx: bool = False, px: int | None = None) -> bool:
         if nx and key in self.values:
             return False
         self.values[key] = value
@@ -123,17 +122,6 @@ async def test_failure_to_release_does_not_fail_the_finished_turn() -> None:
 
     async with SessionLock(redis).hold(SESSION_ID):
         redis.failures = 1
-
-
-async def test_presence_keeps_only_the_latest_connection_releasable() -> None:
-    presence = SessionPresence(FakeRedis())
-
-    old = await presence.claim(SESSION_ID)
-    new = await presence.claim(SESSION_ID)
-
-    assert await presence.release(SESSION_ID, old) is False
-    assert await presence.release(SESSION_ID, new) is True
-    assert await presence.release(SESSION_ID, new) is False
 
 
 async def test_redis_failure_becomes_a_dependency_error() -> None:

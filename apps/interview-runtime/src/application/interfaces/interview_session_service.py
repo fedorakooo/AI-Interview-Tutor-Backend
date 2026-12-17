@@ -16,8 +16,8 @@ class IInterviewSessionService(ABC):
         """Verify the connection token and load the session context into a connection."""
 
     @abstractmethod
-    async def register_connection(self, connection: InterviewConnection) -> str:
-        """Register the connection as the latest live one and return its presence token."""
+    async def register_connection(self, connection: InterviewConnection) -> InterviewConnection:
+        """Make the connection the only one that may write to the session and return it with its epoch."""
 
     @abstractmethod
     async def transcript(
@@ -36,5 +36,5 @@ class IInterviewSessionService(ABC):
         """Record a candidate answer and stream the interviewer reply."""
 
     @abstractmethod
-    async def pause(self, connection: InterviewConnection, token: str) -> None:
-        """Pause the session when the connection with this presence token was the latest one."""
+    async def pause(self, connection: InterviewConnection) -> None:
+        """Pause the session unless a newer connection has replaced this one."""

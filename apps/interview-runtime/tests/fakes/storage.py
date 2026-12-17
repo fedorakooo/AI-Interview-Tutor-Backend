@@ -10,10 +10,10 @@ from tests.fakes.repositories import (
 
 
 def in_memory_storage(*, unavailable: bool = False) -> Storage:
-    events = InMemoryInterviewEventRepository()
+    completion_outbox = InMemoryCompletionOutboxRepository()
+    events = InMemoryInterviewEventRepository(completion_outbox)
     assessments = InMemoryAssessmentRepository()
     feedback = InMemoryFeedbackRepository()
-    completion_outbox = InMemoryCompletionOutboxRepository()
     events.unavailable = completion_outbox.unavailable = unavailable
     return Storage(
         name="fake",

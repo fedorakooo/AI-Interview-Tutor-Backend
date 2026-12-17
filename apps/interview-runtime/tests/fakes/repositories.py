@@ -1,3 +1,4 @@
+from collections.abc import Sequence
 from dataclasses import replace
 from uuid import UUID
 
@@ -5,9 +6,10 @@ from src.domain.entities.assessment import Assessment
 from src.domain.entities.feedback_entry import FeedbackEntry
 from src.domain.entities.review_entry import ReviewEntry
 from src.domain.events.assessment_completed import AssessmentCompleted
+from src.domain.events.outbound_event import OutboundEvent
 from src.domain.events.session_event import SessionEvent
 from src.domain.exceptions.dependency_errors import DependencyUnavailableError
-from src.domain.exceptions.session_errors import EventSeqConflictError
+from src.domain.exceptions.session_errors import EventSeqConflictError, SessionErasedError, SessionReplacedError
 from src.domain.interfaces.repositories.assessment_repository import IAssessmentRepository
 from src.domain.interfaces.repositories.candidate_cv_repository import ICandidateCvRepository
 from src.domain.interfaces.repositories.completion_outbox_repository import ICompletionOutboxRepository
@@ -18,20 +20,45 @@ from src.domain.value_objects.candidate_cv import CandidateCv
 
 
 class InMemoryInterviewEventRepository(IInterviewEventRepository):
-    def __init__(self) -> None:
+    def __init__(self, outbox: "InMemoryCompletionOutboxRepository") -> None:
         self.events: dict[UUID, list[SessionEvent]] = {}
+        self.epochs: dict[UUID, int] = {}
+        self.erased: set[UUID] = set()
         self.unavailable = False
+        self._outbox = outbox
 
-    async def append(self, event: SessionEvent) -> None:
+    async def claim_epoch(self, session_id: UUID) -> int:
         if self.unavailable:
             raise DependencyUnavailableError()
-        stored = self.events.get(event.session_id, [])
-        if any(existing.seq == event.seq for existing in stored):
-            raise EventSeqConflictError()
+        if session_id in self.erased:
+            raise SessionErasedError()
+        self.epochs[session_id] = self.epochs.get(session_id, 0) + 1
+        return self.epochs[session_id]
+
+    async def require_epoch(self, session_id: UUID, epoch: int) -> None:
+        if self.unavailable:
+            raise DependencyUnavailableError()
+        if session_id in self.erased:
+            raise SessionErasedError()
+        if self.epochs.get(session_id) != epoch:
+            raise SessionReplacedError()
+
+    async def append_many(
+        self, session_id: UUID, epoch: int, events: Sequence[SessionEvent], messages: Sequence[OutboundEvent] = ()
+    ) -> None:
+        await self.require_epoch(session_id, epoch)
+        stored = list(self.events.get(session_id, []))
         # As in the databases, an event id is unique over all sessions and has the same error.
-        if any(existing.event_id == event.event_id for events in self.events.values() for existing in events):
-            raise EventSeqConflictError()
-        self.events.setdefault(event.session_id, []).append(event)
+        event_ids = {existing.event_id for journal in self.events.values() for existing in journal}
+        for event in events:
+            if event.event_id in event_ids or any(existing.seq == event.seq for existing in stored):
+                raise EventSeqConflictError()
+            event_ids.add(event.event_id)
+            stored.append(event)
+        for message in messages:
+            await self._outbox.enqueue(message)
+        if events:
+            self.events[session_id] = stored
 
     async def list_events(self, session_id: UUID) -> list[SessionEvent]:
         if self.unavailable:
@@ -76,6 +103,8 @@ class InMemoryCompletionOutboxRepository(ICompletionOutboxRepository):
     def __init__(self) -> None:
         self.events: dict[UUID, AssessmentCompleted] = {}
         self.published: set[UUID] = set()
+        # A test clears it to let the time until the next attempt pass.
+        self.postponed: dict[UUID, str] = {}
         self.unavailable = False
 
     async def enqueue(self, event: AssessmentCompleted) -> None:
@@ -84,11 +113,16 @@ class InMemoryCompletionOutboxRepository(ICompletionOutboxRepository):
 
     async def list_pending(self, limit: int) -> list[AssessmentCompleted]:
         self._require_available()
-        return [e for e in self.events.values() if e.event_id not in self.published][:limit]
+        waiting = self.published | self.postponed.keys()
+        return [event for event in self.events.values() if event.event_id not in waiting][:limit]
 
     async def mark_published(self, event_id: UUID) -> None:
         self._require_available()
         self.published.add(event_id)
+
+    async def mark_failed(self, event_id: UUID, error: str) -> None:
+        self._require_available()
+        self.postponed[event_id] = error
 
     def _require_available(self) -> None:
         if self.unavailable:
@@ -130,6 +164,7 @@ class InMemorySessionDataRepository(ISessionDataRepository):
             "reviews": len(self._assessments.reviews) - len(reviews),
             "feedback": len(self._feedback.versions) - len(versions),
         }
+        self._events.erased.add(session_id)
         self._assessments.reviews = reviews
         self._feedback.versions = versions
         return deleted

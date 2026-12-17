@@ -8,6 +8,8 @@ from src.domain.value_objects.interview_context import InterviewContext
 class InterviewConnection:
     session_id: UUID
     context: InterviewContext
+    # Grows with every connection of the session. Only the newest one may write; zero means not registered.
+    epoch: int = 0
 
     @property
     def language(self) -> str:

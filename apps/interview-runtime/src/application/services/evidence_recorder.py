@@ -49,6 +49,8 @@ class EvidenceRecorder:
             event.focus_id for event in events if isinstance(event, FocusCoverageChanged) and event.seq > answer.seq
         }
         topics: tuple[str, ...] = ()
+        new_events: list[SessionEvent] = []
+        # Evidence without its coverage exists only in MongoDB, after a crash. Step 4.5 removes this case.
         if not items and focus.id not in covered_after:
             try:
                 result = await self._evaluator.evaluate(
@@ -69,17 +71,17 @@ class EvidenceRecorder:
                 result.evidence, template, answer.session_id, question.seq, answer.seq, answer.text
             )
             for item in items:
-                event = EvidenceRecorded(
-                    event_id=uuid4(),
-                    session_id=answer.session_id,
-                    seq=events[-1].seq + 1,
-                    occurred_at=self._clock(),
-                    evidence=item,
+                new_events.append(
+                    EvidenceRecorded(
+                        event_id=uuid4(),
+                        session_id=answer.session_id,
+                        seq=events[-1].seq + len(new_events) + 1,
+                        occurred_at=self._clock(),
+                        evidence=item,
+                    )
                 )
-                await self._event_repository.append(event)
-                events.append(event)
 
-        state = JournalFolder.fold(events)
+        state = JournalFolder.fold([*events, *new_events])
         touched = [focus.id] + [item.focus_id for item in items if item.focus_id != focus.id]
         for focus_id in dict.fromkeys(touched):
             if focus_id in covered_after:
@@ -87,15 +89,18 @@ class EvidenceRecorder:
             status, count, covered = planner.coverage_after_answer(
                 state, focus_id, topics if focus_id == focus.id else ()
             )
-            coverage_event = FocusCoverageChanged(
-                event_id=uuid4(),
-                session_id=answer.session_id,
-                seq=events[-1].seq + 1,
-                occurred_at=self._clock(),
-                focus_id=focus_id,
-                status=status,
-                evidence_count=count,
-                covered_must_cover=covered,
+            new_events.append(
+                FocusCoverageChanged(
+                    event_id=uuid4(),
+                    session_id=answer.session_id,
+                    seq=events[-1].seq + len(new_events) + 1,
+                    occurred_at=self._clock(),
+                    focus_id=focus_id,
+                    status=status,
+                    evidence_count=count,
+                    covered_must_cover=covered,
+                )
             )
-            await self._event_repository.append(coverage_event)
-            events.append(coverage_event)
+        if new_events:
+            await self._event_repository.append_many(connection.session_id, connection.epoch, new_events)
+            events.extend(new_events)

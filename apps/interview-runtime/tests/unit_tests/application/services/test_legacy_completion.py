@@ -79,6 +79,9 @@ async def test_the_dispatcher_publishes_pending_completions_once_the_broker_reco
 
     assert await dispatcher.dispatch_once() == 0
     harness.publisher.fail = False
+    assert await dispatcher.dispatch_once() == 0
+    assert list(harness.outbox.postponed.values()) == ["ConnectionError"]
+    harness.outbox.postponed.clear()
     assert await dispatcher.dispatch_once() == 1
     assert await dispatcher.dispatch_once() == 0
     assert len(harness.publisher.events) == 1 and await harness.outbox.list_pending(10) == []

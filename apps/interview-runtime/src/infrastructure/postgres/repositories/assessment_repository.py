@@ -11,6 +11,7 @@ from src.infrastructure.documents.assessment_document import AssessmentDocument,
 from src.infrastructure.mappers.assessment_mapper import AssessmentMapper
 from src.infrastructure.mappers.review_entry_mapper import ReviewEntryMapper
 from src.infrastructure.postgres.json_document import storable
+from src.infrastructure.postgres.statements import is_erased
 from src.infrastructure.postgres.tables import assessment_reviews, assessments
 
 
@@ -31,6 +32,8 @@ class AssessmentRepository(IAssessmentRepository):
             mode="json", exclude={"focus": {"__all__": {"review"}}}
         )
         async with self._engine.begin() as connection:
+            if await is_erased(connection, assessment.session_id):
+                return
             await connection.execute(
                 insert(assessments)
                 .values(session_id=assessment.session_id, payload=storable(payload))
@@ -39,6 +42,8 @@ class AssessmentRepository(IAssessmentRepository):
 
     async def add_review(self, session_id: UUID, focus_id: str, entry: ReviewEntry) -> None:
         async with self._engine.begin() as connection:
+            if await is_erased(connection, session_id):
+                return
             await connection.execute(
                 insert(assessment_reviews).values(
                     review_id=entry.review_id,

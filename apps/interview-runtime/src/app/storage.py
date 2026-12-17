@@ -10,6 +10,7 @@ from src.domain.interfaces.repositories.completion_outbox_repository import ICom
 from src.domain.interfaces.repositories.feedback_repository import IFeedbackRepository
 from src.domain.interfaces.repositories.interview_event_repository import IInterviewEventRepository
 from src.domain.interfaces.repositories.session_data_repository import ISessionDataRepository
+from src.infrastructure.mappers.outbox_message_row_mapper import OutboxMessageRowMapper
 from src.infrastructure.mongo.repositories import assessment_repository as mongo_assessments
 from src.infrastructure.mongo.repositories import completion_outbox_repository as mongo_completion_outbox
 from src.infrastructure.mongo.repositories import feedback_repository as mongo_feedback
@@ -50,16 +51,18 @@ def create_storage(settings: Settings) -> Storage:
 
 
 def postgres_storage(engine: AsyncEngine, completed_queue_name: str) -> Storage:
+    message_mapper = OutboxMessageRowMapper(completed_queue_name)
+
     async def ping() -> None:
         async with engine.connect() as connection:
             await connection.execute(text("SELECT 1"))
 
     return Storage(
         name="postgres",
-        events=InterviewEventRepository(engine),
+        events=InterviewEventRepository(engine, message_mapper),
         assessments=AssessmentRepository(engine),
         feedback=FeedbackRepository(engine),
-        completion_outbox=CompletionOutboxRepository(engine, completed_queue_name),
+        completion_outbox=CompletionOutboxRepository(engine, message_mapper),
         session_data=SessionDataRepository(engine),
         ping=ping,
         close=engine.dispose,
@@ -73,11 +76,13 @@ def mongo_storage(client: AsyncIOMotorClient, settings: MongoSettings) -> Storag
     review_collection = database[settings.interview_assessment_reviews_collection_name]
     feedback_collection = database[settings.interview_feedback_collection_name]
 
-    events = mongo_events.InterviewEventRepository(event_collection)
     assessments = mongo_assessments.AssessmentRepository(assessment_collection, review_collection)
     feedback = mongo_feedback.FeedbackRepository(feedback_collection)
     completion_outbox = mongo_completion_outbox.CompletionOutboxRepository(
         database[settings.interview_completion_outbox_collection_name]
+    )
+    events = mongo_events.InterviewEventRepository(
+        event_collection, database[settings.interview_sessions_collection_name], completion_outbox
     )
 
     async def prepare() -> None:

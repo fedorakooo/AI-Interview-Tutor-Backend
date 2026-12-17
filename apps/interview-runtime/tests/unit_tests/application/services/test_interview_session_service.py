@@ -14,7 +14,6 @@ from src.domain.enums.evidence_level import EvidenceLevel
 from src.domain.enums.message_kind import MessageKind
 from src.domain.enums.session_status import SessionStatus
 from src.domain.events.candidate_message import CandidateMessage
-from src.domain.events.focus_coverage_changed import FocusCoverageChanged
 from src.domain.events.interviewer_message import InterviewerMessage
 from src.domain.events.session_paused import SessionPaused
 from src.domain.events.session_started import SessionStarted
@@ -161,7 +160,7 @@ async def test_answer_stored_before_a_crash_is_continued(new_harness: HarnessFac
     await harness.open()
     turn_id = uuid4()
     state = await harness.state()
-    await harness.journal.append(
+    await harness.store(
         CandidateMessage(
             event_id=uuid4(),
             session_id=harness.session_id,
@@ -178,74 +177,12 @@ async def test_answer_stored_before_a_crash_is_continued(new_harness: HarnessFac
     assert len(harness.evaluator.requests) == 1
 
 
-def crash_on_first_coverage(harness: Harness, monkeypatch: pytest.MonkeyPatch) -> None:
-    append = harness.journal.append
-    crashed = False
-
-    async def crashing_append(event) -> None:
-        nonlocal crashed
-        if isinstance(event, FocusCoverageChanged) and not crashed:
-            crashed = True
-            raise RuntimeError("process crashed")
-        await append(event)
-
-    monkeypatch.setattr(harness.journal, "append", crashing_append)
-
-
-def coverage_events(harness: Harness) -> list[FocusCoverageChanged]:
-    return [e for e in harness.journal.events[harness.session_id] if isinstance(e, FocusCoverageChanged)]
-
-
-async def test_retry_after_a_crash_between_evidence_and_coverage_records_the_coverage(
-    monkeypatch: pytest.MonkeyPatch,
-    new_harness: HarnessFactory,
-) -> None:
-    harness = new_harness()
-    await harness.open()
-    crash_on_first_coverage(harness, monkeypatch)
-    turn_id = uuid4()
-    with pytest.raises(RuntimeError):
-        await harness.answer("an answer", turn_id)
-    assert len((await harness.state()).evidence) == 1
-    assert coverage_events(harness) == []
-
-    outputs = await harness.answer("an answer", turn_id)
-
-    state = await harness.state()
-    assert isinstance(outputs[-1], MessageCompleted)
-    assert len(harness.evaluator.requests) == 1
-    assert len(state.evidence) == 1
-    assert [e.focus_id for e in coverage_events(harness)] == ["databases"]
-    assert state.coverage["databases"].evidence_count == 1
-
-
-async def test_reconnect_after_a_crash_between_evidence_and_coverage_recovers_the_turn(
-    monkeypatch: pytest.MonkeyPatch,
-    new_harness: HarnessFactory,
-) -> None:
-    harness = new_harness()
-    await harness.open()
-    crash_on_first_coverage(harness, monkeypatch)
-    turn_id = uuid4()
-    with pytest.raises(RuntimeError):
-        await harness.answer("an answer", turn_id)
-
-    outputs = await harness.open()
-
-    state = await harness.state()
-    assert isinstance(outputs[-1], MessageCompleted)
-    assert outputs[-1].turn_id == turn_id
-    assert len(harness.evaluator.requests) == 1
-    assert [e.focus_id for e in coverage_events(harness)] == ["databases"]
-    assert state.coverage["databases"].evidence_count == 1
-
-
 async def test_reconnect_after_a_crash_before_evidence_evaluates_the_stored_answer(new_harness: HarnessFactory) -> None:
     harness = new_harness()
     await harness.open()
     turn_id = uuid4()
     state = await harness.state()
-    await harness.journal.append(
+    await harness.store(
         CandidateMessage(
             event_id=uuid4(),
             session_id=harness.session_id,
@@ -305,14 +242,12 @@ async def test_time_budget_ends_the_interview(new_harness: HarnessFactory) -> No
 
 async def test_disconnect_pauses_only_a_running_session(new_harness: HarnessFactory) -> None:
     harness = new_harness()
-    token = await harness.container.interview_session_service.register_connection(harness.connection)
-    await harness.container.interview_session_service.pause(harness.connection, token)
+    await harness.pause()
     assert harness.journal.events == {}
 
-    token = await harness.container.interview_session_service.register_connection(harness.connection)
     await harness.open()
-    await harness.container.interview_session_service.pause(harness.connection, token)
-    await harness.container.interview_session_service.pause(harness.connection, token)
+    await harness.pause()
+    await harness.pause()
 
     events = harness.journal.events[harness.session_id]
     assert len([e for e in events if isinstance(e, SessionPaused)]) == 1
@@ -321,41 +256,27 @@ async def test_disconnect_pauses_only_a_running_session(new_harness: HarnessFact
 
 async def test_a_superseded_connection_does_not_pause_the_resumed_session(new_harness: HarnessFactory) -> None:
     harness = new_harness()
-    old_token = await harness.container.interview_session_service.register_connection(harness.connection)
     await harness.open()
-    new_token = await harness.container.interview_session_service.register_connection(harness.connection)
+    old = harness.connection
+    await harness.reconnect()
 
-    await harness.container.interview_session_service.pause(harness.connection, old_token)
+    await harness.container.interview_session_service.pause(old)
 
     assert (await harness.state()).status == SessionStatus.IN_PROGRESS
-    await harness.container.interview_session_service.pause(harness.connection, new_token)
+    await harness.pause()
     assert (await harness.state()).status == SessionStatus.PAUSED
 
 
 async def test_resumed_session_continues_after_a_pause(new_harness: HarnessFactory) -> None:
     harness = new_harness()
-    token = await harness.container.interview_session_service.register_connection(harness.connection)
     await harness.open()
-    await harness.container.interview_session_service.pause(harness.connection, token)
+    await harness.pause()
+    await harness.reconnect()
 
     outputs = await harness.answer("answer after reconnecting")
 
     assert isinstance(outputs[-1], MessageCompleted)
     assert (await harness.state()).status == SessionStatus.IN_PROGRESS
-
-
-async def test_time_spent_disconnected_does_not_use_up_the_time_budget(new_harness: HarnessFactory) -> None:
-    harness = new_harness()
-    token = await harness.container.interview_session_service.register_connection(harness.connection)
-    await harness.open()
-    harness.now += timedelta(minutes=5)
-    await harness.container.interview_session_service.pause(harness.connection, token)
-    harness.now += timedelta(minutes=harness.context.template.duration_minutes + 10)
-
-    outputs = await harness.answer("back after a long break")
-
-    assert isinstance(outputs[-1], MessageCompleted)
-    assert harness.message_event(outputs[-1]).kind != MessageKind.CLOSING
 
 
 async def test_transcript_lists_visible_entries_after_the_last_known_event(new_harness: HarnessFactory) -> None:

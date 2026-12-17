@@ -1,6 +1,8 @@
 import importlib
 import logging
 import pkgutil
+from collections.abc import Sequence
+from uuid import UUID
 
 import pytest
 from fastapi import FastAPI, status
@@ -14,6 +16,7 @@ from src.config import settings
 from src.domain import exceptions
 from src.domain.enums.cv_policy import CvPolicy
 from src.domain.events.candidate_message import CandidateMessage
+from src.domain.events.outbound_event import OutboundEvent
 from src.domain.events.session_event import SessionEvent
 from src.domain.exceptions.feedback_errors import FeedbackError
 from src.domain.exceptions.interview_context_errors import InterviewContextError
@@ -102,14 +105,16 @@ def test_websocket_reports_a_seq_conflict_as_retryable_and_stays_open(
     app.include_router(router)
     app.state.container = stack.container
 
-    append = stack.event_repository.append
+    append_many = stack.event_repository.append_many
 
-    async def append_or_conflict(event: SessionEvent) -> None:
-        if isinstance(event, CandidateMessage):
+    async def append_or_conflict(
+        session_id: UUID, epoch: int, events: Sequence[SessionEvent], messages: Sequence[OutboundEvent] = ()
+    ) -> None:
+        if isinstance(events[0], CandidateMessage):
             raise EventSeqConflictError()
-        await append(event)
+        await append_many(session_id, epoch, events, messages)
 
-    monkeypatch.setattr(stack.event_repository, "append", append_or_conflict)
+    monkeypatch.setattr(stack.event_repository, "append_many", append_or_conflict)
     try:
         with TestClient(app).websocket_connect("/api/v1/interview/ws") as websocket:
             websocket.send_json(

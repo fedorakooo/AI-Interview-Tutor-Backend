@@ -28,7 +28,7 @@ def test_payload_has_the_fields_that_the_load_test_reads() -> None:
 
 
 def test_event_is_inserted_into_the_schema_of_the_runtime() -> None:
-    statement = str(InterviewEventRepository.insert_event(EVENTS[0]).compile(dialect=dialect()))
+    statement = str(InterviewEventRepository.insert_events(EVENTS[:2]).compile(dialect=dialect()))
 
     assert statement.startswith("INSERT INTO interview.session_events (")
 

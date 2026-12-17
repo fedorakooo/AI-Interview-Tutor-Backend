@@ -28,8 +28,9 @@ class CompletionOutboxDispatcher:
                 await self._publisher.publish(event)
                 await self._outbox.mark_published(event.event_id)
                 published += 1
-            except Exception:
+            except Exception as exc:
                 logger.exception("Retrying AssessmentCompleted publication failed for event %s", event.event_id)
+                await self._outbox.mark_failed(event.event_id, type(exc).__name__)
         return published
 
     async def start(self) -> None:

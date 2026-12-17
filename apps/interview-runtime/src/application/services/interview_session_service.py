@@ -23,10 +23,16 @@ from src.domain.events.session_completed import SessionCompleted
 from src.domain.events.session_event import SessionEvent
 from src.domain.events.session_paused import SessionPaused
 from src.domain.events.session_started import SessionStarted
-from src.domain.exceptions.session_errors import NoPendingQuestionError, SessionCompletedError
+from src.domain.exceptions.session_errors import (
+    NoPendingQuestionError,
+    SessionCompletedError,
+    SessionErasedError,
+    SessionReplacedError,
+    TurnConflictError,
+)
 from src.domain.interfaces.repositories.interview_event_repository import IInterviewEventRepository
 from src.domain.interfaces.session.session_lock import ISessionLock
-from src.domain.interfaces.session.session_presence import ISessionPresence
+from src.domain.services.answer_text import AnswerText
 from src.domain.services.interview_planner import InterviewPlanner
 from src.domain.services.journal_folder import JournalFolder
 
@@ -36,7 +42,6 @@ class InterviewSessionService(IInterviewSessionService):
         self,
         context_loader: ContextLoader,
         lock: ISessionLock,
-        presence: ISessionPresence,
         event_repository: IInterviewEventRepository,
         cv_loader: CvLoader,
         evidence_recorder: EvidenceRecorder,
@@ -46,7 +51,6 @@ class InterviewSessionService(IInterviewSessionService):
     ) -> None:
         self._context_loader = context_loader
         self._lock = lock
-        self._presence = presence
         self._event_repository = event_repository
         self._cv_loader = cv_loader
         self._evidence_recorder = evidence_recorder
@@ -60,8 +64,8 @@ class InterviewSessionService(IInterviewSessionService):
         connection = InterviewConnection(session_id=context.session_id, context=context)
         return self._pinned(connection, await self._event_repository.list_events(connection.session_id))
 
-    async def register_connection(self, connection: InterviewConnection) -> str:
-        return await self._presence.claim(connection.session_id)
+    async def register_connection(self, connection: InterviewConnection) -> InterviewConnection:
+        return replace(connection, epoch=await self._event_repository.claim_epoch(connection.session_id))
 
     async def transcript(
         self, connection: InterviewConnection, last_event_id: UUID | None
@@ -83,7 +87,7 @@ class InterviewSessionService(IInterviewSessionService):
                 yield entry
             state = JournalFolder.fold(events)
             if state.status == SessionStatus.COMPLETED:
-                await self._completion_publisher.publish(connection)
+                await self._completion_publisher.republish(connection)
                 return
             if InterviewPlanner(connection.context.template).pending_question(state) is not None:
                 return
@@ -109,17 +113,20 @@ class InterviewSessionService(IInterviewSessionService):
                 raise NoPendingQuestionError()
             connection = self._pinned(connection, events)
             state = JournalFolder.fold(events)
-            if state.status == SessionStatus.COMPLETED:
-                raise SessionCompletedError()
+            text = AnswerText.normalize(text)
 
             existing = self._find_answer(events, turn_id)
             if existing is not None:
+                if AnswerText.normalize(existing.text) != text:
+                    raise TurnConflictError()
                 replies = self._replies_to(events, existing)
                 if replies:
                     for reply in replies:
                         yield reply
                     return
-            else:
+            if state.status == SessionStatus.COMPLETED:
+                raise SessionCompletedError()
+            if existing is None:
                 if InterviewPlanner(connection.context.template).pending_question(state) is None:
                     raise NoPendingQuestionError()
                 existing = CandidateMessage(
@@ -130,7 +137,7 @@ class InterviewSessionService(IInterviewSessionService):
                     turn_id=turn_id,
                     text=text,
                 )
-                await self._event_repository.append(existing)
+                await self._event_repository.append_many(session_id, connection.epoch, [existing])
                 events.append(existing)
 
             await self._evidence_recorder.record(connection, events, existing)
@@ -138,23 +145,25 @@ class InterviewSessionService(IInterviewSessionService):
                 async for output in outputs:
                     yield output
 
-    async def pause(self, connection: InterviewConnection, token: str) -> None:
+    async def pause(self, connection: InterviewConnection) -> None:
         session_id = connection.session_id
-        if not await self._presence.release(session_id, token):
-            return
-        async with self._lock.hold(session_id):
-            events = await self._event_repository.list_events(session_id)
-            if not events or JournalFolder.fold(events).status != SessionStatus.IN_PROGRESS:
-                return
-            await self._event_repository.append(
-                SessionPaused(
+        try:
+            # A newer connection may hold the lock for a long reply, so a replaced one does not wait for it.
+            await self._event_repository.require_epoch(session_id, connection.epoch)
+            async with self._lock.hold(session_id):
+                events = await self._event_repository.list_events(session_id)
+                if not events or JournalFolder.fold(events).status != SessionStatus.IN_PROGRESS:
+                    return
+                paused = SessionPaused(
                     event_id=uuid4(),
                     session_id=session_id,
                     seq=events[-1].seq + 1,
                     occurred_at=self._clock(),
                     reason=PauseReason.DISCONNECT,
                 )
-            )
+                await self._event_repository.append_many(session_id, connection.epoch, [paused])
+        except (SessionReplacedError, SessionErasedError):
+            return
 
     async def _start(self, connection: InterviewConnection) -> SessionStarted:
         cv = await self._cv_loader.load(connection.context)
@@ -167,7 +176,7 @@ class InterviewSessionService(IInterviewSessionService):
             cv_attached=cv is not None,
             context=replace(connection.context, cv=cv, cv_reference=None),
         )
-        await self._event_repository.append(started)
+        await self._event_repository.append_many(connection.session_id, connection.epoch, [started])
         return started
 
     @staticmethod

@@ -13,6 +13,18 @@ class SessionBusyError(SessionError):
     """Raised when the exclusive turn lock of the session cannot be acquired in time."""
 
 
+class SessionReplacedError(SessionError):
+    """Raised when a newer connection of the same session has taken over from this one."""
+
+
+class SessionErasedError(SessionError):
+    """Raised when the data of the session was erased, so the session cannot continue or start again."""
+
+
+class TurnConflictError(SessionError):
+    """Raised when an answer repeats the id of a stored turn with a different text."""
+
+
 class NoPendingQuestionError(SessionError):
     """Raised when a candidate answer arrives while the interviewer has no open question."""
 

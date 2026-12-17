@@ -14,6 +14,7 @@ from src.agents.spec_drafter.agent import SpecDrafter
 from src.app.storage import Storage
 from src.application.interfaces.assessment_report_service import IAssessmentReportService
 from src.application.interfaces.candidate_feedback_service import ICandidateFeedbackService
+from src.application.interfaces.connection_watch_service import IConnectionWatchService
 from src.application.interfaces.data_erasure_service import IDataErasureService
 from src.application.interfaces.interview_session_service import IInterviewSessionService
 from src.application.interfaces.template_draft_service import ITemplateDraftService
@@ -21,6 +22,7 @@ from src.application.services.assessment_report_service import AssessmentReportS
 from src.application.services.candidate_feedback_service import CandidateFeedbackService
 from src.application.services.completion_outbox_dispatcher import CompletionOutboxDispatcher
 from src.application.services.completion_publisher import CompletionPublisher
+from src.application.services.connection_watch_service import ConnectionWatchService
 from src.application.services.context_loader import ContextLoader, ContextSource
 from src.application.services.cv_loader import CvLoader
 from src.application.services.data_erasure_service import DataErasureService
@@ -39,20 +41,19 @@ from src.domain.interfaces.clients.interview_context_client import IInterviewCon
 from src.domain.interfaces.messaging.assessment_completed_publisher import IAssessmentCompletedPublisher
 from src.domain.interfaces.repositories.candidate_cv_repository import ICandidateCvRepository
 from src.domain.interfaces.session.session_lock import ISessionLock
-from src.domain.interfaces.session.session_presence import ISessionPresence
 from src.infrastructure.jwt.core_session_token_verifier import CoreSessionTokenVerifier
 from src.infrastructure.jwt.legacy_attempt_token_verifier import LegacyAttemptTokenVerifier
 from src.infrastructure.platform_core.candidate_cv_client import CandidateCvClient
 from src.infrastructure.platform_core.interview_context_client import CoreInterviewContextClient
 from src.infrastructure.rabbitmq.assessment_completed_publisher import AssessmentCompletedPublisher
 from src.infrastructure.redis.session_lock import SessionLock
-from src.infrastructure.redis.session_presence import SessionPresence
 from src.infrastructure.user_management.legacy_assessment_context_client import LegacyAssessmentContextClient
 
 
 @dataclass
 class AppContainer:
     interview_session_service: IInterviewSessionService
+    connection_watch_service: IConnectionWatchService
     assessment_report_service: IAssessmentReportService
     candidate_feedback_service: ICandidateFeedbackService
     template_draft_service: ITemplateDraftService
@@ -68,7 +69,6 @@ def build_container(
     *,
     cv_repository: ICandidateCvRepository | None = None,
     lock: ISessionLock | None = None,
-    presence: ISessionPresence | None = None,
     evaluator: IAnswerEvaluator | None = None,
     interviewer: IInterviewerAgent | None = None,
     assessment_text_writer: IAssessmentTextWriter | None = None,
@@ -87,7 +87,6 @@ def build_container(
         client=http_client, base_url=platform_core.url, service_token=platform_core.internal_service_token
     )
     lock = lock or SessionLock(redis_client)
-    presence = presence or SessionPresence(redis_client)
     evaluator = evaluator or AnswerEvaluator(ai_models(settings.interview_evaluator_models))
     interviewer = interviewer or InterviewerAgent(ai_models(settings.interview_interviewer_models))
     assessment_text_writer = assessment_text_writer or AssessmentTextWriter(ai_models(settings.interview_report_models))
@@ -126,7 +125,6 @@ def build_container(
         interview_session_service=InterviewSessionService(
             context_loader,
             lock,
-            presence,
             storage.events,
             cv_loader,
             EvidenceRecorder(storage.events, evaluator, clock),
@@ -134,6 +132,7 @@ def build_container(
             completion_publisher,
             clock,
         ),
+        connection_watch_service=ConnectionWatchService(storage.events, settings.interview_connection_check_seconds),
         assessment_report_service=AssessmentReportService(report_loader, storage.assessments, clock),
         candidate_feedback_service=CandidateFeedbackService(report_loader, storage.feedback, feedback_writer, clock),
         template_draft_service=TemplateDraftService(spec_drafter),

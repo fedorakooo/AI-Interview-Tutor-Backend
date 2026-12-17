@@ -9,6 +9,7 @@ from src.domain.entities.feedback_entry import FeedbackEntry
 from src.domain.interfaces.repositories.feedback_repository import IFeedbackRepository
 from src.infrastructure.mappers.feedback_mapper import FeedbackMapper
 from src.infrastructure.postgres.json_document import storable
+from src.infrastructure.postgres.statements import is_erased
 from src.infrastructure.postgres.tables import feedback as feedback_table
 
 
@@ -41,4 +42,6 @@ class FeedbackRepository(IFeedbackRepository):
             .returning(feedback_table.c.version)
         )
         async with self._engine.begin() as connection:
+            if await is_erased(connection, feedback.session_id):
+                return False
             return await connection.scalar(statement) is not None

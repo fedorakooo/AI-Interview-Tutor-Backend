@@ -119,7 +119,7 @@ async def test_reconnect_keeps_the_context_that_the_session_started_with(kind: s
     stack = build_stack(kind)
     service = stack.container.interview_session_service
     token = TOKENS[kind](stack.context.session_id)
-    connection = await service.open_connection(token)
+    connection = await service.register_connection(await service.open_connection(token))
     assert [output async for output in service.open_session(connection, None)]
     template = replace(stack.context.template, question_count=stack.context.template.question_count + 1)
     stack.context_client.context = replace(stack.context, template=template, template_version=99)

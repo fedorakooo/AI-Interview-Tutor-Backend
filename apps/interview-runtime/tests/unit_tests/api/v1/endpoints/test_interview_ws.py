@@ -196,6 +196,81 @@ def test_reconnect_delivers_a_reply_stored_after_the_replay_once(
     assert received[-1]["event_id"] == reply["event_id"]
 
 
+def receive_close(websocket) -> tuple[str, int]:
+    """Return the code of the last error and of the close frame."""
+    error = receive_until(websocket, "error")[-1]
+    with pytest.raises(WebSocketDisconnect) as closed:
+        websocket.receive_json()
+    return error["code"], closed.value.code
+
+
+def test_second_connection_replaces_the_first_one(context: InterviewContext) -> None:
+    backend = Backend(context)
+    token = mint_interview_token(context.session_id)
+
+    with backend.client().websocket_connect(URL) as first:
+        first.send_json(hello(token))
+        question = receive_until(first, "interviewer_message_completed")[-1]
+        with backend.client().websocket_connect(URL) as second:
+            second.send_json(hello(token, last_event_id=question["event_id"]))
+            assert second.receive_json()["type"] == "ready"
+            assert receive_close(first) == ("session_replaced", 4409)
+
+            second.send_json({"type": "candidate_message", "turn_id": str(uuid4()), "text": "my answer"})
+            assert receive_until(second, "interviewer_message_completed")[-1]["text"]
+            assert not any(isinstance(event, SessionPaused) for event in backend.journal.events[context.session_id])
+
+
+def test_write_of_a_replaced_connection_closes_it_before_the_next_check(
+    context: InterviewContext, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(settings, "interview_connection_check_seconds", 3600)
+    backend = Backend(context)
+
+    with backend.client().websocket_connect(URL) as websocket:
+        websocket.send_json(hello(mint_interview_token(context.session_id)))
+        receive_until(websocket, "interviewer_message_completed")
+        stored = list(backend.journal.events[context.session_id])
+        backend.journal.epochs[context.session_id] += 1
+        websocket.send_json({"type": "candidate_message", "turn_id": str(uuid4()), "text": "my answer"})
+
+        assert receive_close(websocket) == ("session_replaced", 4409)
+
+    assert backend.journal.events[context.session_id] == stored
+
+
+def test_erased_session_is_closed_and_cannot_be_opened_again(context: InterviewContext) -> None:
+    backend = Backend(context)
+    token = mint_interview_token(context.session_id)
+
+    with backend.client().websocket_connect(URL) as websocket:
+        websocket.send_json(hello(token))
+        receive_until(websocket, "interviewer_message_completed")
+        backend.journal.erased.add(context.session_id)
+        assert receive_close(websocket) == ("assessment_unavailable", 1011)
+
+    with backend.client().websocket_connect(URL) as websocket:
+        websocket.send_json(hello(token))
+        assert receive_close(websocket) == ("assessment_unavailable", 1011)
+
+
+def test_other_text_for_a_stored_turn_is_reported_and_the_connection_stays_open(context: InterviewContext) -> None:
+    turn = {"type": "candidate_message", "turn_id": str(uuid4())}
+
+    with Backend(context).client().websocket_connect(URL) as websocket:
+        websocket.send_json(hello(mint_interview_token(context.session_id)))
+        receive_until(websocket, "interviewer_message_completed")
+        websocket.send_json(turn | {"text": "my answer"})
+        reply = receive_until(websocket, "interviewer_message_completed")[-1]
+        websocket.send_json(turn | {"text": "another answer"})
+        error = websocket.receive_json()
+        websocket.send_json(turn | {"text": "my answer"})
+        repeated = websocket.receive_json()
+
+    assert (error["type"], error["code"], error["retryable"]) == ("error", "turn_conflict", False)
+    assert repeated == reply
+
+
 def expect_rejection(client: TestClient, first_message: dict[str, object] | str) -> tuple[str, int]:
     with client.websocket_connect(URL) as websocket:
         if isinstance(first_message, str):

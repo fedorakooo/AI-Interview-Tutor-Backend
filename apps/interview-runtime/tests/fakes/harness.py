@@ -5,6 +5,7 @@ from src.application.dtos.session_finished import SessionFinished
 from src.domain.entities.interview_connection import InterviewConnection
 from src.domain.enums.cv_policy import CvPolicy
 from src.domain.events.interviewer_message import InterviewerMessage
+from src.domain.events.session_event import SessionEvent
 from src.domain.services.journal_folder import JournalFolder
 from src.domain.value_objects.candidate_cv import CandidateCv
 from src.domain.value_objects.cv_experience import CvExperience
@@ -31,7 +32,7 @@ class Harness:
         context: InterviewContext | None = None,
     ) -> None:
         self.context = context or build_context(policy, kind, cv)
-        self.connection = InterviewConnection(session_id=self.context.session_id, context=self.context)
+        self.connection = InterviewConnection(session_id=self.context.session_id, context=self.context, epoch=1)
         self.evaluator = evaluator or ScriptedEvaluator()
         self.stack = FakeStack(context=self.context, cv=cv, evaluator=self.evaluator)
         self.container = self.stack.container
@@ -41,7 +42,7 @@ class Harness:
         self.cv_provider = self.stack.cv_repository
         self.publisher = self.stack.publisher
         self.outbox = self.stack.completion_outbox_repository
-        self.presence = self.stack.presence
+        self.journal.epochs[self.session_id] = self.connection.epoch
 
     @property
     def now(self):
@@ -54,6 +55,17 @@ class Harness:
     @property
     def session_id(self) -> UUID:
         return self.connection.session_id
+
+    async def reconnect(self) -> None:
+        """Take over the session with a new connection, as a client does after it has lost the old one."""
+        self.connection = await self.container.interview_session_service.register_connection(self.connection)
+
+    async def pause(self) -> None:
+        await self.container.interview_session_service.pause(self.connection)
+
+    async def store(self, *events: SessionEvent) -> None:
+        """Write events as the current connection."""
+        await self.journal.append_many(self.session_id, self.connection.epoch, events)
 
     async def open(self, last_event_id: UUID | None = None) -> list:
         """Open the session as a client that has the whole transcript, unless its last event is given."""
