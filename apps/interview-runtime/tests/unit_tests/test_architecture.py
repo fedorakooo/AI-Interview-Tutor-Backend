@@ -30,7 +30,7 @@ ALLOWED_TOP_LEVEL_IMPORTS: dict[str, set[str]] = {
     "main": TOP_LEVEL_MODULES,
 }
 
-DRIVERS = {"motor", "pymongo", "bson", "redis", "aio_pika", "aiormq", "httpx"}
+DRIVERS = {"motor", "pymongo", "bson", "sqlalchemy", "asyncpg", "redis", "aio_pika", "aiormq", "httpx"}
 WEB = {"fastapi", "starlette", "uvicorn"}
 AI_SDK = {"pydantic_ai"}
 AI = {"ai_providers"} | AI_SDK
