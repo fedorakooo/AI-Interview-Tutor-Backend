@@ -7,7 +7,7 @@ class PlanTermsError(Exception):
 
 
 class PlanRequiredError(Exception):
-    """The organization has no plan in force, so it cannot add people."""
+    """The workspace has no plan in force, so it cannot start interviews, and an organization cannot add people."""
 
 
 class SeatLimitReachedError(Exception):
@@ -24,3 +24,19 @@ class PlanRequestNotFoundError(Exception):
 
 class PlanRequestNotOpenError(Exception):
     """The request was closed before."""
+
+
+class UsageLimitExceededError(Exception):
+    """The period has fewer free interviews than the operation needs."""
+
+
+class TrialNotActivatedError(Exception):
+    """The trial starts to work after the owner verifies the email."""
+
+
+class OperationConflictError(Exception):
+    """The operation already holds an interview of another workspace."""
+
+
+class ReservationNotFoundError(Exception):
+    """The operation never reserved anything, or its workspace was deleted."""
