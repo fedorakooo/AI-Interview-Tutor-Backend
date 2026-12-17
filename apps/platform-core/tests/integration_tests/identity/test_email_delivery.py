@@ -26,20 +26,26 @@ async def worker_queue(settings: Settings) -> AsyncIterator[AbstractQueue]:
     await broker.close()
 
 
+@pytest_asyncio.fixture
+async def offline_broker(settings: Settings) -> AsyncIterator[TcpProxy]:
+    # Keep the restored connection alive until the app has stopped its consumers.
+    async with TcpProxy(settings.rabbitmq.host, settings.rabbitmq.port) as proxy:
+        await proxy.stop()
+        yield proxy
+
+
 async def test_signup_succeeds_without_rabbitmq_and_the_email_leaves_later(
-    settings: Settings, engine: AsyncEngine, worker_queue: AbstractQueue
+    settings: Settings, engine: AsyncEngine, worker_queue: AbstractQueue, offline_broker: TcpProxy
 ) -> None:
     await clear(engine)
-    proxy = TcpProxy(settings.rabbitmq.host, settings.rabbitmq.port)
-    await proxy.start()
-    await proxy.stop()
-    settings.rabbitmq.host, settings.rabbitmq.port = "127.0.0.1", proxy.port
+    settings.rabbitmq.host, settings.rabbitmq.port = "127.0.0.1", offline_broker.port
     settings.rabbitmq.send_email_queue_name = worker_queue.name
     app = create_app(settings)
     transport = httpx.ASGITransport(app=app)
-    async with app.router.lifespan_context(app), httpx.AsyncClient(
-        transport=transport, base_url="http://core"
-    ) as client:
+    async with (
+        app.router.lifespan_context(app),
+        httpx.AsyncClient(transport=transport, base_url="http://core") as client,
+    ):
         identity = Identity(client, engine)
         response = await client.post("/api/v1/auth/signup", json=profile())
         assert response.status_code == 201
@@ -50,27 +56,26 @@ async def test_signup_succeeds_without_rabbitmq_and_the_email_leaves_later(
         async def is_published() -> bool:
             return bool(await identity.query("SELECT 1 FROM outbox_messages WHERE published_at IS NOT NULL"))
 
-        async with proxy:
-            await wait_until(is_published)
-            message = await worker_queue.get(no_ack=True)
-            assert message is not None
-            assert json.loads(message.body) == stored
-            # The link is a secret, so only the fact of the publication stays.
-            assert await identity.emails() == [{}]
+        await offline_broker.start()
+        await wait_until(is_published)
+        message = await worker_queue.get(no_ack=True)
+        assert message is not None
+        assert json.loads(message.body) == stored
+        # The link is a secret, so only the fact of the publication stays.
+        assert await identity.emails() == [{}]
     await clear(engine)
 
 
-async def test_expired_link_is_deleted_while_rabbitmq_is_down(settings: Settings, engine: AsyncEngine) -> None:
+async def test_expired_link_is_deleted_while_rabbitmq_is_down(
+    settings: Settings, engine: AsyncEngine, offline_broker: TcpProxy
+) -> None:
     async with running_identity(settings, engine) as identity:
         await identity.sign_up("robin")
         await identity.sign_up("sparrow")
         await identity.query(
             "UPDATE outbox_messages SET secret_expires_at = now() WHERE body ->> 'to' = 'robin@example.com'"
         )
-        proxy = TcpProxy(settings.rabbitmq.host, settings.rabbitmq.port)
-        await proxy.start()
-        await proxy.stop()
-        settings.rabbitmq.host, settings.rabbitmq.port = "127.0.0.1", proxy.port
+        settings.rabbitmq.host, settings.rabbitmq.port = "127.0.0.1", offline_broker.port
         app = create_app(settings)
 
         async def is_deleted() -> bool:

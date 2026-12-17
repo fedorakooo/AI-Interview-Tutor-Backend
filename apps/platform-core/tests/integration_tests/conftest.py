@@ -1,7 +1,9 @@
 import asyncio
 from collections.abc import AsyncIterator
+from functools import partial
 from pathlib import Path
 
+import bcrypt
 import pytest
 import pytest_asyncio
 from alembic import command
@@ -15,6 +17,12 @@ from platform_core.platform.db.engine import create_engine, create_session_facto
 from platform_core.platform.extensions import load_extensions
 
 ALEMBIC_INI = Path(__file__).resolve().parents[2] / "alembic.ini"
+
+
+@pytest.fixture(autouse=True)
+def fast_password_hashing(monkeypatch: pytest.MonkeyPatch) -> None:
+    # Each test user signs up and logs in. Keep real salts and verification at a lower test cost.
+    monkeypatch.setattr(bcrypt, "gensalt", partial(bcrypt.gensalt, rounds=4))
 
 
 async def execute(*statements: str) -> None:
