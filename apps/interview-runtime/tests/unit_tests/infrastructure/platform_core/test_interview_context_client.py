@@ -1,10 +1,20 @@
+from datetime import UTC, datetime
 from typing import Any
 from uuid import UUID, uuid4
 
 import httpx
 import pytest
-from shared_models.assessment import CvPolicy
+from shared_models.assessment import AssessmentMode, CvPolicy
 from shared_models.assessment.mocks import mock_template
+from shared_models.interview import (
+    CvSnapshot,
+    CvSnapshotExperience,
+    InterviewLanguage,
+    TrainingTemplateSnapshot,
+    TrainingTopic,
+)
+from shared_models.interview import InterviewContext as ContractInterviewContext
+from shared_models.interview import InterviewLevel as ContractInterviewLevel
 from src.domain.enums.interview_level import InterviewLevel
 from src.domain.exceptions.interview_context_errors import (
     InterviewContextNotFoundError,
@@ -80,6 +90,42 @@ async def test_training_template_becomes_the_template_of_the_interview_and_survi
     assert (context.template.duration_minutes, context.template.red_flags) == (45, ())
     document = InterviewContextMapper.to_model(context)
     assert InterviewContextMapper.model_to_domain(SESSION_ID, document) == context
+
+
+async def test_reads_the_context_that_core_builds_from_the_contract_models() -> None:
+    """Core answers with exactly this model, and tests/unit_tests/training/test_session_context.py there checks it."""
+    template = TrainingTemplateSnapshot(
+        level=ContractInterviewLevel.JUNIOR,
+        language=InterviewLanguage.RU,
+        duration_minutes=30,
+        mode=AssessmentMode.TECHNICAL,
+        question_count=6,
+        topics=[TrainingTopic(id="sql", skill="SQL", required=True, weight=100)],
+    )
+    cv = CvSnapshot(
+        specialization="Backend",
+        skills=["Python"],
+        experience=[CvSnapshotExperience(role="Developer", company="Northwind", technologies=["SQL"])],
+    )
+    sent = ContractInterviewContext(
+        session_id=SESSION_ID,
+        workspace_id=UUID(int=2),
+        template=template,
+        template_version=3,
+        level=template.level,
+        cv_policy=template.cv_policy,
+        cv=cv,
+        language=template.language.value,
+        start_deadline=datetime(2026, 12, 17, 10, 30, tzinfo=UTC),
+    )
+    transport = httpx.MockTransport(lambda request: httpx.Response(200, content=sent.model_dump_json()))
+
+    context = await build_client(transport).get_context(SESSION_ID)
+
+    assert (context.level, context.language, context.template.language) == (InterviewLevel.JUNIOR, "ru", "ru")
+    assert context.cv is not None and context.cv.experience[0].company == "Northwind"
+    assert context.start_deadline == sent.start_deadline
+    assert [topic.expected_level for topic in context.template.criteria] == ["junior"]
 
 
 @pytest.mark.parametrize(
