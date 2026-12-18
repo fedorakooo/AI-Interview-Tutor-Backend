@@ -114,6 +114,16 @@ class BillingSettings(BaseSettings):
     model_config = SettingsConfigDict(env_prefix="BILLING_", env_file=".env", extra="ignore")
 
 
+class TrainingSettings(BaseSettings):
+    """The model that drafts a template from text. Its keys and the limits of one call are in AiProviderSettings."""
+
+    draft_models: str = "openai:gpt-4o-mini"
+    # The gateway waits 60 seconds for an answer, so the whole generation must end before.
+    draft_timeout_seconds: float = Field(default=50, gt=0)
+
+    model_config = SettingsConfigDict(env_prefix="TRAINING_", env_file=".env", extra="ignore", env_ignore_empty=True)
+
+
 class ExtensionSettings(BaseSettings):
     """External packages that Core loads at the start. The migration job reads them too."""
 
@@ -140,5 +150,6 @@ class Settings(ExtensionSettings):
     frontend: FrontendSettings = Field(default_factory=FrontendSettings)
     oauth: OAuthSettings = Field(default_factory=OAuthSettings)
     billing: BillingSettings = Field(default_factory=BillingSettings)
+    training: TrainingSettings = Field(default_factory=TrainingSettings)
 
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")

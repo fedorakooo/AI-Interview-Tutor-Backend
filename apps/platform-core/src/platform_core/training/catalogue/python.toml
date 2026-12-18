@@ -1,0 +1,217 @@
+# Content of a system template. Change "version" together with the content.
+version = 1
+kind = "technology"
+mode = "technical"
+question_count = 10
+
+[texts.en]
+title = "Python"
+description = "The language itself: data structures, functions and objects, errors and resources, concurrency, and testing."
+[texts.ru]
+title = "Python"
+description = "Сам язык: структуры данных, функции и объекты, ошибки и ресурсы, конкурентность и тестирование."
+
+[[topics]]
+id = "data_structures"
+required = true
+weight = 25
+[topics.texts.en]
+skill = "Data structures and mutability"
+what_to_learn = "Whether the participant chooses a built-in collection on purpose and predicts what happens to shared objects."
+[topics.texts.en.levels.junior]
+guidance = "Expect correct use of list, tuple, dict and set. Small examples are better than definitions."
+must_cover = ["list, tuple, dict and set", "mutable and immutable objects"]
+strong_signals = ["Picks a set or a dict for membership checks and explains why", "Explains why a list cannot be a dict key"]
+weak_signals = ["Uses a list for every task and cannot name a drawback"]
+[topics.texts.en.levels.middle]
+guidance = "Expect typical complexity of operations and confident reasoning about references and copies."
+must_cover = ["cost of common operations", "shallow and deep copy", "mutable default arguments"]
+strong_signals = ["Explains hashing and why equal objects need equal hashes", "Predicts the effect of a mutable default argument"]
+weak_signals = ["Believes that assignment copies an object"]
+[topics.texts.en.levels.senior]
+guidance = "Expect trade-offs on large data: memory, laziness and specialised collections."
+must_cover = ["memory cost of collections", "generators and lazy processing", "choice between dict, dataclass and __slots__"]
+strong_signals = ["Measures memory or time before an optimisation", "Processes a large input as a stream and names the limits of this approach"]
+weak_signals = ["Recommends an optimisation without a way to check its effect"]
+[topics.texts.ru]
+skill = "Структуры данных и изменяемость"
+what_to_learn = "Осознанно ли участник выбирает встроенную коллекцию и понимает ли, что происходит с общими объектами."
+[topics.texts.ru.levels.junior]
+guidance = "Ожидайте верного применения list, tuple, dict и set. Небольшие примеры полезнее определений."
+must_cover = ["list, tuple, dict и set", "изменяемые и неизменяемые объекты"]
+strong_signals = ["Выбирает set или dict для проверки вхождения и объясняет почему", "Объясняет, почему список не может быть ключом словаря"]
+weak_signals = ["Использует список для любой задачи и не называет недостатков"]
+[topics.texts.ru.levels.middle]
+guidance = "Ожидайте знания типичной сложности операций и уверенного рассуждения о ссылках и копиях."
+must_cover = ["стоимость основных операций", "поверхностная и глубокая копия", "изменяемые значения по умолчанию"]
+strong_signals = ["Объясняет хеширование и почему у равных объектов должны быть равные хеши", "Предсказывает эффект изменяемого аргумента по умолчанию"]
+weak_signals = ["Считает, что присваивание копирует объект"]
+[topics.texts.ru.levels.senior]
+guidance = "Ожидайте компромиссов на больших данных: память, ленивые вычисления, специальные коллекции."
+must_cover = ["расход памяти на коллекции", "генераторы и ленивая обработка", "выбор между dict, dataclass и __slots__"]
+strong_signals = ["Измеряет память или время до оптимизации", "Обрабатывает большой вход потоком и называет ограничения этого подхода"]
+weak_signals = ["Советует оптимизацию, но не знает, как проверить её эффект"]
+
+[[topics]]
+id = "functions_objects"
+required = true
+weight = 25
+[topics.texts.en]
+skill = "Functions, classes and protocols"
+what_to_learn = "How well the participant structures code with functions and classes and uses the object model of Python."
+[topics.texts.en.levels.junior]
+guidance = "Expect readable functions, simple classes and a basic idea of scope."
+must_cover = ["arguments and return values", "class and instance attributes", "scope of variables"]
+strong_signals = ["Explains the difference between a class attribute and an instance attribute with an example"]
+weak_signals = ["Cannot explain what self refers to"]
+[topics.texts.en.levels.middle]
+guidance = "Expect practical use of decorators, special methods and composition."
+must_cover = ["decorators and closures", "special methods", "composition and inheritance"]
+strong_signals = ["Writes a decorator that keeps the metadata of the function", "Prefers composition when there is no real is-a relation"]
+weak_signals = ["Uses decorators only by copying and cannot say when their code runs"]
+[topics.texts.en.levels.senior]
+guidance = "Expect design decisions: interfaces, type hints and the cost of magic."
+must_cover = ["method resolution order", "Protocol and abstract base classes", "descriptors or metaclasses and when to avoid them"]
+strong_signals = ["Chooses between Protocol and ABC and explains the consequence for users of the code", "Can name a simpler alternative to a metaclass"]
+weak_signals = ["Adds abstract layers without a second use for them"]
+[topics.texts.ru]
+skill = "Функции, классы и протоколы"
+what_to_learn = "Насколько хорошо участник строит код из функций и классов и использует объектную модель Python."
+[topics.texts.ru.levels.junior]
+guidance = "Ожидайте читаемых функций, простых классов и базового понимания областей видимости."
+must_cover = ["аргументы и возвращаемые значения", "атрибуты класса и экземпляра", "область видимости переменных"]
+strong_signals = ["На примере объясняет разницу между атрибутом класса и атрибутом экземпляра"]
+weak_signals = ["Не может объяснить, на что указывает self"]
+[topics.texts.ru.levels.middle]
+guidance = "Ожидайте практического применения декораторов, специальных методов и композиции."
+must_cover = ["декораторы и замыкания", "специальные методы", "композиция и наследование"]
+strong_signals = ["Пишет декоратор, который сохраняет метаданные функции", "Выбирает композицию, когда нет настоящего отношения «является»"]
+weak_signals = ["Только копирует декораторы и не знает, когда выполняется их код"]
+[topics.texts.ru.levels.senior]
+guidance = "Ожидайте проектных решений: интерфейсы, аннотации типов и цена «магии»."
+must_cover = ["порядок разрешения методов", "Protocol и абстрактные базовые классы", "дескрипторы или метаклассы и когда их избегать"]
+strong_signals = ["Выбирает между Protocol и ABC и объясняет последствия для пользователей кода", "Называет более простую замену метаклассу"]
+weak_signals = ["Добавляет абстрактные слои, у которых нет второго применения"]
+
+[[topics]]
+id = "errors_resources"
+required = true
+weight = 20
+[topics.texts.en]
+skill = "Exceptions and resources"
+what_to_learn = "Whether the code of the participant fails in a clear way and always releases files, connections and locks."
+[topics.texts.en.levels.junior]
+guidance = "Expect try and except with a specific type and the with statement for files."
+must_cover = ["catching a specific exception", "the with statement"]
+strong_signals = ["Catches only the exception that the code can handle"]
+weak_signals = ["Hides every error with a bare except"]
+[topics.texts.en.levels.middle]
+guidance = "Expect own exception types, chaining and context managers."
+must_cover = ["exception chaining", "own context managers", "else and finally"]
+strong_signals = ["Keeps the original cause when an exception is translated", "Explains when finally runs"]
+weak_signals = ["Returns None on errors, so the caller cannot see what happened"]
+[topics.texts.en.levels.senior]
+guidance = "Expect an error strategy for a whole application, including retries and partial failure."
+must_cover = ["boundaries where errors are handled", "safe retries", "logging without duplicates and secrets"]
+strong_signals = ["Separates expected errors from defects and handles them in different places", "Retries only operations that are safe to repeat"]
+weak_signals = ["Logs and raises the same error at every level"]
+[topics.texts.ru]
+skill = "Исключения и ресурсы"
+what_to_learn = "Понятно ли завершается с ошибкой код участника и всегда ли освобождаются файлы, соединения и блокировки."
+[topics.texts.ru.levels.junior]
+guidance = "Ожидайте try и except с конкретным типом и оператора with для файлов."
+must_cover = ["перехват конкретного исключения", "оператор with"]
+strong_signals = ["Перехватывает только то исключение, которое код может обработать"]
+weak_signals = ["Скрывает любые ошибки пустым except"]
+[topics.texts.ru.levels.middle]
+guidance = "Ожидайте собственных типов исключений, цепочек и контекстных менеджеров."
+must_cover = ["цепочки исключений", "собственные контекстные менеджеры", "else и finally"]
+strong_signals = ["Сохраняет исходную причину при преобразовании исключения", "Объясняет, когда выполняется finally"]
+weak_signals = ["При ошибке возвращает None, и вызывающий код не видит, что случилось"]
+[topics.texts.ru.levels.senior]
+guidance = "Ожидайте стратегии обработки ошибок для всего приложения, включая повторы и частичный сбой."
+must_cover = ["границы, на которых обрабатываются ошибки", "безопасные повторы", "журнал без дублей и секретов"]
+strong_signals = ["Отделяет ожидаемые ошибки от дефектов и обрабатывает их в разных местах", "Повторяет только операции, которые безопасно выполнять дважды"]
+weak_signals = ["На каждом уровне записывает в журнал и снова поднимает одну и ту же ошибку"]
+
+[[topics]]
+id = "concurrency"
+required = false
+weight = 15
+[topics.texts.en]
+skill = "Concurrency and asyncio"
+what_to_learn = "Whether the participant matches threads, processes and asyncio to the kind of work."
+[topics.texts.en.levels.junior]
+guidance = "A general idea is enough. Do not go into the event loop if the participant has never used it."
+must_cover = ["waiting for input and output and using the processor"]
+strong_signals = ["Gives an example of a program that mostly waits"]
+weak_signals = ["Believes that more threads speed up any calculation"]
+[topics.texts.en.levels.middle]
+guidance = "Expect the practical effect of the GIL and correct use of async and await."
+must_cover = ["the GIL", "blocking calls in the event loop", "threads, processes or asyncio"]
+strong_signals = ["Explains why a blocking call stops every other coroutine", "Moves heavy calculations to processes"]
+weak_signals = ["Adds async to a function and expects it to run in parallel"]
+[topics.texts.en.levels.senior]
+guidance = "Expect cancellation, limits and failure handling in concurrent code."
+must_cover = ["cancellation and timeouts", "limits for concurrent work", "races and shared state"]
+strong_signals = ["Limits concurrency to protect a slow dependency", "Explains what happens to resources when a task is cancelled"]
+weak_signals = ["Starts tasks without keeping a reference or handling their errors"]
+[topics.texts.ru]
+skill = "Конкурентность и asyncio"
+what_to_learn = "Подбирает ли участник потоки, процессы и asyncio под характер работы."
+[topics.texts.ru.levels.junior]
+guidance = "Достаточно общего представления. Не углубляйтесь в цикл событий, если участник с ним не работал."
+must_cover = ["ожидание ввода-вывода и загрузка процессора"]
+strong_signals = ["Приводит пример программы, которая в основном ждёт"]
+weak_signals = ["Считает, что дополнительные потоки ускоряют любые вычисления"]
+[topics.texts.ru.levels.middle]
+guidance = "Ожидайте понимания практического влияния GIL и верного применения async и await."
+must_cover = ["GIL", "блокирующие вызовы в цикле событий", "потоки, процессы или asyncio"]
+strong_signals = ["Объясняет, почему блокирующий вызов останавливает все остальные корутины", "Переносит тяжёлые вычисления в процессы"]
+weak_signals = ["Добавляет async к функции и ждёт, что она станет параллельной"]
+[topics.texts.ru.levels.senior]
+guidance = "Ожидайте внимания к отмене, ограничениям и обработке сбоев в конкурентном коде."
+must_cover = ["отмена и таймауты", "ограничение одновременной работы", "гонки и общее состояние"]
+strong_signals = ["Ограничивает конкурентность, чтобы защитить медленную зависимость", "Объясняет, что происходит с ресурсами при отмене задачи"]
+weak_signals = ["Запускает задачи, не сохраняя ссылку и не обрабатывая их ошибки"]
+
+[[topics]]
+id = "testing"
+required = false
+weight = 15
+[topics.texts.en]
+skill = "Testing"
+what_to_learn = "How the participant proves that code works and keeps it safe to change."
+[topics.texts.en.levels.junior]
+guidance = "Expect simple unit tests and at least one edge case."
+must_cover = ["structure of a test", "edge cases"]
+strong_signals = ["Names an empty or a wrong input without a hint"]
+weak_signals = ["Checks code only by running it by hand"]
+[topics.texts.en.levels.middle]
+guidance = "Expect fixtures, parametrised tests and careful use of mocks."
+must_cover = ["fixtures", "mocks and their risks", "unit and integration tests"]
+strong_signals = ["Replaces only external systems and checks behaviour, not calls"]
+weak_signals = ["Mocks the code under test, so the test cannot fail"]
+[topics.texts.en.levels.senior]
+guidance = "Expect a test strategy: what to test at which level, speed and reliability."
+must_cover = ["balance of test levels", "unstable tests", "testing of time, network and concurrency"]
+strong_signals = ["Finds the cause of an unstable test instead of repeating it", "Explains which risk each group of tests covers"]
+weak_signals = ["Uses the coverage number as the only goal"]
+[topics.texts.ru]
+skill = "Тестирование"
+what_to_learn = "Как участник доказывает, что код работает, и делает его изменение безопасным."
+[topics.texts.ru.levels.junior]
+guidance = "Ожидайте простых модульных тестов и хотя бы одного граничного случая."
+must_cover = ["структура теста", "граничные случаи"]
+strong_signals = ["Без подсказки называет пустой или неверный ввод"]
+weak_signals = ["Проверяет код только ручным запуском"]
+[topics.texts.ru.levels.middle]
+guidance = "Ожидайте фикстур, параметризованных тестов и аккуратного применения моков."
+must_cover = ["фикстуры", "моки и их риски", "модульные и интеграционные тесты"]
+strong_signals = ["Подменяет только внешние системы и проверяет поведение, а не вызовы"]
+weak_signals = ["Подменяет моком сам проверяемый код, и тест не может упасть"]
+[topics.texts.ru.levels.senior]
+guidance = "Ожидайте стратегии: что и на каком уровне проверять, скорость и надёжность тестов."
+must_cover = ["баланс уровней тестов", "нестабильные тесты", "проверка времени, сети и конкурентности"]
+strong_signals = ["Ищет причину нестабильного теста, а не перезапускает его", "Объясняет, какой риск закрывает каждая группа тестов"]
+weak_signals = ["Считает единственной целью процент покрытия"]

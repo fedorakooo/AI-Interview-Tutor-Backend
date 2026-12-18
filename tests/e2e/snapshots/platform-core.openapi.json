@@ -102,6 +102,15 @@
         "title": "AnalysisStatus",
         "type": "string"
       },
+      "AssessmentMode": {
+        "enum": [
+          "technical",
+          "behavioral",
+          "mixed"
+        ],
+        "title": "AssessmentMode",
+        "type": "string"
+      },
       "AuthType": {
         "enum": [
           "BEARER"
@@ -422,6 +431,98 @@
         "title": "CVUploadAcceptedResponse",
         "type": "object"
       },
+      "CatalogueKind": {
+        "enum": [
+          "speciality",
+          "technology"
+        ],
+        "title": "CatalogueKind",
+        "type": "string"
+      },
+      "CatalogueTemplateResponse": {
+        "properties": {
+          "cv_policy": {
+            "$ref": "#/components/schemas/CvPolicy"
+          },
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "duration_minutes": {
+            "enum": [
+              15,
+              30,
+              45,
+              60
+            ],
+            "title": "Duration Minutes",
+            "type": "integer"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/CatalogueKind"
+          },
+          "languages": {
+            "items": {
+              "$ref": "#/components/schemas/InterviewLanguage"
+            },
+            "title": "Languages",
+            "type": "array"
+          },
+          "levels": {
+            "items": {
+              "$ref": "#/components/schemas/InterviewLevel"
+            },
+            "title": "Levels",
+            "type": "array"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "topics": {
+            "items": {
+              "$ref": "#/components/schemas/TopicSummary"
+            },
+            "title": "Topics",
+            "type": "array"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          },
+          "version_id": {
+            "description": "The id that an interview takes",
+            "format": "uuid",
+            "title": "Version Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "version_id",
+          "version",
+          "key",
+          "kind",
+          "title",
+          "description",
+          "levels",
+          "languages",
+          "duration_minutes",
+          "cv_policy",
+          "topics"
+        ],
+        "title": "CatalogueTemplateResponse",
+        "type": "object"
+      },
       "ChangePasswordRequest": {
         "properties": {
           "current_password": {
@@ -543,6 +644,44 @@
         "title": "ConsentResponse",
         "type": "object"
       },
+      "CustomQuestion": {
+        "properties": {
+          "focus_id": {
+            "pattern": "^[a-z0-9][a-z0-9_-]{0,63}$",
+            "title": "Focus Id",
+            "type": "string"
+          },
+          "reference_answer": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reference Answer"
+          },
+          "required": {
+            "default": false,
+            "title": "Required",
+            "type": "boolean"
+          },
+          "text": {
+            "maxLength": 1000,
+            "minLength": 1,
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "focus_id",
+          "text"
+        ],
+        "title": "CustomQuestion",
+        "type": "object"
+      },
       "CvAnalysisView": {
         "description": "Answer of Platform Core to the interview engine about one CV.",
         "properties": {
@@ -647,6 +786,15 @@
         "title": "CvDetailResponse",
         "type": "object"
       },
+      "CvPolicy": {
+        "enum": [
+          "required",
+          "optional",
+          "none"
+        ],
+        "title": "CvPolicy",
+        "type": "string"
+      },
       "CvResponse": {
         "properties": {
           "correlation_id": {
@@ -717,6 +865,36 @@
         ],
         "title": "CvStatus",
         "type": "string"
+      },
+      "DraftResponse": {
+        "properties": {
+          "content": {
+            "$ref": "#/components/schemas/TemplateContent"
+          },
+          "needs_review": {
+            "description": "A model wrote the draft. Save it after a check, then it can be published",
+            "title": "Needs Review",
+            "type": "boolean"
+          },
+          "template_id": {
+            "format": "uuid",
+            "title": "Template Id",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "template_id",
+          "needs_review",
+          "content",
+          "updated_at"
+        ],
+        "title": "DraftResponse",
+        "type": "object"
       },
       "EducationItem": {
         "additionalProperties": false,
@@ -941,6 +1119,15 @@
         "title": "ExperienceItem",
         "type": "object"
       },
+      "FocusMethod": {
+        "enum": [
+          "questions",
+          "probe",
+          "star"
+        ],
+        "title": "FocusMethod",
+        "type": "string"
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -965,6 +1152,23 @@
         },
         "title": "Health",
         "type": "object"
+      },
+      "InterviewLanguage": {
+        "enum": [
+          "en",
+          "ru"
+        ],
+        "title": "InterviewLanguage",
+        "type": "string"
+      },
+      "InterviewLevel": {
+        "enum": [
+          "junior",
+          "middle",
+          "senior"
+        ],
+        "title": "InterviewLevel",
+        "type": "string"
       },
       "InterviewLimitResponse": {
         "properties": {
@@ -1961,6 +2165,185 @@
         "title": "SubscriptionTier",
         "type": "string"
       },
+      "TemplateContent": {
+        "description": "The template of an organization: one level, one language and one duration.",
+        "properties": {
+          "description": {
+            "default": "",
+            "maxLength": 2000,
+            "title": "Description",
+            "type": "string"
+          },
+          "template": {
+            "$ref": "#/components/schemas/TrainingTemplateSnapshot"
+          },
+          "title": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "template"
+        ],
+        "title": "TemplateContent",
+        "type": "object"
+      },
+      "TemplateFromTextRequest": {
+        "properties": {
+          "duration_minutes": {
+            "anyOf": [
+              {
+                "enum": [
+                  15,
+                  30,
+                  45,
+                  60
+                ],
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Without it, the model proposes one",
+            "title": "Duration Minutes"
+          },
+          "language": {
+            "$ref": "#/components/schemas/InterviewLanguage"
+          },
+          "level": {
+            "$ref": "#/components/schemas/InterviewLevel"
+          },
+          "text": {
+            "maxLength": 20000,
+            "minLength": 1,
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text",
+          "level",
+          "language"
+        ],
+        "title": "TemplateFromTextRequest",
+        "type": "object"
+      },
+      "TemplateResponse": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "cv_policy": {
+            "$ref": "#/components/schemas/CvPolicy"
+          },
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "duration_minutes": {
+            "enum": [
+              15,
+              30,
+              45,
+              60
+            ],
+            "title": "Duration Minutes",
+            "type": "integer"
+          },
+          "has_draft": {
+            "description": "There are changes that are not published",
+            "title": "Has Draft",
+            "type": "boolean"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "language": {
+            "$ref": "#/components/schemas/InterviewLanguage"
+          },
+          "level": {
+            "$ref": "#/components/schemas/InterviewLevel"
+          },
+          "status": {
+            "$ref": "#/components/schemas/TemplateStatus"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "topics": {
+            "items": {
+              "$ref": "#/components/schemas/TopicSummary"
+            },
+            "title": "Topics",
+            "type": "array"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          },
+          "version": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version"
+          },
+          "version_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The published version that an interview takes",
+            "title": "Version Id"
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "version_id",
+          "version",
+          "has_draft",
+          "title",
+          "description",
+          "level",
+          "language",
+          "duration_minutes",
+          "cv_policy",
+          "topics",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "TemplateResponse",
+        "type": "object"
+      },
+      "TemplateStatus": {
+        "enum": [
+          "draft",
+          "published",
+          "archived"
+        ],
+        "title": "TemplateStatus",
+        "type": "string"
+      },
       "TokenResponse": {
         "properties": {
           "access_token": {
@@ -1987,6 +2370,208 @@
           "auth_type"
         ],
         "title": "TokenResponse",
+        "type": "object"
+      },
+      "TopicSummary": {
+        "description": "What a participant may know before the interview. The expected answers are not here.",
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "required": {
+            "title": "Required",
+            "type": "boolean"
+          },
+          "skill": {
+            "title": "Skill",
+            "type": "string"
+          },
+          "weight": {
+            "title": "Weight",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "skill",
+          "required",
+          "weight"
+        ],
+        "title": "TopicSummary",
+        "type": "object"
+      },
+      "TrainingTemplateSnapshot": {
+        "description": "What one training asks about, for one level and in one language.\n\nIt follows version 2, which is AssessmentTemplateSnapshot. It has no red flags, and the number of attempts belongs\nto an assignment.",
+        "properties": {
+          "custom_questions": {
+            "items": {
+              "$ref": "#/components/schemas/CustomQuestion"
+            },
+            "maxItems": 20,
+            "title": "Custom Questions",
+            "type": "array"
+          },
+          "cv_policy": {
+            "$ref": "#/components/schemas/CvPolicy",
+            "default": "optional"
+          },
+          "duration_minutes": {
+            "enum": [
+              15,
+              30,
+              45,
+              60
+            ],
+            "title": "Duration Minutes",
+            "type": "integer"
+          },
+          "language": {
+            "$ref": "#/components/schemas/InterviewLanguage"
+          },
+          "level": {
+            "$ref": "#/components/schemas/InterviewLevel"
+          },
+          "mode": {
+            "$ref": "#/components/schemas/AssessmentMode"
+          },
+          "question_count": {
+            "maximum": 30.0,
+            "minimum": 1.0,
+            "title": "Question Count",
+            "type": "integer"
+          },
+          "schema_version": {
+            "const": 3,
+            "default": 3,
+            "title": "Schema Version",
+            "type": "integer"
+          },
+          "skip": {
+            "description": "What the interview must not ask.",
+            "items": {
+              "maxLength": 300,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 20,
+            "title": "Skip",
+            "type": "array"
+          },
+          "topics": {
+            "items": {
+              "$ref": "#/components/schemas/TrainingTopic"
+            },
+            "maxItems": 10,
+            "minItems": 1,
+            "title": "Topics",
+            "type": "array"
+          }
+        },
+        "required": [
+          "level",
+          "language",
+          "duration_minutes",
+          "mode",
+          "question_count",
+          "topics"
+        ],
+        "title": "TrainingTemplateSnapshot",
+        "type": "object"
+      },
+      "TrainingTopic": {
+        "description": "One topic of a training. The expectations describe the level of the whole template.",
+        "properties": {
+          "guidance": {
+            "default": "",
+            "maxLength": 1000,
+            "title": "Guidance",
+            "type": "string"
+          },
+          "id": {
+            "pattern": "^[a-z0-9][a-z0-9_-]{0,63}$",
+            "title": "Id",
+            "type": "string"
+          },
+          "max_questions": {
+            "default": 3,
+            "maximum": 10.0,
+            "minimum": 1.0,
+            "title": "Max Questions",
+            "type": "integer"
+          },
+          "method": {
+            "$ref": "#/components/schemas/FocusMethod",
+            "default": "questions"
+          },
+          "min_evidence": {
+            "default": 1,
+            "maximum": 5.0,
+            "minimum": 1.0,
+            "title": "Min Evidence",
+            "type": "integer"
+          },
+          "must_cover": {
+            "items": {
+              "maxLength": 300,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 10,
+            "title": "Must Cover",
+            "type": "array"
+          },
+          "required": {
+            "description": "Without a verdict for a required topic, the report has no overall score.",
+            "title": "Required",
+            "type": "boolean"
+          },
+          "skill": {
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Skill",
+            "type": "string"
+          },
+          "strong_signals": {
+            "items": {
+              "maxLength": 300,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 10,
+            "title": "Strong Signals",
+            "type": "array"
+          },
+          "weak_signals": {
+            "items": {
+              "maxLength": 300,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 10,
+            "title": "Weak Signals",
+            "type": "array"
+          },
+          "weight": {
+            "maximum": 100.0,
+            "minimum": 1.0,
+            "title": "Weight",
+            "type": "integer"
+          },
+          "what_to_learn": {
+            "default": "",
+            "maxLength": 1000,
+            "title": "What To Learn",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "skill",
+          "required",
+          "weight"
+        ],
+        "title": "TrainingTopic",
         "type": "object"
       },
       "UsageResponse": {
@@ -2243,6 +2828,41 @@
           "type"
         ],
         "title": "ValidationError",
+        "type": "object"
+      },
+      "VersionResponse": {
+        "properties": {
+          "content": {
+            "$ref": "#/components/schemas/TemplateContent"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "number": {
+            "title": "Number",
+            "type": "integer"
+          },
+          "published_at": {
+            "format": "date-time",
+            "title": "Published At",
+            "type": "string"
+          },
+          "template_id": {
+            "format": "uuid",
+            "title": "Template Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "template_id",
+          "number",
+          "content",
+          "published_at"
+        ],
+        "title": "VersionResponse",
         "type": "object"
       },
       "WorkspaceKind": {
@@ -5544,6 +6164,678 @@
         "summary": "Create Plan Request",
         "tags": [
           "Billing"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspace_id}/training-catalogue": {
+      "get": {
+        "description": "Show the system templates. ``language`` is only the language of this answer.",
+        "operationId": "get_catalogue_api_v1_workspaces__workspace_id__training_catalogue_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "workspace_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Workspace Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "language",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/InterviewLanguage",
+              "default": "en"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/CatalogueTemplateResponse"
+                  },
+                  "title": "Response Get Catalogue Api V1 Workspaces  Workspace Id  Training Catalogue Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "description": "The role in the workspace does not allow this"
+          },
+          "404": {
+            "description": "Not found, or the workspace belongs to other people"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Get Catalogue",
+        "tags": [
+          "Training templates"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspace_id}/training-templates": {
+      "get": {
+        "description": "``include_archived`` works only for those who may edit.",
+        "operationId": "get_templates_api_v1_workspaces__workspace_id__training_templates_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "workspace_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Workspace Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "include_archived",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Include Archived",
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/TemplateResponse"
+                  },
+                  "title": "Response Get Templates Api V1 Workspaces  Workspace Id  Training Templates Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "description": "The role in the workspace does not allow this"
+          },
+          "404": {
+            "description": "Not found, or the workspace belongs to other people"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Get Templates",
+        "tags": [
+          "Training templates"
+        ]
+      },
+      "post": {
+        "description": "Create a template with a draft. Nobody can use it before the publication.",
+        "operationId": "create_api_v1_workspaces__workspace_id__training_templates_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "workspace_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Workspace Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TemplateContent"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TemplateResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "description": "The role in the workspace does not allow this"
+          },
+          "404": {
+            "description": "Not found, or the workspace belongs to other people"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Create",
+        "tags": [
+          "Training templates"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspace_id}/training-templates/from-text": {
+      "post": {
+        "description": "Let a model draft a template. It takes up to 50 seconds. The text itself is not stored.\n\nSave the draft after a check: only then can it be published.",
+        "operationId": "create_from_pasted_text_api_v1_workspaces__workspace_id__training_templates_from_text_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "workspace_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Workspace Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TemplateFromTextRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TemplateResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "description": "The role in the workspace does not allow this"
+          },
+          "404": {
+            "description": "Not found, or the workspace belongs to other people"
+          },
+          "422": {
+            "description": "Wrong input, or a text without topics (TRAINING_TEMPLATE_TEXT_UNSUITABLE)"
+          },
+          "503": {
+            "description": "The model gave no answer (TRAINING_TEMPLATE_DRAFT_UNAVAILABLE)"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Create From Pasted Text",
+        "tags": [
+          "Training templates"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspace_id}/training-templates/{template_id}": {
+      "get": {
+        "operationId": "get_one_api_v1_workspaces__workspace_id__training_templates__template_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "workspace_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Workspace Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "template_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Template Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TemplateResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "description": "The role in the workspace does not allow this"
+          },
+          "404": {
+            "description": "Not found, or the workspace belongs to other people"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Get One",
+        "tags": [
+          "Training templates"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspace_id}/training-templates/{template_id}/archive": {
+      "post": {
+        "description": "Hide the template from the members. Its versions stay for the interviews that used them.",
+        "operationId": "archive_api_v1_workspaces__workspace_id__training_templates__template_id__archive_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "workspace_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Workspace Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "template_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Template Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TemplateResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "description": "The role in the workspace does not allow this"
+          },
+          "404": {
+            "description": "Not found, or the workspace belongs to other people"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Archive",
+        "tags": [
+          "Training templates"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspace_id}/training-templates/{template_id}/draft": {
+      "get": {
+        "operationId": "get_template_draft_api_v1_workspaces__workspace_id__training_templates__template_id__draft_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "workspace_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Workspace Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "template_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Template Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DraftResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "description": "The role in the workspace does not allow this"
+          },
+          "404": {
+            "description": "Not found, or the workspace belongs to other people"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Get Template Draft",
+        "tags": [
+          "Training templates"
+        ]
+      },
+      "put": {
+        "description": "Replace the draft. A published version stays in use until the next publication.",
+        "operationId": "save_template_draft_api_v1_workspaces__workspace_id__training_templates__template_id__draft_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "workspace_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Workspace Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "template_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Template Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TemplateContent"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DraftResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "description": "The role in the workspace does not allow this"
+          },
+          "404": {
+            "description": "Not found, or the workspace belongs to other people"
+          },
+          "409": {
+            "description": "The template is in the archive (TRAINING_TEMPLATE_ARCHIVED)"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Save Template Draft",
+        "tags": [
+          "Training templates"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspace_id}/training-templates/{template_id}/versions": {
+      "post": {
+        "description": "Turn the draft into the next version, which never changes.",
+        "operationId": "publish_api_v1_workspaces__workspace_id__training_templates__template_id__versions_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "workspace_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Workspace Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "template_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Template Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VersionResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "description": "The role in the workspace does not allow this"
+          },
+          "404": {
+            "description": "Not found, or the workspace belongs to other people"
+          },
+          "409": {
+            "description": "A generated draft was not saved after a check (TRAINING_TEMPLATE_DRAFT_NOT_REVIEWED), or the template is in the archive (TRAINING_TEMPLATE_ARCHIVED)"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Publish",
+        "tags": [
+          "Training templates"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspace_id}/training-templates/{template_id}/versions/{number}": {
+      "get": {
+        "description": "Show a version with the expected answers, so only those who may edit can read it.",
+        "operationId": "get_template_version_api_v1_workspaces__workspace_id__training_templates__template_id__versions__number__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "workspace_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Workspace Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "template_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Template Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "number",
+            "required": true,
+            "schema": {
+              "title": "Number",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VersionResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "description": "The role in the workspace does not allow this"
+          },
+          "404": {
+            "description": "Not found, or the workspace belongs to other people"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Get Template Version",
+        "tags": [
+          "Training templates"
         ]
       }
     },
