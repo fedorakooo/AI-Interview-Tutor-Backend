@@ -18,9 +18,19 @@ class ExtensionError(Exception):
 
 @dataclass(frozen=True)
 class ExtensionContext:
-    """What Core gives to an extension. Everything else comes from the public.py files of the modules."""
+    """What Core gives to an extension. Everything else comes from the public.py files of the modules.
+
+    ``services`` maps an interface from such a file to the implementation that Core has wired.
+    """
 
     unit_of_work: Callable[[], SqlAlchemyUnitOfWork]
+    services: Mapping[type[Any], object] = field(default_factory=dict)
+
+    def service[T](self, interface: type[T]) -> T:
+        implementation = self.services.get(interface)
+        if not isinstance(implementation, interface):
+            raise ExtensionError(f"Core has no service {interface.__name__}")
+        return implementation
 
 
 @dataclass(frozen=True)

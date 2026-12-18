@@ -1,8 +1,16 @@
 from platform_core.platform.http.errors import ErrorResponse, ErrorTable
 from platform_core.training.domain.errors import (
+    ActiveSessionError,
     DraftNotReviewedError,
     DraftUnavailableError,
     EmptyDraftError,
+    IdempotencyConflictError,
+    SelfTrainingDisabledError,
+    SessionCvNotAcceptedError,
+    SessionCvRequiredError,
+    SessionExpiredError,
+    SessionFinishedError,
+    SessionNotFoundError,
     TemplateArchivedError,
     TemplateChoiceFixedError,
     TemplateChoiceRequiredError,
@@ -35,4 +43,18 @@ TRAINING_ERRORS: ErrorTable = {
     DraftUnavailableError: ErrorResponse(
         503, "TRAINING_TEMPLATE_DRAFT_UNAVAILABLE", "The draft was not created. Try again later"
     ),
+    SessionNotFoundError: ErrorResponse(404, "INTERVIEW_SESSION_NOT_FOUND", "Interview session not found"),
+    SessionExpiredError: ErrorResponse(409, "INTERVIEW_SESSION_EXPIRED", "The interview did not start in time"),
+    SessionFinishedError: ErrorResponse(409, "INTERVIEW_SESSION_FINISHED", "The interview has ended"),
+    ActiveSessionError: ErrorResponse(
+        409, "INTERVIEW_SESSION_ACTIVE", "Finish the active interview first", fields=("active_session_id",)
+    ),
+    SelfTrainingDisabledError: ErrorResponse(
+        403, "SELF_TRAINING_DISABLED", "The organization has turned self-training off"
+    ),
+    IdempotencyConflictError: ErrorResponse(
+        409, "IDEMPOTENCY_KEY_REUSED", "The Idempotency-Key was used for another request"
+    ),
+    SessionCvRequiredError: ErrorResponse(422, "INTERVIEW_CV_REQUIRED", "This template needs a CV"),
+    SessionCvNotAcceptedError: ErrorResponse(422, "INTERVIEW_CV_NOT_ACCEPTED", "This template takes no CV"),
 }
