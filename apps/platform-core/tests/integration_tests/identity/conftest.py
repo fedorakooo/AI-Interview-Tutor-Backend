@@ -41,8 +41,10 @@ class Session:
     access_token: str = ""
     refresh_token: str = ""
 
-    async def request(self, method: str, path: str, **options: Any) -> httpx.Response:
-        headers = {"Authorization": f"Bearer {self.access_token}"}
+    async def request(
+        self, method: str, path: str, *, headers: dict[str, str] | None = None, **options: Any
+    ) -> httpx.Response:
+        headers = {"Authorization": f"Bearer {self.access_token}", **(headers or {})}
         return await self.client.request(method, f"/api/v1{path}", headers=headers, **options)
 
     async def try_log_in(self, password: str = PASSWORD, **form: str) -> httpx.Response:
