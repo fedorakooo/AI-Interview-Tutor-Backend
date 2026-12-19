@@ -1,0 +1,53 @@
+"""Core creates an interview, and the first connection of Interview Runtime reads its context from Core."""
+
+from typing import Any
+from uuid import uuid4
+
+from api_client import PLATFORM_CORE_URL, ApiClient, wait_until
+from interview_client import InterviewClient, read_refusal
+from platform_admin import give_team_plan, sign_up_platform_admin
+from scenario import RUSSIAN_QUESTION
+from test_workspaces import create_organization, invite_and_accept
+
+
+def test_interview_from_the_creation_to_the_first_question(api: ApiClient) -> None:
+    (_, owner_token), (member, token) = api.sign_up_verified(), api.sign_up_verified()
+    organization_id = create_organization(api, owner_token, "Interviews")
+    give_team_plan(api, sign_up_platform_admin(api), organization_id, seats=2)
+    invite_and_accept(api, organization_id, owner_token, member["email"], token, "member")
+    workspace = f"/api/v1/workspaces/{organization_id}"
+
+    def catalogue() -> list[dict[str, Any]]:
+        return api.call("GET", f"{workspace}/training-catalogue", token=token)
+
+    wait_until(catalogue, description="the system templates", timeout=30)
+    template = next(item for item in catalogue() if item["key"] == "python")
+    request: dict[str, Any] = {
+        "headers": {"Idempotency-Key": str(uuid4())},
+        "json": {"template_version_id": template["version_id"], "level": "junior", "language": "ru"},
+    }
+    sessions = f"{workspace}/interview-sessions"
+    assert api.call("POST", sessions, expect=403, token=token, **request)["code"] == "SELF_TRAINING_DISABLED"
+    api.call("PATCH", workspace, token=owner_token, json={"personal_features_enabled": True})
+
+    session = api.call("POST", sessions, expect=201, token=token, **request)
+    assert api.call("POST", sessions, token=token, **request) == session
+    request["headers"] = {"Idempotency-Key": str(uuid4())}
+    second = api.call("POST", sessions, expect=409, token=token, **request)
+    assert (second["code"], second["active_session_id"]) == ("INTERVIEW_SESSION_ACTIVE", session["id"])
+
+    issued = api.call("POST", f"{sessions}/{session['id']}/connection-token", token=token)
+    with InterviewClient(issued["token"]) as interview:
+        [question] = interview.read_messages(1)
+    assert (question.role, question.text) == ("interviewer", RUSSIAN_QUESTION)
+
+    # The token is still valid, so only the second check of the access stops the former member.
+    members = f"{workspace}/members/{member['id']}"
+    api.call("DELETE", members, expect=204, token=owner_token)
+    api.call("POST", f"{sessions}/{session['id']}/connection-token", expect=404, token=token)
+    assert read_refusal(issued["token"]) == "assessment_unavailable"
+    api.assert_llm_requests_expected()
+
+
+def test_context_needs_the_service_token(api: ApiClient) -> None:
+    api.call("GET", f"{PLATFORM_CORE_URL}/api/internal/interview-sessions/{uuid4()}/context", expect=401)

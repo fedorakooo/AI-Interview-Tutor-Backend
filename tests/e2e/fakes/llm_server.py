@@ -8,7 +8,17 @@ A request that does not match the scenario gets HTTP 400 and is listed at GET /u
 import json
 import time
 
-from scenario import CLOSING, CV_DATA, CV_PHRASE, DRAFT_BRIEF, REPORT_TEXTS, TEMPLATE_DRAFT, TURNS
+from scenario import (
+    CLOSING,
+    CV_DATA,
+    CV_PHRASE,
+    DRAFT_BRIEF,
+    REPORT_TEXTS,
+    RUSSIAN_QUESTION,
+    RUSSIAN_REQUEST,
+    TEMPLATE_DRAFT,
+    TURNS,
+)
 
 from fakes.http import FakeHandler, serve
 
@@ -55,6 +65,8 @@ def structured_output(fields: set[str], prompt: str) -> dict:
 
 def interviewer_text(prompt: str) -> str:
     """Return the message that follows the answers already in the conversation."""
+    if RUSSIAN_REQUEST in prompt:
+        return RUSSIAN_QUESTION
     answered = sum(turn.answer in prompt for turn in TURNS)
     return TURNS[answered].question if answered < len(TURNS) else CLOSING
 

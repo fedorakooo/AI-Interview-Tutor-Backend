@@ -20,6 +20,15 @@ class Message:
     text: str
 
 
+def read_refusal(token: str) -> str:
+    """Connect with a token that must not work and return the code of the error."""
+    with connect(INTERVIEW_WS_URL, proxy=None, open_timeout=RECEIVE_TIMEOUT_SECONDS) as socket_:
+        socket_.send(json.dumps({"type": "hello", "protocol_version": 1, "token": token, "last_event_id": None}))
+        frame = json.loads(socket_.recv(timeout=RECEIVE_TIMEOUT_SECONDS))
+        assert frame["type"] == "error", frame
+        return frame["code"]
+
+
 class InterviewClient:
     """One WebSocket connection to the live interview."""
 
