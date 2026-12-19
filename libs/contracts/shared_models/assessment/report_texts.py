@@ -33,15 +33,12 @@ class ReportTopicInput(BaseModel):
     evidence: list[ReportEvidenceInput]
 
 
-class ReportAnswerInput(BaseModel):
-    model_config = ConfigDict(frozen=True, hide_input_in_errors=True)
-
-    question: str = Field(repr=False)
-    answer: str = Field(repr=False)
-
-
 class ReportTextsInput(BaseModel):
-    """The verdicts are final. The reference answers are left out, because the report must not repeat them."""
+    """The verdicts are final. ``topics`` are the ones with evidence, and each of them needs a text.
+
+    The whole answers are left out, because the quotes and the reasoning are enough. So are the reference answers,
+    because the report must not repeat them.
+    """
 
     model_config = ConfigDict(frozen=True, hide_input_in_errors=True)
 
@@ -50,7 +47,6 @@ class ReportTextsInput(BaseModel):
     workspace_id: UUID
     language: str
     topics: list[ReportTopicInput] = Field(min_length=1)
-    answers: list[ReportAnswerInput]
 
 
 class ReportTopicText(BaseModel):
@@ -62,7 +58,7 @@ class ReportTopicText(BaseModel):
 
 
 class ReportTexts(BaseModel):
-    """Texts for the person who took the interview, with one item for every topic."""
+    """Texts for the person who took the interview, with one item for every topic of the input."""
 
     model_config = ConfigDict(frozen=True, hide_input_in_errors=True)
 
