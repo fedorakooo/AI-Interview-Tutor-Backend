@@ -15,11 +15,11 @@ from platform_core.billing.domain.errors import (
 )
 from platform_core.billing.domain.plans import Plan, PlanLimits
 from platform_core.billing.domain.reservation import Reservation
-from platform_core.billing.domain.usage_period import UsageChange
+from platform_core.billing.domain.usage_period import UsageChange, UsagePeriod
 from platform_core.identity.public import get_account
 from platform_core.platform.clock import Clock
 from platform_core.platform.db.unit_of_work import SqlAlchemyUnitOfWork
-from platform_core.workspaces.public import hold_open_workspace
+from platform_core.workspaces.public import Workspace, get_open_workspace, hold_open_workspace
 
 # An interview of any duration counts as one.
 INTERVIEW = 1
@@ -39,6 +39,13 @@ class InterviewUsage(IInterviewUsage):
         self._notifier = notifier
         self._clock = clock
 
+    async def check_available(self, workspace_id: UUID, uow: SqlAlchemyUnitOfWork) -> None:
+        own = self._share(uow)
+        current = await self._get_current_period(await get_open_workspace(workspace_id, uow), own)
+        period = await own.usage_periods.find(current) or current
+        if period.used + period.reserved + INTERVIEW > period.interview_limit:
+            raise UsageLimitExceededError()
+
     async def reserve(
         self, workspace_id: UUID, operation_id: UUID, uow: SqlAlchemyUnitOfWork, *, expires_at: datetime
     ) -> Reservation:
@@ -47,15 +54,7 @@ class InterviewUsage(IInterviewUsage):
             return found
         workspace = await hold_open_workspace(workspace_id, uow)
         # The plan cannot change any more, so its state and the time are read only now.
-        subscription = await own.subscriptions.get(workspace_id)
-        current = subscription.current_period(self._limits, self._clock())
-        if current is None:
-            raise PlanRequiredError()
-        if current.plan == Plan.TRIAL:
-            owner = await get_account(workspace.owner_user_id, uow)
-            if owner is None or not owner.is_email_verified:
-                raise TrialNotActivatedError()
-
+        current = await self._get_current_period(workspace, own)
         period = await own.usage_periods.open(current)
         # The same operation could finish while this one waited for the period.
         if found := await _find(own, workspace_id, operation_id):
@@ -112,6 +111,17 @@ class InterviewUsage(IInterviewUsage):
                 output_tokens=usage.output_tokens,
             )
         )
+
+    async def _get_current_period(self, workspace: Workspace, own: IBillingUnitOfWork) -> UsagePeriod:
+        subscription = await own.subscriptions.get(workspace.id)
+        current = subscription.current_period(self._limits, self._clock())
+        if current is None:
+            raise PlanRequiredError()
+        if current.plan == Plan.TRIAL:
+            owner = await get_account(workspace.owner_user_id, own)
+            if owner is None or not owner.is_email_verified:
+                raise TrialNotActivatedError()
+        return current
 
     async def _apply(
         self,
