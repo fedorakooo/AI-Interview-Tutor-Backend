@@ -1,0 +1,12 @@
+{
+  "event_id": "00000000-0000-4000-8000-000000000022",
+  "event_type": "report_texts.failed",
+  "schema_version": 1,
+  "occurred_at": "2026-12-17T10:01:00Z",
+  "correlation_id": "00000000-0000-4000-8000-000000000005",
+  "workspace_id": "00000000-0000-4000-8000-000000000003",
+  "payload": {
+    "assessment_id": "00000000-0000-4000-8000-000000000005",
+    "error_code": "MODEL_UNAVAILABLE"
+  }
+}

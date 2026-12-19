@@ -21,6 +21,13 @@ from shared_models.messaging.interview_events import (
     ModelUsageRecorded,
     ModelUsageRecordedPayload,
 )
+from shared_models.messaging.report_events import (
+    ReportTextsCompleted,
+    ReportTextsCompletedPayload,
+    ReportTextsFailed,
+    ReportTextsFailedPayload,
+    ReportTextsRequested,
+)
 from shared_models.messaging.retry_policy import (
     DLQ_ALERT_MARKER,
     DLQ_ORIGINAL_QUEUE_HEADER,
@@ -62,6 +69,11 @@ __all__ = [
     "ModelUsageRecordedPayload",
     "RETRY_HEADER",
     "RejectedMessageError",
+    "ReportTextsCompleted",
+    "ReportTextsCompletedPayload",
+    "ReportTextsFailed",
+    "ReportTextsFailedPayload",
+    "ReportTextsRequested",
     "SendEmailRequested",
     "get_retry_count",
 ]

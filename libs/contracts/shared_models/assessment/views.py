@@ -2,7 +2,7 @@ from datetime import datetime
 from typing import Literal
 from uuid import UUID
 
-from pydantic import BaseModel, Field, computed_field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, computed_field, model_validator
 
 from shared_models.assessment.contracts import CvPolicy
 from shared_models.assessment.evidence import EvidenceLevel, Verdict
@@ -164,3 +164,50 @@ class FeedbackEditRequest(BaseModel):
 class ErasureResult(BaseModel):
     attempt_id: UUID
     deleted: dict[str, int]
+
+
+class SessionMessageView(BaseModel):
+    model_config = ConfigDict(frozen=True, hide_input_in_errors=True)
+
+    seq: int = Field(ge=1)
+    role: Literal["interviewer", "candidate"]
+    text: str = Field(repr=False)
+    is_skipped: bool = Field(default=False, description="The person skipped the question, and the text only says so.")
+
+
+class SessionQuoteView(QuoteView):
+    model_config = ConfigDict(frozen=True, hide_input_in_errors=True)
+
+    text: str = Field(min_length=1, max_length=2000, repr=False)
+
+
+class SessionEvidenceView(BaseModel):
+    model_config = ConfigDict(frozen=True, hide_input_in_errors=True)
+
+    focus_id: str = Field(min_length=1, max_length=64)
+    question_seq: int = Field(ge=1)
+    answer_seq: int = Field(ge=1)
+    level: EvidenceLevel
+    matched_signals: list[str]
+    quotes: list[SessionQuoteView] = Field(min_length=1)
+    reasoning: str = Field(repr=False)
+    is_assisted: bool = Field(description="The answer followed a hint.")
+
+
+class SessionCoverageView(BaseModel):
+    model_config = ConfigDict(frozen=True)
+
+    focus_id: str = Field(min_length=1, max_length=64)
+    covered_must_cover: list[str]
+
+
+class SessionResultView(BaseModel):
+    """What Platform Core gets about an interview that has ended. Verdicts and scores are its own work."""
+
+    model_config = ConfigDict(frozen=True, hide_input_in_errors=True)
+
+    session_id: UUID
+    template_version: int = Field(ge=1)
+    messages: list[SessionMessageView] = Field(repr=False)
+    evidence: list[SessionEvidenceView] = Field(repr=False)
+    coverage: list[SessionCoverageView]
