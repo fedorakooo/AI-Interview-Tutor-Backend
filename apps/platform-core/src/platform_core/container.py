@@ -107,6 +107,7 @@ def build_container(
     subscriptions = [
         candidate_profile.subscription,
         notifications.subscription,
+        training.subscription,
         *subscriptions,
         *(item for added in registrations for item in added.subscriptions),
     ]

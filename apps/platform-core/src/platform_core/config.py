@@ -53,6 +53,7 @@ class RabbitMQSettings(BaseSettings):
     # Core reads these queues.
     cv_results_queue_name: str = "platform-core.cv-results"
     notifications_queue_name: str = "platform-core.notifications"
+    interview_events_queue_name: str = "platform-core.interview-events"
 
     model_config = SettingsConfigDict(env_prefix="RABBITMQ_", env_file=".env", extra="ignore")
 
