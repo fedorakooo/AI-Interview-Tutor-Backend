@@ -111,6 +111,7 @@ class Settings(BaseSettings):
     interview_interviewer_models: str = Field(
         default="openai:gpt-4o-mini", validation_alias="INTERVIEW_INTERVIEWER_MODELS"
     )
+    interview_hint_models: str = Field(default="openai:gpt-4o-mini", validation_alias="INTERVIEW_HINT_MODELS")
     interview_report_models: str = Field(default="openai:gpt-4o-mini", validation_alias="INTERVIEW_REPORT_MODELS")
     interview_spec_models: str = Field(default="openai:gpt-4o-mini", validation_alias="INTERVIEW_SPEC_MODELS")
     interview_feedback_models: str = Field(default="openai:gpt-4o-mini", validation_alias="INTERVIEW_FEEDBACK_MODELS")

@@ -42,6 +42,8 @@ class Harness:
         self.cv_provider = self.stack.cv_repository
         self.publisher = self.stack.publisher
         self.outbox = self.stack.completion_outbox_repository
+        self.event_outbox = self.stack.event_outbox_repository
+        self.hint_writer = self.stack.hint_writer
         self.journal.epochs[self.session_id] = self.connection.epoch
 
     @property
@@ -81,6 +83,22 @@ class Harness:
         return [
             output async for output in self.container.interview_session_service.answer(self.connection, turn_id, text)
         ]
+
+    async def hint(self, turn_id: UUID | None = None) -> list:
+        commands = self.container.interview_command_service
+        return [output async for output in commands.request_hint(self.connection, turn_id or uuid4())]
+
+    async def skip(self, turn_id: UUID | None = None) -> list:
+        commands = self.container.interview_command_service
+        return [output async for output in commands.skip_question(self.connection, turn_id or uuid4())]
+
+    async def end(self) -> list:
+        return [output async for output in self.container.interview_command_service.end_session(self.connection)]
+
+    @property
+    def core_events(self) -> list[str]:
+        """The names of the events for Core in the order of their writing."""
+        return [type(event).__name__ for event in self.event_outbox.events]
 
     def message_event(self, output: MessageCompleted) -> InterviewerMessage:
         return next(

@@ -28,7 +28,7 @@ class CompletionPublisher:
         session_id = connection.session_id
         source_reference = connection.context.source_reference
         if source_reference is None:
-            # TEMP(step-5.12): only the old path has a consumer. Sessions of Core get their own events in step 5.4.
+            # TEMP(step-5.12): only the old path has this consumer. CoreEventBuilder builds the events for Core.
             return []
         return [
             AssessmentCompleted(

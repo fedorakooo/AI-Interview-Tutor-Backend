@@ -13,11 +13,16 @@ from src.api.errors.error_mapping import ErrorSpec, resolve_error_spec
 from src.api.v1.schemas.interview_protocol import (
     PROTOCOL_VERSION,
     ClientCandidateMessage,
+    ClientEndSession,
     ClientHello,
+    ClientMessage,
     ClientMessageAdapter,
     ClientPing,
+    ClientRequestHint,
+    ClientSkipQuestion,
     ErrorCode,
     ServerError,
+    ServerHint,
     ServerInterviewerMessageCompleted,
     ServerInterviewerMessageDelta,
     ServerInterviewerMessageStarted,
@@ -27,9 +32,10 @@ from src.api.v1.schemas.interview_protocol import (
     ServerSessionCompleted,
     ServerTranscriptEntry,
 )
+from src.application.dtos.hint_message import HintMessage
 from src.application.dtos.message_completed import MessageCompleted
 from src.application.dtos.message_delta import MessageDelta
-from src.application.dtos.session_finished import SessionFinished
+from src.application.dtos.session_entry import SessionEntry
 from src.application.dtos.session_output import SessionOutput
 from src.application.dtos.transcript_entry import TranscriptEntry
 from src.config import settings
@@ -50,7 +56,7 @@ async def _reject(websocket: WebSocket, code: ErrorCode, message: str, close_cod
     await websocket.close(code=close_code)
 
 
-def _parse_client_message(raw: str) -> ClientHello | ClientCandidateMessage | ClientPing | None:
+def _parse_client_message(raw: str) -> ClientMessage | None:
     try:
         return ClientMessageAdapter.validate_json(raw)
     except ValidationError:
@@ -103,7 +109,7 @@ async def _connected_or_closed(
         return None
 
 
-async def _send_entry(websocket: WebSocket, entry: TranscriptEntry | SessionFinished) -> None:
+async def _send_entry(websocket: WebSocket, entry: SessionEntry) -> None:
     if isinstance(entry, TranscriptEntry):
         await _send(
             websocket,
@@ -114,6 +120,10 @@ async def _send_entry(websocket: WebSocket, entry: TranscriptEntry | SessionFini
                 text=entry.text,
                 occurred_at=entry.occurred_at,
             ),
+        )
+    elif isinstance(entry, HintMessage):
+        await _send(
+            websocket, ServerHint(turn_id=entry.turn_id, event_id=entry.event_id, seq=entry.seq, text=entry.text)
         )
     else:
         await _send(websocket, ServerSessionCompleted(event_id=entry.event_id, seq=entry.seq))
@@ -164,6 +174,21 @@ async def _stream_guarded(websocket: WebSocket, outputs: AsyncGenerator[SessionO
     return True
 
 
+def _start_command(
+    container: ApiContainer, connection: InterviewConnection, message: ClientMessage | None
+) -> AsyncGenerator[SessionOutput, None] | None:
+    commands = container.interview_command_service
+    if isinstance(message, ClientCandidateMessage):
+        return container.interview_session_service.answer(connection, message.turn_id, message.text)
+    if isinstance(message, ClientRequestHint):
+        return commands.request_hint(connection, message.turn_id)
+    if isinstance(message, ClientSkipQuestion):
+        return commands.skip_question(connection, message.turn_id)
+    if isinstance(message, ClientEndSession):
+        return commands.end_session(connection)
+    return None
+
+
 async def _serve(
     websocket: WebSocket, container: ApiContainer, connection: InterviewConnection, last_event_id: UUID | None
 ) -> None:
@@ -177,11 +202,12 @@ async def _serve(
         message = _parse_client_message(await websocket.receive_text())
         if isinstance(message, ClientPing):
             await _send(websocket, ServerPong())
-        elif isinstance(message, ClientCandidateMessage):
-            if not await _stream_guarded(websocket, service.answer(connection, message.turn_id, message.text)):
-                return
-        else:
+            continue
+        outputs = _start_command(container, connection, message)
+        if outputs is None:
             await _send(websocket, ServerError(code=ErrorCode.INVALID_MESSAGE, message="Unexpected message"))
+        elif not await _stream_guarded(websocket, outputs):
+            return
 
 
 async def _serve_until_refused(

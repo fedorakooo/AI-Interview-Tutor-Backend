@@ -1,18 +1,19 @@
 from collections.abc import AsyncGenerator, Callable
 from contextlib import aclosing
+from dataclasses import replace
 from datetime import datetime
 from uuid import UUID, uuid4
 
 from src.application.dtos.message_delta import MessageDelta
 from src.application.dtos.session_output import SessionOutput
 from src.application.mappers.session_output_mapper import SessionOutputMapper
-from src.application.services.completion_publisher import CompletionPublisher
 from src.application.services.cv_loader import CvLoader
+from src.application.services.reply_failure_handler import ReplyFailureHandler
+from src.application.services.session_closer import SessionCloser
 from src.domain.entities.interview_connection import InterviewConnection
 from src.domain.entities.session_state import SessionState
 from src.domain.enums.message_kind import MessageKind
 from src.domain.events.interviewer_message import InterviewerMessage
-from src.domain.events.session_completed import SessionCompleted
 from src.domain.events.session_event import SessionEvent
 from src.domain.exceptions.session_errors import EmptyInterviewerMessageError
 from src.domain.interfaces.ai.interviewer_agent import IInterviewerAgent
@@ -24,6 +25,7 @@ from src.domain.value_objects.ask_intro import AskIntro
 from src.domain.value_objects.candidate_cv import CandidateCv
 from src.domain.value_objects.complete import Complete
 from src.domain.value_objects.interviewer_request import InterviewerRequest
+from src.domain.value_objects.model_operation import ModelOperation
 from src.domain.value_objects.next_action import NextAction
 
 TRANSCRIPT_TAIL = 8
@@ -35,13 +37,15 @@ class InterviewerTurn:
         event_repository: IInterviewEventRepository,
         interviewer: IInterviewerAgent,
         cv_loader: CvLoader,
-        completion_publisher: CompletionPublisher,
+        session_closer: SessionCloser,
+        reply_failure_handler: ReplyFailureHandler,
         clock: Callable[[], datetime],
     ) -> None:
         self._event_repository = event_repository
         self._interviewer = interviewer
         self._cv_loader = cv_loader
-        self._completion_publisher = completion_publisher
+        self._session_closer = session_closer
+        self._reply_failure_handler = reply_failure_handler
         self._clock = clock
 
     async def run(
@@ -55,13 +59,15 @@ class InterviewerTurn:
 
         message_id = uuid4()
         parts: list[str] = []
-        async with aclosing(self._interviewer.stream_message(request)) as deltas:
-            async for delta in deltas:
-                parts.append(delta)
-                yield MessageDelta(turn_id=turn_id, message_id=message_id, delta=delta)
-        text = "".join(parts).strip()
-        if not text:
-            text = self._fallback_text(request)
+        try:
+            async with aclosing(self._interviewer.stream_message(request)) as deltas:
+                async for delta in deltas:
+                    parts.append(delta)
+                    yield MessageDelta(turn_id=turn_id, message_id=message_id, delta=delta)
+            text = "".join(parts).strip() or self._fallback_text(request)
+        except Exception:
+            await self._reply_failure_handler.register(connection, events)
+            raise
 
         message = InterviewerMessage(
             event_id=message_id,
@@ -75,34 +81,14 @@ class InterviewerTurn:
             custom_question_index=action.custom_question_index if isinstance(action, AskFocus) else None,
         )
         if isinstance(action, Complete):
-            async for output in self._complete(connection, events, action, message):
-                yield output
+            closing = self._session_closer.complete(connection, events, action.reason, message)
+            async with aclosing(closing) as outputs:
+                async for output in outputs:
+                    yield output
             return
         await self._event_repository.append_many(connection.session_id, connection.epoch, [message])
         events.append(message)
         yield SessionOutputMapper.message_completed(message)
-
-    async def _complete(
-        self,
-        connection: InterviewConnection,
-        events: list[SessionEvent],
-        action: Complete,
-        closing: InterviewerMessage,
-    ) -> AsyncGenerator[SessionOutput, None]:
-        completed = SessionCompleted(
-            event_id=uuid4(),
-            session_id=connection.session_id,
-            seq=closing.seq + 1,
-            occurred_at=self._clock(),
-            reason=action.reason,
-        )
-        new_events: list[SessionEvent] = [closing, completed]
-        messages = self._completion_publisher.build(connection)
-        await self._event_repository.append_many(connection.session_id, connection.epoch, new_events, messages)
-        events.extend(new_events)
-        yield SessionOutputMapper.message_completed(closing)
-        yield SessionOutputMapper.session_finished(completed)
-        await self._completion_publisher.publish(messages)
 
     @staticmethod
     def _message_kind(action: NextAction) -> MessageKind:
@@ -130,7 +116,8 @@ class InterviewerTurn:
         focus = template.focus_by_id(action.focus_id) if isinstance(action, AskFocus) else None
         custom = None
         if isinstance(action, AskFocus) and action.custom_question_index is not None:
-            custom = template.custom_questions[action.custom_question_index]
+            # The interviewer only asks the question, so its reference answer stays out of the request.
+            custom = replace(template.custom_questions[action.custom_question_index], reference_answer=None)
         tail = tuple(state.messages[seq] for seq in sorted(state.messages))[-TRANSCRIPT_TAIL:]
         return InterviewerRequest(
             template=template,
@@ -140,5 +127,5 @@ class InterviewerTurn:
             coverage=state.coverage.get(focus.id) if focus else None,
             cv=cv,
             transcript=tail,
-            operation_id=str(turn_id),
+            operation_id=ModelOperation(connection.session_id, connection.context.workspace_id, turn_id).id,
         )
