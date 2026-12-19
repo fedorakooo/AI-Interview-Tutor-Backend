@@ -6,8 +6,13 @@ from sqlalchemy.dialects.postgresql import Insert, insert
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
+from src.domain.events.candidate_message import CandidateMessage
+from src.domain.events.interviewer_message import InterviewerMessage
 from src.domain.events.outbound_event import OutboundEvent
+from src.domain.events.session_abandoned import SessionAbandoned
+from src.domain.events.session_completed import SessionCompleted
 from src.domain.events.session_event import SessionEvent
+from src.domain.events.session_failed import SessionFailed
 from src.domain.events.session_started import SessionStarted
 from src.domain.exceptions.session_errors import (
     EventSeqConflictError,
@@ -89,9 +94,16 @@ class InterviewEventRepository(IInterviewEventRepository):
             .values(updated_at=func.now())
             .returning(sessions.c.session_id)
         )
-        started = next((event for event in events if isinstance(event, SessionStarted)), None)
-        if started is not None and started.context is not None:
-            statement = statement.values(workspace_id=started.context.workspace_id)
+        for event in events:
+            if isinstance(event, SessionStarted) and event.context is not None:
+                statement = statement.values(workspace_id=event.context.workspace_id)
+            elif isinstance(event, CandidateMessage):
+                first_answer_at = func.coalesce(sessions.c.first_answer_at, event.occurred_at)
+                statement = statement.values(first_answer_at=first_answer_at)
+            elif isinstance(event, InterviewerMessage):
+                statement = statement.values(reply_failures=0, failing_since=None)
+            elif isinstance(event, SessionCompleted | SessionFailed | SessionAbandoned):
+                statement = statement.values(finished_at=event.occurred_at)
         return statement
 
     @staticmethod
