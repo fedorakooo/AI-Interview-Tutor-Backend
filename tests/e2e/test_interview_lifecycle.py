@@ -1,0 +1,167 @@
+"""The answers of a person reach Core as events: the charge, the end of the interview and the cost of the models."""
+
+from dataclasses import dataclass
+from typing import Any
+from uuid import uuid4
+
+import httpx
+import pytest
+from api_client import PLATFORM_CORE_URL, ApiClient, wait_until
+from interview_client import InterviewClient
+from scenario import HINT, RUSSIAN_QUESTION, TURNS
+from test_database_roles import run
+
+INTRO_ANSWER = "Пишу на Python три года."
+# The evaluator finds no evidence in this answer, so the skip gives the only one.
+UNCLEAR_ANSWER = TURNS[1].answer
+DELIVERY_TIMEOUT_SECONDS = 60
+
+
+@dataclass(frozen=True)
+class Interview:
+    workspace_id: str
+    session_id: str
+    token: str
+
+    def counters(self) -> tuple[int, int]:
+        """Return the used and the reserved interviews."""
+        [row] = run("core_app", f"SELECT used, reserved FROM usage_periods WHERE workspace_id = '{self.workspace_id}'")
+        return row["used"], row["reserved"]
+
+    def status(self) -> str:
+        [row] = run("core_app", f"SELECT status FROM interview_sessions WHERE id = '{self.session_id}'")
+        return row["status"]
+
+    def tokens(self) -> tuple[int, int]:
+        """Return the input and the output tokens that Core has counted for the interview."""
+        [row] = run(
+            "core_app",
+            "SELECT coalesce(sum(input_tokens), 0) AS input, coalesce(sum(output_tokens), 0) AS output"
+            f" FROM credit_ledger WHERE kind = 'model_usage' AND operation_id = '{self.session_id}'",
+        )
+        return row["input"], row["output"]
+
+    def evidence(self) -> list[Any]:
+        return run(
+            "interview_app",
+            "SELECT payload -> 'evidence' ->> 'level' AS level FROM interview.session_events"
+            f" WHERE session_id = '{self.session_id}' AND event_type = 'evidence_recorded'",
+        )
+
+
+def start_interview(api: ApiClient) -> Interview:
+    """Start an interview in the personal workspace of a new person."""
+    _, token = api.sign_up_verified()
+    workspaces = api.call("GET", "/api/v1/workspaces", token=token)
+    workspace_id = next(item["id"] for item in workspaces if item["kind"] == "personal")
+    path = f"/api/v1/workspaces/{workspace_id}"
+
+    def catalogue() -> list[dict[str, Any]]:
+        return api.call("GET", f"{path}/training-catalogue", token=token)
+
+    wait_until(catalogue, description="the system templates", timeout=30)
+    template = next(item for item in catalogue() if item["key"] == "python")
+    session = api.call(
+        "POST",
+        f"{path}/interview-sessions",
+        expect=201,
+        token=token,
+        headers={"Idempotency-Key": str(uuid4())},
+        json={"template_version_id": template["version_id"], "level": "junior", "language": "ru"},
+    )
+    issued = api.call("POST", f"{path}/interview-sessions/{session['id']}/connection-token", token=token)
+    return Interview(workspace_id, session["id"], issued["token"])
+
+
+def used_tokens(api: ApiClient, before: tuple[int, int]) -> tuple[int, int]:
+    after = api.count_llm_tokens()
+    return after[0] - before[0], after[1] - before[1]
+
+
+def test_first_answer_hint_skip_and_end_of_an_interview(api: ApiClient) -> None:
+    interview, before = start_interview(api), api.count_llm_tokens()
+    hint_id, skip_id = str(uuid4()), str(uuid4())
+
+    with InterviewClient(interview.token) as client:
+        client.read_messages(1)
+        client.send_hint_request(str(uuid4()))
+        assert client.read_error() == "hint_unavailable"
+        assert interview.counters() == (0, 1)
+
+        client.send_answer(INTRO_ANSWER)
+        [question] = client.read_messages(1)
+        assert question.text == RUSSIAN_QUESTION
+        wait_until(
+            lambda: interview.counters() == (1, 0),
+            description="the charge for the first answer",
+            timeout=DELIVERY_TIMEOUT_SECONDS,
+        )
+        assert interview.status() == "in_progress"
+
+        client.send_hint_request(hint_id)
+        hint = client.read_hint()
+        client.send_hint_request(hint_id)
+        assert hint["text"] == HINT and client.read_hint() == hint
+        client.send_answer(UNCLEAR_ANSWER)
+        client.read_messages(1)
+
+        client.send_skip(skip_id)
+        reply = client.read_messages(1)
+        client.send_skip(skip_id)
+        assert client.read_messages(1) == reply
+
+        client.send_end()
+        client.read_session_completed()
+        client.send_end()
+        client.read_session_completed()
+
+    wait_until(
+        lambda: interview.status() == "completed",
+        description="the end of the interview in Core",
+        timeout=DELIVERY_TIMEOUT_SECONDS,
+    )
+    assert interview.counters() == (1, 0)
+    assert [row["level"] for row in interview.evidence()] == ["weak"]
+    expected = used_tokens(api, before)
+    wait_until(
+        lambda: interview.tokens() == expected,
+        description=f"the usage of the models {expected}",
+        timeout=DELIVERY_TIMEOUT_SECONDS,
+    )
+    api.assert_llm_requests_expected()
+
+
+def is_core_ready() -> bool:
+    try:
+        return httpx.get(f"{PLATFORM_CORE_URL}/health/ready", timeout=2).status_code == 200
+    except httpx.TransportError:
+        return False
+
+
+@pytest.mark.core_outage
+def test_interview_goes_on_without_core_and_the_events_come_later(api: ApiClient) -> None:
+    interview, before = start_interview(api), api.count_llm_tokens()
+
+    with InterviewClient(interview.token) as client:
+        client.read_messages(1)
+        print("CORE_OUTAGE: stop", flush=True)
+        wait_until(lambda: not is_core_ready(), description="the stop of Core", timeout=60)
+
+        client.send_answer(INTRO_ANSWER)
+        client.read_messages(1)
+        client.send_skip(str(uuid4()))
+        client.read_messages(1)
+        client.send_end()
+        client.read_session_completed()
+    assert interview.counters() == (0, 1)
+    assert interview.status() == "created"
+    expected = used_tokens(api, before)
+
+    print("CORE_OUTAGE: start", flush=True)
+    wait_until(is_core_ready, description="the start of Core", timeout=120)
+    wait_until(
+        lambda: (interview.status(), interview.counters(), interview.tokens()) == ("completed", (1, 0), expected),
+        description="the delayed events",
+        timeout=DELIVERY_TIMEOUT_SECONDS,
+    )
+    api.assert_llm_requests_expected()

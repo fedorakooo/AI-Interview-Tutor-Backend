@@ -50,6 +50,9 @@ TURNS = (
 # The model gets the language in its instructions, so this answer proves that the choice of the person reached it.
 RUSSIAN_REQUEST = "Conduct the interview in this language: ru."
 RUSSIAN_QUESTION = "Здравствуйте! Расскажите о своём опыте."
+# The instructions of the hint writer contain this phrase.
+HINT_REQUEST = "asks for a hint"
+HINT = "Вспомните, где вы уже встречали такую задачу."
 CLOSING = "Thank you for your time. The interview is finished."
 
 TEMPLATE = {

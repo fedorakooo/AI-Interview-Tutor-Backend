@@ -105,6 +105,33 @@ finish() {
   exit "$status"
 }
 
+# Wait until the running test prints the line, or fail when it ends without it.
+wait_for_line() {
+  local file="$1" line="$2" process="$3"
+  until grep -qF "$line" "$file"; do
+    kill -0 "$process" 2> /dev/null || return 1
+    sleep 1
+  done
+}
+
+# The test cannot reach Docker, so it asks this script to stop and to start Platform Core.
+test_core_outage() {
+  local output="$log_dir/core-outage.txt" status=0 tests
+  mkdir -p "$log_dir"
+  : > "$output"
+  compose run --rm --no-deps -T e2e-tests pytest -m core_outage -s < /dev/null > "$output" 2>&1 &
+  tests=$!
+  if wait_for_line "$output" "CORE_OUTAGE: stop" "$tests"; then
+    compose --progress quiet stop platform-core
+  fi
+  if wait_for_line "$output" "CORE_OUTAGE: start" "$tests"; then
+    compose --progress quiet start platform-core
+  fi
+  wait "$tests" || status=$?
+  redact < "$output"
+  return "$status"
+}
+
 compose config --quiet
 if [[ "$build" == true ]]; then
   compose build
@@ -128,5 +155,6 @@ for ((run = 1; run <= runs; run++)); do
     compose --progress quiet stop "$stopped_service"
   fi
   compose run --rm --no-deps -T e2e-tests 2>&1 | redact
+  test_core_outage
 done
 echo "=== all $runs e2e runs passed"
