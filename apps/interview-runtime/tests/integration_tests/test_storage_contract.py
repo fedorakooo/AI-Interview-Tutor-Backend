@@ -1,18 +1,23 @@
 import asyncio
 from dataclasses import replace
-from datetime import timedelta
-from uuid import uuid4
+from datetime import UTC, datetime, timedelta
+from uuid import UUID, uuid4
 
 import pytest
 from src.app.storage import Storage
 from src.domain.enums.cv_policy import CvPolicy
+from src.domain.events.candidate_message import CandidateMessage
+from src.domain.events.interviewer_message import InterviewerMessage
 from src.domain.events.session_started import SessionStarted
 from src.domain.exceptions.dependency_errors import DependencyUnavailableError
 from src.domain.exceptions.session_errors import EventSeqConflictError, SessionErasedError, SessionReplacedError
+from src.domain.services.core_event_builder import CoreEventBuilder
+from src.domain.value_objects.inactive_session import InactiveSession
+from src.domain.value_objects.reply_failures import ReplyFailures
 
 from tests.fakes.builders import build_context
 from tests.fakes.harness import TEST_CV
-from tests.integration_tests.samples import completion, feedback, journal, report, review, send, write
+from tests.integration_tests.samples import NOW, completion, feedback, journal, report, review, send, write
 
 # Every test here runs for the fake of the unit tests and for PostgreSQL.
 PARALLEL_WRITES = 10
@@ -207,6 +212,13 @@ async def test_unavailable_database_is_a_dependency_error(unavailable_storage: S
         unavailable_storage.completion_outbox.list_pending(10),
         unavailable_storage.completion_outbox.mark_published(message.event_id),
         unavailable_storage.completion_outbox.mark_failed(message.event_id, "ConnectionError"),
+        unavailable_storage.activity.record_reply_failure(event.session_id, 1, NOW),
+        unavailable_storage.activity.list_inactive(NOW, 10),
+        unavailable_storage.activity.claim_inactive(event.session_id, NOW),
+        unavailable_storage.event_outbox.list_pending(10),
+        unavailable_storage.event_outbox.mark_published(1),
+        unavailable_storage.event_outbox.mark_failed(1, "ConnectionError"),
+        unavailable_storage.event_outbox.delete_published(NOW),
     ):
         with pytest.raises(DependencyUnavailableError):
             await call
@@ -300,3 +312,112 @@ async def test_erasure_removes_only_the_data_of_one_session(storage: Storage) ->
     assert len(await storage.events.list_events(other_id)) == 3
     assert await storage.assessments.get(other_id) is not None
     assert set((await storage.session_data.erase(session_id)).values()) == {0}
+
+
+async def start_core_session(storage: Storage, *, with_answer: bool = True) -> tuple[UUID, int]:
+    """Store the first question of a session of Core, and an answer to it."""
+    context = replace(build_context(kind="personal"), session_id=uuid4())
+    started, question, answer = journal(context.session_id)[:3]
+    assert isinstance(started, SessionStarted) and isinstance(answer, CandidateMessage)
+    epoch = await storage.events.claim_epoch(context.session_id)
+    events = [replace(started, context=context), question, *([answer] if with_answer else [])]
+    await storage.events.append_many(context.session_id, epoch, events)
+    return context.session_id, epoch
+
+
+def future() -> datetime:
+    return datetime.now(UTC) + timedelta(hours=1)
+
+
+async def test_only_open_core_sessions_with_an_answer_are_inactive(storage: Storage) -> None:
+    session_id, epoch = await start_core_session(storage)
+    await start_core_session(storage, with_answer=False)
+    await write(storage, *journal(uuid4())[:3])
+    erased_id, _ = await start_core_session(storage)
+    await storage.session_data.erase(erased_id)
+
+    assert await storage.activity.list_inactive(future(), 10) == [session_id]
+    assert await storage.activity.list_inactive(datetime.now(UTC) - timedelta(hours=1), 10) == []
+
+    end = replace(journal(session_id)[-1], seq=100)
+    await storage.events.append_many(session_id, epoch, [end])
+    assert await storage.activity.list_inactive(future(), 10) == []
+    assert await storage.activity.claim_inactive(session_id, future()) is None
+
+
+async def test_claim_of_an_inactive_session_refuses_the_old_writer_and_keeps_its_age(storage: Storage) -> None:
+    session_id, epoch = await start_core_session(storage)
+
+    assert await storage.activity.claim_inactive(session_id, datetime.now(UTC) - timedelta(hours=1)) is None
+    claimed = await storage.activity.claim_inactive(session_id, future())
+
+    assert claimed == InactiveSession(session_id, epoch + 1, is_waiting_for_reply=False)
+    with pytest.raises(SessionReplacedError):
+        await storage.events.append_many(session_id, epoch, [])
+    # A process that stops now leaves the session for the next one.
+    assert await storage.activity.list_inactive(future(), 10) == [session_id]
+
+
+async def test_only_the_last_of_parallel_claims_can_close_the_session(storage: Storage) -> None:
+    session_id, _ = await start_core_session(storage)
+    claims = await asyncio.gather(*(storage.activity.claim_inactive(session_id, future()) for _ in range(3)))
+    end = replace(journal(session_id)[-1], seq=100)
+
+    results = await asyncio.gather(
+        *(storage.events.append_many(session_id, claim.epoch, [end]) for claim in claims if claim),
+        return_exceptions=True,
+    )
+
+    assert results.count(None) == 1
+    assert sum(isinstance(result, SessionReplacedError) for result in results) == 2
+
+
+async def test_failed_replies_are_counted_until_the_next_message(storage: Storage) -> None:
+    session_id, epoch = await start_core_session(storage)
+    later = NOW + timedelta(minutes=1)
+
+    first = await storage.activity.record_reply_failure(session_id, epoch, NOW)
+    second = await storage.activity.record_reply_failure(session_id, epoch, later)
+    claimed = await storage.activity.claim_inactive(session_id, future())
+
+    assert (first, second) == (ReplyFailures(1, NOW), ReplyFailures(2, NOW))
+    assert claimed is not None and claimed.is_waiting_for_reply
+    with pytest.raises(SessionReplacedError):
+        await storage.activity.record_reply_failure(session_id, epoch, later)
+
+    message = replace(next(e for e in journal(session_id) if isinstance(e, InterviewerMessage)), seq=50)
+    await storage.events.append_many(session_id, claimed.epoch, [message])
+    assert await storage.activity.record_reply_failure(session_id, claimed.epoch, later) == ReplyFailures(1, later)
+
+
+async def test_events_for_core_go_through_their_own_outbox(storage: Storage) -> None:
+    session_id, epoch = await start_core_session(storage)
+    context = replace(build_context(kind="personal"), session_id=session_id)
+    started, completed = CoreEventBuilder.started(context, NOW), CoreEventBuilder.completed(
+        context, NOW, has_answers=True
+    )
+
+    await storage.events.append_many(session_id, epoch, [], [*started, completion()])
+    await storage.event_outbox.add([*started, *completed])
+
+    pending = await storage.event_outbox.list_pending(10)
+    assert [message.event_type for message in pending] == ["interview.started", "interview.completed"]
+    assert pending[0].body["event_id"] == str(started[0].event_id)
+    assert len(await storage.completion_outbox.list_pending(10)) == 1
+
+    await storage.event_outbox.mark_published(pending[0].id)
+    await storage.event_outbox.mark_failed(pending[1].id, "DeliveryError")
+    assert await storage.event_outbox.list_pending(10) == []
+    assert await storage.event_outbox.delete_published(datetime.now(UTC) - timedelta(hours=1)) == 0
+    assert await storage.event_outbox.delete_published(future()) == 1
+
+
+async def test_refused_write_leaves_no_event_for_core(storage: Storage) -> None:
+    session_id, epoch = await start_core_session(storage)
+    await storage.events.claim_epoch(session_id)
+    context = replace(build_context(kind="personal"), session_id=session_id)
+
+    with pytest.raises(SessionReplacedError):
+        await storage.events.append_many(session_id, epoch, [], CoreEventBuilder.started(context, NOW))
+
+    assert await storage.event_outbox.list_pending(10) == []

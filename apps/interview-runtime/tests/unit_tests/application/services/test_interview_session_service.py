@@ -24,6 +24,7 @@ from src.domain.exceptions.session_errors import (
 )
 from src.domain.value_objects.evaluation_result import EvaluationResult
 from src.domain.value_objects.evidence_draft import EvidenceDraft
+from src.domain.value_objects.model_operation import ModelOperation
 
 from tests.fakes.ai import ScriptedEvaluator
 from tests.fakes.harness import TEST_CV, Harness
@@ -96,8 +97,12 @@ async def test_answer_is_evaluated_and_evidence_and_coverage_are_journaled(new_h
 
     state = await harness.state()
     answer = next(e for e in harness.journal.events[harness.session_id] if isinstance(e, CandidateMessage))
-    assert harness.evaluator.requests[0].operation_id == str(answer.event_id)
-    assert harness.interviewer.requests[-1].operation_id == str(turn_id)
+    for operation_id, step_id in (
+        (harness.evaluator.requests[0].operation_id, answer.event_id),
+        (harness.interviewer.requests[-1].operation_id, turn_id),
+    ):
+        operation = ModelOperation(harness.session_id, harness.context.workspace_id, step_id)
+        assert operation_id == operation.id
     assert harness.message_event(outputs[-1]).kind in (MessageKind.QUESTION, MessageKind.FOLLOW_UP)
     assert harness.evaluator.requests[0].target_focus.id == "databases"
     assert len(state.evidence) == 1

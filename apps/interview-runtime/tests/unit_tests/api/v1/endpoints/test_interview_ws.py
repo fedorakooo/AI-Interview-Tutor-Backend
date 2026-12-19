@@ -1,4 +1,5 @@
 from collections.abc import Iterator
+from datetime import timedelta
 from typing import Any
 from uuid import UUID, uuid4
 
@@ -362,3 +363,78 @@ def test_session_of_core_uses_the_same_protocol_and_ignores_the_flag_of_the_old_
     assert (ready["type"], ready["attempt_id"]) == ("ready", str(context.session_id))
     assert first[-1]["text"] == "Question about databases please."
     assert backend.stack.other_context_client.requested == []
+
+
+def connect_core(backend: Backend, context: InterviewContext):
+    websocket = backend.client().websocket_connect(URL)
+    return websocket, hello(mint_core_token(context.session_id))
+
+
+def test_hint_skip_and_end_are_commands_of_the_protocol() -> None:
+    context = build_context(CvPolicy.REQUIRED, "personal")
+    backend = Backend(context)
+    connection, greeting = connect_core(backend, context)
+
+    with connection as websocket:
+        websocket.send_json(greeting)
+        receive_until(websocket, "interviewer_message_completed")
+
+        hint_id, skip_id = str(uuid4()), str(uuid4())
+        websocket.send_json({"type": "request_hint", "turn_id": hint_id})
+        hint = websocket.receive_json()
+        websocket.send_json({"type": "skip_question", "turn_id": skip_id})
+        reply = receive_until(websocket, "interviewer_message_completed")
+        websocket.send_json({"type": "end_session"})
+        end = websocket.receive_json()
+        websocket.send_json({"type": "skip_question", "turn_id": str(uuid4())})
+        refusal = websocket.receive_json()
+
+    assert (hint["type"], hint["turn_id"], hint["text"]) == ("hint", hint_id, backend.stack.hint_writer.text)
+    assert reply[-1]["turn_id"] == skip_id
+    assert end["type"] == "session_completed"
+    assert refusal["code"] == "session_completed"
+
+
+def test_hint_is_replayed_in_its_place_after_a_reconnect() -> None:
+    context = build_context(CvPolicy.REQUIRED, "personal")
+    backend = Backend(context)
+    connection, greeting = connect_core(backend, context)
+    with connection as websocket:
+        websocket.send_json(greeting)
+        receive_until(websocket, "interviewer_message_completed")
+        websocket.send_json({"type": "request_hint", "turn_id": str(uuid4())})
+        hint = websocket.receive_json()
+        websocket.send_json({"type": "candidate_message", "turn_id": str(uuid4()), "text": "my answer"})
+        receive_until(websocket, "interviewer_message_completed")
+
+    connection, greeting = connect_core(backend, context)
+    with connection as websocket:
+        websocket.send_json(greeting)
+        replay = [websocket.receive_json() for _ in range(5)]
+
+    assert [message["type"] for message in replay] == [
+        "ready",
+        "transcript_entry",
+        "hint",
+        "transcript_entry",
+        "transcript_entry",
+    ]
+    assert replay[2] == hint
+
+
+def test_first_answer_after_the_deadline_closes_the_connection() -> None:
+    context = build_context(CvPolicy.REQUIRED, "personal")
+    backend = Backend(context)
+    connection, greeting = connect_core(backend, context)
+
+    with connection as websocket:
+        websocket.send_json(greeting)
+        receive_until(websocket, "interviewer_message_completed")
+        assert context.start_deadline is not None
+        backend.stack.now = context.start_deadline + timedelta(seconds=1)
+        websocket.send_json({"type": "candidate_message", "turn_id": str(uuid4()), "text": "too late"})
+        error = websocket.receive_json()
+        with pytest.raises(WebSocketDisconnect) as closed:
+            websocket.receive_json()
+
+    assert (error["code"], error["retryable"], closed.value.code) == ("session_expired", False, 1008)
