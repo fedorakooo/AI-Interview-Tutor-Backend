@@ -128,7 +128,10 @@ test_core_outage() {
     compose --progress quiet start platform-core
   fi
   wait "$tests" || status=$?
-  redact < "$output"
+  # CI uploads this directory, so the raw output must not stay there.
+  redact < "$output" > "$output.redacted"
+  mv "$output.redacted" "$output"
+  cat "$output"
   return "$status"
 }
 
