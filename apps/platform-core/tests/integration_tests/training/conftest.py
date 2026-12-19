@@ -10,17 +10,28 @@ import pytest
 import pytest_asyncio
 from ai_providers.testing import FakeAiModels
 from pydantic import SecretStr
+from shared_models.messaging.envelope import EventEnvelope
+from shared_models.messaging.interview_events import (
+    InterviewAbandoned,
+    InterviewAbandonedPayload,
+    InterviewCompleted,
+    InterviewCompletedPayload,
+    InterviewFailed,
+    InterviewFailedPayload,
+    InterviewStarted,
+    InterviewStartedPayload,
+)
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 
 from platform_core.billing.module import build_billing
 from platform_core.config import Settings
-from platform_core.identity.public import get_account
 from platform_core.notifications.plans import PlanEmails
 from platform_core.training.adapters.catalogue_files import read_catalogue
 from platform_core.training.adapters.unit_of_work import TrainingUnitOfWork
 from platform_core.training.application.catalogue import LoadCatalogue
+from platform_core.training.application.session_events import SessionEvents
 from platform_core.training.application.sessions import ExpireSessions, InterviewSessions
-from platform_core.training.domain.session import SessionOutcome
+from platform_core.training.domain.session import SessionOutcome, SessionStatus
 from platform_core.training.public import IInterviewSessions
 from tests.integration_tests.identity.conftest import Session, running_identity
 from tests.integration_tests.workspaces.conftest import Workspaces
@@ -119,6 +130,7 @@ class Interviews(Training):
         notifier = PlanEmails("test.send-email", "http://localhost:3000/workspace-plan")
         self.usage = build_billing(self.settings.billing, self.session_factory, notifier, self.clock).interview_usage
         self.sessions: IInterviewSessions = InterviewSessions(TrainingUnitOfWork.sharing, self.usage, self.clock)
+        self.events = SessionEvents(TrainingUnitOfWork.sharing, self.usage)
         self.expire_one = ExpireSessions(self.unit_of_work, self.usage, self.clock)
 
     def clock(self) -> datetime:
@@ -227,25 +239,28 @@ class Interviews(Training):
             count += 1
         return count
 
+    async def handle(self, *events: EventEnvelope[Any]) -> None:
+        """Handle the messages of Runtime one after another. Without the inbox a repeat reaches the handler too."""
+        handlers = {item.event_type: item.handle for item in self.events.subscription("test.unused").handlers}
+        for event in events:
+            async with self.unit_of_work() as uow:
+                await handlers[event.event_type](event, uow)
+
     async def report_start(self, session_id: str, started_at: datetime) -> None:
-        """What step 5.4 does with the message about the first answer: the same locks in the same order."""
-        async with self.unit_of_work() as uow:
-            found = await uow.sessions.get(UUID(session_id))
-            assert found is not None and found.user_id is not None
-            await get_account(found.user_id, uow, for_update=True)
-            session = await uow.sessions.get(found.id, for_update=True)
-            assert session is not None
-            active_id = await uow.sessions.get_active_id(session.workspace_id, found.user_id)
-            session.start(started_at, has_other_active=active_id not in (None, session.id))
-            await uow.sessions.save(session)
-            await self.usage.settle(session.id, uow, started_at=started_at)
+        payload = InterviewStartedPayload(session_id=UUID(session_id))
+        await self.handle(InterviewStarted(payload=payload, occurred_at=started_at))
 
     async def report_finish(self, session_id: str, outcome: SessionOutcome) -> None:
-        async with self.unit_of_work() as uow:
-            session = await uow.sessions.get(UUID(session_id), for_update=True)
-            assert session is not None
-            session.finish(outcome, self.now)
-            await uow.sessions.save(session)
+        found = UUID(session_id)
+        event: EventEnvelope[Any]
+        if outcome == SessionStatus.COMPLETED:
+            event = InterviewCompleted(payload=InterviewCompletedPayload(session_id=found), occurred_at=self.now)
+        elif outcome == SessionStatus.ABANDONED:
+            event = InterviewAbandoned(payload=InterviewAbandonedPayload(session_id=found), occurred_at=self.now)
+        else:
+            payload = InterviewFailedPayload(session_id=found, error_code="interviewer_unavailable")
+            event = InterviewFailed(payload=payload, occurred_at=self.now)
+        await self.handle(event)
 
 
 @pytest_asyncio.fixture
