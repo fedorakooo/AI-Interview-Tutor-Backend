@@ -1,17 +1,21 @@
 from dataclasses import replace
 from datetime import timedelta
+from unittest.mock import AsyncMock
 from uuid import UUID, uuid4
 
+import pytest
 from sqlalchemy import Row, func, select, text, update
 from sqlalchemy.ext.asyncio import AsyncEngine
 from src.app.storage import Storage
 from src.domain.events.candidate_message import CandidateMessage
 from src.domain.events.session_started import SessionStarted
+from src.domain.exceptions.report_errors import ReportNotReadyError
 from src.infrastructure.mappers.assessment_completed_mapper import AssessmentCompletedMapper
 from src.infrastructure.postgres.repositories.interview_event_repository import InterviewEventRepository
 from src.infrastructure.postgres.tables import outbox_messages, sessions
 
 from tests.fakes.builders import build_context
+from tests.fakes.stack import FakeStack
 from tests.integration_tests.conftest import COMPLETED_QUEUE
 from tests.integration_tests.samples import NOW, completion, feedback, journal, report, review, send, write
 
@@ -162,4 +166,33 @@ async def test_report_and_feedback_that_finish_after_the_erasure_are_not_stored(
 
     assert await postgres.assessments.get(session_id) is None
     assert await postgres.assessments.list_reviews(session_id) == {}
+    assert await postgres.feedback.latest(session_id) is None
+
+
+@pytest.mark.parametrize("generating_feedback", [False, True])
+async def test_generated_content_cannot_be_returned_after_erasure(
+    postgres: Storage, monkeypatch: pytest.MonkeyPatch, generating_feedback: bool
+) -> None:
+    stack = FakeStack(storage=postgres)
+    session_id = stack.context.session_id
+    await write(postgres, *journal(session_id)[:-2])
+    if generating_feedback:
+        read = stack.container.candidate_feedback_service.get
+    else:
+        read = stack.container.assessment_report_service.get_overview
+
+    async def erase_during_write(_: object) -> str | None:
+        await postgres.session_data.erase(session_id)
+        return "Thank you for taking part." if generating_feedback else None
+
+    generate = AsyncMock(side_effect=erase_during_write)
+    writer = stack.feedback_writer if generating_feedback else stack.text_writer
+    monkeypatch.setattr(writer, "write", generate)
+
+    with pytest.raises(ReportNotReadyError):
+        await read(session_id)
+
+    generate.assert_awaited_once()
+    assert await postgres.events.list_events(session_id) == []
+    assert await postgres.assessments.get(session_id) is None
     assert await postgres.feedback.latest(session_id) is None

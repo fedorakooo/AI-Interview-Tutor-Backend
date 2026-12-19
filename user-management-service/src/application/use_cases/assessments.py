@@ -393,9 +393,9 @@ class RegisterAssessmentCompletionUseCase:
                 or invitation.vacancy_id != event.vacancy_id
             ):
                 raise AssessmentFlowError()
+            if is_erased(attempt.candidate_email_normalized):
+                return attempt
             if attempt.status == AttemptStatus.COMPLETED.value:
-                if is_erased(attempt.candidate_email_normalized):
-                    return attempt
                 if (
                     attempt.interview_session_id != event.session_id
                     or attempt.report_reference != event.report_reference

@@ -21,6 +21,8 @@ def insert_messages(mapper: OutboxMessageRowMapper, events: Sequence[OutboundEve
 
 
 async def is_erased(connection: AsyncConnection, session_id: UUID) -> bool:
+    # A standalone report write also needs a row to lock against a concurrent erasure.
+    await connection.execute(insert(sessions).values(session_id=session_id).on_conflict_do_nothing())
     # The shared lock makes an erasure wait for the write of the caller, so that it deletes that write too.
     query = select(sessions.c.erased_at).where(sessions.c.session_id == session_id).with_for_update(read=True)
     return await connection.scalar(query) is not None

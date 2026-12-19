@@ -90,7 +90,11 @@ class InterviewEventRepository(IInterviewEventRepository):
     def touch_session(session_id: UUID, epoch: int, events: Sequence[SessionEvent]) -> Executable:
         statement = (
             update(sessions)
-            .where(sessions.c.session_id == session_id, sessions.c.connection_epoch == epoch)
+            .where(
+                sessions.c.session_id == session_id,
+                sessions.c.connection_epoch == epoch,
+                sessions.c.erased_at.is_(None),
+            )
             .values(updated_at=func.now())
             .returning(sessions.c.session_id)
         )

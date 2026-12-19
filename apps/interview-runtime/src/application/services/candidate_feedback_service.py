@@ -11,6 +11,7 @@ from src.application.services.report_loader import ReportLoader
 from src.domain.entities.assessment import Assessment
 from src.domain.entities.feedback_entry import FeedbackEntry
 from src.domain.exceptions.feedback_errors import FeedbackDisabledError, FeedbackLeakError
+from src.domain.exceptions.report_errors import ReportNotReadyError
 from src.domain.interfaces.ai.feedback_writer import IFeedbackWriter
 from src.domain.interfaces.repositories.feedback_repository import IFeedbackRepository
 from src.domain.services.feedback_digest_builder import FeedbackDigestBuilder
@@ -77,7 +78,10 @@ class CandidateFeedbackService(ICandidateFeedbackService):
             session_id=session_id, version=1, text=text[:4000], source="generated", created_at=self._clock()
         )
         await self._feedback_repository.append(feedback)
-        return await self._feedback_repository.latest(session_id) or feedback
+        stored = await self._feedback_repository.latest(session_id)
+        if stored is None:
+            raise ReportNotReadyError()
+        return stored
 
     @staticmethod
     def _review_comments(assessment: Assessment) -> list[str]:

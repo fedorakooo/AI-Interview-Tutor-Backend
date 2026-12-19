@@ -60,6 +60,7 @@ class InterviewSessionService(IInterviewSessionService):
 
     async def transcript(self, connection: InterviewConnection, last_event_id: UUID | None) -> list[SessionEntry]:
         events = await self._event_repository.list_events(connection.session_id)
+        await self._event_repository.require_epoch(connection.session_id, connection.epoch)
         return self._entries_after(events, last_event_id)
 
     async def open_session(
@@ -68,6 +69,7 @@ class InterviewSessionService(IInterviewSessionService):
         session_id = connection.session_id
         async with self._lock.hold(session_id):
             events = await self._event_repository.list_events(session_id)
+            await self._event_repository.require_epoch(session_id, connection.epoch)
             if not events:
                 SessionRules.require_in_time(connection.context, has_answers=False, now=self._clock())
                 events = [await self._start(connection)]
