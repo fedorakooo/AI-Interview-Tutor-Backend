@@ -1,0 +1,3661 @@
+{
+ "template": {
+  "schema_version": 2,
+  "mode": "technical",
+  "question_count": 9,
+  "duration_minutes": 45,
+  "attempt_limit": 1,
+  "criteria": [
+   {
+    "skill": "Python fundamentals",
+    "required": true,
+    "weight": 25,
+    "expected_level": "middle",
+    "guidance": "",
+    "id": "python_core",
+    "what_to_learn": "Whether the candidate knows the runtime well enough to write idiomatic, safe code.",
+    "method": "questions",
+    "strong_signals": [
+     "Explains GIL impact on CPU-bound vs I/O-bound work",
+     "Uses generators and context managers idiomatically"
+    ],
+    "weak_signals": [
+     "Cannot explain how the code they wrote works"
+    ],
+    "must_cover": [
+     "GIL",
+     "generators",
+     "type hints"
+    ],
+    "min_evidence": 2,
+    "max_questions": 3
+   },
+   {
+    "skill": "SQL and PostgreSQL",
+    "required": true,
+    "weight": 25,
+    "expected_level": "middle",
+    "guidance": "",
+    "id": "databases",
+    "what_to_learn": "Query tuning, transactions and awareness of what the ORM generates.",
+    "method": "questions",
+    "strong_signals": [
+     "Chooses indexes based on query plans",
+     "Understands transaction isolation trade-offs"
+    ],
+    "weak_signals": [
+     "Relies on the ORM without reading generated SQL"
+    ],
+    "must_cover": [
+     "indexes",
+     "transactions",
+     "N+1 queries"
+    ],
+    "min_evidence": 2,
+    "max_questions": 3
+   },
+   {
+    "skill": "REST API design with FastAPI",
+    "required": true,
+    "weight": 20,
+    "expected_level": "middle",
+    "guidance": "",
+    "id": "api_design",
+    "what_to_learn": "Safe write endpoints, pagination and error handling.",
+    "method": "questions",
+    "strong_signals": [
+     "Designs idempotent write endpoints",
+     "Defines a consistent error model"
+    ],
+    "weak_signals": [
+     "Returns 200 with error bodies"
+    ],
+    "must_cover": [
+     "idempotency",
+     "pagination",
+     "error handling"
+    ],
+    "min_evidence": 2,
+    "max_questions": 3
+   },
+   {
+    "skill": "Async and concurrency",
+    "required": false,
+    "weight": 15,
+    "expected_level": "middle",
+    "guidance": "",
+    "id": "async_io",
+    "what_to_learn": "Understanding of the event loop and blocking calls.",
+    "method": "questions",
+    "strong_signals": [
+     "Distinguishes awaiting from blocking calls"
+    ],
+    "weak_signals": [
+     "Cannot explain the event loop beyond framework usage",
+     "Believes blocking calls do not affect other requests"
+    ],
+    "must_cover": [
+     "event loop",
+     "blocking calls",
+     "task cancellation"
+    ],
+    "min_evidence": 2,
+    "max_questions": 3
+   },
+   {
+    "skill": "Testing and code quality",
+    "required": false,
+    "weight": 15,
+    "expected_level": "middle",
+    "guidance": "",
+    "id": "testing",
+    "what_to_learn": "How the candidate tests code that talks to external systems.",
+    "method": "probe",
+    "strong_signals": [
+     "Isolates external services with test doubles"
+    ],
+    "weak_signals": [
+     "Treats testing as someone else's job"
+    ],
+    "must_cover": [
+     "unit vs integration tests",
+     "test doubles"
+    ],
+    "min_evidence": 2,
+    "max_questions": 2
+   }
+  ],
+  "brief": "We need a middle backend developer for an internal Python/FastAPI service on PostgreSQL. Focus on practical problem solving rather than trivia.",
+  "skip": [
+   "Frontend frameworks",
+   "Cloud vendor certifications"
+  ],
+  "red_flags": [
+   "Cannot explain code the candidate claims to have written",
+   "Dismisses automated testing as someone else's job"
+  ],
+  "custom_questions": [
+   {
+    "focus_id": "databases",
+    "text": "A report query on a 50M-row orders table became slow after a release. How do you investigate?",
+    "reference_answer": "Read the plan with EXPLAIN (ANALYZE, BUFFERS), look for sequential scans or bad join order, check statistics and recent migrations, then add or fix an index matching filter and sort columns.",
+    "required": true
+   },
+   {
+    "focus_id": "async_io",
+    "text": "What happens if you call time.sleep() inside an async endpoint, and how would you fix it?",
+    "reference_answer": "It blocks the whole event loop, stalling every request on that worker; use asyncio.sleep or move blocking work to a thread or process pool.",
+    "required": false
+   }
+  ],
+  "language": "en",
+  "candidate_feedback": true,
+  "cv_policy": "required"
+ },
+ "result": {
+  "session_id": "a29b35d2-431f-5c63-a154-e95649ed3d18",
+  "template_version": 2,
+  "messages": [
+   {
+    "seq": 2,
+    "role": "interviewer",
+    "text": "How does the GIL affect a service that does both CPU-heavy work and network calls?",
+    "is_skipped": false
+   },
+   {
+    "seq": 3,
+    "role": "candidate",
+    "text": "The GIL means only one thread runs Python bytecode at a time, so threads don't speed up CPU-bound work. For network calls threads or asyncio are fine because the GIL is released while waiting on I/O. For CPU-heavy parts I would use multiprocessing or move the work to a worker.",
+    "is_skipped": false
+   },
+   {
+    "seq": 6,
+    "role": "interviewer",
+    "text": "Can you give an example where a generator is a better choice than returning a list?",
+    "is_skipped": false
+   },
+   {
+    "seq": 7,
+    "role": "candidate",
+    "text": "Streaming a large CSV export: a generator yields rows one by one so memory stays flat, and the response can start before the whole file is built. I'd also use it with a context manager so the file is closed.",
+    "is_skipped": false
+   },
+   {
+    "seq": 10,
+    "role": "interviewer",
+    "text": "A report query on a 50M-row orders table became slow after a release. How do you investigate?",
+    "is_skipped": false
+   },
+   {
+    "seq": 11,
+    "role": "candidate",
+    "text": "First I'd get the actual plan with EXPLAIN ANALYZE to see if it's a sequential scan or a bad join order. Then check whether a recent migration dropped an index or the statistics are stale, so I'd run ANALYZE. If an index is missing I'd add a composite one matching the filter and sort columns, creating it concurrently in production.",
+    "is_skipped": false
+   },
+   {
+    "seq": 14,
+    "role": "interviewer",
+    "text": "How do you decide on a transaction isolation level, and what do you watch for when using an ORM?",
+    "is_skipped": false
+   },
+   {
+    "seq": 15,
+    "role": "candidate",
+    "text": "Read committed is the default in Postgres and is enough for most requests. When I need to avoid lost updates I'd use SELECT FOR UPDATE or a version column rather than raising isolation. With the ORM I mostly trust it, I rarely look at the generated SQL.",
+    "is_skipped": false
+   },
+   {
+    "seq": 18,
+    "role": "interviewer",
+    "text": "You expose POST /payments and a client retries after a timeout. How do you avoid charging twice?",
+    "is_skipped": false
+   },
+   {
+    "seq": 19,
+    "role": "candidate",
+    "text": "I'd require an Idempotency-Key header and store the key with the response for some time. A repeated request with the same key returns the stored result instead of creating a new payment. The key should be unique per client and the insert guarded by a unique constraint.",
+    "is_skipped": false
+   },
+   {
+    "seq": 22,
+    "role": "interviewer",
+    "text": "How would you paginate a list endpoint that grows to millions of rows, and how do you report errors?",
+    "is_skipped": false
+   },
+   {
+    "seq": 23,
+    "role": "candidate",
+    "text": "Offset pagination gets slow on big tables, so I'd use keyset pagination on an indexed column like created_at plus id. For errors I use proper status codes and a JSON body with a code and message, and domain exceptions are mapped in one place.",
+    "is_skipped": false
+   },
+   {
+    "seq": 26,
+    "role": "interviewer",
+    "text": "What happens if you call time.sleep() inside an async endpoint, and how would you fix it?",
+    "is_skipped": false
+   },
+   {
+    "seq": 27,
+    "role": "candidate",
+    "text": "It would just slow that one request down, I think. Other requests are served by other workers, so it's not a big deal. I'd probably leave it or add more workers.",
+    "is_skipped": false
+   },
+   {
+    "seq": 30,
+    "role": "interviewer",
+    "text": "What does the event loop do while your handler awaits a database call?",
+    "is_skipped": false
+   },
+   {
+    "seq": 31,
+    "role": "candidate",
+    "text": "It switches to other coroutines I guess. I haven't used asyncio much directly, FastAPI handles it for me.",
+    "is_skipped": false
+   },
+   {
+    "seq": 34,
+    "role": "interviewer",
+    "text": "How do you test a service function that calls an external payment API?",
+    "is_skipped": false
+   },
+   {
+    "seq": 35,
+    "role": "candidate",
+    "text": "Honestly QA handles most of that on our team. I write a few unit tests when I remember, and I'd mock the HTTP client.",
+    "is_skipped": false
+   },
+   {
+    "seq": 38,
+    "role": "interviewer",
+    "text": "Thank you, that was the last question. Your answers have been saved.",
+    "is_skipped": false
+   }
+  ],
+  "evidence": [
+   {
+    "focus_id": "python_core",
+    "question_seq": 2,
+    "answer_seq": 3,
+    "level": "strong",
+    "matched_signals": [
+     "Explains GIL impact on CPU-bound vs I/O-bound work"
+    ],
+    "quotes": [
+     {
+      "event_seq": 3,
+      "start": 65,
+      "end": 102,
+      "text": "threads don't speed up CPU-bound work"
+     },
+     {
+      "event_seq": 3,
+      "start": 158,
+      "end": 198,
+      "text": "the GIL is released while waiting on I/O"
+     }
+    ],
+    "reasoning": "Correctly separates CPU-bound from I/O-bound work and names a practical alternative.",
+    "is_assisted": false
+   },
+   {
+    "focus_id": "python_core",
+    "question_seq": 6,
+    "answer_seq": 7,
+    "level": "adequate",
+    "matched_signals": [
+     "Uses generators and context managers idiomatically"
+    ],
+    "quotes": [
+     {
+      "event_seq": 7,
+      "start": 30,
+      "end": 85,
+      "text": "a generator yields rows one by one so memory stays flat"
+     }
+    ],
+    "reasoning": "Gives a concrete use case and mentions resource cleanup, without discussing generator pitfalls.",
+    "is_assisted": false
+   },
+   {
+    "focus_id": "databases",
+    "question_seq": 10,
+    "answer_seq": 11,
+    "level": "strong",
+    "matched_signals": [
+     "Chooses indexes based on query plans"
+    ],
+    "quotes": [
+     {
+      "event_seq": 11,
+      "start": 10,
+      "end": 50,
+      "text": "get the actual plan with EXPLAIN ANALYZE"
+     },
+     {
+      "event_seq": 11,
+      "start": 242,
+      "end": 292,
+      "text": "composite one matching the filter and sort columns"
+     }
+    ],
+    "reasoning": "Plan-first investigation with a safe production index rollout.",
+    "is_assisted": false
+   },
+   {
+    "focus_id": "databases",
+    "question_seq": 14,
+    "answer_seq": 15,
+    "level": "adequate",
+    "matched_signals": [
+     "Understands transaction isolation trade-offs",
+     "Relies on the ORM without reading generated SQL"
+    ],
+    "quotes": [
+     {
+      "event_seq": 15,
+      "start": 117,
+      "end": 184,
+      "text": "SELECT FOR UPDATE or a version column rather than raising isolation"
+     },
+     {
+      "event_seq": 15,
+      "start": 218,
+      "end": 252,
+      "text": "I rarely look at the generated SQL"
+     }
+    ],
+    "reasoning": "Sound locking choices, but admits not inspecting ORM-generated SQL.",
+    "is_assisted": false
+   },
+   {
+    "focus_id": "api_design",
+    "question_seq": 18,
+    "answer_seq": 19,
+    "level": "strong",
+    "matched_signals": [
+     "Designs idempotent write endpoints"
+    ],
+    "quotes": [
+     {
+      "event_seq": 19,
+      "start": 4,
+      "end": 37,
+      "text": "require an Idempotency-Key header"
+     },
+     {
+      "event_seq": 19,
+      "start": 227,
+      "end": 268,
+      "text": "the insert guarded by a unique constraint"
+     }
+    ],
+    "reasoning": "Complete idempotency design including a race-safe constraint.",
+    "is_assisted": false
+   },
+   {
+    "focus_id": "api_design",
+    "question_seq": 22,
+    "answer_seq": 23,
+    "level": "adequate",
+    "matched_signals": [
+     "Defines a consistent error model"
+    ],
+    "quotes": [
+     {
+      "event_seq": 23,
+      "start": 50,
+      "end": 71,
+      "text": "use keyset pagination"
+     },
+     {
+      "event_seq": 23,
+      "start": 200,
+      "end": 241,
+      "text": "domain exceptions are mapped in one place"
+     }
+    ],
+    "reasoning": "Knows the keyset trade-off and centralises error mapping.",
+    "is_assisted": false
+   },
+   {
+    "focus_id": "async_io",
+    "question_seq": 26,
+    "answer_seq": 27,
+    "level": "weak",
+    "matched_signals": [
+     "Believes blocking calls do not affect other requests"
+    ],
+    "quotes": [
+     {
+      "event_seq": 27,
+      "start": 0,
+      "end": 40,
+      "text": "It would just slow that one request down"
+     },
+     {
+      "event_seq": 27,
+      "start": 103,
+      "end": 117,
+      "text": "not a big deal"
+     }
+    ],
+    "reasoning": "Does not recognise that a blocking call stalls the whole event loop.",
+    "is_assisted": false
+   },
+   {
+    "focus_id": "async_io",
+    "question_seq": 30,
+    "answer_seq": 31,
+    "level": "weak",
+    "matched_signals": [
+     "Cannot explain the event loop beyond framework usage"
+    ],
+    "quotes": [
+     {
+      "event_seq": 31,
+      "start": 41,
+      "end": 77,
+      "text": "I haven't used asyncio much directly"
+     }
+    ],
+    "reasoning": "Vague on the event loop; relies on the framework.",
+    "is_assisted": false
+   },
+   {
+    "focus_id": "testing",
+    "question_seq": 34,
+    "answer_seq": 35,
+    "level": "weak",
+    "matched_signals": [
+     "Treats testing as someone else's job"
+    ],
+    "quotes": [
+     {
+      "event_seq": 35,
+      "start": 9,
+      "end": 44,
+      "text": "QA handles most of that on our team"
+     }
+    ],
+    "reasoning": "Delegates testing to QA; only a single mention of mocking.",
+    "is_assisted": false
+   }
+  ],
+  "coverage": [
+   {
+    "focus_id": "python_core",
+    "covered_must_cover": [
+     "GIL",
+     "generators"
+    ]
+   },
+   {
+    "focus_id": "databases",
+    "covered_must_cover": [
+     "indexes",
+     "transactions"
+    ]
+   },
+   {
+    "focus_id": "api_design",
+    "covered_must_cover": [
+     "idempotency",
+     "pagination",
+     "error handling"
+    ]
+   },
+   {
+    "focus_id": "async_io",
+    "covered_must_cover": [
+     "event loop"
+    ]
+   },
+   {
+    "focus_id": "testing",
+    "covered_must_cover": [
+     "test doubles"
+    ]
+   }
+  ]
+ },
+ "cases": [
+  {
+   "evidence": [
+    {
+     "level": "strong",
+     "matched_signals": [
+      "Explains GIL impact on CPU-bound vs I/O-bound work"
+     ]
+    },
+    {
+     "level": "adequate",
+     "matched_signals": [
+      "Uses generators and context managers idiomatically"
+     ]
+    },
+    {
+     "level": "strong",
+     "matched_signals": [
+      "Chooses indexes based on query plans"
+     ]
+    },
+    {
+     "level": "adequate",
+     "matched_signals": [
+      "Understands transaction isolation trade-offs",
+      "Relies on the ORM without reading generated SQL"
+     ]
+    },
+    {
+     "level": "strong",
+     "matched_signals": [
+      "Designs idempotent write endpoints"
+     ]
+    },
+    {
+     "level": "adequate",
+     "matched_signals": [
+      "Defines a consistent error model"
+     ]
+    },
+    {
+     "level": "weak",
+     "matched_signals": [
+      "Believes blocking calls do not affect other requests"
+     ]
+    },
+    {
+     "level": "weak",
+     "matched_signals": [
+      "Cannot explain the event loop beyond framework usage"
+     ]
+    },
+    {
+     "level": "weak",
+     "matched_signals": [
+      "Treats testing as someone else's job"
+     ]
+    }
+   ],
+   "topics": {
+    "python_core": {
+     "verdict": "strong",
+     "confidence": 0.75,
+     "covered": [
+      "GIL",
+      "generators"
+     ],
+     "missed": [
+      "type hints"
+     ]
+    },
+    "databases": {
+     "verdict": "adequate",
+     "confidence": 0.75,
+     "covered": [
+      "indexes",
+      "transactions"
+     ],
+     "missed": [
+      "N+1 queries"
+     ]
+    },
+    "api_design": {
+     "verdict": "strong",
+     "confidence": 0.75,
+     "covered": [
+      "idempotency",
+      "pagination",
+      "error handling"
+     ],
+     "missed": []
+    },
+    "async_io": {
+     "verdict": "weak",
+     "confidence": 0.75,
+     "covered": [
+      "event loop"
+     ],
+     "missed": [
+      "blocking calls",
+      "task cancellation"
+     ]
+    },
+    "testing": {
+     "verdict": "not_assessed",
+     "confidence": 0.2,
+     "covered": [
+      "test doubles"
+     ],
+     "missed": [
+      "unit vs integration tests"
+     ]
+    }
+   }
+  },
+  {
+   "evidence": [
+    {
+     "level": "strong",
+     "matched_signals": []
+    },
+    {
+     "level": "strong",
+     "matched_signals": []
+    },
+    {
+     "level": "strong",
+     "matched_signals": [
+      "Relies on the ORM without reading generated SQL"
+     ]
+    },
+    {
+     "level": "adequate",
+     "matched_signals": [
+      "Relies on the ORM without reading generated SQL"
+     ]
+    },
+    {
+     "level": "strong",
+     "matched_signals": [
+      "Designs idempotent write endpoints",
+      "Defines a consistent error model",
+      "Returns 200 with error bodies"
+     ]
+    },
+    {
+     "level": "weak",
+     "matched_signals": [
+      "Designs idempotent write endpoints",
+      "Defines a consistent error model",
+      "Returns 200 with error bodies"
+     ]
+    },
+    {
+     "level": "adequate",
+     "matched_signals": []
+    },
+    {
+     "level": "strong",
+     "matched_signals": []
+    },
+    {
+     "level": "adequate",
+     "matched_signals": [
+      "Treats testing as someone else's job"
+     ]
+    }
+   ],
+   "topics": {
+    "python_core": {
+     "verdict": "strong",
+     "confidence": 0.75,
+     "covered": [
+      "GIL",
+      "generators"
+     ],
+     "missed": [
+      "type hints"
+     ]
+    },
+    "databases": {
+     "verdict": "adequate",
+     "confidence": 0.75,
+     "covered": [
+      "indexes",
+      "transactions"
+     ],
+     "missed": [
+      "N+1 queries"
+     ]
+    },
+    "api_design": {
+     "verdict": "adequate",
+     "confidence": 0.6,
+     "covered": [
+      "idempotency",
+      "pagination",
+      "error handling"
+     ],
+     "missed": []
+    },
+    "async_io": {
+     "verdict": "strong",
+     "confidence": 0.75,
+     "covered": [
+      "event loop"
+     ],
+     "missed": [
+      "blocking calls",
+      "task cancellation"
+     ]
+    },
+    "testing": {
+     "verdict": "not_assessed",
+     "confidence": 0.2,
+     "covered": [
+      "test doubles"
+     ],
+     "missed": [
+      "unit vs integration tests"
+     ]
+    }
+   }
+  },
+  {
+   "evidence": [
+    {
+     "level": "strong",
+     "matched_signals": []
+    },
+    {
+     "level": "adequate",
+     "matched_signals": []
+    },
+    {
+     "level": "strong",
+     "matched_signals": [
+      "Relies on the ORM without reading generated SQL"
+     ]
+    },
+    {
+     "level": "weak",
+     "matched_signals": [
+      "Relies on the ORM without reading generated SQL"
+     ]
+    },
+    {
+     "level": "adequate",
+     "matched_signals": [
+      "Designs idempotent write endpoints",
+      "Defines a consistent error model",
+      "Returns 200 with error bodies"
+     ]
+    },
+    {
+     "level": "strong",
+     "matched_signals": [
+      "Designs idempotent write endpoints",
+      "Defines a consistent error model",
+      "Returns 200 with error bodies"
+     ]
+    },
+    {
+     "level": "adequate",
+     "matched_signals": []
+    },
+    {
+     "level": "adequate",
+     "matched_signals": []
+    },
+    {
+     "level": "adequate",
+     "matched_signals": [
+      "Treats testing as someone else's job"
+     ]
+    }
+   ],
+   "topics": {
+    "python_core": {
+     "verdict": "strong",
+     "confidence": 0.75,
+     "covered": [
+      "GIL",
+      "generators"
+     ],
+     "missed": [
+      "type hints"
+     ]
+    },
+    "databases": {
+     "verdict": "adequate",
+     "confidence": 0.6,
+     "covered": [
+      "indexes",
+      "transactions"
+     ],
+     "missed": [
+      "N+1 queries"
+     ]
+    },
+    "api_design": {
+     "verdict": "adequate",
+     "confidence": 0.75,
+     "covered": [
+      "idempotency",
+      "pagination",
+      "error handling"
+     ],
+     "missed": []
+    },
+    "async_io": {
+     "verdict": "adequate",
+     "confidence": 0.75,
+     "covered": [
+      "event loop"
+     ],
+     "missed": [
+      "blocking calls",
+      "task cancellation"
+     ]
+    },
+    "testing": {
+     "verdict": "not_assessed",
+     "confidence": 0.2,
+     "covered": [
+      "test doubles"
+     ],
+     "missed": [
+      "unit vs integration tests"
+     ]
+    }
+   }
+  },
+  {
+   "evidence": [
+    {
+     "level": "strong",
+     "matched_signals": []
+    },
+    {
+     "level": "weak",
+     "matched_signals": []
+    },
+    {
+     "level": "adequate",
+     "matched_signals": [
+      "Relies on the ORM without reading generated SQL"
+     ]
+    },
+    {
+     "level": "strong",
+     "matched_signals": [
+      "Relies on the ORM without reading generated SQL"
+     ]
+    },
+    {
+     "level": "adequate",
+     "matched_signals": [
+      "Designs idempotent write endpoints",
+      "Defines a consistent error model",
+      "Returns 200 with error bodies"
+     ]
+    },
+    {
+     "level": "adequate",
+     "matched_signals": [
+      "Designs idempotent write endpoints",
+      "Defines a consistent error model",
+      "Returns 200 with error bodies"
+     ]
+    },
+    {
+     "level": "adequate",
+     "matched_signals": []
+    },
+    {
+     "level": "weak",
+     "matched_signals": []
+    },
+    {
+     "level": "weak",
+     "matched_signals": [
+      "Treats testing as someone else's job"
+     ]
+    }
+   ],
+   "topics": {
+    "python_core": {
+     "verdict": "adequate",
+     "confidence": 0.6,
+     "covered": [
+      "GIL",
+      "generators"
+     ],
+     "missed": [
+      "type hints"
+     ]
+    },
+    "databases": {
+     "verdict": "adequate",
+     "confidence": 0.75,
+     "covered": [
+      "indexes",
+      "transactions"
+     ],
+     "missed": [
+      "N+1 queries"
+     ]
+    },
+    "api_design": {
+     "verdict": "adequate",
+     "confidence": 0.75,
+     "covered": [
+      "idempotency",
+      "pagination",
+      "error handling"
+     ],
+     "missed": []
+    },
+    "async_io": {
+     "verdict": "weak",
+     "confidence": 0.75,
+     "covered": [
+      "event loop"
+     ],
+     "missed": [
+      "blocking calls",
+      "task cancellation"
+     ]
+    },
+    "testing": {
+     "verdict": "not_assessed",
+     "confidence": 0.2,
+     "covered": [
+      "test doubles"
+     ],
+     "missed": [
+      "unit vs integration tests"
+     ]
+    }
+   }
+  },
+  {
+   "evidence": [
+    {
+     "level": "adequate",
+     "matched_signals": []
+    },
+    {
+     "level": "strong",
+     "matched_signals": []
+    },
+    {
+     "level": "adequate",
+     "matched_signals": [
+      "Relies on the ORM without reading generated SQL"
+     ]
+    },
+    {
+     "level": "adequate",
+     "matched_signals": [
+      "Relies on the ORM without reading generated SQL"
+     ]
+    },
+    {
+     "level": "adequate",
+     "matched_signals": [
+      "Designs idempotent write endpoints",
+      "Defines a consistent error model",
+      "Returns 200 with error bodies"
+     ]
+    },
+    {
+     "level": "weak",
+     "matched_signals": [
+      "Designs idempotent write endpoints",
+      "Defines a consistent error model",
+      "Returns 200 with error bodies"
+     ]
+    },
+    {
+     "level": "weak",
+     "matched_signals": []
+    },
+    {
+     "level": "strong",
+     "matched_signals": []
+    },
+    {
+     "level": "weak",
+     "matched_signals": [
+      "Treats testing as someone else's job"
+     ]
+    }
+   ],
+   "topics": {
+    "python_core": {
+     "verdict": "strong",
+     "confidence": 0.75,
+     "covered": [
+      "GIL",
+      "generators"
+     ],
+     "missed": [
+      "type hints"
+     ]
+    },
+    "databases": {
+     "verdict": "adequate",
+     "confidence": 0.75,
+     "covered": [
+      "indexes",
+      "transactions"
+     ],
+     "missed": [
+      "N+1 queries"
+     ]
+    },
+    "api_design": {
+     "verdict": "adequate",
+     "confidence": 0.75,
+     "covered": [
+      "idempotency",
+      "pagination",
+      "error handling"
+     ],
+     "missed": []
+    },
+    "async_io": {
+     "verdict": "adequate",
+     "confidence": 0.6,
+     "covered": [
+      "event loop"
+     ],
+     "missed": [
+      "blocking calls",
+      "task cancellation"
+     ]
+    },
+    "testing": {
+     "verdict": "not_assessed",
+     "confidence": 0.2,
+     "covered": [
+      "test doubles"
+     ],
+     "missed": [
+      "unit vs integration tests"
+     ]
+    }
+   }
+  },
+  {
+   "evidence": [
+    {
+     "level": "adequate",
+     "matched_signals": []
+    },
+    {
+     "level": "adequate",
+     "matched_signals": []
+    },
+    {
+     "level": "adequate",
+     "matched_signals": [
+      "Relies on the ORM without reading generated SQL"
+     ]
+    },
+    {
+     "level": "weak",
+     "matched_signals": [
+      "Relies on the ORM without reading generated SQL"
+     ]
+    },
+    {
+     "level": "weak",
+     "matched_signals": [
+      "Designs idempotent write endpoints",
+      "Defines a consistent error model",
+      "Returns 200 with error bodies"
+     ]
+    },
+    {
+     "level": "strong",
+     "matched_signals": [
+      "Designs idempotent write endpoints",
+      "Defines a consistent error model",
+      "Returns 200 with error bodies"
+     ]
+    },
+    {
+     "level": "weak",
+     "matched_signals": []
+    },
+    {
+     "level": "adequate",
+     "matched_signals": []
+    },
+    {
+     "level": "weak",
+     "matched_signals": [
+      "Treats testing as someone else's job"
+     ]
+    }
+   ],
+   "topics": {
+    "python_core": {
+     "verdict": "adequate",
+     "confidence": 0.75,
+     "covered": [
+      "GIL",
+      "generators"
+     ],
+     "missed": [
+      "type hints"
+     ]
+    },
+    "databases": {
+     "verdict": "weak",
+     "confidence": 0.75,
+     "covered": [
+      "indexes",
+      "transactions"
+     ],
+     "missed": [
+      "N+1 queries"
+     ]
+    },
+    "api_design": {
+     "verdict": "adequate",
+     "confidence": 0.6,
+     "covered": [
+      "idempotency",
+      "pagination",
+      "error handling"
+     ],
+     "missed": []
+    },
+    "async_io": {
+     "verdict": "weak",
+     "confidence": 0.75,
+     "covered": [
+      "event loop"
+     ],
+     "missed": [
+      "blocking calls",
+      "task cancellation"
+     ]
+    },
+    "testing": {
+     "verdict": "not_assessed",
+     "confidence": 0.2,
+     "covered": [
+      "test doubles"
+     ],
+     "missed": [
+      "unit vs integration tests"
+     ]
+    }
+   }
+  },
+  {
+   "evidence": [
+    {
+     "level": "adequate",
+     "matched_signals": []
+    },
+    {
+     "level": "weak",
+     "matched_signals": []
+    },
+    {
+     "level": "weak",
+     "matched_signals": [
+      "Relies on the ORM without reading generated SQL"
+     ]
+    },
+    {
+     "level": "strong",
+     "matched_signals": [
+      "Relies on the ORM without reading generated SQL"
+     ]
+    },
+    {
+     "level": "weak",
+     "matched_signals": [
+      "Designs idempotent write endpoints",
+      "Defines a consistent error model",
+      "Returns 200 with error bodies"
+     ]
+    },
+    {
+     "level": "adequate",
+     "matched_signals": [
+      "Designs idempotent write endpoints",
+      "Defines a consistent error model",
+      "Returns 200 with error bodies"
+     ]
+    },
+    {
+     "level": "weak",
+     "matched_signals": []
+    },
+    {
+     "level": "weak",
+     "matched_signals": []
+    },
+    {
+     "level": "strong",
+     "matched_signals": [
+      "Treats testing as someone else's job"
+     ]
+    }
+   ],
+   "topics": {
+    "python_core": {
+     "verdict": "weak",
+     "confidence": 0.75,
+     "covered": [
+      "GIL",
+      "generators"
+     ],
+     "missed": [
+      "type hints"
+     ]
+    },
+    "databases": {
+     "verdict": "adequate",
+     "confidence": 0.6,
+     "covered": [
+      "indexes",
+      "transactions"
+     ],
+     "missed": [
+      "N+1 queries"
+     ]
+    },
+    "api_design": {
+     "verdict": "adequate",
+     "confidence": 0.75,
+     "covered": [
+      "idempotency",
+      "pagination",
+      "error handling"
+     ],
+     "missed": []
+    },
+    "async_io": {
+     "verdict": "weak",
+     "confidence": 0.75,
+     "covered": [
+      "event loop"
+     ],
+     "missed": [
+      "blocking calls",
+      "task cancellation"
+     ]
+    },
+    "testing": {
+     "verdict": "not_assessed",
+     "confidence": 0.2,
+     "covered": [
+      "test doubles"
+     ],
+     "missed": [
+      "unit vs integration tests"
+     ]
+    }
+   }
+  },
+  {
+   "evidence": [
+    {
+     "level": "weak",
+     "matched_signals": []
+    },
+    {
+     "level": "strong",
+     "matched_signals": []
+    },
+    {
+     "level": "weak",
+     "matched_signals": [
+      "Relies on the ORM without reading generated SQL"
+     ]
+    },
+    {
+     "level": "adequate",
+     "matched_signals": [
+      "Relies on the ORM without reading generated SQL"
+     ]
+    },
+    {
+     "level": "weak",
+     "matched_signals": [
+      "Designs idempotent write endpoints",
+      "Defines a consistent error model",
+      "Returns 200 with error bodies"
+     ]
+    },
+    {
+     "level": "weak",
+     "matched_signals": [
+      "Designs idempotent write endpoints",
+      "Defines a consistent error model",
+      "Returns 200 with error bodies"
+     ]
+    },
+    {
+     "level": "strong",
+     "matched_signals": []
+    },
+    {
+     "level": "strong",
+     "matched_signals": []
+    },
+    {
+     "level": "strong",
+     "matched_signals": [
+      "Treats testing as someone else's job"
+     ]
+    }
+   ],
+   "topics": {
+    "python_core": {
+     "verdict": "adequate",
+     "confidence": 0.6,
+     "covered": [
+      "GIL",
+      "generators"
+     ],
+     "missed": [
+      "type hints"
+     ]
+    },
+    "databases": {
+     "verdict": "weak",
+     "confidence": 0.75,
+     "covered": [
+      "indexes",
+      "transactions"
+     ],
+     "missed": [
+      "N+1 queries"
+     ]
+    },
+    "api_design": {
+     "verdict": "weak",
+     "confidence": 0.75,
+     "covered": [
+      "idempotency",
+      "pagination",
+      "error handling"
+     ],
+     "missed": []
+    },
+    "async_io": {
+     "verdict": "strong",
+     "confidence": 0.75,
+     "covered": [
+      "event loop"
+     ],
+     "missed": [
+      "blocking calls",
+      "task cancellation"
+     ]
+    },
+    "testing": {
+     "verdict": "not_assessed",
+     "confidence": 0.2,
+     "covered": [
+      "test doubles"
+     ],
+     "missed": [
+      "unit vs integration tests"
+     ]
+    }
+   }
+  },
+  {
+   "evidence": [
+    {
+     "level": "weak",
+     "matched_signals": []
+    },
+    {
+     "level": "adequate",
+     "matched_signals": []
+    },
+    {
+     "level": "weak",
+     "matched_signals": [
+      "Relies on the ORM without reading generated SQL"
+     ]
+    },
+    {
+     "level": "weak",
+     "matched_signals": [
+      "Relies on the ORM without reading generated SQL"
+     ]
+    },
+    {
+     "level": "strong",
+     "matched_signals": [
+      "Designs idempotent write endpoints",
+      "Defines a consistent error model",
+      "Returns 200 with error bodies"
+     ]
+    },
+    {
+     "level": "strong",
+     "matched_signals": [
+      "Designs idempotent write endpoints",
+      "Defines a consistent error model",
+      "Returns 200 with error bodies"
+     ]
+    },
+    {
+     "level": "strong",
+     "matched_signals": []
+    },
+    {
+     "level": "adequate",
+     "matched_signals": []
+    },
+    {
+     "level": "strong",
+     "matched_signals": [
+      "Treats testing as someone else's job"
+     ]
+    }
+   ],
+   "topics": {
+    "python_core": {
+     "verdict": "weak",
+     "confidence": 0.75,
+     "covered": [
+      "GIL",
+      "generators"
+     ],
+     "missed": [
+      "type hints"
+     ]
+    },
+    "databases": {
+     "verdict": "weak",
+     "confidence": 0.75,
+     "covered": [
+      "indexes",
+      "transactions"
+     ],
+     "missed": [
+      "N+1 queries"
+     ]
+    },
+    "api_design": {
+     "verdict": "adequate",
+     "confidence": 0.75,
+     "covered": [
+      "idempotency",
+      "pagination",
+      "error handling"
+     ],
+     "missed": []
+    },
+    "async_io": {
+     "verdict": "strong",
+     "confidence": 0.75,
+     "covered": [
+      "event loop"
+     ],
+     "missed": [
+      "blocking calls",
+      "task cancellation"
+     ]
+    },
+    "testing": {
+     "verdict": "not_assessed",
+     "confidence": 0.2,
+     "covered": [
+      "test doubles"
+     ],
+     "missed": [
+      "unit vs integration tests"
+     ]
+    }
+   }
+  },
+  {
+   "evidence": [
+    {
+     "level": "weak",
+     "matched_signals": []
+    },
+    {
+     "level": "weak",
+     "matched_signals": []
+    },
+    {
+     "level": "strong",
+     "matched_signals": [
+      "Relies on the ORM without reading generated SQL"
+     ]
+    },
+    {
+     "level": "strong",
+     "matched_signals": [
+      "Relies on the ORM without reading generated SQL"
+     ]
+    },
+    {
+     "level": "strong",
+     "matched_signals": [
+      "Designs idempotent write endpoints",
+      "Defines a consistent error model",
+      "Returns 200 with error bodies"
+     ]
+    },
+    {
+     "level": "adequate",
+     "matched_signals": [
+      "Designs idempotent write endpoints",
+      "Defines a consistent error model",
+      "Returns 200 with error bodies"
+     ]
+    },
+    {
+     "level": "strong",
+     "matched_signals": []
+    },
+    {
+     "level": "weak",
+     "matched_signals": []
+    },
+    {
+     "level": "adequate",
+     "matched_signals": [
+      "Treats testing as someone else's job"
+     ]
+    }
+   ],
+   "topics": {
+    "python_core": {
+     "verdict": "weak",
+     "confidence": 0.75,
+     "covered": [
+      "GIL",
+      "generators"
+     ],
+     "missed": [
+      "type hints"
+     ]
+    },
+    "databases": {
+     "verdict": "adequate",
+     "confidence": 0.75,
+     "covered": [
+      "indexes",
+      "transactions"
+     ],
+     "missed": [
+      "N+1 queries"
+     ]
+    },
+    "api_design": {
+     "verdict": "adequate",
+     "confidence": 0.75,
+     "covered": [
+      "idempotency",
+      "pagination",
+      "error handling"
+     ],
+     "missed": []
+    },
+    "async_io": {
+     "verdict": "adequate",
+     "confidence": 0.6,
+     "covered": [
+      "event loop"
+     ],
+     "missed": [
+      "blocking calls",
+      "task cancellation"
+     ]
+    },
+    "testing": {
+     "verdict": "not_assessed",
+     "confidence": 0.2,
+     "covered": [
+      "test doubles"
+     ],
+     "missed": [
+      "unit vs integration tests"
+     ]
+    }
+   }
+  },
+  {
+   "evidence": [
+    {
+     "level": "strong",
+     "matched_signals": [
+      "Cannot explain how the code they wrote works"
+     ]
+    },
+    {
+     "level": "strong",
+     "matched_signals": [
+      "Cannot explain how the code they wrote works"
+     ]
+    },
+    {
+     "level": "strong",
+     "matched_signals": [
+      "Chooses indexes based on query plans",
+      "Understands transaction isolation trade-offs",
+      "Relies on the ORM without reading generated SQL"
+     ]
+    },
+    {
+     "level": "adequate",
+     "matched_signals": [
+      "Chooses indexes based on query plans",
+      "Understands transaction isolation trade-offs",
+      "Relies on the ORM without reading generated SQL"
+     ]
+    },
+    {
+     "level": "strong",
+     "matched_signals": []
+    },
+    {
+     "level": "weak",
+     "matched_signals": []
+    },
+    {
+     "level": "adequate",
+     "matched_signals": [
+      "Cannot explain the event loop beyond framework usage"
+     ]
+    },
+    {
+     "level": "strong",
+     "matched_signals": [
+      "Cannot explain the event loop beyond framework usage"
+     ]
+    },
+    {
+     "level": "adequate",
+     "matched_signals": [
+      "Isolates external services with test doubles",
+      "Treats testing as someone else's job"
+     ]
+    }
+   ],
+   "topics": {
+    "python_core": {
+     "verdict": "adequate",
+     "confidence": 0.75,
+     "covered": [
+      "GIL",
+      "generators"
+     ],
+     "missed": [
+      "type hints"
+     ]
+    },
+    "databases": {
+     "verdict": "adequate",
+     "confidence": 0.75,
+     "covered": [
+      "indexes",
+      "transactions"
+     ],
+     "missed": [
+      "N+1 queries"
+     ]
+    },
+    "api_design": {
+     "verdict": "adequate",
+     "confidence": 0.6,
+     "covered": [
+      "idempotency",
+      "pagination",
+      "error handling"
+     ],
+     "missed": []
+    },
+    "async_io": {
+     "verdict": "adequate",
+     "confidence": 0.75,
+     "covered": [
+      "event loop"
+     ],
+     "missed": [
+      "blocking calls",
+      "task cancellation"
+     ]
+    },
+    "testing": {
+     "verdict": "not_assessed",
+     "confidence": 0.2,
+     "covered": [
+      "test doubles"
+     ],
+     "missed": [
+      "unit vs integration tests"
+     ]
+    }
+   }
+  },
+  {
+   "evidence": [
+    {
+     "level": "strong",
+     "matched_signals": [
+      "Cannot explain how the code they wrote works"
+     ]
+    },
+    {
+     "level": "adequate",
+     "matched_signals": [
+      "Cannot explain how the code they wrote works"
+     ]
+    },
+    {
+     "level": "strong",
+     "matched_signals": [
+      "Chooses indexes based on query plans",
+      "Understands transaction isolation trade-offs",
+      "Relies on the ORM without reading generated SQL"
+     ]
+    },
+    {
+     "level": "weak",
+     "matched_signals": [
+      "Chooses indexes based on query plans",
+      "Understands transaction isolation trade-offs",
+      "Relies on the ORM without reading generated SQL"
+     ]
+    },
+    {
+     "level": "adequate",
+     "matched_signals": []
+    },
+    {
+     "level": "strong",
+     "matched_signals": []
+    },
+    {
+     "level": "adequate",
+     "matched_signals": [
+      "Cannot explain the event loop beyond framework usage"
+     ]
+    },
+    {
+     "level": "adequate",
+     "matched_signals": [
+      "Cannot explain the event loop beyond framework usage"
+     ]
+    },
+    {
+     "level": "adequate",
+     "matched_signals": [
+      "Isolates external services with test doubles",
+      "Treats testing as someone else's job"
+     ]
+    }
+   ],
+   "topics": {
+    "python_core": {
+     "verdict": "adequate",
+     "confidence": 0.75,
+     "covered": [
+      "GIL",
+      "generators"
+     ],
+     "missed": [
+      "type hints"
+     ]
+    },
+    "databases": {
+     "verdict": "adequate",
+     "confidence": 0.6,
+     "covered": [
+      "indexes",
+      "transactions"
+     ],
+     "missed": [
+      "N+1 queries"
+     ]
+    },
+    "api_design": {
+     "verdict": "strong",
+     "confidence": 0.75,
+     "covered": [
+      "idempotency",
+      "pagination",
+      "error handling"
+     ],
+     "missed": []
+    },
+    "async_io": {
+     "verdict": "adequate",
+     "confidence": 0.75,
+     "covered": [
+      "event loop"
+     ],
+     "missed": [
+      "blocking calls",
+      "task cancellation"
+     ]
+    },
+    "testing": {
+     "verdict": "not_assessed",
+     "confidence": 0.2,
+     "covered": [
+      "test doubles"
+     ],
+     "missed": [
+      "unit vs integration tests"
+     ]
+    }
+   }
+  },
+  {
+   "evidence": [
+    {
+     "level": "strong",
+     "matched_signals": [
+      "Cannot explain how the code they wrote works"
+     ]
+    },
+    {
+     "level": "weak",
+     "matched_signals": [
+      "Cannot explain how the code they wrote works"
+     ]
+    },
+    {
+     "level": "adequate",
+     "matched_signals": [
+      "Chooses indexes based on query plans",
+      "Understands transaction isolation trade-offs",
+      "Relies on the ORM without reading generated SQL"
+     ]
+    },
+    {
+     "level": "strong",
+     "matched_signals": [
+      "Chooses indexes based on query plans",
+      "Understands transaction isolation trade-offs",
+      "Relies on the ORM without reading generated SQL"
+     ]
+    },
+    {
+     "level": "adequate",
+     "matched_signals": []
+    },
+    {
+     "level": "adequate",
+     "matched_signals": []
+    },
+    {
+     "level": "adequate",
+     "matched_signals": [
+      "Cannot explain the event loop beyond framework usage"
+     ]
+    },
+    {
+     "level": "weak",
+     "matched_signals": [
+      "Cannot explain the event loop beyond framework usage"
+     ]
+    },
+    {
+     "level": "weak",
+     "matched_signals": [
+      "Isolates external services with test doubles",
+      "Treats testing as someone else's job"
+     ]
+    }
+   ],
+   "topics": {
+    "python_core": {
+     "verdict": "adequate",
+     "confidence": 0.6,
+     "covered": [
+      "GIL",
+      "generators"
+     ],
+     "missed": [
+      "type hints"
+     ]
+    },
+    "databases": {
+     "verdict": "adequate",
+     "confidence": 0.75,
+     "covered": [
+      "indexes",
+      "transactions"
+     ],
+     "missed": [
+      "N+1 queries"
+     ]
+    },
+    "api_design": {
+     "verdict": "adequate",
+     "confidence": 0.75,
+     "covered": [
+      "idempotency",
+      "pagination",
+      "error handling"
+     ],
+     "missed": []
+    },
+    "async_io": {
+     "verdict": "weak",
+     "confidence": 0.75,
+     "covered": [
+      "event loop"
+     ],
+     "missed": [
+      "blocking calls",
+      "task cancellation"
+     ]
+    },
+    "testing": {
+     "verdict": "not_assessed",
+     "confidence": 0.2,
+     "covered": [
+      "test doubles"
+     ],
+     "missed": [
+      "unit vs integration tests"
+     ]
+    }
+   }
+  },
+  {
+   "evidence": [
+    {
+     "level": "adequate",
+     "matched_signals": [
+      "Cannot explain how the code they wrote works"
+     ]
+    },
+    {
+     "level": "strong",
+     "matched_signals": [
+      "Cannot explain how the code they wrote works"
+     ]
+    },
+    {
+     "level": "adequate",
+     "matched_signals": [
+      "Chooses indexes based on query plans",
+      "Understands transaction isolation trade-offs",
+      "Relies on the ORM without reading generated SQL"
+     ]
+    },
+    {
+     "level": "adequate",
+     "matched_signals": [
+      "Chooses indexes based on query plans",
+      "Understands transaction isolation trade-offs",
+      "Relies on the ORM without reading generated SQL"
+     ]
+    },
+    {
+     "level": "adequate",
+     "matched_signals": []
+    },
+    {
+     "level": "weak",
+     "matched_signals": []
+    },
+    {
+     "level": "weak",
+     "matched_signals": [
+      "Cannot explain the event loop beyond framework usage"
+     ]
+    },
+    {
+     "level": "strong",
+     "matched_signals": [
+      "Cannot explain the event loop beyond framework usage"
+     ]
+    },
+    {
+     "level": "weak",
+     "matched_signals": [
+      "Isolates external services with test doubles",
+      "Treats testing as someone else's job"
+     ]
+    }
+   ],
+   "topics": {
+    "python_core": {
+     "verdict": "adequate",
+     "confidence": 0.75,
+     "covered": [
+      "GIL",
+      "generators"
+     ],
+     "missed": [
+      "type hints"
+     ]
+    },
+    "databases": {
+     "verdict": "adequate",
+     "confidence": 0.75,
+     "covered": [
+      "indexes",
+      "transactions"
+     ],
+     "missed": [
+      "N+1 queries"
+     ]
+    },
+    "api_design": {
+     "verdict": "weak",
+     "confidence": 0.75,
+     "covered": [
+      "idempotency",
+      "pagination",
+      "error handling"
+     ],
+     "missed": []
+    },
+    "async_io": {
+     "verdict": "adequate",
+     "confidence": 0.6,
+     "covered": [
+      "event loop"
+     ],
+     "missed": [
+      "blocking calls",
+      "task cancellation"
+     ]
+    },
+    "testing": {
+     "verdict": "not_assessed",
+     "confidence": 0.2,
+     "covered": [
+      "test doubles"
+     ],
+     "missed": [
+      "unit vs integration tests"
+     ]
+    }
+   }
+  },
+  {
+   "evidence": [
+    {
+     "level": "adequate",
+     "matched_signals": [
+      "Cannot explain how the code they wrote works"
+     ]
+    },
+    {
+     "level": "adequate",
+     "matched_signals": [
+      "Cannot explain how the code they wrote works"
+     ]
+    },
+    {
+     "level": "adequate",
+     "matched_signals": [
+      "Chooses indexes based on query plans",
+      "Understands transaction isolation trade-offs",
+      "Relies on the ORM without reading generated SQL"
+     ]
+    },
+    {
+     "level": "weak",
+     "matched_signals": [
+      "Chooses indexes based on query plans",
+      "Understands transaction isolation trade-offs",
+      "Relies on the ORM without reading generated SQL"
+     ]
+    },
+    {
+     "level": "weak",
+     "matched_signals": []
+    },
+    {
+     "level": "strong",
+     "matched_signals": []
+    },
+    {
+     "level": "weak",
+     "matched_signals": [
+      "Cannot explain the event loop beyond framework usage"
+     ]
+    },
+    {
+     "level": "adequate",
+     "matched_signals": [
+      "Cannot explain the event loop beyond framework usage"
+     ]
+    },
+    {
+     "level": "weak",
+     "matched_signals": [
+      "Isolates external services with test doubles",
+      "Treats testing as someone else's job"
+     ]
+    }
+   ],
+   "topics": {
+    "python_core": {
+     "verdict": "adequate",
+     "confidence": 0.75,
+     "covered": [
+      "GIL",
+      "generators"
+     ],
+     "missed": [
+      "type hints"
+     ]
+    },
+    "databases": {
+     "verdict": "adequate",
+     "confidence": 0.75,
+     "covered": [
+      "indexes",
+      "transactions"
+     ],
+     "missed": [
+      "N+1 queries"
+     ]
+    },
+    "api_design": {
+     "verdict": "adequate",
+     "confidence": 0.6,
+     "covered": [
+      "idempotency",
+      "pagination",
+      "error handling"
+     ],
+     "missed": []
+    },
+    "async_io": {
+     "verdict": "weak",
+     "confidence": 0.75,
+     "covered": [
+      "event loop"
+     ],
+     "missed": [
+      "blocking calls",
+      "task cancellation"
+     ]
+    },
+    "testing": {
+     "verdict": "not_assessed",
+     "confidence": 0.2,
+     "covered": [
+      "test doubles"
+     ],
+     "missed": [
+      "unit vs integration tests"
+     ]
+    }
+   }
+  },
+  {
+   "evidence": [
+    {
+     "level": "adequate",
+     "matched_signals": [
+      "Cannot explain how the code they wrote works"
+     ]
+    },
+    {
+     "level": "weak",
+     "matched_signals": [
+      "Cannot explain how the code they wrote works"
+     ]
+    },
+    {
+     "level": "weak",
+     "matched_signals": [
+      "Chooses indexes based on query plans",
+      "Understands transaction isolation trade-offs",
+      "Relies on the ORM without reading generated SQL"
+     ]
+    },
+    {
+     "level": "strong",
+     "matched_signals": [
+      "Chooses indexes based on query plans",
+      "Understands transaction isolation trade-offs",
+      "Relies on the ORM without reading generated SQL"
+     ]
+    },
+    {
+     "level": "weak",
+     "matched_signals": []
+    },
+    {
+     "level": "adequate",
+     "matched_signals": []
+    },
+    {
+     "level": "weak",
+     "matched_signals": [
+      "Cannot explain the event loop beyond framework usage"
+     ]
+    },
+    {
+     "level": "weak",
+     "matched_signals": [
+      "Cannot explain the event loop beyond framework usage"
+     ]
+    },
+    {
+     "level": "strong",
+     "matched_signals": [
+      "Isolates external services with test doubles",
+      "Treats testing as someone else's job"
+     ]
+    }
+   ],
+   "topics": {
+    "python_core": {
+     "verdict": "weak",
+     "confidence": 0.75,
+     "covered": [
+      "GIL",
+      "generators"
+     ],
+     "missed": [
+      "type hints"
+     ]
+    },
+    "databases": {
+     "verdict": "adequate",
+     "confidence": 0.6,
+     "covered": [
+      "indexes",
+      "transactions"
+     ],
+     "missed": [
+      "N+1 queries"
+     ]
+    },
+    "api_design": {
+     "verdict": "weak",
+     "confidence": 0.75,
+     "covered": [
+      "idempotency",
+      "pagination",
+      "error handling"
+     ],
+     "missed": []
+    },
+    "async_io": {
+     "verdict": "weak",
+     "confidence": 0.75,
+     "covered": [
+      "event loop"
+     ],
+     "missed": [
+      "blocking calls",
+      "task cancellation"
+     ]
+    },
+    "testing": {
+     "verdict": "not_assessed",
+     "confidence": 0.2,
+     "covered": [
+      "test doubles"
+     ],
+     "missed": [
+      "unit vs integration tests"
+     ]
+    }
+   }
+  },
+  {
+   "evidence": [
+    {
+     "level": "weak",
+     "matched_signals": [
+      "Cannot explain how the code they wrote works"
+     ]
+    },
+    {
+     "level": "strong",
+     "matched_signals": [
+      "Cannot explain how the code they wrote works"
+     ]
+    },
+    {
+     "level": "weak",
+     "matched_signals": [
+      "Chooses indexes based on query plans",
+      "Understands transaction isolation trade-offs",
+      "Relies on the ORM without reading generated SQL"
+     ]
+    },
+    {
+     "level": "adequate",
+     "matched_signals": [
+      "Chooses indexes based on query plans",
+      "Understands transaction isolation trade-offs",
+      "Relies on the ORM without reading generated SQL"
+     ]
+    },
+    {
+     "level": "weak",
+     "matched_signals": []
+    },
+    {
+     "level": "weak",
+     "matched_signals": []
+    },
+    {
+     "level": "strong",
+     "matched_signals": [
+      "Cannot explain the event loop beyond framework usage"
+     ]
+    },
+    {
+     "level": "strong",
+     "matched_signals": [
+      "Cannot explain the event loop beyond framework usage"
+     ]
+    },
+    {
+     "level": "strong",
+     "matched_signals": [
+      "Isolates external services with test doubles",
+      "Treats testing as someone else's job"
+     ]
+    }
+   ],
+   "topics": {
+    "python_core": {
+     "verdict": "adequate",
+     "confidence": 0.6,
+     "covered": [
+      "GIL",
+      "generators"
+     ],
+     "missed": [
+      "type hints"
+     ]
+    },
+    "databases": {
+     "verdict": "adequate",
+     "confidence": 0.75,
+     "covered": [
+      "indexes",
+      "transactions"
+     ],
+     "missed": [
+      "N+1 queries"
+     ]
+    },
+    "api_design": {
+     "verdict": "weak",
+     "confidence": 0.75,
+     "covered": [
+      "idempotency",
+      "pagination",
+      "error handling"
+     ],
+     "missed": []
+    },
+    "async_io": {
+     "verdict": "adequate",
+     "confidence": 0.75,
+     "covered": [
+      "event loop"
+     ],
+     "missed": [
+      "blocking calls",
+      "task cancellation"
+     ]
+    },
+    "testing": {
+     "verdict": "not_assessed",
+     "confidence": 0.2,
+     "covered": [
+      "test doubles"
+     ],
+     "missed": [
+      "unit vs integration tests"
+     ]
+    }
+   }
+  },
+  {
+   "evidence": [
+    {
+     "level": "weak",
+     "matched_signals": [
+      "Cannot explain how the code they wrote works"
+     ]
+    },
+    {
+     "level": "adequate",
+     "matched_signals": [
+      "Cannot explain how the code they wrote works"
+     ]
+    },
+    {
+     "level": "weak",
+     "matched_signals": [
+      "Chooses indexes based on query plans",
+      "Understands transaction isolation trade-offs",
+      "Relies on the ORM without reading generated SQL"
+     ]
+    },
+    {
+     "level": "weak",
+     "matched_signals": [
+      "Chooses indexes based on query plans",
+      "Understands transaction isolation trade-offs",
+      "Relies on the ORM without reading generated SQL"
+     ]
+    },
+    {
+     "level": "strong",
+     "matched_signals": []
+    },
+    {
+     "level": "strong",
+     "matched_signals": []
+    },
+    {
+     "level": "strong",
+     "matched_signals": [
+      "Cannot explain the event loop beyond framework usage"
+     ]
+    },
+    {
+     "level": "adequate",
+     "matched_signals": [
+      "Cannot explain the event loop beyond framework usage"
+     ]
+    },
+    {
+     "level": "strong",
+     "matched_signals": [
+      "Isolates external services with test doubles",
+      "Treats testing as someone else's job"
+     ]
+    }
+   ],
+   "topics": {
+    "python_core": {
+     "verdict": "weak",
+     "confidence": 0.75,
+     "covered": [
+      "GIL",
+      "generators"
+     ],
+     "missed": [
+      "type hints"
+     ]
+    },
+    "databases": {
+     "verdict": "weak",
+     "confidence": 0.75,
+     "covered": [
+      "indexes",
+      "transactions"
+     ],
+     "missed": [
+      "N+1 queries"
+     ]
+    },
+    "api_design": {
+     "verdict": "strong",
+     "confidence": 0.75,
+     "covered": [
+      "idempotency",
+      "pagination",
+      "error handling"
+     ],
+     "missed": []
+    },
+    "async_io": {
+     "verdict": "adequate",
+     "confidence": 0.75,
+     "covered": [
+      "event loop"
+     ],
+     "missed": [
+      "blocking calls",
+      "task cancellation"
+     ]
+    },
+    "testing": {
+     "verdict": "not_assessed",
+     "confidence": 0.2,
+     "covered": [
+      "test doubles"
+     ],
+     "missed": [
+      "unit vs integration tests"
+     ]
+    }
+   }
+  },
+  {
+   "evidence": [
+    {
+     "level": "weak",
+     "matched_signals": [
+      "Cannot explain how the code they wrote works"
+     ]
+    },
+    {
+     "level": "weak",
+     "matched_signals": [
+      "Cannot explain how the code they wrote works"
+     ]
+    },
+    {
+     "level": "strong",
+     "matched_signals": [
+      "Chooses indexes based on query plans",
+      "Understands transaction isolation trade-offs",
+      "Relies on the ORM without reading generated SQL"
+     ]
+    },
+    {
+     "level": "strong",
+     "matched_signals": [
+      "Chooses indexes based on query plans",
+      "Understands transaction isolation trade-offs",
+      "Relies on the ORM without reading generated SQL"
+     ]
+    },
+    {
+     "level": "strong",
+     "matched_signals": []
+    },
+    {
+     "level": "adequate",
+     "matched_signals": []
+    },
+    {
+     "level": "strong",
+     "matched_signals": [
+      "Cannot explain the event loop beyond framework usage"
+     ]
+    },
+    {
+     "level": "weak",
+     "matched_signals": [
+      "Cannot explain the event loop beyond framework usage"
+     ]
+    },
+    {
+     "level": "adequate",
+     "matched_signals": [
+      "Isolates external services with test doubles",
+      "Treats testing as someone else's job"
+     ]
+    }
+   ],
+   "topics": {
+    "python_core": {
+     "verdict": "weak",
+     "confidence": 0.75,
+     "covered": [
+      "GIL",
+      "generators"
+     ],
+     "missed": [
+      "type hints"
+     ]
+    },
+    "databases": {
+     "verdict": "adequate",
+     "confidence": 0.75,
+     "covered": [
+      "indexes",
+      "transactions"
+     ],
+     "missed": [
+      "N+1 queries"
+     ]
+    },
+    "api_design": {
+     "verdict": "strong",
+     "confidence": 0.75,
+     "covered": [
+      "idempotency",
+      "pagination",
+      "error handling"
+     ],
+     "missed": []
+    },
+    "async_io": {
+     "verdict": "adequate",
+     "confidence": 0.6,
+     "covered": [
+      "event loop"
+     ],
+     "missed": [
+      "blocking calls",
+      "task cancellation"
+     ]
+    },
+    "testing": {
+     "verdict": "not_assessed",
+     "confidence": 0.2,
+     "covered": [
+      "test doubles"
+     ],
+     "missed": [
+      "unit vs integration tests"
+     ]
+    }
+   }
+  },
+  {
+   "evidence": [
+    {
+     "level": "strong",
+     "matched_signals": [
+      "Explains GIL impact on CPU-bound vs I/O-bound work",
+      "Uses generators and context managers idiomatically",
+      "Cannot explain how the code they wrote works"
+     ]
+    },
+    {
+     "level": "strong",
+     "matched_signals": [
+      "Explains GIL impact on CPU-bound vs I/O-bound work",
+      "Uses generators and context managers idiomatically",
+      "Cannot explain how the code they wrote works"
+     ]
+    },
+    {
+     "level": "strong",
+     "matched_signals": []
+    },
+    {
+     "level": "adequate",
+     "matched_signals": []
+    },
+    {
+     "level": "strong",
+     "matched_signals": [
+      "Returns 200 with error bodies"
+     ]
+    },
+    {
+     "level": "weak",
+     "matched_signals": [
+      "Returns 200 with error bodies"
+     ]
+    },
+    {
+     "level": "adequate",
+     "matched_signals": [
+      "Distinguishes awaiting from blocking calls",
+      "Cannot explain the event loop beyond framework usage"
+     ]
+    },
+    {
+     "level": "strong",
+     "matched_signals": [
+      "Distinguishes awaiting from blocking calls",
+      "Cannot explain the event loop beyond framework usage"
+     ]
+    },
+    {
+     "level": "adequate",
+     "matched_signals": []
+    }
+   ],
+   "topics": {
+    "python_core": {
+     "verdict": "adequate",
+     "confidence": 0.75,
+     "covered": [
+      "GIL",
+      "generators"
+     ],
+     "missed": [
+      "type hints"
+     ]
+    },
+    "databases": {
+     "verdict": "strong",
+     "confidence": 0.75,
+     "covered": [
+      "indexes",
+      "transactions"
+     ],
+     "missed": [
+      "N+1 queries"
+     ]
+    },
+    "api_design": {
+     "verdict": "adequate",
+     "confidence": 0.6,
+     "covered": [
+      "idempotency",
+      "pagination",
+      "error handling"
+     ],
+     "missed": []
+    },
+    "async_io": {
+     "verdict": "adequate",
+     "confidence": 0.75,
+     "covered": [
+      "event loop"
+     ],
+     "missed": [
+      "blocking calls",
+      "task cancellation"
+     ]
+    },
+    "testing": {
+     "verdict": "not_assessed",
+     "confidence": 0.2,
+     "covered": [
+      "test doubles"
+     ],
+     "missed": [
+      "unit vs integration tests"
+     ]
+    }
+   }
+  },
+  {
+   "evidence": [
+    {
+     "level": "strong",
+     "matched_signals": [
+      "Explains GIL impact on CPU-bound vs I/O-bound work",
+      "Uses generators and context managers idiomatically",
+      "Cannot explain how the code they wrote works"
+     ]
+    },
+    {
+     "level": "adequate",
+     "matched_signals": [
+      "Explains GIL impact on CPU-bound vs I/O-bound work",
+      "Uses generators and context managers idiomatically",
+      "Cannot explain how the code they wrote works"
+     ]
+    },
+    {
+     "level": "strong",
+     "matched_signals": []
+    },
+    {
+     "level": "weak",
+     "matched_signals": []
+    },
+    {
+     "level": "adequate",
+     "matched_signals": [
+      "Returns 200 with error bodies"
+     ]
+    },
+    {
+     "level": "strong",
+     "matched_signals": [
+      "Returns 200 with error bodies"
+     ]
+    },
+    {
+     "level": "adequate",
+     "matched_signals": [
+      "Distinguishes awaiting from blocking calls",
+      "Cannot explain the event loop beyond framework usage"
+     ]
+    },
+    {
+     "level": "adequate",
+     "matched_signals": [
+      "Distinguishes awaiting from blocking calls",
+      "Cannot explain the event loop beyond framework usage"
+     ]
+    },
+    {
+     "level": "adequate",
+     "matched_signals": []
+    }
+   ],
+   "topics": {
+    "python_core": {
+     "verdict": "adequate",
+     "confidence": 0.75,
+     "covered": [
+      "GIL",
+      "generators"
+     ],
+     "missed": [
+      "type hints"
+     ]
+    },
+    "databases": {
+     "verdict": "adequate",
+     "confidence": 0.6,
+     "covered": [
+      "indexes",
+      "transactions"
+     ],
+     "missed": [
+      "N+1 queries"
+     ]
+    },
+    "api_design": {
+     "verdict": "adequate",
+     "confidence": 0.75,
+     "covered": [
+      "idempotency",
+      "pagination",
+      "error handling"
+     ],
+     "missed": []
+    },
+    "async_io": {
+     "verdict": "adequate",
+     "confidence": 0.75,
+     "covered": [
+      "event loop"
+     ],
+     "missed": [
+      "blocking calls",
+      "task cancellation"
+     ]
+    },
+    "testing": {
+     "verdict": "not_assessed",
+     "confidence": 0.2,
+     "covered": [
+      "test doubles"
+     ],
+     "missed": [
+      "unit vs integration tests"
+     ]
+    }
+   }
+  },
+  {
+   "evidence": [
+    {
+     "level": "strong",
+     "matched_signals": [
+      "Explains GIL impact on CPU-bound vs I/O-bound work",
+      "Uses generators and context managers idiomatically",
+      "Cannot explain how the code they wrote works"
+     ]
+    },
+    {
+     "level": "weak",
+     "matched_signals": [
+      "Explains GIL impact on CPU-bound vs I/O-bound work",
+      "Uses generators and context managers idiomatically",
+      "Cannot explain how the code they wrote works"
+     ]
+    },
+    {
+     "level": "adequate",
+     "matched_signals": []
+    },
+    {
+     "level": "strong",
+     "matched_signals": []
+    },
+    {
+     "level": "adequate",
+     "matched_signals": [
+      "Returns 200 with error bodies"
+     ]
+    },
+    {
+     "level": "adequate",
+     "matched_signals": [
+      "Returns 200 with error bodies"
+     ]
+    },
+    {
+     "level": "adequate",
+     "matched_signals": [
+      "Distinguishes awaiting from blocking calls",
+      "Cannot explain the event loop beyond framework usage"
+     ]
+    },
+    {
+     "level": "weak",
+     "matched_signals": [
+      "Distinguishes awaiting from blocking calls",
+      "Cannot explain the event loop beyond framework usage"
+     ]
+    },
+    {
+     "level": "weak",
+     "matched_signals": []
+    }
+   ],
+   "topics": {
+    "python_core": {
+     "verdict": "adequate",
+     "confidence": 0.6,
+     "covered": [
+      "GIL",
+      "generators"
+     ],
+     "missed": [
+      "type hints"
+     ]
+    },
+    "databases": {
+     "verdict": "strong",
+     "confidence": 0.75,
+     "covered": [
+      "indexes",
+      "transactions"
+     ],
+     "missed": [
+      "N+1 queries"
+     ]
+    },
+    "api_design": {
+     "verdict": "adequate",
+     "confidence": 0.75,
+     "covered": [
+      "idempotency",
+      "pagination",
+      "error handling"
+     ],
+     "missed": []
+    },
+    "async_io": {
+     "verdict": "weak",
+     "confidence": 0.75,
+     "covered": [
+      "event loop"
+     ],
+     "missed": [
+      "blocking calls",
+      "task cancellation"
+     ]
+    },
+    "testing": {
+     "verdict": "not_assessed",
+     "confidence": 0.2,
+     "covered": [
+      "test doubles"
+     ],
+     "missed": [
+      "unit vs integration tests"
+     ]
+    }
+   }
+  },
+  {
+   "evidence": [
+    {
+     "level": "adequate",
+     "matched_signals": [
+      "Explains GIL impact on CPU-bound vs I/O-bound work",
+      "Uses generators and context managers idiomatically",
+      "Cannot explain how the code they wrote works"
+     ]
+    },
+    {
+     "level": "strong",
+     "matched_signals": [
+      "Explains GIL impact on CPU-bound vs I/O-bound work",
+      "Uses generators and context managers idiomatically",
+      "Cannot explain how the code they wrote works"
+     ]
+    },
+    {
+     "level": "adequate",
+     "matched_signals": []
+    },
+    {
+     "level": "adequate",
+     "matched_signals": []
+    },
+    {
+     "level": "adequate",
+     "matched_signals": [
+      "Returns 200 with error bodies"
+     ]
+    },
+    {
+     "level": "weak",
+     "matched_signals": [
+      "Returns 200 with error bodies"
+     ]
+    },
+    {
+     "level": "weak",
+     "matched_signals": [
+      "Distinguishes awaiting from blocking calls",
+      "Cannot explain the event loop beyond framework usage"
+     ]
+    },
+    {
+     "level": "strong",
+     "matched_signals": [
+      "Distinguishes awaiting from blocking calls",
+      "Cannot explain the event loop beyond framework usage"
+     ]
+    },
+    {
+     "level": "weak",
+     "matched_signals": []
+    }
+   ],
+   "topics": {
+    "python_core": {
+     "verdict": "adequate",
+     "confidence": 0.75,
+     "covered": [
+      "GIL",
+      "generators"
+     ],
+     "missed": [
+      "type hints"
+     ]
+    },
+    "databases": {
+     "verdict": "adequate",
+     "confidence": 0.75,
+     "covered": [
+      "indexes",
+      "transactions"
+     ],
+     "missed": [
+      "N+1 queries"
+     ]
+    },
+    "api_design": {
+     "verdict": "weak",
+     "confidence": 0.75,
+     "covered": [
+      "idempotency",
+      "pagination",
+      "error handling"
+     ],
+     "missed": []
+    },
+    "async_io": {
+     "verdict": "adequate",
+     "confidence": 0.6,
+     "covered": [
+      "event loop"
+     ],
+     "missed": [
+      "blocking calls",
+      "task cancellation"
+     ]
+    },
+    "testing": {
+     "verdict": "not_assessed",
+     "confidence": 0.2,
+     "covered": [
+      "test doubles"
+     ],
+     "missed": [
+      "unit vs integration tests"
+     ]
+    }
+   }
+  },
+  {
+   "evidence": [
+    {
+     "level": "adequate",
+     "matched_signals": [
+      "Explains GIL impact on CPU-bound vs I/O-bound work",
+      "Uses generators and context managers idiomatically",
+      "Cannot explain how the code they wrote works"
+     ]
+    },
+    {
+     "level": "adequate",
+     "matched_signals": [
+      "Explains GIL impact on CPU-bound vs I/O-bound work",
+      "Uses generators and context managers idiomatically",
+      "Cannot explain how the code they wrote works"
+     ]
+    },
+    {
+     "level": "adequate",
+     "matched_signals": []
+    },
+    {
+     "level": "weak",
+     "matched_signals": []
+    },
+    {
+     "level": "weak",
+     "matched_signals": [
+      "Returns 200 with error bodies"
+     ]
+    },
+    {
+     "level": "strong",
+     "matched_signals": [
+      "Returns 200 with error bodies"
+     ]
+    },
+    {
+     "level": "weak",
+     "matched_signals": [
+      "Distinguishes awaiting from blocking calls",
+      "Cannot explain the event loop beyond framework usage"
+     ]
+    },
+    {
+     "level": "adequate",
+     "matched_signals": [
+      "Distinguishes awaiting from blocking calls",
+      "Cannot explain the event loop beyond framework usage"
+     ]
+    },
+    {
+     "level": "weak",
+     "matched_signals": []
+    }
+   ],
+   "topics": {
+    "python_core": {
+     "verdict": "adequate",
+     "confidence": 0.75,
+     "covered": [
+      "GIL",
+      "generators"
+     ],
+     "missed": [
+      "type hints"
+     ]
+    },
+    "databases": {
+     "verdict": "weak",
+     "confidence": 0.75,
+     "covered": [
+      "indexes",
+      "transactions"
+     ],
+     "missed": [
+      "N+1 queries"
+     ]
+    },
+    "api_design": {
+     "verdict": "adequate",
+     "confidence": 0.6,
+     "covered": [
+      "idempotency",
+      "pagination",
+      "error handling"
+     ],
+     "missed": []
+    },
+    "async_io": {
+     "verdict": "weak",
+     "confidence": 0.75,
+     "covered": [
+      "event loop"
+     ],
+     "missed": [
+      "blocking calls",
+      "task cancellation"
+     ]
+    },
+    "testing": {
+     "verdict": "not_assessed",
+     "confidence": 0.2,
+     "covered": [
+      "test doubles"
+     ],
+     "missed": [
+      "unit vs integration tests"
+     ]
+    }
+   }
+  },
+  {
+   "evidence": [
+    {
+     "level": "adequate",
+     "matched_signals": [
+      "Explains GIL impact on CPU-bound vs I/O-bound work",
+      "Uses generators and context managers idiomatically",
+      "Cannot explain how the code they wrote works"
+     ]
+    },
+    {
+     "level": "weak",
+     "matched_signals": [
+      "Explains GIL impact on CPU-bound vs I/O-bound work",
+      "Uses generators and context managers idiomatically",
+      "Cannot explain how the code they wrote works"
+     ]
+    },
+    {
+     "level": "weak",
+     "matched_signals": []
+    },
+    {
+     "level": "strong",
+     "matched_signals": []
+    },
+    {
+     "level": "weak",
+     "matched_signals": [
+      "Returns 200 with error bodies"
+     ]
+    },
+    {
+     "level": "adequate",
+     "matched_signals": [
+      "Returns 200 with error bodies"
+     ]
+    },
+    {
+     "level": "weak",
+     "matched_signals": [
+      "Distinguishes awaiting from blocking calls",
+      "Cannot explain the event loop beyond framework usage"
+     ]
+    },
+    {
+     "level": "weak",
+     "matched_signals": [
+      "Distinguishes awaiting from blocking calls",
+      "Cannot explain the event loop beyond framework usage"
+     ]
+    },
+    {
+     "level": "strong",
+     "matched_signals": []
+    }
+   ],
+   "topics": {
+    "python_core": {
+     "verdict": "adequate",
+     "confidence": 0.75,
+     "covered": [
+      "GIL",
+      "generators"
+     ],
+     "missed": [
+      "type hints"
+     ]
+    },
+    "databases": {
+     "verdict": "adequate",
+     "confidence": 0.6,
+     "covered": [
+      "indexes",
+      "transactions"
+     ],
+     "missed": [
+      "N+1 queries"
+     ]
+    },
+    "api_design": {
+     "verdict": "weak",
+     "confidence": 0.75,
+     "covered": [
+      "idempotency",
+      "pagination",
+      "error handling"
+     ],
+     "missed": []
+    },
+    "async_io": {
+     "verdict": "weak",
+     "confidence": 0.75,
+     "covered": [
+      "event loop"
+     ],
+     "missed": [
+      "blocking calls",
+      "task cancellation"
+     ]
+    },
+    "testing": {
+     "verdict": "not_assessed",
+     "confidence": 0.2,
+     "covered": [
+      "test doubles"
+     ],
+     "missed": [
+      "unit vs integration tests"
+     ]
+    }
+   }
+  },
+  {
+   "evidence": [
+    {
+     "level": "weak",
+     "matched_signals": [
+      "Explains GIL impact on CPU-bound vs I/O-bound work",
+      "Uses generators and context managers idiomatically",
+      "Cannot explain how the code they wrote works"
+     ]
+    },
+    {
+     "level": "strong",
+     "matched_signals": [
+      "Explains GIL impact on CPU-bound vs I/O-bound work",
+      "Uses generators and context managers idiomatically",
+      "Cannot explain how the code they wrote works"
+     ]
+    },
+    {
+     "level": "weak",
+     "matched_signals": []
+    },
+    {
+     "level": "adequate",
+     "matched_signals": []
+    },
+    {
+     "level": "weak",
+     "matched_signals": [
+      "Returns 200 with error bodies"
+     ]
+    },
+    {
+     "level": "weak",
+     "matched_signals": [
+      "Returns 200 with error bodies"
+     ]
+    },
+    {
+     "level": "strong",
+     "matched_signals": [
+      "Distinguishes awaiting from blocking calls",
+      "Cannot explain the event loop beyond framework usage"
+     ]
+    },
+    {
+     "level": "strong",
+     "matched_signals": [
+      "Distinguishes awaiting from blocking calls",
+      "Cannot explain the event loop beyond framework usage"
+     ]
+    },
+    {
+     "level": "strong",
+     "matched_signals": []
+    }
+   ],
+   "topics": {
+    "python_core": {
+     "verdict": "adequate",
+     "confidence": 0.6,
+     "covered": [
+      "GIL",
+      "generators"
+     ],
+     "missed": [
+      "type hints"
+     ]
+    },
+    "databases": {
+     "verdict": "weak",
+     "confidence": 0.75,
+     "covered": [
+      "indexes",
+      "transactions"
+     ],
+     "missed": [
+      "N+1 queries"
+     ]
+    },
+    "api_design": {
+     "verdict": "weak",
+     "confidence": 0.75,
+     "covered": [
+      "idempotency",
+      "pagination",
+      "error handling"
+     ],
+     "missed": []
+    },
+    "async_io": {
+     "verdict": "adequate",
+     "confidence": 0.75,
+     "covered": [
+      "event loop"
+     ],
+     "missed": [
+      "blocking calls",
+      "task cancellation"
+     ]
+    },
+    "testing": {
+     "verdict": "not_assessed",
+     "confidence": 0.2,
+     "covered": [
+      "test doubles"
+     ],
+     "missed": [
+      "unit vs integration tests"
+     ]
+    }
+   }
+  },
+  {
+   "evidence": [
+    {
+     "level": "weak",
+     "matched_signals": [
+      "Explains GIL impact on CPU-bound vs I/O-bound work",
+      "Uses generators and context managers idiomatically",
+      "Cannot explain how the code they wrote works"
+     ]
+    },
+    {
+     "level": "adequate",
+     "matched_signals": [
+      "Explains GIL impact on CPU-bound vs I/O-bound work",
+      "Uses generators and context managers idiomatically",
+      "Cannot explain how the code they wrote works"
+     ]
+    },
+    {
+     "level": "weak",
+     "matched_signals": []
+    },
+    {
+     "level": "weak",
+     "matched_signals": []
+    },
+    {
+     "level": "strong",
+     "matched_signals": [
+      "Returns 200 with error bodies"
+     ]
+    },
+    {
+     "level": "strong",
+     "matched_signals": [
+      "Returns 200 with error bodies"
+     ]
+    },
+    {
+     "level": "strong",
+     "matched_signals": [
+      "Distinguishes awaiting from blocking calls",
+      "Cannot explain the event loop beyond framework usage"
+     ]
+    },
+    {
+     "level": "adequate",
+     "matched_signals": [
+      "Distinguishes awaiting from blocking calls",
+      "Cannot explain the event loop beyond framework usage"
+     ]
+    },
+    {
+     "level": "strong",
+     "matched_signals": []
+    }
+   ],
+   "topics": {
+    "python_core": {
+     "verdict": "adequate",
+     "confidence": 0.75,
+     "covered": [
+      "GIL",
+      "generators"
+     ],
+     "missed": [
+      "type hints"
+     ]
+    },
+    "databases": {
+     "verdict": "weak",
+     "confidence": 0.75,
+     "covered": [
+      "indexes",
+      "transactions"
+     ],
+     "missed": [
+      "N+1 queries"
+     ]
+    },
+    "api_design": {
+     "verdict": "adequate",
+     "confidence": 0.75,
+     "covered": [
+      "idempotency",
+      "pagination",
+      "error handling"
+     ],
+     "missed": []
+    },
+    "async_io": {
+     "verdict": "adequate",
+     "confidence": 0.75,
+     "covered": [
+      "event loop"
+     ],
+     "missed": [
+      "blocking calls",
+      "task cancellation"
+     ]
+    },
+    "testing": {
+     "verdict": "not_assessed",
+     "confidence": 0.2,
+     "covered": [
+      "test doubles"
+     ],
+     "missed": [
+      "unit vs integration tests"
+     ]
+    }
+   }
+  },
+  {
+   "evidence": [
+    {
+     "level": "weak",
+     "matched_signals": [
+      "Explains GIL impact on CPU-bound vs I/O-bound work",
+      "Uses generators and context managers idiomatically",
+      "Cannot explain how the code they wrote works"
+     ]
+    },
+    {
+     "level": "weak",
+     "matched_signals": [
+      "Explains GIL impact on CPU-bound vs I/O-bound work",
+      "Uses generators and context managers idiomatically",
+      "Cannot explain how the code they wrote works"
+     ]
+    },
+    {
+     "level": "strong",
+     "matched_signals": []
+    },
+    {
+     "level": "strong",
+     "matched_signals": []
+    },
+    {
+     "level": "strong",
+     "matched_signals": [
+      "Returns 200 with error bodies"
+     ]
+    },
+    {
+     "level": "adequate",
+     "matched_signals": [
+      "Returns 200 with error bodies"
+     ]
+    },
+    {
+     "level": "strong",
+     "matched_signals": [
+      "Distinguishes awaiting from blocking calls",
+      "Cannot explain the event loop beyond framework usage"
+     ]
+    },
+    {
+     "level": "weak",
+     "matched_signals": [
+      "Distinguishes awaiting from blocking calls",
+      "Cannot explain the event loop beyond framework usage"
+     ]
+    },
+    {
+     "level": "adequate",
+     "matched_signals": []
+    }
+   ],
+   "topics": {
+    "python_core": {
+     "verdict": "weak",
+     "confidence": 0.75,
+     "covered": [
+      "GIL",
+      "generators"
+     ],
+     "missed": [
+      "type hints"
+     ]
+    },
+    "databases": {
+     "verdict": "strong",
+     "confidence": 0.75,
+     "covered": [
+      "indexes",
+      "transactions"
+     ],
+     "missed": [
+      "N+1 queries"
+     ]
+    },
+    "api_design": {
+     "verdict": "adequate",
+     "confidence": 0.75,
+     "covered": [
+      "idempotency",
+      "pagination",
+      "error handling"
+     ],
+     "missed": []
+    },
+    "async_io": {
+     "verdict": "adequate",
+     "confidence": 0.6,
+     "covered": [
+      "event loop"
+     ],
+     "missed": [
+      "blocking calls",
+      "task cancellation"
+     ]
+    },
+    "testing": {
+     "verdict": "not_assessed",
+     "confidence": 0.2,
+     "covered": [
+      "test doubles"
+     ],
+     "missed": [
+      "unit vs integration tests"
+     ]
+    }
+   }
+  }
+ ]
+}

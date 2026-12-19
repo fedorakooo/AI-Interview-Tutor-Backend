@@ -20,6 +20,7 @@ from src.application.interfaces.connection_watch_service import IConnectionWatch
 from src.application.interfaces.data_erasure_service import IDataErasureService
 from src.application.interfaces.interview_command_service import IInterviewCommandService
 from src.application.interfaces.interview_session_service import IInterviewSessionService
+from src.application.interfaces.session_result_service import ISessionResultService
 from src.application.interfaces.template_draft_service import ITemplateDraftService
 from src.application.services.assessment_report_service import AssessmentReportService
 from src.application.services.candidate_feedback_service import CandidateFeedbackService
@@ -41,6 +42,7 @@ from src.application.services.periodic_task import PeriodicTask
 from src.application.services.reply_failure_handler import ReplyFailureHandler
 from src.application.services.report_loader import ReportLoader
 from src.application.services.session_closer import SessionCloser
+from src.application.services.session_result_service import SessionResultService
 from src.application.services.template_draft_service import TemplateDraftService
 from src.config import settings
 from src.domain.interfaces.ai.answer_evaluator import IAnswerEvaluator
@@ -77,6 +79,7 @@ class AppContainer:
     candidate_feedback_service: ICandidateFeedbackService
     template_draft_service: ITemplateDraftService
     data_erasure_service: IDataErasureService
+    session_result_service: ISessionResultService
     completion_dispatcher: CompletionOutboxDispatcher
     completed_publisher: IAssessmentCompletedPublisher
     event_publisher: IEventPublisher
@@ -178,6 +181,7 @@ def build_container(
         candidate_feedback_service=CandidateFeedbackService(report_loader, storage.feedback, feedback_writer, clock),
         template_draft_service=TemplateDraftService(spec_drafter),
         data_erasure_service=DataErasureService(lock, storage.session_data),
+        session_result_service=SessionResultService(storage.events),
         completion_dispatcher=CompletionOutboxDispatcher(storage.completion_outbox, completed_publisher),
         completed_publisher=completed_publisher,
         event_publisher=event_publisher,
