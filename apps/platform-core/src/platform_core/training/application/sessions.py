@@ -4,11 +4,14 @@ import hashlib
 import json
 import logging
 from collections.abc import Callable
+from dataclasses import dataclass
+from datetime import datetime
+from typing import Any
 from uuid import UUID, uuid4
 
 from jwt_handler.handlers import InterviewSessionTokenIssuer
 from shared_models.assessment import CvPolicy
-from shared_models.interview import CvSnapshot, InterviewContext
+from shared_models.interview import CvSnapshot, InterviewContext, TrainingTemplateSnapshot
 
 from platform_core.billing.public import IInterviewUsage, ReservationNotFoundError
 from platform_core.candidate_profile.public import get_cv_snapshot
@@ -23,9 +26,11 @@ from platform_core.training.application.interfaces import (
     NewInterviewSession,
     Session,
 )
+from platform_core.training.application.interview_content import keep_topics
 from platform_core.training.domain.errors import (
     ActiveSessionError,
     IdempotencyConflictError,
+    InterviewDraftNotFoundError,
     SelfTrainingDisabledError,
     SessionCvNotAcceptedError,
     SessionCvRequiredError,
@@ -39,6 +44,7 @@ from platform_core.training.domain.session import (
 )
 from platform_core.workspaces.public import (
     Permission,
+    Workspace,
     WorkspaceAccessDeniedError,
     WorkspaceKind,
     WorkspaceNotFoundError,
@@ -47,6 +53,16 @@ from platform_core.workspaces.public import (
 )
 
 logger = logging.getLogger(__name__)
+
+
+@dataclass(frozen=True)
+class _Basis:
+    """What the interview is about. A draft has no stored version, and the context gets the number 1 for it."""
+
+    title: str
+    template: TrainingTemplateSnapshot
+    version: int = 1
+    version_id: UUID | None = None
 
 
 class InterviewSessions(IInterviewSessions):
@@ -74,9 +90,8 @@ class InterviewSessions(IInterviewSessions):
                 raise IdempotencyConflictError()
             return _to_created(existing, is_new=False)
 
-        is_organization = workspace.kind == WorkspaceKind.ORGANIZATION
-        if is_organization and request.source is None and not workspace.personal_features_enabled:
-            raise SelfTrainingDisabledError()
+        if request.source is None:
+            check_self_training(workspace)
         if active_id := await training.sessions.get_active_id(workspace_id, user_id):
             raise ActiveSessionError(active_id)
 
@@ -90,7 +105,7 @@ class InterviewSessions(IInterviewSessions):
             target_id=session.id,
             workspace_id=workspace_id,
             details={
-                "template_version_id": str(request.template_version_id),
+                "template_version_id": str(session.template_version_id) if session.template_version_id else None,
                 "with_cv": request.cv_id is not None,
                 "source_kind": request.source.kind if request.source else None,
             },
@@ -98,16 +113,14 @@ class InterviewSessions(IInterviewSessions):
         return _to_created(session, is_new=True)
 
     async def _build(self, request: NewInterviewSession, request_hash: str, uow: ITrainingUnitOfWork) -> Session:
-        version = await uow.get_published_version(
-            request.template_version_id, request.workspace_id, level=request.level, language=request.language
-        )
-        template = version.snapshot
         session_id, now = uuid4(), self._clock()
+        basis = await (_take_draft(request, now, uow) if request.draft else _read_version(request, uow))
+        template = basis.template
         context = InterviewContext(
             session_id=session_id,
             workspace_id=request.workspace_id,
             template=template,
-            template_version=version.number,
+            template_version=basis.version,
             level=template.level,
             cv_policy=template.cv_policy,
             cv=await _copy_cv(request, template.cv_policy, uow),
@@ -118,8 +131,8 @@ class InterviewSessions(IInterviewSessions):
             id=session_id,
             workspace_id=request.workspace_id,
             user_id=request.user_id,
-            title=version.title,
-            template_version_id=version.id,
+            title=basis.title,
+            template_version_id=basis.version_id,
             source=request.source,
             context=context,
             idempotency_key=request.idempotency_key,
@@ -224,6 +237,34 @@ class EraseSessionsOfAccount(IAccountDeletionStep):
         await self._join(uow).sessions.erase_person(user_id)
 
 
+def check_self_training(workspace: Workspace) -> None:
+    """The rule is about the workspace, so it applies to the owner too."""
+    if workspace.kind == WorkspaceKind.ORGANIZATION and not workspace.personal_features_enabled:
+        raise SelfTrainingDisabledError()
+
+
+async def _read_version(request: NewInterviewSession, uow: ITrainingUnitOfWork) -> _Basis:
+    assert request.template_version_id is not None
+    version = await uow.get_published_version(
+        request.template_version_id, request.workspace_id, level=request.level, language=request.language
+    )
+    return _Basis(version.title, version.snapshot, version.number, version.id)
+
+
+async def _take_draft(request: NewInterviewSession, now: datetime, uow: ITrainingUnitOfWork) -> _Basis:
+    """A draft starts one interview. The account is locked, so two requests cannot take the same draft.
+
+    A repeated request never comes here, because its key finds the session. A refused one keeps the draft.
+    """
+    assert request.draft is not None
+    draft = await uow.interview_drafts.get(request.workspace_id, request.user_id, request.draft.draft_id)
+    if draft is None or draft.expires_at <= now:
+        raise InterviewDraftNotFoundError()
+    content = keep_topics(draft.content, request.draft.topic_ids)
+    await uow.interview_drafts.delete(draft.id)
+    return _Basis(content.title, content.template)
+
+
 async def _require_participant(workspace_id: UUID, user_id: UUID, uow: ITrainingUnitOfWork) -> None:
     await require_access(workspace_id, user_id, Permission.TAKE_INTERVIEWS, uow)
     account = await get_account(user_id, uow)
@@ -244,13 +285,16 @@ async def _copy_cv(request: NewInterviewSession, policy: CvPolicy, uow: ITrainin
 def _hash(request: NewInterviewSession) -> str:
     """Tell a repeated request from another one with the same key."""
     source = request.source
-    content = {
+    content: dict[str, Any] = {
         "template_version_id": str(request.template_version_id),
         "level": request.level,
         "language": request.language,
         "cv_id": str(request.cv_id) if request.cv_id else None,
         "source": [source.kind, str(source.id)] if source else None,
     }
+    # Without a draft the hash stays as it was before the drafts, so the old keys still work.
+    if request.draft:
+        content["draft"] = [str(request.draft.draft_id), sorted(request.draft.topic_ids)]
     return hashlib.sha256(json.dumps(content, sort_keys=True).encode()).hexdigest()
 
 

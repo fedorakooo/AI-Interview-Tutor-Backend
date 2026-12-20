@@ -2,6 +2,7 @@
 
 from collections.abc import Sequence
 from dataclasses import dataclass
+from datetime import timedelta
 
 from ai_providers import AiModels, AiProviderSettings
 from fastapi import APIRouter
@@ -20,11 +21,14 @@ from platform_core.platform.messaging.consumer import Subscription
 from platform_core.training.adapters.catalogue_files import read_catalogue
 from platform_core.training.adapters.template_drafter import AiTemplateDrafter
 from platform_core.training.adapters.unit_of_work import TrainingUnitOfWork
+from platform_core.training.api.draft_routes import create_interview_drafts_router
 from platform_core.training.api.errors import TRAINING_ERRORS
 from platform_core.training.api.routes import create_catalogue_router, create_templates_router
 from platform_core.training.api.session_routes import create_internal_sessions_router, create_sessions_router
 from platform_core.training.application.catalogue import ListCatalogue, LoadCatalogue
+from platform_core.training.application.drafting import Drafting, DraftLimit
 from platform_core.training.application.interfaces import IInterviewSessions
+from platform_core.training.application.interview_drafts import DeleteOldDrafts, DraftInterview
 from platform_core.training.application.session_events import SessionEvents
 from platform_core.training.application.sessions import (
     EraseSessionsOfAccount,
@@ -69,6 +73,9 @@ def build_training(
     # A missing key does not stop Core. It only switches off the drafts from text.
     models = AiModels(settings.training.draft_models, AiProviderSettings())
     drafter = AiTemplateDrafter(models, settings.training.draft_timeout_seconds)
+    limit = DraftLimit(settings.training.draft_limit, timedelta(minutes=settings.training.draft_limit_minutes))
+    drafting = Drafting(unit_of_work, drafter, usage, limit, clock)
+    draft_lifetime = timedelta(minutes=settings.training.interview_draft_lifetime_minutes)
 
     sessions = InterviewSessions(TrainingUnitOfWork.sharing, usage, clock)
     issuer = InterviewSessionTokenIssuer(settings.jwt.private_key.get_secret_value(), INTERVIEW_SESSION_AUDIENCE)
@@ -82,15 +89,16 @@ def build_training(
             get_draft=GetDraft(unit_of_work),
             get_version=GetTemplateVersion(unit_of_work),
             create_template=CreateTemplate(unit_of_work),
-            create_from_text=CreateTemplateFromText(unit_of_work, drafter),
+            create_from_text=CreateTemplateFromText(unit_of_work, drafting),
             save_draft=SaveDraft(unit_of_work),
             publish_template=PublishTemplate(unit_of_work),
             archive_template=ArchiveTemplate(unit_of_work),
         )
     )
-    public.include_router(
-        create_sessions_router(StartSession(unit_of_work, sessions), IssueConnectionToken(unit_of_work, issuer, clock))
-    )
+    start_session = StartSession(unit_of_work, sessions)
+    public.include_router(create_sessions_router(start_session, IssueConnectionToken(unit_of_work, issuer, clock)))
+    draft_interview = DraftInterview(unit_of_work, drafting, usage, draft_lifetime, clock)
+    public.include_router(create_interview_drafts_router(draft_interview, start_session))
     router = APIRouter()
     router.include_router(public)
     router.include_router(
@@ -106,6 +114,9 @@ def build_training(
             BackgroundTask("training catalogue", load_catalogue, interval_seconds=3600),
             BackgroundTask(
                 "overdue interview sessions", ExpireSessions(unit_of_work, usage, clock), interval_seconds=30
+            ),
+            BackgroundTask(
+                "old interview drafts", DeleteOldDrafts(unit_of_work, limit.period, clock), interval_seconds=600
             ),
         ),
         subscription=SessionEvents(TrainingUnitOfWork.sharing, usage).subscription(

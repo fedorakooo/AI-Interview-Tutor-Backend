@@ -80,6 +80,7 @@ def create_templates_router(
         responses={
             **ACCESS_RESPONSES,
             422: {"description": "Wrong input, or a text without topics (TRAINING_TEMPLATE_TEXT_UNSUITABLE)"},
+            429: {"description": "Too many drafts (DRAFT_LIMIT_REACHED). The next one is possible at available_at"},
             503: {"description": "The model gave no answer (TRAINING_TEMPLATE_DRAFT_UNAVAILABLE)"},
         },
     )
