@@ -50,10 +50,13 @@ class RabbitMQSettings(BaseSettings):
     # The workers read these queues.
     send_email_queue_name: str = "send-email-requested"
     cv_analyzer_queue_name: str = "cv-analyze-stream"
+    report_writer_queue_name: str = "report-texts-requested"
     # Core reads these queues.
     cv_results_queue_name: str = "platform-core.cv-results"
     notifications_queue_name: str = "platform-core.notifications"
     interview_events_queue_name: str = "platform-core.interview-events"
+    finished_interviews_queue_name: str = "platform-core.finished-interviews"
+    report_results_queue_name: str = "platform-core.report-results"
 
     model_config = SettingsConfigDict(env_prefix="RABBITMQ_", env_file=".env", extra="ignore")
 
@@ -86,6 +89,7 @@ class FrontendSettings(BaseSettings):
     verify_email_url: str = "http://localhost:3000/verify-email"
     workspace_invitation_url: str = "http://localhost:3000/workspace-invitation"
     workspace_plan_url: str = "http://localhost:3000/workspace-plan"
+    interview_report_url: str = "http://localhost:3000/interview-report"
     oauth_callback_url: str = "http://localhost:3000/oauth/callback"
 
     model_config = SettingsConfigDict(env_prefix="FRONTEND_", env_file=".env", extra="ignore")
@@ -125,6 +129,15 @@ class TrainingSettings(BaseSettings):
     model_config = SettingsConfigDict(env_prefix="TRAINING_", env_file=".env", extra="ignore", env_ignore_empty=True)
 
 
+class InterviewRuntimeSettings(BaseSettings):
+    """The internal API of Interview Runtime. It takes the common token of the internal services."""
+
+    url: str = "http://interview-service:8001"
+    timeout_seconds: float = Field(default=10, gt=0)
+
+    model_config = SettingsConfigDict(env_prefix="INTERVIEW_RUNTIME_", env_file=".env", extra="ignore")
+
+
 class ExtensionSettings(BaseSettings):
     """External packages that Core loads at the start. The migration job reads them too."""
 
@@ -140,7 +153,7 @@ class Settings(ExtensionSettings):
     log_level: str = "INFO"
     cors_allowed_origins: list[str] = Field(default_factory=lambda: ["http://localhost:3000", "http://localhost"])
     readiness_timeout_seconds: float = 2.0
-    # The other services send it to /api/internal. An empty value closes these routes.
+    # The services send it to the /api/internal of each other. An empty value closes these routes.
     internal_service_token: SecretStr = SecretStr("")
 
     postgres: PostgresSettings = Field(default_factory=PostgresSettings)
@@ -152,5 +165,6 @@ class Settings(ExtensionSettings):
     oauth: OAuthSettings = Field(default_factory=OAuthSettings)
     billing: BillingSettings = Field(default_factory=BillingSettings)
     training: TrainingSettings = Field(default_factory=TrainingSettings)
+    interview_runtime: InterviewRuntimeSettings = Field(default_factory=InterviewRuntimeSettings)
 
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")

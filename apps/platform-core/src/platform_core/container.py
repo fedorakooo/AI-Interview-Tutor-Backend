@@ -2,10 +2,12 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any
 
+import httpx
 from redis.asyncio import Redis
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 
+from platform_core.assessment.module import AssessmentModule, build_assessment
 from platform_core.billing.module import BillingModule, build_billing
 from platform_core.candidate_profile.module import CandidateProfileModule, build_candidate_profile
 from platform_core.config import Settings
@@ -40,12 +42,14 @@ class Container:
     session_factory: async_sessionmaker[AsyncSession]
     redis: Redis
     broker: BrokerConnection
+    interview_runtime: httpx.AsyncClient
     identity: IdentityModule
     workspaces: WorkspacesModule
     billing: BillingModule
     candidate_profile: CandidateProfileModule
     notifications: NotificationsModule
     training: TrainingModule
+    assessment: AssessmentModule
     subscriptions: Sequence[Subscription]
     registrations: Sequence[Registration] = ()
     extension_dependencies: Mapping[type[Any], object] = field(default_factory=dict)
@@ -74,10 +78,12 @@ class Container:
             *self.billing.background_tasks,
             *self.candidate_profile.background_tasks,
             *self.training.background_tasks,
+            *self.assessment.background_tasks,
         ]
 
     async def close(self) -> None:
         await self.broker.close()
+        await self.interview_runtime.aclose()
         await self.redis.aclose()
         await self.engine.dispose()
 
@@ -100,6 +106,12 @@ def build_container(
     notifications = build_notifications(settings, session_factory)
     billing = build_billing(settings.billing, session_factory, notifications.plan_notifier)
     training = build_training(settings, session_factory, billing.interview_usage)
+    interview_runtime = httpx.AsyncClient(
+        base_url=settings.interview_runtime.url,
+        headers={"X-Internal-Service-Token": settings.internal_service_token.get_secret_value()},
+        timeout=settings.interview_runtime.timeout_seconds,
+    )
+    assessment = build_assessment(settings, session_factory, interview_runtime, notifications.report_notifier)
     context = ExtensionContext(
         unit_of_work=lambda: SqlAlchemyUnitOfWork(session_factory), services={IInterviewSessions: training.sessions}
     )
@@ -108,6 +120,7 @@ def build_container(
         candidate_profile.subscription,
         notifications.subscription,
         training.subscription,
+        *assessment.subscriptions,
         *subscriptions,
         *(item for added in registrations for item in added.subscriptions),
     ]
@@ -130,18 +143,25 @@ def build_container(
         session_factory=session_factory,
         redis=redis,
         broker=BrokerConnection(settings.rabbitmq),
+        interview_runtime=interview_runtime,
         identity=build_identity(
             settings,
             session_factory,
             redis,
             [workspaces.registration_step],
-            [candidate_profile.deletion_step, workspaces.deletion_step, training.deletion_step],
+            [
+                candidate_profile.deletion_step,
+                workspaces.deletion_step,
+                training.deletion_step,
+                assessment.deletion_step,
+            ],
         ),
         workspaces=workspaces,
         billing=billing,
         candidate_profile=candidate_profile,
         notifications=notifications,
         training=training,
+        assessment=assessment,
         subscriptions=subscriptions,
         registrations=registrations,
         extension_dependencies=merge_dependencies(registrations),
