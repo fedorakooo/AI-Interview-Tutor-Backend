@@ -1,3 +1,4 @@
+from datetime import datetime
 from uuid import UUID
 
 
@@ -67,6 +68,30 @@ class SessionCvNotAcceptedError(Exception):
 
 class EmptyDraftError(Exception):
     """The text gives no topic for an interview."""
+
+
+class DraftTextEmptyError(Exception):
+    pass
+
+
+class DraftTextTooLongError(Exception):
+    pass
+
+
+class DraftLimitReachedError(Exception):
+    """The person asked for too many drafts in a short time, in all workspaces together."""
+
+    def __init__(self, available_at: datetime) -> None:
+        super().__init__()
+        self.available_at = available_at.isoformat()
+
+
+class InterviewDraftNotFoundError(Exception):
+    """The draft is unknown, foreign, expired or already used. The answer never tells which."""
+
+
+class UnknownDraftTopicError(Exception):
+    """The person can only choose among the topics of the draft."""
 
 
 class DraftUnavailableError(Exception):

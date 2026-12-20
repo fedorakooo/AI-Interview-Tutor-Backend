@@ -126,6 +126,16 @@ TEMPLATE_DRAFT = {
     ],
 }
 
+JOB_TEXT = "Backend developer who tunes SQL and builds REST services"
+JOB_DRAFT = {
+    "title": "Backend developer",
+    "topics": [
+        {"skill": "SQL", "required": True, "weight": 2},
+        {"skill": "REST", "weight": 1},
+        {"skill": "Docker", "weight": 1},
+    ],
+}
+
 CV_PHRASE = "Built inventory services for the Northwind warehouse"
 CV_LINES = (
     "Robin Sample",

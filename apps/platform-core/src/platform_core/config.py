@@ -125,6 +125,11 @@ class TrainingSettings(BaseSettings):
     draft_models: str = "openai:gpt-4o-mini"
     # The gateway waits 60 seconds for an answer, so the whole generation must end before.
     draft_timeout_seconds: float = Field(default=50, gt=0)
+    # One person can ask for this many drafts in any period of this length. A failed draft counts too.
+    draft_limit: int = Field(default=5, ge=1)
+    draft_limit_minutes: int = Field(default=60, ge=1)
+    # How long a person can think about the topics before the draft of the interview is deleted.
+    interview_draft_lifetime_minutes: int = Field(default=60, ge=1)
 
     model_config = SettingsConfigDict(env_prefix="TRAINING_", env_file=".env", extra="ignore", env_ignore_empty=True)
 
