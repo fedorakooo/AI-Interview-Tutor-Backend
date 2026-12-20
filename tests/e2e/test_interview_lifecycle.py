@@ -1,4 +1,4 @@
-"""The answers of a person reach Core as events: the charge, the end of the interview and the cost of the models."""
+"""The answers of a person reach Core as events: the charge, the end, the cost of the models and then the report."""
 
 from dataclasses import dataclass
 from typing import Any
@@ -8,13 +8,15 @@ import httpx
 import pytest
 from api_client import PLATFORM_CORE_URL, ApiClient, wait_until
 from interview_client import InterviewClient
-from scenario import HINT, RUSSIAN_QUESTION, TURNS
+from scenario import HINT, RUSSIAN_QUESTION, RUSSIAN_SUMMARY, TURNS
 from test_database_roles import run
 
 INTRO_ANSWER = "Пишу на Python три года."
 # The evaluator finds no evidence in this answer, so the skip gives the only one.
 UNCLEAR_ANSWER = TURNS[1].answer
 DELIVERY_TIMEOUT_SECONDS = 60
+REPORT_LIMIT_SECONDS = 60
+REPORT_SUBJECT = "Your interview report is ready"
 
 
 @dataclass(frozen=True)
@@ -22,6 +24,7 @@ class Interview:
     workspace_id: str
     session_id: str
     token: str
+    email: str
 
     def counters(self) -> tuple[int, int]:
         """Return the used and the reserved interviews."""
@@ -41,6 +44,16 @@ class Interview:
         )
         return row["input"], row["output"]
 
+    def report(self) -> dict[str, Any]:
+        """Return the report, or an empty one while Core has none."""
+        rows = run(
+            "core_app",
+            "SELECT a.status, a.overall_score, a.is_partial, a.algorithm_version, d.summary, d.prompt_version, d.model"
+            " FROM assessments a LEFT JOIN assessment_details d ON d.assessment_id = a.id"
+            f" WHERE a.session_id = '{self.session_id}'",
+        )
+        return dict(rows[0]) if rows else {"status": None}
+
     def evidence(self) -> list[Any]:
         return run(
             "interview_app",
@@ -51,7 +64,7 @@ class Interview:
 
 def start_interview(api: ApiClient) -> Interview:
     """Start an interview in the personal workspace of a new person."""
-    _, token = api.sign_up_verified()
+    user, token = api.sign_up_verified()
     workspaces = api.call("GET", "/api/v1/workspaces", token=token)
     workspace_id = next(item["id"] for item in workspaces if item["kind"] == "personal")
     path = f"/api/v1/workspaces/{workspace_id}"
@@ -70,7 +83,7 @@ def start_interview(api: ApiClient) -> Interview:
         json={"template_version_id": template["version_id"], "level": "junior", "language": "ru"},
     )
     issued = api.call("POST", f"{path}/interview-sessions/{session['id']}/connection-token", token=token)
-    return Interview(workspace_id, session["id"], issued["token"])
+    return Interview(workspace_id, session["id"], issued["token"], user["email"])
 
 
 def used_tokens(api: ApiClient, before: tuple[int, int]) -> tuple[int, int]:
@@ -122,6 +135,19 @@ def test_first_answer_hint_skip_and_end_of_an_interview(api: ApiClient) -> None:
     )
     assert interview.counters() == (1, 0)
     assert [row["level"] for row in interview.evidence()] == ["weak"]
+    # The limit of the specification for the whole way from the end of the interview to the texts.
+    wait_until(lambda: interview.report()["status"] == "ready", description="the report", timeout=REPORT_LIMIT_SECONDS)
+    assert interview.report() == {
+        "status": "ready",
+        # Most of the required topics have no answer.
+        "overall_score": None,
+        "is_partial": True,
+        "algorithm_version": "scoring-1",
+        "summary": RUSSIAN_SUMMARY,
+        "prompt_version": "report-texts-1",
+        "model": "openai:gpt-4o-mini",
+    }
+    assert f"session_id={interview.session_id}" in api.wait_for_email(interview.email, REPORT_SUBJECT)
     expected = used_tokens(api, before)
     wait_until(
         lambda: interview.tokens() == expected,
@@ -155,13 +181,21 @@ def test_interview_goes_on_without_core_and_the_events_come_later(api: ApiClient
         client.read_session_completed()
     assert interview.counters() == (0, 1)
     assert interview.status() == "created"
-    expected = used_tokens(api, before)
 
     print("CORE_OUTAGE: start", flush=True)
     wait_until(is_core_ready, description="the start of Core", timeout=120)
     wait_until(
-        lambda: (interview.status(), interview.counters(), interview.tokens()) == ("completed", (1, 0), expected),
+        lambda: (interview.status(), interview.counters()) == ("completed", (1, 0)),
         description="the delayed events",
+        timeout=DELIVERY_TIMEOUT_SECONDS,
+    )
+    wait_until(
+        lambda: interview.report()["status"] == "ready", description="the report", timeout=DELIVERY_TIMEOUT_SECONDS
+    )
+    expected = used_tokens(api, before)
+    wait_until(
+        lambda: interview.tokens() == expected,
+        description=f"the usage of the models {expected}",
         timeout=DELIVERY_TIMEOUT_SECONDS,
     )
     api.assert_llm_requests_expected()

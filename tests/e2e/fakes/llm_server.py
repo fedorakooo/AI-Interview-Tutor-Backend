@@ -1,12 +1,14 @@
 """Deterministic replacement for the OpenAI API.
 
 It implements only what the services call: chat completions with a JSON schema (analyze-service), and responses
-with an output tool or streamed text (interview-service). A reply depends only on the request and on scenario.py.
+with an output tool or streamed text (interview-service, ai-processing-service).
+A reply depends only on the request and on scenario.py.
 A request that does not match the scenario gets HTTP 400 and is listed at GET /unexpected.
 GET /calls lists the usage of every reply that was sent to the end.
 """
 
 import json
+import re
 import time
 
 from scenario import (
@@ -19,6 +21,7 @@ from scenario import (
     REPORT_TEXTS,
     RUSSIAN_QUESTION,
     RUSSIAN_REQUEST,
+    RUSSIAN_SUMMARY,
     TEMPLATE_DRAFT,
     TURNS,
 )
@@ -35,6 +38,8 @@ USAGE = {
     "output_tokens_details": {"reasoning_tokens": 0},
     "total_tokens": 2,
 }
+# The data of a report is JSON inside of the JSON of the request, so its quotation marks are escaped.
+TOPIC_ID = re.compile(r'\\"topic_id\\": \\"(\w+)\\"')
 UNEXPECTED: list[str] = []
 CALLS: list[dict] = []
 
@@ -56,6 +61,14 @@ def structured_output(fields: set[str], prompt: str) -> dict:
         }
     if "overall_summary" in fields:
         return REPORT_TEXTS
+    if "topic_texts" in fields:
+        if "Language of the report: Russian" not in prompt:
+            raise UnexpectedRequestError("report request without the language of the interview")
+        texts = {"explanation": "Вопрос пропущен.", "improvement": "Повторите основы темы."}
+        return {
+            "summary": RUSSIAN_SUMMARY,
+            "topic_texts": [{"topic_id": topic_id, **texts} for topic_id in TOPIC_ID.findall(prompt)],
+        }
     if "focus_areas" in fields:
         if DRAFT_BRIEF not in prompt:
             raise UnexpectedRequestError("template draft request without the scripted brief")
