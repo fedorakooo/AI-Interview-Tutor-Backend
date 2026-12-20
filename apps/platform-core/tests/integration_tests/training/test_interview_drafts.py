@@ -383,3 +383,19 @@ async def test_deleted_account_leaves_no_drafts(interviews: Interviews) -> None:
 
     assert await count(interviews, "interview_drafts") == 0
     assert await count(interviews, "training_draft_attempts") == 0
+
+
+async def test_deleted_account_takes_the_title_from_the_pasted_text_with_it(interviews: Interviews) -> None:
+    owner = await interviews.person("owner")
+    acme = await interviews.organization(owner)
+    await interviews.allow_self_training(acme, owner)
+    robin = await interviews.join(acme, owner, "robin")
+    started = await begin(robin, acme, await drafted(robin, acme))
+    assert started.status_code == 201, started.text
+
+    assert (await robin.request("DELETE", "/user/me/")).status_code == 204
+
+    rows = await interviews.query(
+        "SELECT title, user_id, context FROM interview_sessions WHERE id = :id", id=UUID(started.json()["id"])
+    )
+    assert [tuple(row) for row in rows] == [("", None, None)]
