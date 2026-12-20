@@ -190,6 +190,8 @@ services:
       LOG_LEVEL:
       RABBITMQ_SEND_EMAIL_QUEUE_NAME:
       RABBITMQ_CV_ANALYZER_QUEUE_NAME:
+      RABBITMQ_REPORT_WRITER_QUEUE_NAME:
+      INTERVIEW_RUNTIME_URL: http://interview-service:8001
       INTERNAL_SERVICE_TOKEN: ${ASSESSMENT_INTERNAL_SERVICE_TOKEN:-}
       PUBLIC_KEY:
       PRIVATE_KEY:
@@ -197,6 +199,7 @@ services:
       FRONTEND_VERIFY_EMAIL_URL:
       FRONTEND_WORKSPACE_INVITATION_URL:
       FRONTEND_WORKSPACE_PLAN_URL:
+      FRONTEND_INTERVIEW_REPORT_URL:
       FRONTEND_OAUTH_CALLBACK_URL:
       GOOGLE_OAUTH_CLIENT_ID:
       GOOGLE_OAUTH_CLIENT_SECRET:
@@ -398,6 +401,37 @@ services:
       rabbitmq:
         condition: service_healthy
       localstack:
+        condition: service_healthy
+    networks:
+      - backend
+
+  # Writes the texts of the interview reports. It reads the quotes from the internal API of Platform Core.
+  ai-processing-service:
+    build:
+      context: .
+      dockerfile: workers/ai-processing/Dockerfile
+    hostname: ai-processing-service
+    restart: unless-stopped
+    init: true
+    logging: *default-logging
+    environment:
+      <<: *rabbitmq-env
+      LOG_LEVEL:
+      RABBITMQ_REPORT_WRITER_QUEUE_NAME:
+      PLATFORM_CORE_URL: http://platform-core:8000
+      PLATFORM_CORE_INTERNAL_SERVICE_TOKEN: ${ASSESSMENT_INTERNAL_SERVICE_TOKEN:-}
+      REPORT_MODELS:
+      AI_ATTEMPT_TIMEOUT_SECONDS:
+      AI_CALL_TIMEOUT_SECONDS:
+      AI_MAX_RETRIES:
+      OPENAI_API_KEY:
+      OPENAI_BASE_URL:
+      OPENROUTER_API_KEY:
+      OPENROUTER_BASE_URL:
+      GOOGLE_API_KEY:
+      GOOGLE_BASE_URL:
+    depends_on:
+      rabbitmq:
         condition: service_healthy
     networks:
       - backend
