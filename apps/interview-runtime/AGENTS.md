@@ -145,3 +145,12 @@ The engine does not know who ordered an interview. `ContextLoader` picks the sou
 |---|---|
 | No Unit of Work, unlike the default | Append-only journal with unique `(session_id, seq)` and a connection epoch; `append_many` covers what has to be atomic |
 | Observability not wired | Separate task; `agents/` is the place for GenAI instrumentation |
+
+## Code Comments & Documentation Policy
+
+- **Code as Source of Truth:** Write self-documenting code using clear, descriptive variable and function names instead of relying on comments.
+- **No Obvious Comments:** NEVER write comments that merely narrate or summarize what the code is doing (e.g., `// increment counter`, `// fetch user data`).
+- **Explain "Why", Not "What":** Only add comments when explaining *why* a non-obvious decision was made (e.g., workarounds for external API quirks, specific business constraints, performance optimizations).
+- **Keep Comments Synced:** If you modify existing logic, you MUST update or delete any adjacent comments that become outdated. Outdated comments are worse than no comments.
+- **No AI Chatter:** Do not leave placeholder comments, conversational notes, or section dividers like `// --- Methods ---` in the final code.
+- **Types & Docstrings:** Rely on strict type annotations (TypeScript, Python type hints, etc.) rather than verbose docstrings. Write docstrings/JSDoc only for complex public APIs or non-trivial data structures.
