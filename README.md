@@ -22,6 +22,7 @@ The candidate beta needs backend support for voice interviews, evidence-based fe
 ## What the backend provides today
 
 - **Employer assessment interviews.** Recruiter-defined assessments use invitation links and a text WebSocket protocol. The interview engine tracks topic coverage, question limits, and time, and stores conversation events for replay.
+- **Interview practice (no user interface yet).** Platform Core creates interviews from ready-made templates, templates of an organization or the description of a job. Interview Runtime conducts them with hints and skipped questions, and Platform Core computes the report. The automated tests of this part have not been run yet; the [migration plan](docs/migration-plan.md#ход-работ) tracks its state.
 - **Assessment reports.** The reporting pipeline extracts evidence from candidate answers, verifies quotes against the transcript, and uses structured evidence to compute assessment scores.
 - **PDF CV analysis.** A background worker fetches uploaded PDFs from S3-compatible storage, extracts text with Docling, and returns structured CV data, which Platform Core stores in PostgreSQL.
 - **Accounts and notifications.** Platform Core handles authentication and accounts, and User Management handles assessment invitations. Transactional emails are delivered asynchronously through AWS SES.
@@ -48,7 +49,8 @@ Start the application services and their dependencies from the backend repositor
 
 ```bash
 docker compose -f docker-compose.yaml -f docker-compose.dev-direct.yaml up --build -d \
-  user-management interview-service platform-core analyze-service notification-service
+  user-management interview-service platform-core analyze-service ai-processing-service \
+  notification-service
 
 docker compose ps
 curl --fail http://localhost:8000/health
@@ -116,10 +118,11 @@ Platform Core and User Management expose the REST API, and Interview streams int
 
 | Component | Responsibility |
 | --- | --- |
-| [Platform Core](apps/platform-core/) | Authentication, accounts and their administration, workspaces with their members and invitations, plans, seats and plan requests, CVs of users with their analysis, consents, notification settings and the decision who gets an email, database migrations, and the common outbox, inbox and events. The other business modules move here from User Management. `EXTENSIONS` lists external packages to load at the start |
+| [Platform Core](apps/platform-core/) | Authentication, accounts and their administration, workspaces with their members and invitations, plans, seats and plan requests, interview reports with scores and complaints, CVs of users with their analysis, consents, notification settings and the decision who gets an email, database migrations, and the common outbox, inbox and events. The other business modules move here from User Management. `EXTENSIONS` lists external packages to load at the start |
 | [User Management](user-management-service/) | Vacancies, assessment invitations and attempts, and the CV files of candidates. It only reads the accounts and the organizations |
 | [Interview](apps/interview-runtime/) | Live interviews, session recovery, transcript evidence, and assessment reports |
 | [Analyze](workers/cv-analysis/) | PDF text extraction and structured CV analysis |
+| [AI Processing](workers/ai-processing/) | Writes the texts of the interview reports. It reads the quotes from the internal API of Platform Core and has no database |
 | [Notification](workers/notification/) | Renders and delivers the emails from the `send-email-requested` queue. It keeps only a delivery journal in PostgreSQL, without addresses and links |
 | [Shared libraries](libs/) | Calls to AI providers, JWT handling, and shared data and message contracts |
 

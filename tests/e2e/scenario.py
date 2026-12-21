@@ -47,6 +47,13 @@ TURNS = (
         },
     ),
 )
+# The model gets the language in its instructions, so this answer proves that the choice of the person reached it.
+RUSSIAN_REQUEST = "Conduct the interview in this language: ru."
+RUSSIAN_QUESTION = "Здравствуйте! Расскажите о своём опыте."
+RUSSIAN_SUMMARY = "Вы начали интервью и пропустили один вопрос."
+# The instructions of the hint writer contain this phrase.
+HINT_REQUEST = "asks for a hint"
+HINT = "Вспомните, где вы уже встречали такую задачу."
 CLOSING = "Thank you for your time. The interview is finished."
 
 TEMPLATE = {
@@ -116,6 +123,16 @@ TEMPLATE_DRAFT = {
     "focus_areas": [
         {"skill": "Async programming", "required": True, "weight": 3},
         {"skill": "SQL tuning", "weight": 1},
+    ],
+}
+
+JOB_TEXT = "Backend developer who tunes SQL and builds REST services"
+JOB_DRAFT = {
+    "title": "Backend developer",
+    "topics": [
+        {"skill": "SQL", "required": True, "weight": 2},
+        {"skill": "REST", "weight": 1},
+        {"skill": "Docker", "weight": 1},
     ],
 }
 

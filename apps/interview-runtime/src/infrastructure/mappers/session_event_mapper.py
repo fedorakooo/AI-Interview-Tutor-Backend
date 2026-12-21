@@ -8,7 +8,9 @@ from src.domain.enums.pause_reason import PauseReason
 from src.domain.events.candidate_message import CandidateMessage
 from src.domain.events.evidence_recorded import EvidenceRecorded
 from src.domain.events.focus_coverage_changed import FocusCoverageChanged
+from src.domain.events.hint_given import HintGiven
 from src.domain.events.interviewer_message import InterviewerMessage
+from src.domain.events.session_abandoned import SessionAbandoned
 from src.domain.events.session_completed import SessionCompleted
 from src.domain.events.session_event import SessionEvent
 from src.domain.events.session_failed import SessionFailed
@@ -54,7 +56,13 @@ class SessionEventMapper:
                 custom_question_index=event.custom_question_index,
             )
         if isinstance(event, CandidateMessage):
-            return document_model.CandidateMessageDocument(**base, turn_id=event.turn_id, text=event.text)
+            return document_model.CandidateMessageDocument(
+                **base, turn_id=event.turn_id, text=event.text, skipped=event.is_skipped
+            )
+        if isinstance(event, HintGiven):
+            return document_model.HintGivenDocument(
+                **base, turn_id=event.turn_id, question_seq=event.question_seq, text=event.text
+            )
         if isinstance(event, EvidenceRecorded):
             return document_model.EvidenceRecordedDocument(**base, evidence=EvidenceMapper.to_model(event.evidence))
         if isinstance(event, FocusCoverageChanged):
@@ -71,6 +79,8 @@ class SessionEventMapper:
             return document_model.SessionCompletedDocument(
                 **base, reason=document_model.CompletionReason(event.reason.value)
             )
+        if isinstance(event, SessionAbandoned):
+            return document_model.SessionAbandonedDocument(**base)
         return document_model.SessionFailedDocument(**base, error_code=event.error_code)
 
     @staticmethod
@@ -102,7 +112,9 @@ class SessionEventMapper:
                 custom_question_index=event.custom_question_index,
             )
         if isinstance(event, document_model.CandidateMessageDocument):
-            return CandidateMessage(**base, turn_id=event.turn_id, text=event.text)
+            return CandidateMessage(**base, turn_id=event.turn_id, text=event.text, is_skipped=event.skipped)
+        if isinstance(event, document_model.HintGivenDocument):
+            return HintGiven(**base, turn_id=event.turn_id, question_seq=event.question_seq, text=event.text)
         if isinstance(event, document_model.EvidenceRecordedDocument):
             return EvidenceRecorded(**base, evidence=EvidenceMapper.to_domain(event.evidence))
         if isinstance(event, document_model.FocusCoverageChangedDocument):
@@ -117,4 +129,6 @@ class SessionEventMapper:
             return SessionPaused(**base, reason=PauseReason(event.reason.value))
         if isinstance(event, document_model.SessionCompletedDocument):
             return SessionCompleted(**base, reason=CompletionReason(event.reason.value))
+        if isinstance(event, document_model.SessionAbandonedDocument):
+            return SessionAbandoned(**base)
         return SessionFailed(**base, error_code=event.error_code)

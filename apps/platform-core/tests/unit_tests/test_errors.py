@@ -1,4 +1,5 @@
 from collections.abc import AsyncIterator
+from uuid import UUID
 
 import httpx
 import pytest
@@ -18,6 +19,11 @@ class TeamSeatLimitError(SeatLimitError): ...
 class LoginError(Exception): ...
 
 
+class BusyError(Exception):
+    def __init__(self) -> None:
+        self.busy_with, self.secret = UUID(int=7), "value"
+
+
 class Credentials(BaseModel):
     email: str
     password: int
@@ -26,6 +32,7 @@ class Credentials(BaseModel):
 ERRORS = {
     SeatLimitError: ErrorResponse(409, "SEAT_LIMIT_REACHED"),
     LoginError: ErrorResponse(401, "INVALID_LOGIN", "Invalid password or login", {"WWW-Authenticate": "Bearer"}),
+    BusyError: ErrorResponse(409, "BUSY", "Finish the other one first", fields=("busy_with",)),
 }
 
 
@@ -37,6 +44,7 @@ async def client() -> AsyncIterator[httpx.AsyncClient]:
         "seats": SeatLimitError("No free seats"),
         "team-seats": TeamSeatLimitError("No free seats in the team"),
         "login": LoginError("user robin@example.com does not exist"),
+        "busy": BusyError(),
         "forbidden": HTTPException(403, "Insufficient permissions"),
         "nested": HTTPException(400, {"secret": "value"}),
         "bug": RuntimeError("connection to db-1 failed"),
@@ -91,3 +99,15 @@ async def test_validation_error_names_the_field_but_not_the_input(client: httpx.
 def test_an_exception_cannot_be_mapped_twice() -> None:
     with pytest.raises(ValueError, match="SeatLimitError"):
         merge_error_tables(ERRORS, {SeatLimitError: ErrorResponse(400, "OTHER")})
+
+
+async def test_body_shows_only_the_named_fields_of_the_exception(client: httpx.AsyncClient) -> None:
+    response = await client.get("/failures/busy")
+
+    assert response.status_code == 409
+    assert response.json() == {
+        "code": "BUSY",
+        "detail": "Finish the other one first",
+        "error_code": "BUSY",
+        "busy_with": "00000000-0000-0000-0000-000000000007",
+    }

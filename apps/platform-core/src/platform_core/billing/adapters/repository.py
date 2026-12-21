@@ -5,7 +5,7 @@ from sqlalchemy import ColumnElement, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from platform_core.billing.adapters.models import PlanRequestORM, SubscriptionORM
-from platform_core.billing.application.interfaces import IPlanRequestRepository, ISubscriptionRepository
+from platform_core.billing.application.interfaces import EndingPlan, IPlanRequestRepository, ISubscriptionRepository
 from platform_core.billing.domain.plan_request import PlanRequest, PlanRequestStatus
 from platform_core.billing.domain.plans import Plan
 from platform_core.billing.domain.subscription import Subscription
@@ -34,6 +34,29 @@ class SubscriptionRepository(ISubscriptionRepository):
     async def save(self, subscription: Subscription) -> None:
         _fill(await self._session.get_one(SubscriptionORM, subscription.workspace_id), subscription)
         await self._session.flush()
+
+    async def take_ending(self, now: datetime, until: datetime, limit: int) -> list[EndingPlan]:
+        # The lock is skipped, not awaited: another process handles the row, or a new plan changes its end.
+        ending = (
+            select(SubscriptionORM.workspace_id)
+            .where(
+                SubscriptionORM.plan.in_([plan for plan in Plan if plan.is_for_organizations]),
+                SubscriptionORM.period_end > now,
+                SubscriptionORM.period_end <= until,
+                SubscriptionORM.end_notice_for.is_distinct_from(SubscriptionORM.period_end),
+            )
+            .order_by(SubscriptionORM.period_end)
+            .limit(limit)
+            .with_for_update(skip_locked=True)
+        )
+        rows = await self._session.execute(
+            update(SubscriptionORM)
+            .where(SubscriptionORM.workspace_id.in_((await self._session.scalars(ending)).all()))
+            .values(end_notice_for=SubscriptionORM.period_end)
+            .returning(SubscriptionORM.workspace_id, SubscriptionORM.period_end),
+            execution_options={"synchronize_session": False},
+        )
+        return [EndingPlan(workspace_id, period_end) for workspace_id, period_end in rows]
 
 
 class PlanRequestRepository(IPlanRequestRepository):

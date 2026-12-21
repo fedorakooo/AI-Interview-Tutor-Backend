@@ -1,5 +1,30 @@
-"""What the other modules may use from Billing. Step 5.1 adds the reservations of interviews."""
+"""What the other modules may use from Billing."""
 
+from platform_core.billing.application.interfaces import EndingPlan, IInterviewUsage, IPlanNotifier
+from platform_core.billing.domain.credits import ModelUsage
+from platform_core.billing.domain.errors import (
+    OperationConflictError,
+    PlanRequiredError,
+    ReservationNotFoundError,
+    TrialNotActivatedError,
+    UsageLimitExceededError,
+)
 from platform_core.billing.domain.plans import Plan
+from platform_core.billing.domain.reservation import Reservation, ReservationStatus
+from platform_core.billing.domain.usage_period import UsagePeriod
 
-__all__ = ["Plan"]
+__all__ = [
+    "EndingPlan",
+    "IInterviewUsage",
+    "IPlanNotifier",
+    "ModelUsage",
+    "OperationConflictError",
+    "Plan",
+    "PlanRequiredError",
+    "Reservation",
+    "ReservationNotFoundError",
+    "ReservationStatus",
+    "TrialNotActivatedError",
+    "UsageLimitExceededError",
+    "UsagePeriod",
+]

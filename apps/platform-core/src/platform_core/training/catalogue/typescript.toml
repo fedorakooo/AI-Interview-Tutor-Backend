@@ -1,0 +1,217 @@
+# Content of a system template. Change "version" together with the content.
+version = 1
+kind = "technology"
+mode = "technical"
+question_count = 10
+
+[texts.en]
+title = "JavaScript and TypeScript"
+description = "The basics of the language, asynchronous code, the type system, modules and tools, and errors at the borders of a program."
+[texts.ru]
+title = "JavaScript и TypeScript"
+description = "Основы языка, асинхронный код, система типов, модули и инструменты, ошибки на границах программы."
+
+[[topics]]
+id = "language_basics"
+required = true
+weight = 25
+[topics.texts.en]
+skill = "Language fundamentals"
+what_to_learn = "Whether the participant predicts how JavaScript code behaves and does not only know its syntax."
+[topics.texts.en.levels.junior]
+guidance = "Expect variables, comparison, functions and work with arrays and objects."
+must_cover = ["let and const", "=== and ==", "map, filter and reduce"]
+strong_signals = ["Explains that const does not freeze an object"]
+weak_signals = ["Cannot say what a function returns without return"]
+[topics.texts.en.levels.middle]
+guidance = "Expect closures, this and copies of nested data."
+must_cover = ["closures", "this in functions and arrow functions", "shallow copies"]
+strong_signals = ["Uses a closure in a practical example, such as a debounce function", "Explains how a method loses this"]
+weak_signals = ["Changes shared objects and does not notice the effect elsewhere"]
+[topics.texts.en.levels.senior]
+guidance = "Expect prototypes, memory and the reasons behind common patterns."
+must_cover = ["prototype chain", "memory leaks", "iterators and generators"]
+strong_signals = ["Names typical sources of leaks and a way to find them", "Explains how class syntax relates to prototypes"]
+weak_signals = ["Explains surprising behaviour as an error of the language without the rule behind it"]
+[topics.texts.ru]
+skill = "Основы языка"
+what_to_learn = "Предсказывает ли участник поведение кода на JavaScript, а не только знает синтаксис."
+[topics.texts.ru.levels.junior]
+guidance = "Ожидайте переменных, сравнения, функций и работы с массивами и объектами."
+must_cover = ["let и const", "=== и ==", "map, filter и reduce"]
+strong_signals = ["Объясняет, что const не замораживает объект"]
+weak_signals = ["Не знает, что возвращает функция без return"]
+[topics.texts.ru.levels.middle]
+guidance = "Ожидайте замыканий, this и копирования вложенных данных."
+must_cover = ["замыкания", "this в обычных и стрелочных функциях", "поверхностные копии"]
+strong_signals = ["Применяет замыкание в практическом примере, таком как debounce", "Объясняет, как метод теряет this"]
+weak_signals = ["Меняет общие объекты и не замечает влияния на другие места"]
+[topics.texts.ru.levels.senior]
+guidance = "Ожидайте прототипов, работы с памятью и причин распространённых приёмов."
+must_cover = ["цепочка прототипов", "утечки памяти", "итераторы и генераторы"]
+strong_signals = ["Называет типичные источники утечек и способ их найти", "Объясняет, как синтаксис class связан с прототипами"]
+weak_signals = ["Объясняет неожиданное поведение ошибкой языка и не называет правило"]
+
+[[topics]]
+id = "async_code"
+required = true
+weight = 25
+[topics.texts.en]
+skill = "Asynchronous code"
+what_to_learn = "Whether the participant controls the order, the errors and the cancellation of asynchronous work."
+[topics.texts.en.levels.junior]
+guidance = "Expect promises and async/await in a simple request."
+must_cover = ["promise states", "async and await", "try and catch with await"]
+strong_signals = ["Explains why a forgotten await gives a promise and not a value"]
+weak_signals = ["Uses a fixed delay to wait for a result"]
+[topics.texts.en.levels.middle]
+guidance = "Expect the event loop, parallel requests and handling of partial failure."
+must_cover = ["tasks and microtasks", "Promise.all and Promise.allSettled", "unhandled rejections"]
+strong_signals = ["Runs independent requests together and explains what one failure does", "Predicts the order of output of a small example"]
+weak_signals = ["Awaits independent requests one by one without a reason"]
+[topics.texts.en.levels.senior]
+guidance = "Expect cancellation, races and limits under load."
+must_cover = ["AbortController", "outdated responses", "backpressure or a limit of parallel work"]
+strong_signals = ["Prevents an old response from replacing a newer one", "Limits parallel work and explains how to choose the limit"]
+weak_signals = ["Repeats failed requests at once and without a limit"]
+[topics.texts.ru]
+skill = "Асинхронный код"
+what_to_learn = "Управляет ли участник порядком, ошибками и отменой асинхронной работы."
+[topics.texts.ru.levels.junior]
+guidance = "Ожидайте промисов и async/await в простом запросе."
+must_cover = ["состояния промиса", "async и await", "try и catch вместе с await"]
+strong_signals = ["Объясняет, почему без await получается промис, а не значение"]
+weak_signals = ["Ждёт результата с помощью фиксированной задержки"]
+[topics.texts.ru.levels.middle]
+guidance = "Ожидайте цикла событий, параллельных запросов и обработки частичного сбоя."
+must_cover = ["задачи и микрозадачи", "Promise.all и Promise.allSettled", "необработанные отклонения"]
+strong_signals = ["Запускает независимые запросы вместе и объясняет, к чему приведёт один сбой", "Предсказывает порядок вывода небольшого примера"]
+weak_signals = ["Без причины ждёт независимые запросы по очереди"]
+[topics.texts.ru.levels.senior]
+guidance = "Ожидайте отмены, гонок и ограничений под нагрузкой."
+must_cover = ["AbortController", "устаревшие ответы", "обратное давление или лимит параллельной работы"]
+strong_signals = ["Не даёт старому ответу заменить более новый", "Ограничивает параллельную работу и объясняет, как выбрать лимит"]
+weak_signals = ["Сразу и без ограничений повторяет неудачные запросы"]
+
+[[topics]]
+id = "type_system"
+required = true
+weight = 25
+[topics.texts.en]
+skill = "TypeScript types"
+what_to_learn = "Whether types help the participant to prevent errors and are not only decoration."
+[topics.texts.en.levels.junior]
+guidance = "Expect types of parameters, objects and optional fields."
+must_cover = ["interface and type", "union types", "optional fields"]
+strong_signals = ["Checks for undefined before the use of an optional field"]
+weak_signals = ["Silences every type error with any"]
+[topics.texts.en.levels.middle]
+guidance = "Expect narrowing, generics and the difference between any and unknown."
+must_cover = ["narrowing", "generics", "any and unknown"]
+strong_signals = ["Describes states with a discriminated union, so a wrong state cannot be written", "Uses unknown for data from outside"]
+weak_signals = ["Replaces a check with a type assertion"]
+[topics.texts.en.levels.senior]
+guidance = "Expect public types that are easy to use, and a sense of when they become too complex."
+must_cover = ["conditional and mapped types", "structural typing and its limits", "strict settings of the compiler"]
+strong_signals = ["Simplifies a type that colleagues cannot read", "Has a plan for the gradual move of old code to strict mode"]
+weak_signals = ["Values clever types over clear errors for their users"]
+[topics.texts.ru]
+skill = "Типы TypeScript"
+what_to_learn = "Помогают ли типы участнику предотвращать ошибки, а не служат украшением."
+[topics.texts.ru.levels.junior]
+guidance = "Ожидайте типов параметров, объектов и необязательных полей."
+must_cover = ["interface и type", "типы-объединения", "необязательные поля"]
+strong_signals = ["Проверяет undefined перед использованием необязательного поля"]
+weak_signals = ["Подавляет каждую ошибку типов через any"]
+[topics.texts.ru.levels.middle]
+guidance = "Ожидайте сужения типов, обобщений и понимания разницы между any и unknown."
+must_cover = ["сужение типов", "обобщения", "any и unknown"]
+strong_signals = ["Описывает состояния размеченным объединением, и неверное состояние нельзя записать", "Использует unknown для данных извне"]
+weak_signals = ["Заменяет проверку приведением типа"]
+[topics.texts.ru.levels.senior]
+guidance = "Ожидайте удобных публичных типов и понимания, когда они становятся слишком сложными."
+must_cover = ["условные и отображаемые типы", "структурная типизация и её пределы", "строгие настройки компилятора"]
+strong_signals = ["Упрощает тип, который коллеги не могут прочитать", "Имеет план постепенного перевода старого кода в строгий режим"]
+weak_signals = ["Ценит хитрые типы выше понятных ошибок для их пользователей"]
+
+[[topics]]
+id = "modules_tools"
+required = false
+weight = 10
+[topics.texts.en]
+skill = "Modules and tools"
+what_to_learn = "Whether the participant understands how source code becomes a running program."
+[topics.texts.en.levels.junior]
+guidance = "Expect imports, packages and the purpose of a lock file."
+must_cover = ["import and export", "package.json and the lock file"]
+strong_signals = ["Explains why the lock file is stored in the repository"]
+weak_signals = ["Installs a package without looking at what it does"]
+[topics.texts.en.levels.middle]
+guidance = "Expect module formats, versions of packages and the role of a bundler."
+must_cover = ["ES modules and CommonJS", "semantic versions", "tree shaking"]
+strong_signals = ["Explains why an import of a whole library can enlarge a bundle"]
+weak_signals = ["Cannot say what happens between the source code and the browser"]
+[topics.texts.en.levels.senior]
+guidance = "Expect decisions about dependencies and builds for a team."
+must_cover = ["risks of dependencies", "speed of builds and checks", "borders between packages"]
+strong_signals = ["Weighs a new dependency against its support, its size and the risk of an attack"]
+weak_signals = ["Changes tools because of their popularity only"]
+[topics.texts.ru]
+skill = "Модули и инструменты"
+what_to_learn = "Понимает ли участник, как исходный код становится работающей программой."
+[topics.texts.ru.levels.junior]
+guidance = "Ожидайте импортов, пакетов и понимания назначения lock-файла."
+must_cover = ["import и export", "package.json и lock-файл"]
+strong_signals = ["Объясняет, зачем lock-файл хранят в репозитории"]
+weak_signals = ["Устанавливает пакет, не посмотрев, что он делает"]
+[topics.texts.ru.levels.middle]
+guidance = "Ожидайте форматов модулей, версий пакетов и роли сборщика."
+must_cover = ["ES-модули и CommonJS", "семантические версии", "удаление неиспользуемого кода"]
+strong_signals = ["Объясняет, почему импорт целой библиотеки может увеличить сборку"]
+weak_signals = ["Не знает, что происходит между исходным кодом и браузером"]
+[topics.texts.ru.levels.senior]
+guidance = "Ожидайте решений о зависимостях и сборке для команды."
+must_cover = ["риски зависимостей", "скорость сборки и проверок", "границы между пакетами"]
+strong_signals = ["Сопоставляет пользу зависимости с её поддержкой, размером и риском атаки"]
+weak_signals = ["Меняет инструменты только из-за их популярности"]
+
+[[topics]]
+id = "errors_boundaries"
+required = false
+weight = 15
+[topics.texts.en]
+skill = "Errors and data from outside"
+what_to_learn = "What the program of the participant does when a server, a user or a library gives something unexpected."
+[topics.texts.en.levels.junior]
+guidance = "Expect checks of input and a clear message for the user."
+must_cover = ["checking user input", "failed requests"]
+strong_signals = ["Remembers that fetch does not reject on status 500"]
+weak_signals = ["Assumes that a response always has the expected shape"]
+[topics.texts.en.levels.middle]
+guidance = "Expect a check of external data at run time and useful error types."
+must_cover = ["types do not exist at run time", "validation of responses", "own error classes"]
+strong_signals = ["Validates external data once at the border and trusts it inside"]
+weak_signals = ["Believes that an interface checks the response of a server"]
+[topics.texts.en.levels.senior]
+guidance = "Expect an approach for the whole application, including observation and security."
+must_cover = ["expected errors and defects", "reports about errors in production", "unsafe content and injection"]
+strong_signals = ["Decides where an error is shown, repeated or reported", "Escapes content by default and explains every exception"]
+weak_signals = ["Catches all errors globally and continues in an unknown state"]
+[topics.texts.ru]
+skill = "Ошибки и данные извне"
+what_to_learn = "Что делает программа участника, когда сервер, пользователь или библиотека дают неожиданный результат."
+[topics.texts.ru.levels.junior]
+guidance = "Ожидайте проверки ввода и понятного сообщения для пользователя."
+must_cover = ["проверка пользовательского ввода", "неудачные запросы"]
+strong_signals = ["Помнит, что fetch не отклоняет промис при статусе 500"]
+weak_signals = ["Считает, что у ответа всегда ожидаемая форма"]
+[topics.texts.ru.levels.middle]
+guidance = "Ожидайте проверки внешних данных во время выполнения и полезных типов ошибок."
+must_cover = ["типов нет во время выполнения", "проверка ответов", "собственные классы ошибок"]
+strong_signals = ["Один раз проверяет внешние данные на границе и доверяет им внутри"]
+weak_signals = ["Считает, что interface проверяет ответ сервера"]
+[topics.texts.ru.levels.senior]
+guidance = "Ожидайте подхода для всего приложения, включая наблюдение и безопасность."
+must_cover = ["ожидаемые ошибки и дефекты", "сообщения об ошибках из рабочей среды", "опасное содержимое и внедрение кода"]
+strong_signals = ["Решает, где ошибку показать, повторить или передать в мониторинг", "По умолчанию экранирует содержимое и обосновывает каждое исключение"]
+weak_signals = ["Глобально перехватывает все ошибки и продолжает работу в неизвестном состоянии"]

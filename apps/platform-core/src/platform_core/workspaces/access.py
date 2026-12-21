@@ -1,9 +1,9 @@
-from collections.abc import Iterable
+from collections.abc import Collection, Iterable
 from datetime import UTC, datetime
 from uuid import UUID
 
 from platform_core.platform.db.unit_of_work import SqlAlchemyUnitOfWork
-from platform_core.workspaces.entities import MemberStatus, Workspace, WorkspaceAccess, WorkspaceStatus
+from platform_core.workspaces.entities import MemberStatus, Workspace, WorkspaceAccess, WorkspaceRole, WorkspaceStatus
 from platform_core.workspaces.errors import WorkspaceAccessDeniedError, WorkspaceNotFoundError
 from platform_core.workspaces.policies import Permission, is_allowed
 from platform_core.workspaces.repository import WorkspaceRepository
@@ -39,6 +39,18 @@ async def get_open_workspace(workspace_id: UUID, uow: SqlAlchemyUnitOfWork, *, f
     return workspace
 
 
+async def hold_open_workspace(workspace_id: UUID, uow: SqlAlchemyUnitOfWork) -> Workspace:
+    """Keep the members, the seats and the plan as they are until the end of the transaction.
+
+    Unlike ``for_update``, several transactions can hold a workspace together. It checks no membership. A caller that
+    also needs ``for_update`` must take it before this, or two such callers can deadlock.
+    """
+    workspace = await WorkspaceRepository(uow.session).hold(workspace_id)
+    if workspace is None or workspace.status != WorkspaceStatus.ACTIVE:
+        raise WorkspaceNotFoundError()
+    return workspace
+
+
 async def get_workspaces(workspace_ids: Iterable[UUID], uow: SqlAlchemyUnitOfWork) -> dict[UUID, Workspace]:
     """Return the closed ones too. Like ``get_open_workspace``, it is only for the platform team."""
     return {item.id: item for item in await WorkspaceRepository(uow.session).get_many(workspace_ids)}
@@ -51,9 +63,12 @@ async def get_personal_workspace(user_id: UUID, uow: SqlAlchemyUnitOfWork) -> Wo
     return workspace
 
 
-async def get_active_member_ids(workspace_id: UUID, uow: SqlAlchemyUnitOfWork) -> list[UUID]:
+async def get_active_member_ids(
+    workspace_id: UUID, uow: SqlAlchemyUnitOfWork, roles: Collection[WorkspaceRole] = tuple(WorkspaceRole)
+) -> list[UUID]:
     """Checks no access, so it is only for a consequence of an event, such as a notification."""
-    return [item.user_id for item in await WorkspaceRepository(uow.session).get_active_members(workspace_id)]
+    members = await WorkspaceRepository(uow.session).get_active_members(workspace_id)
+    return [item.user_id for item in members if item.role in roles]
 
 
 async def count_seats(workspace_id: UUID, uow: SqlAlchemyUnitOfWork) -> int:

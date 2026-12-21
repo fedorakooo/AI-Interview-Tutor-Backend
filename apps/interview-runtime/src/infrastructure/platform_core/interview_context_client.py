@@ -22,7 +22,6 @@ class CoreInterviewContextClient(IInterviewContextClient):
         self._service_token = service_token
 
     async def get_context(self, session_id: UUID) -> InterviewContext:
-        # Core starts to serve this route in step 5.3 of the migration plan. Until then it answers 404.
         url = f"{self._base_url}/api/internal/interview-sessions/{session_id}/context"
         try:
             response = await self._client.get(url, headers={"X-Internal-Service-Token": self._service_token})

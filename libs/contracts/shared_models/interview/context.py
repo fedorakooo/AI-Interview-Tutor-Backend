@@ -1,20 +1,14 @@
-from enum import StrEnum
 from typing import Final, Literal, Self
 from uuid import UUID
 
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, model_validator
 
 from shared_models.assessment.contracts import AssessmentTemplateSnapshot, CvPolicy
+from shared_models.interview.template import InterviewLevel, TrainingTemplateSnapshot
 
 INTERVIEW_CONTEXT_SCHEMA_VERSION: Final = 3
 # Purpose of the connection token of a session. A token holds only it, the session id and the expiry (ADR-0004).
 INTERVIEW_SESSION_AUDIENCE = "interview-session"
-
-
-class InterviewLevel(StrEnum):
-    JUNIOR = "junior"
-    MIDDLE = "middle"
-    SENIOR = "senior"
 
 
 class CvSnapshotExperience(BaseModel):
@@ -49,7 +43,8 @@ class InterviewContext(BaseModel):
     schema_version: Literal[3] = INTERVIEW_CONTEXT_SCHEMA_VERSION
     session_id: UUID
     workspace_id: UUID
-    template: AssessmentTemplateSnapshot
+    # TEMP(step-5.12): only the training template stays. One is never read as the other, as their fields differ.
+    template: TrainingTemplateSnapshot | AssessmentTemplateSnapshot
     template_version: int = Field(ge=1)
     level: InterviewLevel | None = None
     cv_policy: CvPolicy

@@ -22,10 +22,15 @@ class SessionState:
     evidence: list[EvidenceItem] = field(default_factory=list)
     coverage: dict[str, FocusCoverage] = field(default_factory=dict)
     questions_asked: int = 0
+    hinted_questions: set[int] = field(default_factory=set)
     completion_reason: CompletionReason | None = None
     failure_code: str | None = None
     paused_at: datetime | None = None
     paused_seconds: float = 0.0
+
+    @property
+    def has_answers(self) -> bool:
+        return any(message.role == "candidate" for message in self.messages.values())
 
     def active_elapsed(self, now: datetime) -> timedelta:
         paused = self.paused_seconds

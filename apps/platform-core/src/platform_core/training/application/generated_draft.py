@@ -1,0 +1,161 @@
+"""Turns the answer of a model into a valid template. The answer is not trusted: every value is checked or limited."""
+
+from collections.abc import Iterable
+from typing import cast
+
+from pydantic import BaseModel, Field
+from shared_models.assessment import AssessmentMode, CustomQuestion, FocusMethod
+from shared_models.assessment.contracts import slugify_focus_id
+from shared_models.interview import (
+    TRAINING_DURATIONS,
+    InterviewLanguage,
+    InterviewLevel,
+    TrainingDuration,
+    TrainingTemplateSnapshot,
+    TrainingTopic,
+)
+
+from platform_core.training.application.content import TemplateContent
+from platform_core.training.domain.errors import EmptyDraftError
+from platform_core.training.domain.weights import share_weights
+
+MAX_GENERATED_TOPICS = 10
+
+
+class GeneratedTopic(BaseModel):
+    skill: str
+    what_to_learn: str = ""
+    required: bool = False
+    weight: int = 1
+    guidance: str = ""
+    method: FocusMethod = FocusMethod.QUESTIONS
+    strong_signals: list[str] = Field(default_factory=list)
+    weak_signals: list[str] = Field(default_factory=list)
+    must_cover: list[str] = Field(default_factory=list)
+    min_evidence: int = 1
+    max_questions: int = 3
+
+
+class GeneratedQuestion(BaseModel):
+    topic_skill: str
+    text: str
+    reference_answer: str | None = None
+    required: bool = False
+
+
+class GeneratedDraft(BaseModel):
+    """The output schema of the model."""
+
+    title: str = ""
+    description: str = ""
+    mode: AssessmentMode = AssessmentMode.TECHNICAL
+    question_count: int = 10
+    duration_minutes: int = Field(default=30, description="15, 30, 45 or 60")
+    topics: list[GeneratedTopic] = Field(default_factory=list)
+    skip: list[str] = Field(default_factory=list)
+    custom_questions: list[GeneratedQuestion] = Field(default_factory=list)
+
+
+def build_content(
+    draft: GeneratedDraft,
+    *,
+    level: InterviewLevel,
+    language: InterviewLanguage,
+    duration_minutes: TrainingDuration | None,
+) -> TemplateContent:
+    """The level and the language come from the person, and so does the duration when it is set."""
+    found = _unique_topics(draft.topics)
+    if not found:
+        raise EmptyDraftError()
+    ids = _topic_ids(found)
+    weights = share_weights([topic.weight for topic in found.values()])
+    # The template needs a required topic. When the model names none, it is the heaviest one.
+    main = None if any(topic.required for topic in found.values()) else weights.index(max(weights))
+    topics = [
+        _to_topic(topic, ids[name], weights[index], required=topic.required or index == main)
+        for index, (name, topic) in enumerate(found.items())
+    ]
+    questions = [
+        CustomQuestion(
+            focus_id=ids[_name(question.topic_skill)],
+            text=_cut(question.text, 1000),
+            reference_answer=_cut(question.reference_answer or "", 2000) or None,
+            required=question.required,
+        )
+        for question in draft.custom_questions
+        if _cut(question.text, 1000) and _name(question.topic_skill) in ids
+    ]
+    return TemplateContent(
+        title=_cut(draft.title, 200) or topics[0].skill,
+        description=_cut(draft.description, 2000),
+        template=TrainingTemplateSnapshot(
+            level=level,
+            language=language,
+            duration_minutes=duration_minutes or closest_duration(draft.duration_minutes),
+            mode=draft.mode,
+            question_count=_limit(draft.question_count, len(topics), 30),
+            topics=topics,
+            skip=_texts(draft.skip, 20),
+            custom_questions=questions[:20],
+        ),
+    )
+
+
+def closest_duration(minutes: int) -> TrainingDuration:
+    return cast(TrainingDuration, min(TRAINING_DURATIONS, key=lambda allowed: abs(allowed - minutes)))
+
+
+def _to_topic(topic: GeneratedTopic, topic_id: str, weight: int, *, required: bool) -> TrainingTopic:
+    max_questions = _limit(topic.max_questions, 1, 10)
+    return TrainingTopic(
+        id=topic_id,
+        skill=_cut(topic.skill, 120),
+        required=required,
+        weight=weight,
+        what_to_learn=_cut(topic.what_to_learn, 1000),
+        guidance=_cut(topic.guidance, 1000),
+        method=topic.method,
+        strong_signals=_texts(topic.strong_signals, 10),
+        weak_signals=_texts(topic.weak_signals, 10),
+        must_cover=_texts(topic.must_cover, 10),
+        min_evidence=_limit(topic.min_evidence, 1, min(5, max_questions)),
+        max_questions=max_questions,
+    )
+
+
+def _unique_topics(topics: Iterable[GeneratedTopic]) -> dict[str, GeneratedTopic]:
+    found: dict[str, GeneratedTopic] = {}
+    for topic in topics:
+        if _name(topic.skill) and len(found) < MAX_GENERATED_TOPICS:
+            found.setdefault(_name(topic.skill), topic)
+    return found
+
+
+def _topic_ids(topics: dict[str, GeneratedTopic]) -> dict[str, str]:
+    """Names without Latin letters all give the same id, so the repeated ones get a number."""
+    ids: dict[str, str] = {}
+    for name, topic in topics.items():
+        base = candidate = slugify_focus_id(topic.skill)
+        number = 1
+        while candidate in ids.values():
+            number += 1
+            candidate = f"{base}_{number}"
+        ids[name] = candidate
+    return ids
+
+
+def _name(skill: str) -> str:
+    return _cut(skill, 120).casefold()
+
+
+def _texts(items: Iterable[str], limit: int) -> list[str]:
+    return list(dict.fromkeys(text for item in items if (text := _cut(item, 300))))[:limit]
+
+
+def _cut(text: str, limit: int) -> str:
+    # PostgreSQL cannot store the NUL character.
+    return text.replace("\x00", "").strip()[:limit].strip()
+
+
+def _limit(value: int, lowest: int, highest: int) -> int:
+    return min(max(value, lowest), highest)

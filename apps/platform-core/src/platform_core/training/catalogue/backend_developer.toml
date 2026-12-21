@@ -1,0 +1,218 @@
+# Content of a system template. Change "version" together with the content.
+version = 1
+kind = "speciality"
+mode = "technical"
+question_count = 10
+
+[texts.en]
+title = "Backend developer"
+description = "The daily work of a backend developer in any language: APIs, data, reliability, security, and finding problems."
+[texts.ru]
+title = "Backend-разработчик"
+description = "Повседневная работа backend-разработчика на любом языке: API, данные, надёжность, безопасность и поиск проблем."
+
+[[topics]]
+id = "api_design"
+required = true
+weight = 25
+[topics.texts.en]
+skill = "API design"
+what_to_learn = "Whether clients can use an API of the participant without surprises, also after a change."
+[topics.texts.en.levels.junior]
+guidance = "Expect HTTP methods, status codes and simple resources."
+must_cover = ["HTTP methods", "status codes", "request and response bodies"]
+strong_signals = ["Chooses between 400, 401, 403 and 404 and explains the choice"]
+weak_signals = ["Returns 200 with an error text inside"]
+[topics.texts.en.levels.middle]
+guidance = "Expect pagination, a common error format and safe repeats of a request."
+must_cover = ["idempotency", "pagination", "error format"]
+strong_signals = ["Uses an idempotency key for an operation such as a payment", "Explains what happens when the client did not receive the answer"]
+weak_signals = ["Assumes that every request arrives exactly once"]
+[topics.texts.en.levels.senior]
+guidance = "Expect the evolution of an API with many clients and a choice of the interaction style."
+must_cover = ["backward compatibility", "versioning and removal", "synchronous calls and events"]
+strong_signals = ["Adds a field or a status without breaking old clients", "Explains when an event is better than a direct call and what it costs"]
+weak_signals = ["Solves every change with a new version of the whole API"]
+[topics.texts.ru]
+skill = "Проектирование API"
+what_to_learn = "Могут ли клиенты пользоваться API участника без неожиданностей, в том числе после изменений."
+[topics.texts.ru.levels.junior]
+guidance = "Ожидайте методов HTTP, кодов ответа и простых ресурсов."
+must_cover = ["методы HTTP", "коды ответа", "тело запроса и ответа"]
+strong_signals = ["Выбирает между 400, 401, 403 и 404 и объясняет выбор"]
+weak_signals = ["Возвращает 200 с текстом ошибки внутри"]
+[topics.texts.ru.levels.middle]
+guidance = "Ожидайте постраничной выдачи, единого формата ошибок и безопасного повтора запроса."
+must_cover = ["идемпотентность", "постраничная выдача", "формат ошибок"]
+strong_signals = ["Использует ключ идемпотентности для операций вроде платежа", "Объясняет, что будет, если клиент не получил ответ"]
+weak_signals = ["Считает, что каждый запрос приходит ровно один раз"]
+[topics.texts.ru.levels.senior]
+guidance = "Ожидайте развития API с множеством клиентов и выбора способа взаимодействия."
+must_cover = ["обратная совместимость", "версии и вывод из использования", "синхронные вызовы и события"]
+strong_signals = ["Добавляет поле или статус, не ломая старых клиентов", "Объясняет, когда событие лучше прямого вызова и какой ценой"]
+weak_signals = ["На любое изменение отвечает новой версией всего API"]
+
+[[topics]]
+id = "data_storage"
+required = true
+weight = 25
+[topics.texts.en]
+skill = "Data storage"
+what_to_learn = "Whether the participant keeps data correct and gets it fast enough."
+[topics.texts.en.levels.junior]
+guidance = "Expect tables, relations and simple queries."
+must_cover = ["tables and relations", "purpose of an index", "purpose of a transaction"]
+strong_signals = ["Connects a one-to-many relation with a foreign key"]
+weak_signals = ["Cannot explain how two tables are connected"]
+[topics.texts.en.levels.middle]
+guidance = "Expect transactions, indexes for real queries and the N+1 problem."
+must_cover = ["transaction boundaries", "choice of an index", "N+1 queries"]
+strong_signals = ["Finds N+1 queries in logs or a trace and removes them", "Keeps external calls out of a transaction"]
+weak_signals = ["Relies on the ORM and never looks at the SQL"]
+[topics.texts.en.levels.senior]
+guidance = "Expect a reasoned choice of storage and an understanding of consistency."
+must_cover = ["relational and other storages", "replication delay", "cache invalidation"]
+strong_signals = ["Chooses a storage by access patterns and required guarantees", "Explains how long a cache can be wrong and whether this is acceptable"]
+weak_signals = ["Adds a cache before the slow query is understood"]
+[topics.texts.ru]
+skill = "Хранение данных"
+what_to_learn = "Сохраняет ли участник верность данных и получает ли их достаточно быстро."
+[topics.texts.ru.levels.junior]
+guidance = "Ожидайте таблиц, связей и простых запросов."
+must_cover = ["таблицы и связи", "назначение индекса", "назначение транзакции"]
+strong_signals = ["Реализует связь один ко многим внешним ключом"]
+weak_signals = ["Не может объяснить, как связаны две таблицы"]
+[topics.texts.ru.levels.middle]
+guidance = "Ожидайте транзакций, индексов под реальные запросы и знания проблемы N+1."
+must_cover = ["границы транзакции", "выбор индекса", "запросы N+1"]
+strong_signals = ["Находит запросы N+1 в журнале или трассировке и устраняет их", "Не держит внешние вызовы внутри транзакции"]
+weak_signals = ["Полагается на ORM и никогда не смотрит на SQL"]
+[topics.texts.ru.levels.senior]
+guidance = "Ожидайте обоснованного выбора хранилища и понимания согласованности."
+must_cover = ["реляционные и другие хранилища", "задержка репликации", "инвалидация кэша"]
+strong_signals = ["Выбирает хранилище по характеру доступа и нужным гарантиям", "Объясняет, как долго кэш может быть неверным и допустимо ли это"]
+weak_signals = ["Добавляет кэш, не разобравшись в медленном запросе"]
+
+[[topics]]
+id = "reliability"
+required = true
+weight = 20
+[topics.texts.en]
+skill = "Reliability and integrations"
+what_to_learn = "What happens to the system of the participant when a part of it is slow or not available."
+[topics.texts.en.levels.junior]
+guidance = "Expect the idea that a network call can fail."
+must_cover = ["failed network calls", "timeouts"]
+strong_signals = ["Says what the user sees when an external service does not answer"]
+weak_signals = ["Never considers that a call can fail"]
+[topics.texts.en.levels.middle]
+guidance = "Expect timeouts, careful retries and background tasks."
+must_cover = ["retries with a growing delay", "message queues", "repeated messages"]
+strong_signals = ["Makes a message handler safe for a repeated message", "Limits the number of retries"]
+weak_signals = ["Repeats every failed request, also one that can never succeed"]
+[topics.texts.en.levels.senior]
+guidance = "Expect protection from cascading failure and consistency between services."
+must_cover = ["cascading failures", "transactional outbox or an equal method", "reduced service during a failure"]
+strong_signals = ["Explains how a database change and a message are stored together", "Defines what must keep working when a dependency is down"]
+weak_signals = ["Expects exactly-once delivery from the broker"]
+[topics.texts.ru]
+skill = "Надёжность и интеграции"
+what_to_learn = "Что происходит с системой участника, когда её часть работает медленно или недоступна."
+[topics.texts.ru.levels.junior]
+guidance = "Ожидайте понимания того, что сетевой вызов может не удаться."
+must_cover = ["неудачные сетевые вызовы", "таймауты"]
+strong_signals = ["Говорит, что увидит пользователь, если внешний сервис не ответит"]
+weak_signals = ["Не учитывает, что вызов может не удаться"]
+[topics.texts.ru.levels.middle]
+guidance = "Ожидайте таймаутов, осторожных повторов и фоновых задач."
+must_cover = ["повторы с растущей задержкой", "очереди сообщений", "повторные сообщения"]
+strong_signals = ["Делает обработчик безопасным для повторного сообщения", "Ограничивает число повторов"]
+weak_signals = ["Повторяет любой неудачный запрос, даже если он никогда не удастся"]
+[topics.texts.ru.levels.senior]
+guidance = "Ожидайте защиты от каскадных сбоев и согласованности между сервисами."
+must_cover = ["каскадные сбои", "transactional outbox или равноценный способ", "сокращённая работа во время сбоя"]
+strong_signals = ["Объясняет, как изменение в базе и сообщение сохраняются вместе", "Определяет, что должно работать при недоступной зависимости"]
+weak_signals = ["Ждёт от брокера доставки ровно один раз"]
+
+[[topics]]
+id = "security"
+required = false
+weight = 15
+[topics.texts.en]
+skill = "Security"
+what_to_learn = "Whether the participant protects data by habit and not only on request."
+[topics.texts.en.levels.junior]
+guidance = "Expect password storage and protection from SQL injection."
+must_cover = ["password hashing", "SQL injection"]
+strong_signals = ["Uses query parameters and explains what they prevent"]
+weak_signals = ["Builds SQL from user input"]
+[topics.texts.en.levels.middle]
+guidance = "Expect a check of rights for every object and careful handling of secrets."
+must_cover = ["authentication and authorisation", "access to objects of other users", "storage of secrets"]
+strong_signals = ["Checks the owner of an object and not only its id", "Explains how a token is revoked"]
+weak_signals = ["Hides a button and considers the operation protected"]
+[topics.texts.en.levels.senior]
+guidance = "Expect a view of the whole system: threats, traces of actions and the response to an incident."
+must_cover = ["threat modelling", "least privilege", "audit and response to a leak"]
+strong_signals = ["Starts from what an attacker wants and which way is the cheapest", "Has a plan for the replacement of a leaked key"]
+weak_signals = ["Lists tools but cannot name the threat they remove"]
+[topics.texts.ru]
+skill = "Безопасность"
+what_to_learn = "Защищает ли участник данные по привычке, а не только по требованию."
+[topics.texts.ru.levels.junior]
+guidance = "Ожидайте знания о хранении паролей и защите от SQL-инъекций."
+must_cover = ["хеширование паролей", "SQL-инъекции"]
+strong_signals = ["Использует параметры запроса и объясняет, от чего они защищают"]
+weak_signals = ["Собирает SQL из пользовательского ввода"]
+[topics.texts.ru.levels.middle]
+guidance = "Ожидайте проверки прав на каждый объект и аккуратной работы с секретами."
+must_cover = ["аутентификация и авторизация", "доступ к чужим объектам", "хранение секретов"]
+strong_signals = ["Проверяет владельца объекта, а не только его идентификатор", "Объясняет, как отозвать токен"]
+weak_signals = ["Скрывает кнопку и считает операцию защищённой"]
+[topics.texts.ru.levels.senior]
+guidance = "Ожидайте взгляда на всю систему: угрозы, следы действий и реакция на инцидент."
+must_cover = ["моделирование угроз", "минимальные права", "аудит и реакция на утечку"]
+strong_signals = ["Начинает с целей атакующего и самого дешёвого для него пути", "Имеет план замены утёкшего ключа"]
+weak_signals = ["Перечисляет средства, но не называет угрозу, которую они устраняют"]
+
+[[topics]]
+id = "operations"
+required = false
+weight = 15
+method = "probe"
+[topics.texts.en]
+skill = "Debugging and observability"
+what_to_learn = "How the participant finds the cause of a problem. Ask about a real case from their experience."
+[topics.texts.en.levels.junior]
+guidance = "Expect reading of an error and a step-by-step search. A study project is a good example."
+must_cover = ["reading a stack trace", "reproducing a problem"]
+strong_signals = ["Reproduces the problem before a change"]
+weak_signals = ["Changes code at random until the error disappears"]
+[topics.texts.en.levels.middle]
+guidance = "Expect the use of logs, metrics and traces in a running system."
+must_cover = ["logs and metrics", "a request id across services", "a check of the fix"]
+strong_signals = ["Narrows the search with a hypothesis and a way to disprove it", "Adds a test for the found error"]
+weak_signals = ["Cannot say what is worth logging"]
+[topics.texts.en.levels.senior]
+guidance = "Expect leadership in an incident and lasting improvements after it."
+must_cover = ["restoring service before the search for a cause", "useful alerts", "conclusions after an incident"]
+strong_signals = ["Separates quick recovery from the search for a cause", "Describes a change that prevents a whole class of incidents"]
+weak_signals = ["Explains an incident only by a mistake of a person"]
+[topics.texts.ru]
+skill = "Отладка и наблюдаемость"
+what_to_learn = "Как участник находит причину проблемы. Спросите о реальном случае из его опыта."
+[topics.texts.ru.levels.junior]
+guidance = "Ожидайте чтения ошибки и последовательного поиска. Учебный проект подходит как пример."
+must_cover = ["чтение трассировки стека", "воспроизведение проблемы"]
+strong_signals = ["Воспроизводит проблему до изменения кода"]
+weak_signals = ["Наугад меняет код, пока ошибка не исчезнет"]
+[topics.texts.ru.levels.middle]
+guidance = "Ожидайте использования журналов, метрик и трассировок в работающей системе."
+must_cover = ["журналы и метрики", "идентификатор запроса между сервисами", "проверка исправления"]
+strong_signals = ["Сужает поиск гипотезой и способом её опровергнуть", "Добавляет тест на найденную ошибку"]
+weak_signals = ["Не может сказать, что стоит записывать в журнал"]
+[topics.texts.ru.levels.senior]
+guidance = "Ожидайте руководства в инциденте и долговременных улучшений после него."
+must_cover = ["восстановление сервиса до поиска причины", "полезные оповещения", "выводы после инцидента"]
+strong_signals = ["Отделяет быстрое восстановление от поиска причины", "Описывает изменение, которое предотвращает целый класс инцидентов"]
+weak_signals = ["Объясняет инцидент только ошибкой человека"]

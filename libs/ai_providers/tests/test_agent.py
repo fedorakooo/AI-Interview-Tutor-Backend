@@ -17,6 +17,7 @@ from ai_providers import (
     AiTimeoutError,
     AiUnavailableError,
     CallOutcome,
+    ModelCall,
     OutputMode,
 )
 from ai_providers.testing import FakeUsageRecorder
@@ -324,6 +325,22 @@ async def test_a_cancelled_stream_is_recorded(provider: StubProvider, settings: 
         await task
 
     assert [call.outcome for call in recorder.calls] == [CallOutcome.CANCELLED]
+
+
+async def test_a_cancelled_run_leaves_its_calls_to_the_caller(
+    provider: StubProvider, settings: AiProviderSettings
+) -> None:
+    slow = chat_reply('{"text": "late"}')
+    slow.delay = 1.0
+    provider.add(CHAT, slow)
+    agent, _ = build_agent("openai-chat:gpt-4o-mini", settings)
+    calls: list[ModelCall] = []
+
+    with pytest.raises(TimeoutError):
+        async with asyncio.timeout(0.3):
+            await agent.run("Question", calls=calls)
+
+    assert [(call.model, call.outcome) for call in calls] == [("gpt-4o-mini", CallOutcome.CANCELLED)]
 
 
 async def test_an_error_of_the_consumer_is_not_translated(provider: StubProvider, settings: AiProviderSettings) -> None:

@@ -4,6 +4,7 @@ from datetime import datetime
 from uuid import uuid4
 
 from src.domain.entities.interview_connection import InterviewConnection
+from src.domain.enums.evidence_level import EvidenceLevel
 from src.domain.events.candidate_message import CandidateMessage
 from src.domain.events.evidence_recorded import EvidenceRecorded
 from src.domain.events.focus_coverage_changed import FocusCoverageChanged
@@ -15,8 +16,15 @@ from src.domain.services.interview_planner import ASKING_KINDS, InterviewPlanner
 from src.domain.services.journal_folder import JournalFolder
 from src.domain.value_objects.evaluation_request import EvaluationRequest
 from src.domain.value_objects.evaluation_result import EvaluationResult
+from src.domain.value_objects.evidence_draft import EvidenceDraft
+from src.domain.value_objects.focus_area import FocusArea
+from src.domain.value_objects.interview_template import InterviewTemplate
+from src.domain.value_objects.message_record import MessageRecord
+from src.domain.value_objects.model_operation import ModelOperation
 
 logger = logging.getLogger(__name__)
+
+SKIPPED_REASONING = "The question was skipped."
 
 
 class EvidenceRecorder:
@@ -50,22 +58,19 @@ class EvidenceRecorder:
         ):
             return
 
-        try:
-            result = await self._evaluator.evaluate(
-                EvaluationRequest(
-                    template=template,
-                    target_focus=focus,
-                    question_text=question.text,
-                    answer_text=answer.text,
-                    operation_id=str(answer.event_id),
-                )
-            )
-        except Exception:
-            logger.exception("Answer evaluation failed for session %s", answer.session_id)
-            result = EvaluationResult(answer_was_complete=False)
+        if answer.is_skipped:
+            result = self._skipped(focus, answer)
+        else:
+            result = await self._evaluate(connection, template, focus, question, answer)
 
         items = EvidenceBuilder.build(
-            result.evidence, template, answer.session_id, question.seq, answer.seq, answer.text
+            result.evidence,
+            template,
+            answer.session_id,
+            question.seq,
+            answer.seq,
+            answer.text,
+            is_assisted=question.seq in state.hinted_questions,
         )
         new_events: list[SessionEvent] = []
         for item in items:
@@ -99,3 +104,33 @@ class EvidenceRecorder:
             )
         await self._event_repository.append_many(connection.session_id, connection.epoch, new_events)
         events.extend(new_events)
+
+    async def _evaluate(
+        self,
+        connection: InterviewConnection,
+        template: InterviewTemplate,
+        focus: FocusArea,
+        question: MessageRecord,
+        answer: CandidateMessage,
+    ) -> EvaluationResult:
+        operation = ModelOperation(answer.session_id, connection.context.workspace_id, answer.event_id)
+        try:
+            return await self._evaluator.evaluate(
+                EvaluationRequest(
+                    template=template,
+                    target_focus=focus,
+                    question_text=question.text,
+                    answer_text=answer.text,
+                    operation_id=operation.id,
+                )
+            )
+        except Exception:
+            logger.exception("Answer evaluation failed for session %s", answer.session_id)
+            return EvaluationResult(answer_was_complete=False)
+
+    @staticmethod
+    def _skipped(focus: FocusArea, answer: CandidateMessage) -> EvaluationResult:
+        draft = EvidenceDraft(
+            focus_id=focus.id, level=EvidenceLevel.WEAK, quotes=(answer.text,), reasoning=SKIPPED_REASONING
+        )
+        return EvaluationResult(answer_was_complete=True, evidence=(draft,))

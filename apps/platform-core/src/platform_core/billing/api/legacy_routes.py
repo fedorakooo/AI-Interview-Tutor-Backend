@@ -22,7 +22,7 @@ class SubscriptionTier(StrEnum):
 class LegacyEntitlementsResponse(BaseModel):
     tier: SubscriptionTier
     limits: dict[str, int]
-    usage: dict[str, int] = Field(description="Not filled yet: always zeros until step 5.1 of the migration plan")
+    usage: dict[str, int] = Field(description="Interviews of the current period that were started")
 
 
 class CheckoutSessionRequest(BaseModel):
@@ -46,8 +46,8 @@ def create_legacy_billing_router(get_entitlements: GetEntitlements) -> APIRouter
         is_pro = found.is_in_force and found.subscription.plan == Plan.PRO
         return LegacyEntitlementsResponse(
             tier=SubscriptionTier.PRO if is_pro else SubscriptionTier.FREE,
-            limits={INTERVIEWS: found.interviews.amount},
-            usage={INTERVIEWS: 0},
+            limits={INTERVIEWS: found.interviews.limit},
+            usage={INTERVIEWS: found.interviews.used},
         )
 
     @router.post("/checkout-session", responses={503: {"description": "Billing is unavailable (BILLING_UNAVAILABLE)"}})

@@ -21,7 +21,7 @@ async def test_every_workspace_gets_its_subscription(billing: Billing) -> None:
         "period_start": personal["created_at"],
         "period_end": None,
         "seats": {"total": 1, "taken": 1},
-        "interviews": {"limit": 3, "is_monthly": False},
+        "interviews": {"limit": 3, "is_monthly": False, "renews_at": None, "needs_verified_email": False},
         "usage": usage,
     }
     assert await billing.entitlements(acme, alice) == {
@@ -30,17 +30,16 @@ async def test_every_workspace_gets_its_subscription(billing: Billing) -> None:
         "period_start": None,
         "period_end": None,
         "seats": {"total": 0, "taken": 1},
-        "interviews": {"limit": 0, "is_monthly": False},
+        "interviews": {"limit": 0, "is_monthly": False, "renews_at": None, "needs_verified_email": False},
         "usage": usage,
     }
 
 
-def test_openapi_says_that_the_usage_is_not_filled(settings: Settings) -> None:
-    schemas = create_app(settings).openapi()["components"]["schemas"]
-    described = {name: schema["properties"]["usage"] for name, schema in schemas.items() if "Entitlements" in name}
-    assert len(described) == 2
-    for name, usage in described.items():
-        assert "always zeros until step 5.1" in usage["description"], name
+def test_api_does_not_show_the_internal_cost(settings: Settings) -> None:
+    schema = str(create_app(settings).openapi()).lower()
+    assert "interviews_reserved" in schema
+    for word in ("credit", "microdollar", "unpriced"):
+        assert word not in schema, word
 
 
 async def test_database_keeps_exactly_one_subscription(billing: Billing) -> None:
@@ -87,7 +86,7 @@ async def test_only_the_platform_administrator_assigns_a_plan(billing: Billing) 
         "interviews_per_seat": 20,
     }
     found = await billing.entitlements(acme, owner)
-    assert (found["plan"], found["interviews"]) == ("team", {"limit": 140, "is_monthly": True})
+    assert (found["plan"], found["interviews"]["limit"], found["interviews"]["is_monthly"]) == ("team", 140, True)
     [record] = [row for row in await billing.audit(acme) if row.action == "billing.plan_assigned"]
     assert (record.actor_user_id, record.target_id) == (billing.admin.user_id, UUID(acme))
     assert record.details == {

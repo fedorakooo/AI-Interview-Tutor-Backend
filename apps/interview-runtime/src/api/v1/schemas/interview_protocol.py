@@ -18,9 +18,13 @@ class ErrorCode(StrEnum):
     ASSESSMENT_UNAVAILABLE = "assessment_unavailable"
     ENGINE_UNAVAILABLE = "engine_unavailable"
     SESSION_COMPLETED = "session_completed"
+    SESSION_EXPIRED = "session_expired"
+    SESSION_FAILED = "session_failed"
+    SESSION_ABANDONED = "session_abandoned"
     SESSION_BUSY = "session_busy"
     SESSION_REPLACED = "session_replaced"
     TURN_CONFLICT = "turn_conflict"
+    HINT_UNAVAILABLE = "hint_unavailable"
     INTERNAL_ERROR = "internal_error"
 
 
@@ -37,11 +41,28 @@ class ClientCandidateMessage(BaseModel):
     text: str = Field(min_length=1, max_length=8000)
 
 
+class ClientRequestHint(BaseModel):
+    type: Literal["request_hint"] = "request_hint"
+    turn_id: UUID
+
+
+class ClientSkipQuestion(BaseModel):
+    type: Literal["skip_question"] = "skip_question"
+    turn_id: UUID
+
+
+class ClientEndSession(BaseModel):
+    type: Literal["end_session"] = "end_session"
+
+
 class ClientPing(BaseModel):
     type: Literal["ping"] = "ping"
 
 
-ClientMessage = Annotated[ClientHello | ClientCandidateMessage | ClientPing, Field(discriminator="type")]
+ClientMessage = Annotated[
+    ClientHello | ClientCandidateMessage | ClientRequestHint | ClientSkipQuestion | ClientEndSession | ClientPing,
+    Field(discriminator="type"),
+]
 ClientMessageAdapter: TypeAdapter[ClientMessage] = TypeAdapter(ClientMessage)
 
 
@@ -86,6 +107,14 @@ class ServerInterviewerMessageCompleted(BaseModel):
     text: str
 
 
+class ServerHint(BaseModel):
+    type: Literal["hint"] = "hint"
+    turn_id: UUID
+    event_id: UUID
+    seq: int
+    text: str
+
+
 class ServerSessionCompleted(BaseModel):
     type: Literal["session_completed"] = "session_completed"
     event_id: UUID
@@ -109,6 +138,7 @@ ServerMessage = Annotated[
     | ServerInterviewerMessageStarted
     | ServerInterviewerMessageDelta
     | ServerInterviewerMessageCompleted
+    | ServerHint
     | ServerSessionCompleted
     | ServerPong
     | ServerError,

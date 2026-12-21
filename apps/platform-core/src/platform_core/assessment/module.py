@@ -1,0 +1,85 @@
+"""Wires the module by hand."""
+
+from collections.abc import Sequence
+from dataclasses import dataclass
+
+import httpx
+from fastapi import APIRouter
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+
+from platform_core.assessment.adapters.interview_results import RuntimeInterviewResults
+from platform_core.assessment.adapters.unit_of_work import AssessmentUnitOfWork
+from platform_core.assessment.api.admin_routes import create_feedback_admin_router
+from platform_core.assessment.api.errors import ASSESSMENT_ERRORS
+from platform_core.assessment.api.internal_routes import create_internal_reports_router
+from platform_core.assessment.api.routes import create_feedback_router
+from platform_core.assessment.application.account_deletion import EraseReportsOfAccount
+from platform_core.assessment.application.collection import CollectResults, FinishedInterviews, TextRequests
+from platform_core.assessment.application.feedback import LeaveFeedback, ListFeedback, OpenTranscript
+from platform_core.assessment.application.interfaces import IReportNotifier
+from platform_core.assessment.application.texts import FinishOverdueTexts, FinishReport, GetTextsInput, TextResults
+from platform_core.config import Settings
+from platform_core.identity.public import IAccountDeletionStep
+from platform_core.platform.background import BackgroundTask
+from platform_core.platform.clock import Clock, utc_now
+from platform_core.platform.http.errors import ErrorTable
+from platform_core.platform.http.internal import InternalServiceGuard
+from platform_core.platform.messaging.consumer import Subscription
+
+
+@dataclass(frozen=True)
+class AssessmentModule:
+    router: APIRouter
+    errors: ErrorTable
+    background_tasks: Sequence[BackgroundTask]
+    subscriptions: Sequence[Subscription]
+    deletion_step: IAccountDeletionStep
+
+
+def build_assessment(
+    settings: Settings,
+    session_factory: async_sessionmaker[AsyncSession],
+    runtime: httpx.AsyncClient,
+    notifier: IReportNotifier,
+    clock: Clock = utc_now,
+) -> AssessmentModule:
+    """``runtime`` is a client of the internal API of Interview Runtime. The caller closes it."""
+
+    def unit_of_work() -> AssessmentUnitOfWork:
+        return AssessmentUnitOfWork(session_factory)
+
+    interviews = RuntimeInterviewResults(runtime)
+    requests = TextRequests(settings.rabbitmq.report_writer_queue_name)
+    finish = FinishReport(notifier, clock)
+
+    public = APIRouter(prefix="/api/v1")
+    public.include_router(create_feedback_router(LeaveFeedback(unit_of_work, clock)))
+    public.include_router(
+        create_feedback_admin_router(ListFeedback(unit_of_work), OpenTranscript(unit_of_work, interviews))
+    )
+    router = APIRouter()
+    router.include_router(public)
+    router.include_router(
+        create_internal_reports_router(
+            GetTextsInput(unit_of_work), InternalServiceGuard(settings.internal_service_token)
+        )
+    )
+    return AssessmentModule(
+        router=router,
+        errors=ASSESSMENT_ERRORS,
+        background_tasks=(
+            BackgroundTask(
+                "interview results", CollectResults(unit_of_work, interviews, requests, clock), interval_seconds=1
+            ),
+            BackgroundTask(
+                "overdue report texts", FinishOverdueTexts(unit_of_work, requests, finish, clock), interval_seconds=30
+            ),
+        ),
+        subscriptions=(
+            FinishedInterviews(AssessmentUnitOfWork.sharing, clock).subscription(
+                settings.rabbitmq.finished_interviews_queue_name
+            ),
+            TextResults(AssessmentUnitOfWork.sharing, finish).subscription(settings.rabbitmq.report_results_queue_name),
+        ),
+        deletion_step=EraseReportsOfAccount(AssessmentUnitOfWork.sharing, clock),
+    )

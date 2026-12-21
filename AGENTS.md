@@ -13,7 +13,7 @@
   | `platform-core` | `apps/platform-core` |
   | `interview-runtime` | `apps/interview-runtime` |
   | `cv-analysis-worker` | `workers/cv-analysis` |
-  | `ai-processing-worker` | `workers/ai-processing` (planned) |
+  | `ai-processing-worker` | `workers/ai-processing` |
   | `notification-worker` | `workers/notification` |
   | `user-management-service` | `user-management-service` |
   | `contracts` | `libs/contracts` |

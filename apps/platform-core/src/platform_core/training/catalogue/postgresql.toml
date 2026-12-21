@@ -1,0 +1,217 @@
+# Content of a system template. Change "version" together with the content.
+version = 1
+kind = "technology"
+mode = "technical"
+question_count = 10
+
+[texts.en]
+title = "SQL and PostgreSQL"
+description = "Queries, schema design, indexes and plans, transactions, and safe changes of a working database."
+[texts.ru]
+title = "SQL и PostgreSQL"
+description = "Запросы, проектирование схемы, индексы и планы, транзакции и безопасные изменения работающей базы."
+
+[[topics]]
+id = "queries"
+required = true
+weight = 25
+[topics.texts.en]
+skill = "SQL queries"
+what_to_learn = "Whether the participant turns a question about data into a correct query."
+[topics.texts.en.levels.junior]
+guidance = "Expect filters, joins and grouping. Ask to describe the result of a query in words."
+must_cover = ["INNER JOIN and LEFT JOIN", "GROUP BY with aggregates", "NULL in conditions"]
+strong_signals = ["Explains which rows a LEFT JOIN adds", "Uses IS NULL and not = NULL"]
+weak_signals = ["Removes duplicates with DISTINCT without knowing where they come from"]
+[topics.texts.en.levels.middle]
+guidance = "Expect window functions, subqueries and attention to duplicates after joins."
+must_cover = ["window functions", "WHERE and HAVING", "EXISTS, IN and NULL"]
+strong_signals = ["Finds the latest row of every group with a window function or an equal method", "Notices that a join multiplies rows before SUM"]
+weak_signals = ["Loads all rows into the application to group them there"]
+[topics.texts.en.levels.senior]
+guidance = "Expect clear decomposition of complex queries and knowledge of how the planner treats them."
+must_cover = ["common table expressions and their materialisation", "LATERAL or recursive queries", "pagination on large tables"]
+strong_signals = ["Replaces a large OFFSET with keyset pagination and names its limits", "Checks an assumption about a query with its plan"]
+weak_signals = ["Rewrites queries by fixed rules without measuring them"]
+[topics.texts.ru]
+skill = "Запросы SQL"
+what_to_learn = "Превращает ли участник вопрос о данных в верный запрос."
+[topics.texts.ru.levels.junior]
+guidance = "Ожидайте фильтров, соединений и группировки. Просите словами описать результат запроса."
+must_cover = ["INNER JOIN и LEFT JOIN", "GROUP BY с агрегатами", "NULL в условиях"]
+strong_signals = ["Объясняет, какие строки добавляет LEFT JOIN", "Использует IS NULL, а не = NULL"]
+weak_signals = ["Убирает дубли через DISTINCT, не зная, откуда они взялись"]
+[topics.texts.ru.levels.middle]
+guidance = "Ожидайте оконных функций, подзапросов и внимания к дублям после соединений."
+must_cover = ["оконные функции", "WHERE и HAVING", "EXISTS, IN и NULL"]
+strong_signals = ["Находит последнюю строку каждой группы оконной функцией или равноценным способом", "Замечает, что соединение размножает строки до SUM"]
+weak_signals = ["Загружает все строки в приложение, чтобы сгруппировать их там"]
+[topics.texts.ru.levels.senior]
+guidance = "Ожидайте ясного разбиения сложных запросов и понимания того, как с ними работает планировщик."
+must_cover = ["общие табличные выражения и их материализация", "LATERAL или рекурсивные запросы", "постраничная выдача на больших таблицах"]
+strong_signals = ["Заменяет большой OFFSET выборкой по ключу и называет её ограничения", "Проверяет предположение о запросе по его плану"]
+weak_signals = ["Переписывает запросы по заученным правилам без измерений"]
+
+[[topics]]
+id = "schema_design"
+required = true
+weight = 20
+[topics.texts.en]
+skill = "Schema design"
+what_to_learn = "Whether the database itself protects the data of the participant from wrong states."
+[topics.texts.en.levels.junior]
+guidance = "Expect keys, relations and suitable column types."
+must_cover = ["primary and foreign keys", "one-to-many and many-to-many", "NOT NULL and UNIQUE"]
+strong_signals = ["Adds a link table for many-to-many without a hint"]
+weak_signals = ["Stores a list of ids as a string in one column"]
+[topics.texts.en.levels.middle]
+guidance = "Expect normalisation, constraints and reasons to break the normal form."
+must_cover = ["normalisation and its cost", "CHECK and UNIQUE constraints", "when JSONB fits"]
+strong_signals = ["Uses a partial unique index for a rule such as one active row per user", "Explains how a copied value is kept correct"]
+weak_signals = ["Checks uniqueness only in the application"]
+[topics.texts.en.levels.senior]
+guidance = "Expect decisions for growth: history, tenants, partitions and the life of the data."
+must_cover = ["isolation of tenants", "partitioning and when it helps", "history and deletion of data"]
+strong_signals = ["Connects the partition key with the queries and the deletion of old data", "Names what becomes harder after each decision"]
+weak_signals = ["Proposes partitions or sharding before other measures are checked"]
+[topics.texts.ru]
+skill = "Проектирование схемы"
+what_to_learn = "Защищает ли сама база данных данные участника от неверных состояний."
+[topics.texts.ru.levels.junior]
+guidance = "Ожидайте ключей, связей и подходящих типов столбцов."
+must_cover = ["первичные и внешние ключи", "связи один ко многим и многие ко многим", "NOT NULL и UNIQUE"]
+strong_signals = ["Без подсказки добавляет таблицу связи для «многие ко многим»"]
+weak_signals = ["Хранит список идентификаторов строкой в одном столбце"]
+[topics.texts.ru.levels.middle]
+guidance = "Ожидайте нормализации, ограничений и причин отступить от нормальной формы."
+must_cover = ["нормализация и её цена", "ограничения CHECK и UNIQUE", "когда подходит JSONB"]
+strong_signals = ["Использует частичный уникальный индекс для правила вроде «одна активная строка на пользователя»", "Объясняет, как поддерживается верность скопированного значения"]
+weak_signals = ["Проверяет уникальность только в приложении"]
+[topics.texts.ru.levels.senior]
+guidance = "Ожидайте решений на вырост: история, арендаторы, секции и срок жизни данных."
+must_cover = ["изоляция арендаторов", "секционирование и когда оно помогает", "история и удаление данных"]
+strong_signals = ["Связывает ключ секционирования с запросами и удалением старых данных", "Называет, что станет труднее после каждого решения"]
+weak_signals = ["Предлагает секции или шардирование, не проверив другие меры"]
+
+[[topics]]
+id = "indexes_plans"
+required = true
+weight = 25
+[topics.texts.en]
+skill = "Indexes and query plans"
+what_to_learn = "How the participant finds out why a query is slow and what they do about it."
+[topics.texts.en.levels.junior]
+guidance = "Expect the purpose of an index and its cost for writes."
+must_cover = ["what an index speeds up", "cost of an index for writes"]
+strong_signals = ["Explains why an index on every column is harmful"]
+weak_signals = ["Believes that an index always makes a query faster"]
+[topics.texts.en.levels.middle]
+guidance = "Expect reading of EXPLAIN ANALYZE and correct order of columns in an index."
+must_cover = ["EXPLAIN and EXPLAIN ANALYZE", "multicolumn indexes", "conditions that cannot use an index"]
+strong_signals = ["Compares estimated and actual rows in a plan", "Explains the order of the columns in a multicolumn index"]
+weak_signals = ["Adds indexes by guess and does not check that they are used"]
+[topics.texts.en.levels.senior]
+guidance = "Expect a method for a production problem and knowledge of the maintenance of tables."
+must_cover = ["statistics and wrong estimates", "GIN, partial and covering indexes", "bloat and VACUUM"]
+strong_signals = ["Starts from statistics of real load and not from one query", "Explains why a plan changed although the query did not"]
+weak_signals = ["Blames the planner without looking at the statistics"]
+[topics.texts.ru]
+skill = "Индексы и планы запросов"
+what_to_learn = "Как участник выясняет, почему запрос медленный, и что с этим делает."
+[topics.texts.ru.levels.junior]
+guidance = "Ожидайте понимания назначения индекса и его цены при записи."
+must_cover = ["что ускоряет индекс", "цена индекса при записи"]
+strong_signals = ["Объясняет, почему индекс на каждом столбце вреден"]
+weak_signals = ["Считает, что индекс всегда ускоряет запрос"]
+[topics.texts.ru.levels.middle]
+guidance = "Ожидайте чтения EXPLAIN ANALYZE и верного порядка столбцов в индексе."
+must_cover = ["EXPLAIN и EXPLAIN ANALYZE", "составные индексы", "условия, которые не могут использовать индекс"]
+strong_signals = ["Сравнивает в плане оценку и фактическое число строк", "Объясняет порядок столбцов в составном индексе"]
+weak_signals = ["Добавляет индексы наугад и не проверяет, что они используются"]
+[topics.texts.ru.levels.senior]
+guidance = "Ожидайте метода разбора проблемы в рабочей среде и знания обслуживания таблиц."
+must_cover = ["статистика и ошибочные оценки", "GIN, частичные и покрывающие индексы", "раздувание таблиц и VACUUM"]
+strong_signals = ["Начинает со статистики реальной нагрузки, а не с одного запроса", "Объясняет, почему план изменился, хотя запрос остался прежним"]
+weak_signals = ["Винит планировщик, не посмотрев на статистику"]
+
+[[topics]]
+id = "transactions"
+required = true
+weight = 20
+[topics.texts.en]
+skill = "Transactions and locks"
+what_to_learn = "Whether the data stays correct when several requests change it at the same time."
+[topics.texts.en.levels.junior]
+guidance = "Expect the purpose of a transaction, shown on a simple transfer of money."
+must_cover = ["COMMIT and ROLLBACK", "why related changes go together"]
+strong_signals = ["Describes what is left in the database after a failure in the middle"]
+weak_signals = ["Sees a transaction only as a way to make queries faster"]
+[topics.texts.en.levels.middle]
+guidance = "Expect isolation levels on an example and safe updates of a counter."
+must_cover = ["Read Committed and Repeatable Read", "lost update", "SELECT FOR UPDATE"]
+strong_signals = ["Prevents a lost update with a conditional UPDATE or a row lock", "Keeps slow calls out of a transaction"]
+weak_signals = ["Believes that a transaction alone prevents every race"]
+[topics.texts.en.levels.senior]
+guidance = "Expect the diagnosis of locks and a deliberate choice of the isolation level."
+must_cover = ["Serializable and retries", "deadlocks", "effect of long transactions"]
+strong_signals = ["Orders locks to avoid a deadlock and still handles the error", "Explains how a long transaction holds back VACUUM"]
+weak_signals = ["Raises the isolation level without a plan for failed transactions"]
+[topics.texts.ru]
+skill = "Транзакции и блокировки"
+what_to_learn = "Остаются ли данные верными, когда их одновременно меняют несколько запросов."
+[topics.texts.ru.levels.junior]
+guidance = "Ожидайте понимания назначения транзакции на простом примере перевода денег."
+must_cover = ["COMMIT и ROLLBACK", "почему связанные изменения выполняются вместе"]
+strong_signals = ["Описывает, что останется в базе после сбоя посередине"]
+weak_signals = ["Видит в транзакции только способ ускорить запросы"]
+[topics.texts.ru.levels.middle]
+guidance = "Ожидайте разбора уровней изоляции на примере и безопасного изменения счётчика."
+must_cover = ["Read Committed и Repeatable Read", "потерянное обновление", "SELECT FOR UPDATE"]
+strong_signals = ["Предотвращает потерянное обновление условным UPDATE или блокировкой строки", "Не держит медленные вызовы внутри транзакции"]
+weak_signals = ["Считает, что сама транзакция защищает от любой гонки"]
+[topics.texts.ru.levels.senior]
+guidance = "Ожидайте диагностики блокировок и осознанного выбора уровня изоляции."
+must_cover = ["Serializable и повторы", "взаимные блокировки", "влияние долгих транзакций"]
+strong_signals = ["Упорядочивает блокировки, чтобы избежать взаимной, и всё равно обрабатывает ошибку", "Объясняет, как долгая транзакция мешает VACUUM"]
+weak_signals = ["Повышает уровень изоляции, не продумав судьбу отклонённых транзакций"]
+
+[[topics]]
+id = "migrations"
+required = false
+weight = 10
+[topics.texts.en]
+skill = "Safe schema changes"
+what_to_learn = "How the participant changes a database that people use at the same moment."
+[topics.texts.en.levels.junior]
+guidance = "Expect the idea of versioned migrations. Experience with production is not required."
+must_cover = ["why schema changes are kept as files"]
+strong_signals = ["Explains how colleagues get the same schema"]
+weak_signals = ["Changes tables by hand in every environment"]
+[topics.texts.en.levels.middle]
+guidance = "Expect changes that work with the old and the new code."
+must_cover = ["adding a required column", "compatibility with the running code"]
+strong_signals = ["Splits a rename into several compatible steps"]
+weak_signals = ["Plans to stop the service for every change"]
+[topics.texts.en.levels.senior]
+guidance = "Expect control of locks and a way back."
+must_cover = ["locks taken by ALTER TABLE", "CREATE INDEX CONCURRENTLY", "filling data in batches"]
+strong_signals = ["Sets a lock timeout and explains what a waiting ALTER TABLE blocks", "Has a plan for a migration that fails halfway"]
+weak_signals = ["Updates a large table in one statement during the working day"]
+[topics.texts.ru]
+skill = "Безопасные изменения схемы"
+what_to_learn = "Как участник меняет базу, которой в этот момент пользуются люди."
+[topics.texts.ru.levels.junior]
+guidance = "Ожидайте понимания версионируемых миграций. Опыт с рабочей средой не обязателен."
+must_cover = ["зачем изменения схемы хранят в файлах"]
+strong_signals = ["Объясняет, как коллеги получают такую же схему"]
+weak_signals = ["Меняет таблицы вручную в каждой среде"]
+[topics.texts.ru.levels.middle]
+guidance = "Ожидайте изменений, которые работают и со старым, и с новым кодом."
+must_cover = ["добавление обязательного столбца", "совместимость с работающим кодом"]
+strong_signals = ["Разбивает переименование на несколько совместимых шагов"]
+weak_signals = ["Планирует останавливать сервис ради каждого изменения"]
+[topics.texts.ru.levels.senior]
+guidance = "Ожидайте контроля блокировок и пути назад."
+must_cover = ["блокировки при ALTER TABLE", "CREATE INDEX CONCURRENTLY", "заполнение данных порциями"]
+strong_signals = ["Задаёт таймаут блокировки и объясняет, что блокирует ожидающий ALTER TABLE", "Имеет план на случай миграции, упавшей на середине"]
+weak_signals = ["Обновляет большую таблицу одним запросом в рабочее время"]
