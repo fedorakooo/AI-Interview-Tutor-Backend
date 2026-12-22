@@ -14,6 +14,7 @@ from src.domain.events.evidence_recorded import EvidenceRecorded
 from src.domain.events.session_abandoned import SessionAbandoned
 from src.domain.events.session_event import SessionEvent
 from src.domain.events.session_failed import SessionFailed
+from src.domain.events.session_started import SessionStarted
 
 from tests.fakes.builders import build_context, build_events
 from tests.fakes.stack import FakeStack
@@ -30,7 +31,9 @@ def core_journal(kind: str = "personal") -> tuple[UUID, list[SessionEvent]]:
     """The journal of a whole interview that was started through Platform Core."""
     context = build_context(CvPolicy.REQUIRED, kind)
     events = [replace(event, session_id=context.session_id) for event in build_events()]
-    events[0] = replace(events[0], context=context)
+    first = events[0]
+    assert isinstance(first, SessionStarted)
+    events[0] = replace(first, context=context)
     return context.session_id, events
 
 
@@ -74,9 +77,13 @@ def test_the_result_holds_the_transcript_the_evidence_and_the_coverage() -> None
 def test_hints_and_skipped_questions_are_marked() -> None:
     session_id, events = core_journal()
     first_answer = next(index for index, event in enumerate(events) if isinstance(event, CandidateMessage))
-    events[first_answer] = replace(events[first_answer], is_skipped=True)
+    answer = events[first_answer]
+    assert isinstance(answer, CandidateMessage)
+    events[first_answer] = replace(answer, is_skipped=True)
     recorded = next(index for index, event in enumerate(events) if isinstance(event, EvidenceRecorded))
-    events[recorded] = replace(events[recorded], evidence=replace(events[recorded].evidence, is_assisted=True))
+    evidence = events[recorded]
+    assert isinstance(evidence, EvidenceRecorded)
+    events[recorded] = replace(evidence, evidence=replace(evidence.evidence, is_assisted=True))
 
     response = api(session_id, events).get(f"/api/internal/session-results/{session_id}")
 

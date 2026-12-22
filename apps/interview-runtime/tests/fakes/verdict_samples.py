@@ -46,7 +46,7 @@ def _variant(state: SessionState, shift: int) -> SessionState:
         signals = _signals(focus, (shift // len(LEVEL_PAIRS) + position) % 3)
         own = [index for index, item in enumerate(evidence) if item.focus_id == focus.id]
         for index, level in zip(own, levels, strict=False):
-            evidence[index] = replace(evidence[index], level=level, matched_signals=signals)
+            evidence[index] = replace(evidence[index], level=EvidenceLevel(level), matched_signals=signals)
     return replace(state, evidence=evidence)
 
 
