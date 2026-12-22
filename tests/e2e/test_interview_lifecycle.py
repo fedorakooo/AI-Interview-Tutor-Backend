@@ -100,6 +100,10 @@ def check_history(api: ApiClient, interview: Interview) -> None:
     messages = api.call("GET", f"{path}/transcript", token=interview.access_token)["messages"]
     assert INTRO_ANSWER in [item["text"] for item in messages]
     assert [item["seq"] for item in messages if item["is_skipped"]] == [skipped["answer_seq"]]
+    # The catalogue covers every topic of this template, so no model is asked for a close one.
+    [weak] = api.call("GET", f"{path}/sources", token=interview.access_token)["topics"]
+    assert (weak["is_approximate"], weak["matched_title"]) == (False, None)
+    assert weak["sources"] and {item["language"] for item in weak["sources"]} == {"ru"}
 
 
 def used_tokens(api: ApiClient, before: tuple[int, int]) -> tuple[int, int]:
