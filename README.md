@@ -22,7 +22,7 @@ The candidate beta needs backend support for voice interviews, evidence-based fe
 ## What the backend provides today
 
 - **Employer assessment interviews.** Recruiter-defined assessments use invitation links and a text WebSocket protocol. The interview engine tracks topic coverage, question limits, and time, and stores conversation events for replay.
-- **Interview practice (no user interface yet).** Platform Core creates interviews from ready-made templates, templates of an organization or the description of a job. Interview Runtime conducts them with hints and skipped questions, and Platform Core computes the report. The automated tests of this part have not been run yet; the [migration plan](docs/migration-plan.md#ход-работ) tracks its state.
+- **Interview practice (no user interface yet).** Platform Core creates interviews from ready-made templates, templates of an organization or the description of a job. Interview Runtime conducts them with hints and skipped questions, and Platform Core computes the report. A person reads the history, the report and the transcript of their own interviews. The [migration plan](docs/migration-plan.md#ход-работ) tracks its state.
 - **Assessment reports.** The reporting pipeline extracts evidence from candidate answers, verifies quotes against the transcript, and uses structured evidence to compute assessment scores.
 - **PDF CV analysis.** A background worker fetches uploaded PDFs from S3-compatible storage, extracts text with Docling, and returns structured CV data, which Platform Core stores in PostgreSQL.
 - **Accounts and notifications.** Platform Core handles authentication and accounts, and User Management handles assessment invitations. Transactional emails are delivered asynchronously through AWS SES.
