@@ -77,6 +77,7 @@ class NewInterviewSession:
     """The interview follows either ``template_version_id`` or ``draft``, which already has a level and a language.
 
     ``idempotency_key`` belongs to the person and the workspace. ``source`` is empty when the person starts alone.
+    ``accept_archived`` lets a source keep its promise after the template went to the archive.
     """
 
     workspace_id: UUID
@@ -88,6 +89,7 @@ class NewInterviewSession:
     language: InterviewLanguage | None = None
     cv_id: UUID | None = None
     source: SessionSource | None = None
+    accept_archived: bool = False
 
     def __post_init__(self) -> None:
         if (self.template_version_id is None) == (self.draft is None):
@@ -268,7 +270,13 @@ class ITrainingUnitOfWork(SqlAlchemyUnitOfWork):
 
     @abstractmethod
     async def get_published_version(
-        self, version_id: UUID, workspace_id: UUID, *, level: InterviewLevel | None, language: InterviewLanguage | None
+        self,
+        version_id: UUID,
+        workspace_id: UUID,
+        *,
+        level: InterviewLevel | None,
+        language: InterviewLanguage | None,
+        accept_archived: bool = False,
     ) -> PublishedTemplateVersion:
         """Read a version of any template that the workspace may use for a new interview."""
 

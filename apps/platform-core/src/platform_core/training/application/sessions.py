@@ -254,7 +254,11 @@ def check_self_training(workspace: Workspace) -> None:
 async def _read_version(request: NewInterviewSession, uow: ITrainingUnitOfWork) -> _Basis:
     assert request.template_version_id is not None
     version = await uow.get_published_version(
-        request.template_version_id, request.workspace_id, level=request.level, language=request.language
+        request.template_version_id,
+        request.workspace_id,
+        level=request.level,
+        language=request.language,
+        accept_archived=request.accept_archived,
     )
     return _Basis(version.title, version.snapshot, version.number, version.id)
 

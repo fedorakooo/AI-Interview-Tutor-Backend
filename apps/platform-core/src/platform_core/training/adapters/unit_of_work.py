@@ -50,6 +50,14 @@ class TrainingUnitOfWork(ITrainingUnitOfWork):
         return SqlAlchemyOutbox(self.session)
 
     async def get_published_version(
-        self, version_id: UUID, workspace_id: UUID, *, level: InterviewLevel | None, language: InterviewLanguage | None
+        self,
+        version_id: UUID,
+        workspace_id: UUID,
+        *,
+        level: InterviewLevel | None,
+        language: InterviewLanguage | None,
+        accept_archived: bool = False,
     ) -> PublishedTemplateVersion:
-        return await get_published_version(version_id, workspace_id, self, level=level, language=language)
+        return await get_published_version(
+            version_id, workspace_id, self, level=level, language=language, accept_archived=accept_archived
+        )
