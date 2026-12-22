@@ -2932,6 +2932,22 @@
         "title": "ReportResponse",
         "type": "object"
       },
+      "ReportSourcesResponse": {
+        "properties": {
+          "topics": {
+            "items": {
+              "$ref": "#/components/schemas/TopicSourcesResponse"
+            },
+            "title": "Topics",
+            "type": "array"
+          }
+        },
+        "required": [
+          "topics"
+        ],
+        "title": "ReportSourcesResponse",
+        "type": "object"
+      },
       "ReportStateResponse": {
         "properties": {
           "is_partial": {
@@ -3350,6 +3366,71 @@
         "title": "SkillItem",
         "type": "object"
       },
+      "SourceFormat": {
+        "enum": [
+          "book",
+          "article",
+          "documentation"
+        ],
+        "title": "SourceFormat",
+        "type": "string"
+      },
+      "SourcePreferences": {
+        "description": "The preferred format comes first. The other formats stay in the list.",
+        "properties": {
+          "preferred_format": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SourceFormat"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "preferred_format"
+        ],
+        "title": "SourcePreferences",
+        "type": "object"
+      },
+      "SourceResponse": {
+        "properties": {
+          "format": {
+            "$ref": "#/components/schemas/SourceFormat"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "language": {
+            "$ref": "#/components/schemas/InterviewLanguage"
+          },
+          "level": {
+            "$ref": "#/components/schemas/InterviewLevel"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "url",
+          "title",
+          "format",
+          "level",
+          "language"
+        ],
+        "title": "SourceResponse",
+        "type": "object"
+      },
       "SubscriptionResponse": {
         "properties": {
           "interviews_per_seat": {
@@ -3752,6 +3833,50 @@
           "is_report_partial"
         ],
         "title": "TopicResultResponse",
+        "type": "object"
+      },
+      "TopicSourcesResponse": {
+        "description": "``matched_title`` names the close topic of the catalogue when the sources are not exactly about this one.",
+        "properties": {
+          "is_approximate": {
+            "title": "Is Approximate",
+            "type": "boolean"
+          },
+          "matched_title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Matched Title"
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/SourceResponse"
+            },
+            "title": "Sources",
+            "type": "array"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "topic_id": {
+            "title": "Topic Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "topic_id",
+          "title",
+          "is_approximate",
+          "matched_title",
+          "sources"
+        ],
+        "title": "TopicSourcesResponse",
         "type": "object"
       },
       "TopicSummary": {
@@ -6815,6 +6940,76 @@
         ]
       }
     },
+    "/api/v1/users/me/source-preferences": {
+      "get": {
+        "operationId": "get_my_source_preferences_api_v1_users_me_source_preferences_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SourcePreferences"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Get My Source Preferences",
+        "tags": [
+          "Learning sources"
+        ]
+      },
+      "put": {
+        "operationId": "replace_my_source_preferences_api_v1_users_me_source_preferences_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SourcePreferences"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SourcePreferences"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Replace My Source Preferences",
+        "tags": [
+          "Learning sources"
+        ]
+      }
+    },
     "/api/v1/workspace-invitations/{token}/accept": {
       "post": {
         "operationId": "accept_api_v1_workspace_invitations__token__accept_post",
@@ -8089,6 +8284,71 @@
         "summary": "Put Report Feedback",
         "tags": [
           "Reports"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspace_id}/interview-sessions/{session_id}/sources": {
+      "get": {
+        "description": "Return the weak topics of the own report with links from the catalogue.\n\nA topic can have no links. Those of a close topic can appear a little later than the report.",
+        "operationId": "get_report_sources_api_v1_workspaces__workspace_id__interview_sessions__session_id__sources_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "workspace_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Workspace Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Session Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportSourcesResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "description": "The role in the workspace does not allow this"
+          },
+          "404": {
+            "description": "Not found, or the workspace belongs to other people"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Get Report Sources",
+        "tags": [
+          "Learning sources"
         ]
       }
     },

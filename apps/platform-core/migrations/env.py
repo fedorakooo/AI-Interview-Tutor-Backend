@@ -13,6 +13,7 @@ from platform_core.config import ExtensionSettings, PostgresSettings
 
 # Importing the ORM modules registers their tables in Base.metadata.
 from platform_core.identity import models as identity_models  # noqa: F401
+from platform_core.learning import models as learning_models  # noqa: F401
 from platform_core.migrate import check_extension_migrations
 from platform_core.notifications import models as notifications_models  # noqa: F401
 from platform_core.platform.audit import models as audit_models  # noqa: F401
