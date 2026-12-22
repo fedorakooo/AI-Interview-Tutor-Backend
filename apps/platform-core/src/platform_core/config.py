@@ -57,6 +57,7 @@ class RabbitMQSettings(BaseSettings):
     interview_events_queue_name: str = "platform-core.interview-events"
     finished_interviews_queue_name: str = "platform-core.finished-interviews"
     report_results_queue_name: str = "platform-core.report-results"
+    source_matches_queue_name: str = "platform-core.source-matches"
 
     model_config = SettingsConfigDict(env_prefix="RABBITMQ_", env_file=".env", extra="ignore")
 
@@ -134,6 +135,15 @@ class TrainingSettings(BaseSettings):
     model_config = SettingsConfigDict(env_prefix="TRAINING_", env_file=".env", extra="ignore", env_ignore_empty=True)
 
 
+class LearningSettings(BaseSettings):
+    """The model that finds a close topic of the source catalogue. It works in the background, never in a request."""
+
+    match_models: str = "openai:gpt-4o-mini"
+    match_timeout_seconds: float = Field(default=60, gt=0)
+
+    model_config = SettingsConfigDict(env_prefix="LEARNING_", env_file=".env", extra="ignore", env_ignore_empty=True)
+
+
 class InterviewRuntimeSettings(BaseSettings):
     """The internal API of Interview Runtime. It takes the common token of the internal services."""
 
@@ -170,6 +180,7 @@ class Settings(ExtensionSettings):
     oauth: OAuthSettings = Field(default_factory=OAuthSettings)
     billing: BillingSettings = Field(default_factory=BillingSettings)
     training: TrainingSettings = Field(default_factory=TrainingSettings)
+    learning: LearningSettings = Field(default_factory=LearningSettings)
     interview_runtime: InterviewRuntimeSettings = Field(default_factory=InterviewRuntimeSettings)
 
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")

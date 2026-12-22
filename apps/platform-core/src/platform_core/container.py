@@ -12,6 +12,7 @@ from platform_core.billing.module import BillingModule, build_billing
 from platform_core.candidate_profile.module import CandidateProfileModule, build_candidate_profile
 from platform_core.config import Settings
 from platform_core.identity.module import IdentityModule, build_identity
+from platform_core.learning.module import LearningModule, build_learning
 from platform_core.notifications.module import NotificationsModule, build_notifications
 from platform_core.platform.background import BackgroundTask
 from platform_core.platform.db.engine import create_engine, create_session_factory
@@ -50,6 +51,7 @@ class Container:
     notifications: NotificationsModule
     training: TrainingModule
     assessment: AssessmentModule
+    learning: LearningModule
     subscriptions: Sequence[Subscription]
     registrations: Sequence[Registration] = ()
     extension_dependencies: Mapping[type[Any], object] = field(default_factory=dict)
@@ -79,6 +81,7 @@ class Container:
             *self.candidate_profile.background_tasks,
             *self.training.background_tasks,
             *self.assessment.background_tasks,
+            *self.learning.background_tasks,
         ]
 
     async def close(self) -> None:
@@ -112,6 +115,7 @@ def build_container(
         timeout=settings.interview_runtime.timeout_seconds,
     )
     assessment = build_assessment(settings, session_factory, interview_runtime, notifications.report_notifier)
+    learning = build_learning(settings, session_factory, billing.interview_usage)
     context = ExtensionContext(
         unit_of_work=lambda: SqlAlchemyUnitOfWork(session_factory), services={IInterviewSessions: training.sessions}
     )
@@ -121,6 +125,7 @@ def build_container(
         notifications.subscription,
         training.subscription,
         *assessment.subscriptions,
+        learning.subscription,
         *subscriptions,
         *(item for added in registrations for item in added.subscriptions),
     ]
@@ -162,6 +167,7 @@ def build_container(
         notifications=notifications,
         training=training,
         assessment=assessment,
+        learning=learning,
         subscriptions=subscriptions,
         registrations=registrations,
         extension_dependencies=merge_dependencies(registrations),
