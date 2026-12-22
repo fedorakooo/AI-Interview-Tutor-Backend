@@ -52,6 +52,11 @@ from tests.integration_tests.training.test_sessions import CHOICE
 
 STRONG, ADEQUATE, WEAK = EvidenceLevel.STRONG, EvidenceLevel.ADEQUATE, EvidenceLevel.WEAK
 SKIPPED_TEXT = "Не знаю, дальше"
+# The answer of the model to every pasted text. The system template about Python has a topic with the same name.
+JOB_DRAFT: dict[str, Any] = {
+    "title": "Python developer",
+    "topics": [{"skill": "Data structures and mutability", "required": True, "weight": 1}],
+}
 
 
 class FakeRuntime:
@@ -174,10 +179,13 @@ class Reports(Interviews):
     async def report(self, person: Session, workspace_id: str | None = None, **result: Any) -> str:
         """End an interview, store its scores and return the id of the session."""
         session_id = await self.interview(person, workspace_id)
+        await self.score(session_id, **result)
+        return session_id
+
+    async def score(self, session_id: str, **result: Any) -> None:
         await self.conduct(session_id, **result)
         await self.deliver(completed(session_id))
         assert await self.collect()
-        return session_id
 
     async def deliver_end(self, session_id: str) -> None:
         """Let Training know too, so the person can start another interview."""
@@ -274,7 +282,7 @@ async def reports(
     """The routes of the application ask the same fake Runtime as the steps of the test."""
     settings.internal_service_token = SecretStr(TOKEN)
     runtime = FakeRuntime()
-    monkeypatch.setattr("platform_core.training.module.AiModels", lambda *_: FakeAiModels([]))
+    monkeypatch.setattr("platform_core.training.module.AiModels", lambda *_: FakeAiModels([JOB_DRAFT] * 2))
     monkeypatch.setattr("platform_core.container.httpx", SimpleNamespace(AsyncClient=runtime.client))
     async with running_identity(settings, engine) as identity:
         reports = Reports(identity, settings, session_factory, runtime=runtime)

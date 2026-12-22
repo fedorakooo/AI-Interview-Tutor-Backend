@@ -66,6 +66,14 @@ class IAssessmentRepository(ABC):
         """Return the topics in the order of the template."""
 
     @abstractmethod
+    async def find_scores(self, assessment_ids: Sequence[UUID]) -> dict[UUID, list[TopicScore]]:
+        """Return the topics in the order of the template. A report without scores is left out."""
+
+    @abstractmethod
+    async def find_assisted_topics(self, assessment_ids: Sequence[UUID]) -> dict[UUID, frozenset[str]]:
+        """Return the ids of the topics with an answer after a hint. The hints are deleted together with the texts."""
+
+    @abstractmethod
     async def get_details(self, assessment_id: UUID) -> ReportDetails | None: ...
 
     @abstractmethod
