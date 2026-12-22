@@ -31,7 +31,7 @@ class PlatformCoreReports(IReportSource):
         if response.status_code == httpx.codes.NOT_FOUND:
             raise ReportGoneError()
         if response.status_code != httpx.codes.OK:
-            raise ReportTextsError(f"PLATFORM_CORE_HTTP_{response.status_code}", retryable=True)
+            raise ReportTextsError(f"PLATFORM_CORE_HTTP_{response.status_code}", retryable=True) from None
         try:
             return ReportTextsInput.model_validate_json(response.content)
         except ValidationError:
