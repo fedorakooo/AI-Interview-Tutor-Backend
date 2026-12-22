@@ -1,12 +1,13 @@
 """Routes of the platform team. An administrator of an organization gets 403 here."""
 
 from datetime import datetime
-from typing import Annotated, Literal
+from typing import Annotated
 from uuid import UUID
 
 from fastapi import APIRouter, Query, Response
 from pydantic import BaseModel
 
+from platform_core.assessment.api.schemas import TranscriptResponse
 from platform_core.assessment.application.feedback import ListFeedback, OpenTranscript
 from platform_core.assessment.application.interfaces import FeedbackEntry
 from platform_core.identity.public import PlatformAdmin
@@ -46,16 +47,6 @@ class FeedbackListResponse(BaseModel):
     total: int
 
 
-class TranscriptMessageResponse(BaseModel):
-    role: Literal["interviewer", "candidate"]
-    text: str
-    is_skipped: bool
-
-
-class TranscriptResponse(BaseModel):
-    messages: list[TranscriptMessageResponse]
-
-
 def create_feedback_admin_router(list_feedback: ListFeedback, open_transcript: OpenTranscript) -> APIRouter:
     router = APIRouter(prefix="/assessments/admin/feedback", tags=["Report administration"])
 
@@ -81,8 +72,6 @@ def create_feedback_admin_router(list_feedback: ListFeedback, open_transcript: O
         """Open the transcript that the author has permitted to read. Every opening is recorded in the audit."""
         messages = await open_transcript(feedback_id, actor_user_id=admin.user_id)
         response.headers["Cache-Control"] = "no-store"
-        return TranscriptResponse(
-            messages=[TranscriptMessageResponse.model_validate(item, from_attributes=True) for item in messages]
-        )
+        return TranscriptResponse.from_messages(messages)
 
     return router

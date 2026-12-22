@@ -17,6 +17,10 @@ class TranscriptAccessDeniedError(Exception):
     """The author of the complaint has not opened the transcript."""
 
 
+class TranscriptNotReadyError(Exception):
+    """The interview goes on, or it ended without a result."""
+
+
 class SessionResultNotFoundError(Exception):
     """Interview Runtime does not know the session, or its data is erased."""
 
