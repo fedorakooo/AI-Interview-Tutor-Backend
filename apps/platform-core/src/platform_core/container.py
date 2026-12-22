@@ -2,10 +2,12 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any
 
+import httpx
 from redis.asyncio import Redis
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 
+from platform_core.assessment.module import AssessmentModule, build_assessment
 from platform_core.billing.module import BillingModule, build_billing
 from platform_core.candidate_profile.module import CandidateProfileModule, build_candidate_profile
 from platform_core.config import Settings
@@ -26,6 +28,8 @@ from platform_core.platform.messaging.broker import BrokerConnection
 from platform_core.platform.messaging.cleanup import OutboxCleanup
 from platform_core.platform.messaging.consumer import EventConsumer, Subscription
 from platform_core.platform.messaging.dispatcher import OutboxDispatcher
+from platform_core.training.module import TrainingModule, build_training
+from platform_core.training.public import IInterviewSessions
 from platform_core.workspaces.module import WorkspacesModule, build_workspaces
 
 
@@ -38,11 +42,14 @@ class Container:
     session_factory: async_sessionmaker[AsyncSession]
     redis: Redis
     broker: BrokerConnection
+    interview_runtime: httpx.AsyncClient
     identity: IdentityModule
     workspaces: WorkspacesModule
     billing: BillingModule
     candidate_profile: CandidateProfileModule
     notifications: NotificationsModule
+    training: TrainingModule
+    assessment: AssessmentModule
     subscriptions: Sequence[Subscription]
     registrations: Sequence[Registration] = ()
     extension_dependencies: Mapping[type[Any], object] = field(default_factory=dict)
@@ -68,11 +75,15 @@ class Container:
             BackgroundTask("outbox dispatcher", dispatcher.dispatch, interval_seconds=1),
             BackgroundTask("outbox cleanup", cleanup.delete_old, interval_seconds=3600),
             BackgroundTask("outbox secrets", cleanup.delete_expired_secrets, interval_seconds=60),
+            *self.billing.background_tasks,
             *self.candidate_profile.background_tasks,
+            *self.training.background_tasks,
+            *self.assessment.background_tasks,
         ]
 
     async def close(self) -> None:
         await self.broker.close()
+        await self.interview_runtime.aclose()
         await self.redis.aclose()
         await self.engine.dispose()
 
@@ -91,13 +102,25 @@ def build_container(
 ) -> Container:
     engine = create_engine(settings.postgres)
     session_factory = create_session_factory(engine)
-    context = ExtensionContext(unit_of_work=lambda: SqlAlchemyUnitOfWork(session_factory))
-    registrations = [item.register(context) for item in extensions]
     candidate_profile = build_candidate_profile(settings, session_factory)
     notifications = build_notifications(settings, session_factory)
+    billing = build_billing(settings.billing, session_factory, notifications.plan_notifier)
+    training = build_training(settings, session_factory, billing.interview_usage)
+    interview_runtime = httpx.AsyncClient(
+        base_url=settings.interview_runtime.url,
+        headers={"X-Internal-Service-Token": settings.internal_service_token.get_secret_value()},
+        timeout=settings.interview_runtime.timeout_seconds,
+    )
+    assessment = build_assessment(settings, session_factory, interview_runtime, notifications.report_notifier)
+    context = ExtensionContext(
+        unit_of_work=lambda: SqlAlchemyUnitOfWork(session_factory), services={IInterviewSessions: training.sessions}
+    )
+    registrations = [item.register(context) for item in extensions]
     subscriptions = [
         candidate_profile.subscription,
         notifications.subscription,
+        training.subscription,
+        *assessment.subscriptions,
         *subscriptions,
         *(item for added in registrations for item in added.subscriptions),
     ]
@@ -109,7 +132,6 @@ def build_container(
         password=settings.redis.password.get_secret_value(),
         decode_responses=True,
     )
-    billing = build_billing(settings.billing, session_factory)
     workspaces = build_workspaces(
         session_factory,
         notifications.invitation_sender,
@@ -121,17 +143,25 @@ def build_container(
         session_factory=session_factory,
         redis=redis,
         broker=BrokerConnection(settings.rabbitmq),
+        interview_runtime=interview_runtime,
         identity=build_identity(
             settings,
             session_factory,
             redis,
             [workspaces.registration_step],
-            [candidate_profile.deletion_step, workspaces.deletion_step],
+            [
+                candidate_profile.deletion_step,
+                workspaces.deletion_step,
+                training.deletion_step,
+                assessment.deletion_step,
+            ],
         ),
         workspaces=workspaces,
         billing=billing,
         candidate_profile=candidate_profile,
         notifications=notifications,
+        training=training,
+        assessment=assessment,
         subscriptions=subscriptions,
         registrations=registrations,
         extension_dependencies=merge_dependencies(registrations),

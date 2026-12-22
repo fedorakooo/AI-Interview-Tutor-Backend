@@ -87,10 +87,11 @@ check_credentials() {
       return 1
     fi
   done <<'SERVICES'
-platform-core INTERNAL_SERVICE_TOKEN POSTGRES_PASSWORD PRIVATE_KEY RABBITMQ_PASSWORD REDIS_PASSWORD S3_ACCESS_KEY S3_SECRET_ACCESS_KEY
+platform-core GOOGLE_API_KEY INTERNAL_SERVICE_TOKEN OPENAI_API_KEY OPENROUTER_API_KEY POSTGRES_PASSWORD PRIVATE_KEY RABBITMQ_PASSWORD REDIS_PASSWORD S3_ACCESS_KEY S3_SECRET_ACCESS_KEY
 user-management ASSESSMENT_INTERNAL_SERVICE_TOKEN ASSESSMENT_INVITATION_TOKEN_PEPPER POSTGRES_PASSWORD PRIVATE_KEY RABBITMQ_PASSWORD S3_ACCESS_KEY S3_SECRET_ACCESS_KEY
 interview-service GOOGLE_API_KEY INTERNAL_SERVICE_TOKEN OPENAI_API_KEY OPENROUTER_API_KEY PLATFORM_CORE_INTERNAL_SERVICE_TOKEN POSTGRES_PASSWORD RABBITMQ_PASSWORD REDIS_PASSWORD USER_MANAGEMENT_INTERNAL_SERVICE_TOKEN
 analyze-service GOOGLE_API_KEY OPENAI_API_KEY OPENROUTER_API_KEY RABBITMQ_PASSWORD S3_ACCESS_KEY S3_SECRET_ACCESS_KEY
+ai-processing-service GOOGLE_API_KEY OPENAI_API_KEY OPENROUTER_API_KEY PLATFORM_CORE_INTERNAL_SERVICE_TOKEN RABBITMQ_PASSWORD
 notification-service POSTGRES_PASSWORD RABBITMQ_PASSWORD SES_AWS_ACCESS_KEY SES_AWS_SECRET_ACCESS_KEY
 SERVICES
 }
@@ -103,6 +104,36 @@ finish() {
   fi
   remove_stack || true
   exit "$status"
+}
+
+# Wait until the running test prints the line, or fail when it ends without it.
+wait_for_line() {
+  local file="$1" line="$2" process="$3"
+  until grep -qF "$line" "$file"; do
+    kill -0 "$process" 2> /dev/null || return 1
+    sleep 1
+  done
+}
+
+# The test cannot reach Docker, so it asks this script to stop and to start Platform Core.
+test_core_outage() {
+  local output="$log_dir/core-outage.txt" status=0 tests
+  mkdir -p "$log_dir"
+  : > "$output"
+  compose run --rm --no-deps -T e2e-tests pytest -m core_outage -s < /dev/null > "$output" 2>&1 &
+  tests=$!
+  if wait_for_line "$output" "CORE_OUTAGE: stop" "$tests"; then
+    compose --progress quiet stop platform-core
+  fi
+  if wait_for_line "$output" "CORE_OUTAGE: start" "$tests"; then
+    compose --progress quiet start platform-core
+  fi
+  wait "$tests" || status=$?
+  # CI uploads this directory, so the raw output must not stay there.
+  redact < "$output" > "$output.redacted"
+  mv "$output.redacted" "$output"
+  cat "$output"
+  return "$status"
 }
 
 compose config --quiet
@@ -128,5 +159,6 @@ for ((run = 1; run <= runs; run++)); do
     compose --progress quiet stop "$stopped_service"
   fi
   compose run --rm --no-deps -T e2e-tests 2>&1 | redact
+  test_core_outage
 done
 echo "=== all $runs e2e runs passed"

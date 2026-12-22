@@ -78,6 +78,14 @@ Top-level modules `src/config.py`, `src/logger.py` and `src/main.py` stay where 
 
 Every write of the journal goes through `append_many`: one transaction checks the connection epoch, stores the events and puts outgoing messages into the outbox. Evidence is written together with the coverage change, and the closing message together with `SessionCompleted` and its message; the client hears about the end only after the commit. Because of this, no code recovers evidence without coverage, a closing message without `SessionCompleted` or a lost completion message: these states cannot be stored. A message that could not be published stays in the outbox, and `CompletionOutboxDispatcher` sends it later. Further message types join the `OutboundEvent` union and `OutboxMessageRowMapper`.
 
+Core learns about its sessions from events that `CoreEventBuilder` creates with `uuid5` ids: `InterviewStarted` is stored with the first answer, and `InterviewCompleted`, `InterviewAbandoned` or `InterviewFailed` with the event that ends the session. `EventDispatcher` publishes them. `ModelUsageRecorded` has its own transaction without the epoch, because the tokens of a discarded reply cost money too. Sessions of the old path send none of these events.
+
+Core creates the reports of its sessions. It reads the messages, the evidence and the coverage from `GET /api/internal/session-results/{session_id}`, which answers only for ended sessions of Core. The verdict rules exist here and in Core until step 5.12. `python -m tests.fakes.verdict_samples` writes the cases that both sides must pass, so run it after a change of the rules.
+
+`InactiveSessionCloser` ends sessions after 24 hours without activity. It claims the epoch like a new connection, so several instances and a returning candidate cannot both write. `ReplyFailureHandler` defines when a session is `failed`; nothing else may refund an interview.
+
+A hint and a reply after a skip must not reveal the answer. `HintRequest` has no field for a reference answer, so do not add one. `AnswerLeakDetector` checks the text of a hint, and `tests/fakes/control_set.py` holds the control set.
+
 Only the newest connection of a session may write. `claim_epoch` increases `sessions.connection_epoch` on every connection, and the update of that row in `append_many` finds nothing for an older epoch, so a late reply or evaluation is discarded. `ConnectionWatchService` polls the epoch to close an idle replaced connection (`session_replaced`, close code 4409) and to stop its model call. The Redis lock only prevents parallel model calls: it is renewed while a turn runs and may be lost without harm. Erasure keeps the `sessions` row with `erased_at` and no other data, so neither a late write nor a new connection brings the session back.
 
 The payload holds only the fields of the event type; the common fields have columns. JSONB cannot store the zero character, so `storable` replaces it by U+FFFD, and `AnswerText.normalize` does the same before an answer is compared with the stored one.
@@ -137,3 +145,12 @@ The engine does not know who ordered an interview. `ContextLoader` picks the sou
 |---|---|
 | No Unit of Work, unlike the default | Append-only journal with unique `(session_id, seq)` and a connection epoch; `append_many` covers what has to be atomic |
 | Observability not wired | Separate task; `agents/` is the place for GenAI instrumentation |
+
+## Code Comments & Documentation Policy
+
+- **Code as Source of Truth:** Write self-documenting code using clear, descriptive variable and function names instead of relying on comments.
+- **No Obvious Comments:** NEVER write comments that merely narrate or summarize what the code is doing (e.g., `// increment counter`, `// fetch user data`).
+- **Explain "Why", Not "What":** Only add comments when explaining *why* a non-obvious decision was made (e.g., workarounds for external API quirks, specific business constraints, performance optimizations).
+- **Keep Comments Synced:** If you modify existing logic, you MUST update or delete any adjacent comments that become outdated. Outdated comments are worse than no comments.
+- **No AI Chatter:** Do not leave placeholder comments, conversational notes, or section dividers like `// --- Methods ---` in the final code.
+- **Types & Docstrings:** Rely on strict type annotations (TypeScript, Python type hints, etc.) rather than verbose docstrings. Write docstrings/JSDoc only for complex public APIs or non-trivial data structures.

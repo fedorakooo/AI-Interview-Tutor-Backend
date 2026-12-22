@@ -8,6 +8,7 @@ from sqlalchemy import Row, func, select, text, update
 from sqlalchemy.ext.asyncio import AsyncEngine
 from src.app.storage import Storage
 from src.domain.events.candidate_message import CandidateMessage
+from src.domain.events.session_completed import SessionCompleted
 from src.domain.events.session_started import SessionStarted
 from src.domain.exceptions.report_errors import ReportNotReadyError
 from src.infrastructure.mappers.assessment_completed_mapper import AssessmentCompletedMapper
@@ -175,7 +176,9 @@ async def test_generated_content_cannot_be_returned_after_erasure(
 ) -> None:
     stack = FakeStack(storage=postgres)
     session_id = stack.context.session_id
-    await write(postgres, *journal(session_id)[:-2])
+    events = journal(session_id)
+    completed = next(index for index, event in enumerate(events) if isinstance(event, SessionCompleted))
+    await write(postgres, *events[: completed + 1])
     if generating_feedback:
         read = stack.container.candidate_feedback_service.get
     else:

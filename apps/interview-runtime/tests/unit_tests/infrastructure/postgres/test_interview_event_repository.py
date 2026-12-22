@@ -53,3 +53,12 @@ def test_zero_character_is_replaced_at_every_depth() -> None:
     document = {"text": "a\x00b", "items": [{"text": "\x00"}], "number": 1, "nothing": None}
 
     assert storable(document) == {"text": "a\ufffdb", "items": [{"text": "\ufffd"}], "number": 1, "nothing": None}
+
+
+def test_journal_written_before_the_hints_and_skips_is_still_read() -> None:
+    for event in EVENTS:
+        row = SessionEventRowMapper.to_row(event)
+        row["payload"].pop("skipped", None)
+        row["payload"].get("evidence", {}).pop("assisted", None)
+
+        assert SessionEventRowMapper.to_domain(row) == event

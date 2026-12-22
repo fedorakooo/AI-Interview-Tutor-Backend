@@ -24,6 +24,7 @@ class EvidenceMapper:
             matched_signals=list(item.matched_signals),
             quotes=[EvidenceMapper.quote_to_model(quote) for quote in item.quotes],
             reasoning=item.reasoning,
+            assisted=item.is_assisted,
         )
 
     @staticmethod
@@ -37,4 +38,5 @@ class EvidenceMapper:
             matched_signals=tuple(item.matched_signals),
             quotes=tuple(EvidenceMapper.quote_to_domain(quote) for quote in item.quotes),
             reasoning=item.reasoning,
+            is_assisted=item.assisted,
         )

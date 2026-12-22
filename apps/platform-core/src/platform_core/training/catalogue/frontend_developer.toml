@@ -1,0 +1,217 @@
+# Content of a system template. Change "version" together with the content.
+version = 1
+kind = "speciality"
+mode = "technical"
+question_count = 10
+
+[texts.en]
+title = "Frontend developer"
+description = "The daily work of a frontend developer with any framework: pages and styles, state, data from a server, speed, and quality."
+[texts.ru]
+title = "Frontend-разработчик"
+description = "Повседневная работа frontend-разработчика с любым фреймворком: страницы и стили, состояние, данные с сервера, скорость и качество."
+
+[[topics]]
+id = "markup_styles"
+required = true
+weight = 20
+[topics.texts.en]
+skill = "HTML, CSS and accessibility"
+what_to_learn = "Whether the pages of the participant work for different screens and different people."
+[topics.texts.en.levels.junior]
+guidance = "Expect semantic elements, the box model and a simple layout."
+must_cover = ["semantic elements", "Flexbox", "labels of form fields"]
+strong_signals = ["Uses a button for an action and a link for navigation"]
+weak_signals = ["Builds every element from div"]
+[topics.texts.en.levels.middle]
+guidance = "Expect responsive layout, specificity and keyboard access."
+must_cover = ["Grid and Flexbox", "specificity and the cascade", "keyboard and focus"]
+strong_signals = ["Checks a dialog with the keyboard and returns the focus after it closes"]
+weak_signals = ["Fixes styles only with !important"]
+[topics.texts.en.levels.senior]
+guidance = "Expect a system of styles for a team and accessibility as a part of the process."
+must_cover = ["design tokens or a component library", "checks of accessibility", "styles that scale"]
+strong_signals = ["Combines automatic checks with a screen reader and explains what each one misses"]
+weak_signals = ["Treats accessibility as a task for the end of a project"]
+[topics.texts.ru]
+skill = "HTML, CSS и доступность"
+what_to_learn = "Подходят ли страницы участника для разных экранов и разных людей."
+[topics.texts.ru.levels.junior]
+guidance = "Ожидайте семантических элементов, блочной модели и простой раскладки."
+must_cover = ["семантические элементы", "Flexbox", "подписи полей формы"]
+strong_signals = ["Использует кнопку для действия, а ссылку для перехода"]
+weak_signals = ["Строит любой элемент из div"]
+[topics.texts.ru.levels.middle]
+guidance = "Ожидайте адаптивной раскладки, специфичности и доступа с клавиатуры."
+must_cover = ["Grid и Flexbox", "специфичность и каскад", "клавиатура и фокус"]
+strong_signals = ["Проверяет диалог с клавиатуры и возвращает фокус после закрытия"]
+weak_signals = ["Исправляет стили только через !important"]
+[topics.texts.ru.levels.senior]
+guidance = "Ожидайте системы стилей для команды и доступности как части процесса."
+must_cover = ["дизайн-токены или библиотека компонентов", "проверки доступности", "масштабируемые стили"]
+strong_signals = ["Сочетает автоматические проверки с экранным диктором и объясняет, что пропускает каждая"]
+weak_signals = ["Считает доступность задачей на конец проекта"]
+
+[[topics]]
+id = "components_state"
+required = true
+weight = 25
+[topics.texts.en]
+skill = "Components and state"
+what_to_learn = "Whether the interface of the participant always shows the true state and stays easy to change."
+[topics.texts.en.levels.junior]
+guidance = "Expect components with input data and local state in any framework the participant knows."
+must_cover = ["input data of a component", "local state", "lists and keys"]
+strong_signals = ["Explains what makes a component draw itself again"]
+weak_signals = ["Changes the page directly and bypasses the framework"]
+[topics.texts.en.levels.middle]
+guidance = "Expect a deliberate place for state and correct side effects."
+must_cover = ["where state lives", "derived values", "side effects and their cleanup"]
+strong_signals = ["Calculates a derived value and does not store a copy", "Cleans up a subscription or a timer"]
+weak_signals = ["Puts all state into a global store by default"]
+[topics.texts.en.levels.senior]
+guidance = "Expect borders between parts of a large application and their cost."
+must_cover = ["borders between modules", "server state and interface state", "reuse and its price"]
+strong_signals = ["Separates data of the server from the state of the interface", "Explains when duplication is cheaper than a common component"]
+weak_signals = ["Creates a universal component with dozens of settings"]
+[topics.texts.ru]
+skill = "Компоненты и состояние"
+what_to_learn = "Показывает ли интерфейс участника истинное состояние и легко ли его менять."
+[topics.texts.ru.levels.junior]
+guidance = "Ожидайте компонентов со входными данными и локальным состоянием в любом знакомом участнику фреймворке."
+must_cover = ["входные данные компонента", "локальное состояние", "списки и ключи"]
+strong_signals = ["Объясняет, что заставляет компонент отрисоваться снова"]
+weak_signals = ["Меняет страницу напрямую в обход фреймворка"]
+[topics.texts.ru.levels.middle]
+guidance = "Ожидайте осознанного места для состояния и верных побочных эффектов."
+must_cover = ["где хранить состояние", "вычисляемые значения", "побочные эффекты и их очистка"]
+strong_signals = ["Вычисляет производное значение, а не хранит его копию", "Очищает подписку или таймер"]
+weak_signals = ["По умолчанию помещает всё состояние в глобальное хранилище"]
+[topics.texts.ru.levels.senior]
+guidance = "Ожидайте границ между частями большого приложения и понимания их цены."
+must_cover = ["границы между модулями", "состояние сервера и состояние интерфейса", "повторное использование и его цена"]
+strong_signals = ["Отделяет данные сервера от состояния интерфейса", "Объясняет, когда дублирование дешевле общего компонента"]
+weak_signals = ["Создаёт универсальный компонент с десятками настроек"]
+
+[[topics]]
+id = "server_data"
+required = true
+weight = 20
+[topics.texts.en]
+skill = "Data from a server"
+what_to_learn = "What the user sees while data is loading, when it is old and when a request fails."
+[topics.texts.en.levels.junior]
+guidance = "Expect a request with a loading and an error state."
+must_cover = ["a request from a component", "loading and error states"]
+strong_signals = ["Names loading, error and empty states without a hint"]
+weak_signals = ["Shows an empty page when a request fails"]
+[topics.texts.en.levels.middle]
+guidance = "Expect caching, repeated requests and protection from races."
+must_cover = ["client cache", "outdated responses", "double submission of a form"]
+strong_signals = ["Ignores the response of an outdated search", "Prevents a double order on a double click"]
+weak_signals = ["Loads the same data again in every component"]
+[topics.texts.en.levels.senior]
+guidance = "Expect optimistic updates, live data and the choice between server and client rendering."
+must_cover = ["optimistic updates and rollback", "live updates and reconnection", "server and client rendering"]
+strong_signals = ["Describes how the page recovers after a lost connection", "Chooses rendering by the needs of a page"]
+weak_signals = ["Uses one kind of rendering for every page without a reason"]
+[topics.texts.ru]
+skill = "Данные с сервера"
+what_to_learn = "Что видит пользователь во время загрузки, при устаревших данных и при ошибке запроса."
+[topics.texts.ru.levels.junior]
+guidance = "Ожидайте запроса с состояниями загрузки и ошибки."
+must_cover = ["запрос из компонента", "состояния загрузки и ошибки"]
+strong_signals = ["Без подсказки называет состояния загрузки, ошибки и пустого списка"]
+weak_signals = ["Показывает пустую страницу при ошибке запроса"]
+[topics.texts.ru.levels.middle]
+guidance = "Ожидайте кэширования, повторных запросов и защиты от гонок."
+must_cover = ["кэш на клиенте", "устаревшие ответы", "двойная отправка формы"]
+strong_signals = ["Игнорирует ответ на устаревший поисковый запрос", "Не допускает двойного заказа при двойном нажатии"]
+weak_signals = ["Заново загружает одни и те же данные в каждом компоненте"]
+[topics.texts.ru.levels.senior]
+guidance = "Ожидайте оптимистичных обновлений, живых данных и выбора между отрисовкой на сервере и на клиенте."
+must_cover = ["оптимистичные обновления и откат", "живые обновления и переподключение", "отрисовка на сервере и на клиенте"]
+strong_signals = ["Описывает, как страница восстанавливается после потери связи", "Выбирает способ отрисовки по нуждам страницы"]
+weak_signals = ["Без причины использует один способ отрисовки для всех страниц"]
+
+[[topics]]
+id = "performance"
+required = false
+weight = 20
+[topics.texts.en]
+skill = "Performance in the browser"
+what_to_learn = "Whether the participant measures speed as users feel it and finds the real cause of a delay."
+[topics.texts.en.levels.junior]
+guidance = "Expect simple causes of a slow page."
+must_cover = ["size of images and scripts", "the network tab of the browser"]
+strong_signals = ["Opens the developer tools to see what loads slowly"]
+weak_signals = ["Explains every delay by a slow server"]
+[topics.texts.en.levels.middle]
+guidance = "Expect code splitting, rendering costs and measurement before a change."
+must_cover = ["code splitting", "layout and repaint", "unnecessary rendering"]
+strong_signals = ["Finds an expensive component with a profiler", "Draws only the visible part of a long list"]
+weak_signals = ["Adds memoisation everywhere without measuring"]
+[topics.texts.en.levels.senior]
+guidance = "Expect data from real users and limits that protect the result."
+must_cover = ["Core Web Vitals", "data from real users", "a performance budget"]
+strong_signals = ["Connects a metric with the experience of users and with a limit in CI"]
+weak_signals = ["Optimises a laboratory score that does not match real devices"]
+[topics.texts.ru]
+skill = "Производительность в браузере"
+what_to_learn = "Измеряет ли участник скорость так, как её чувствуют пользователи, и находит ли настоящую причину задержки."
+[topics.texts.ru.levels.junior]
+guidance = "Ожидайте простых причин медленной страницы."
+must_cover = ["размер изображений и скриптов", "вкладка сети в браузере"]
+strong_signals = ["Открывает инструменты разработчика, чтобы увидеть, что загружается медленно"]
+weak_signals = ["Объясняет любую задержку медленным сервером"]
+[topics.texts.ru.levels.middle]
+guidance = "Ожидайте разделения кода, понимания цены отрисовки и измерений до изменения."
+must_cover = ["разделение кода", "перерасчёт раскладки и перерисовка", "лишняя отрисовка"]
+strong_signals = ["Находит дорогой компонент профилировщиком", "Отрисовывает только видимую часть длинного списка"]
+weak_signals = ["Добавляет мемоизацию везде без измерений"]
+[topics.texts.ru.levels.senior]
+guidance = "Ожидайте данных от реальных пользователей и ограничений, которые защищают результат."
+must_cover = ["Core Web Vitals", "данные реальных пользователей", "бюджет производительности"]
+strong_signals = ["Связывает метрику с ощущениями пользователей и с ограничением в CI"]
+weak_signals = ["Улучшает лабораторную оценку, которая не совпадает с реальными устройствами"]
+
+[[topics]]
+id = "quality_security"
+required = false
+weight = 15
+[topics.texts.en]
+skill = "Testing and browser security"
+what_to_learn = "How the participant keeps an interface working and its users safe."
+[topics.texts.en.levels.junior]
+guidance = "Expect a simple test of behaviour and the danger of foreign HTML."
+must_cover = ["what to check in a component", "cross-site scripting"]
+strong_signals = ["Tests what the user sees and does"]
+weak_signals = ["Inserts text from users as HTML"]
+[topics.texts.en.levels.middle]
+guidance = "Expect levels of tests and the storage of a session."
+must_cover = ["component and end-to-end tests", "storage of tokens", "same-origin policy and CORS"]
+strong_signals = ["Compares a cookie with local storage for a token and names the risks of both"]
+weak_signals = ["Turns off CORS checks without understanding them"]
+[topics.texts.en.levels.senior]
+guidance = "Expect a strategy that finds errors early and limits the damage of an attack."
+must_cover = ["stable end-to-end tests", "content security policy", "safe release and rollback"]
+strong_signals = ["Uses a gradual release and knows when to roll back", "Protects the page from a compromised script"]
+weak_signals = ["Covers every detail with slow end-to-end tests"]
+[topics.texts.ru]
+skill = "Тестирование и безопасность в браузере"
+what_to_learn = "Как участник сохраняет работоспособность интерфейса и безопасность его пользователей."
+[topics.texts.ru.levels.junior]
+guidance = "Ожидайте простого теста поведения и понимания опасности чужого HTML."
+must_cover = ["что проверять в компоненте", "межсайтовое выполнение скриптов (XSS)"]
+strong_signals = ["Проверяет то, что видит и делает пользователь"]
+weak_signals = ["Вставляет текст пользователей как HTML"]
+[topics.texts.ru.levels.middle]
+guidance = "Ожидайте уровней тестов и понимания того, где хранить сессию."
+must_cover = ["тесты компонентов и сквозные тесты", "хранение токенов", "политика одного источника и CORS"]
+strong_signals = ["Сравнивает cookie и localStorage для токена и называет риски обоих"]
+weak_signals = ["Отключает проверки CORS, не понимая их"]
+[topics.texts.ru.levels.senior]
+guidance = "Ожидайте стратегии, которая рано находит ошибки и ограничивает ущерб от атаки."
+must_cover = ["стабильные сквозные тесты", "политика безопасности содержимого (CSP)", "безопасный выпуск и откат"]
+strong_signals = ["Выпускает изменения постепенно и знает, когда откатывать", "Защищает страницу от скомпрометированного скрипта"]
+weak_signals = ["Покрывает каждую мелочь медленными сквозными тестами"]

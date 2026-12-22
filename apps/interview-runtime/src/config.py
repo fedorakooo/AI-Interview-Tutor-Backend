@@ -78,12 +78,6 @@ class PlatformCoreSettings(BaseSettings):
     model_config = SettingsConfigDict(env_prefix="PLATFORM_CORE_", env_file=".env", extra="ignore")
 
 
-class AppSettings(BaseSettings):
-    port: int = 8001
-
-    model_config = SettingsConfigDict(env_prefix="INTERVIEW_SERVICE_", env_file=".env", extra="ignore")
-
-
 class LoggerSettings(BaseSettings):
     logging_config: dict[str, Any] = {}
 
@@ -111,12 +105,12 @@ class Settings(BaseSettings):
     interview_interviewer_models: str = Field(
         default="openai:gpt-4o-mini", validation_alias="INTERVIEW_INTERVIEWER_MODELS"
     )
+    interview_hint_models: str = Field(default="openai:gpt-4o-mini", validation_alias="INTERVIEW_HINT_MODELS")
     interview_report_models: str = Field(default="openai:gpt-4o-mini", validation_alias="INTERVIEW_REPORT_MODELS")
     interview_spec_models: str = Field(default="openai:gpt-4o-mini", validation_alias="INTERVIEW_SPEC_MODELS")
     interview_feedback_models: str = Field(default="openai:gpt-4o-mini", validation_alias="INTERVIEW_FEEDBACK_MODELS")
 
     logger_settings: LoggerSettings = LoggerSettings()
-    app_settings: AppSettings = AppSettings()
     postgres_settings: PostgresSettings = PostgresSettings()
     jwt_settings: JWTSettings = JWTSettings()
     redis_settings: RedisSettings = RedisSettings()

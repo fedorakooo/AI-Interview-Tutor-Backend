@@ -20,13 +20,17 @@ class SeatsResponse(BaseModel):
 
 
 class InterviewLimitResponse(BaseModel):
-    limit: int = Field(description="0 when no plan is in force. The limit is not enforced until step 5.1")
+    limit: int = Field(description="The interviews of the current period, 0 when no plan is in force")
     is_monthly: bool = Field(description="False when the interviews are given once for the whole plan")
+    renews_at: datetime | None = Field(
+        description="The start of the next period. Empty when the plan gives no more interviews before its end"
+    )
+    needs_verified_email: bool = Field(description="True while the trial waits for a verified email")
 
 
 class UsageResponse(BaseModel):
-    interviews_used: int = 0
-    interviews_reserved: int = 0
+    interviews_used: int = Field(description="Interviews of the current period that were started")
+    interviews_reserved: int = Field(description="Interviews that were created and have not started yet")
 
 
 class EntitlementsResponse(BaseModel):
@@ -36,21 +40,24 @@ class EntitlementsResponse(BaseModel):
     period_end: datetime | None = Field(description="The end of the plan. Empty when it has no end")
     seats: SeatsResponse
     interviews: InterviewLimitResponse
-    usage: UsageResponse = Field(
-        default_factory=UsageResponse,
-        description="Not filled yet: always zeros until step 5.1 of the migration plan adds the accounting of usage",
-    )
+    usage: UsageResponse
 
     @classmethod
     def from_entitlements(cls, found: Entitlements) -> "EntitlementsResponse":
-        subscription = found.subscription
+        subscription, interviews = found.subscription, found.interviews
         return cls(
             plan=subscription.plan,
             status=SubscriptionStatus.ACTIVE if found.is_in_force else SubscriptionStatus.INACTIVE,
             period_start=subscription.period_start,
             period_end=subscription.period_end,
             seats=SeatsResponse(total=subscription.seats or 0, taken=found.seats_taken),
-            interviews=InterviewLimitResponse(limit=found.interviews.amount, is_monthly=found.interviews.is_monthly),
+            interviews=InterviewLimitResponse(
+                limit=interviews.limit,
+                is_monthly=interviews.is_monthly,
+                renews_at=interviews.renews_at,
+                needs_verified_email=interviews.needs_verified_email,
+            ),
+            usage=UsageResponse(interviews_used=interviews.used, interviews_reserved=interviews.reserved),
         )
 
 

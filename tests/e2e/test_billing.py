@@ -50,7 +50,10 @@ def test_requested_plan_opens_the_seats_of_an_organization(api: ApiClient) -> No
     assert api.call("PUT", plan_url, token=admin_token, expect=409, json=fewer)["code"] == "SEATS_TAKEN"
     entitlements = api.call("GET", f"{url}/billing/entitlements", token=token)
     assert (entitlements["plan"], entitlements["seats"]) == ("team", {"total": 2, "taken": 2})
-    assert entitlements["interviews"] == {"limit": 40, "is_monthly": True}
+    interviews = entitlements["interviews"]
+    assert (interviews["limit"], interviews["is_monthly"]) == (40, True)
+    assert entitlements["period_start"] < interviews["renews_at"] < entitlements["period_end"]
+    assert entitlements["usage"] == {"interviews_used": 0, "interviews_reserved": 0}
     # The plan of the organization is not the plan of its owner.
     assert api.call("GET", OLD_ENTITLEMENTS, token=token)["tier"] == "free"
 

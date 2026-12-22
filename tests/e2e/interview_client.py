@@ -20,6 +20,15 @@ class Message:
     text: str
 
 
+def read_refusal(token: str) -> str:
+    """Connect with a token that must not work and return the code of the error."""
+    with connect(INTERVIEW_WS_URL, proxy=None, open_timeout=RECEIVE_TIMEOUT_SECONDS) as socket_:
+        socket_.send(json.dumps({"type": "hello", "protocol_version": 1, "token": token, "last_event_id": None}))
+        frame = json.loads(socket_.recv(timeout=RECEIVE_TIMEOUT_SECONDS))
+        assert frame["type"] == "error", frame
+        return frame["code"]
+
+
 class InterviewClient:
     """One WebSocket connection to the live interview."""
 
@@ -39,6 +48,25 @@ class InterviewClient:
         turn_id = turn_id or str(uuid4())
         self._send(type="candidate_message", turn_id=turn_id, text=text)
         return turn_id
+
+    def send_hint_request(self, turn_id: str) -> None:
+        self._send(type="request_hint", turn_id=turn_id)
+
+    def send_skip(self, turn_id: str) -> None:
+        self._send(type="skip_question", turn_id=turn_id)
+
+    def send_end(self) -> None:
+        self._send(type="end_session")
+
+    def read_hint(self) -> dict[str, Any]:
+        frame = self._receive()
+        assert frame["type"] == "hint", frame
+        return frame
+
+    def read_error(self) -> str:
+        frame = self._receive()
+        assert frame["type"] == "error", frame
+        return frame["code"]
 
     def wait_for_delta(self) -> None:
         """Return as soon as the next interviewer message has started to arrive."""

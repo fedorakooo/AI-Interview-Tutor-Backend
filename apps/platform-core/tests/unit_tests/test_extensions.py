@@ -12,9 +12,11 @@ from platform_core.config import Settings
 from platform_core.container import build_container
 from platform_core.main import create_app
 from platform_core.migrate import add_extension_migrations
+from platform_core.platform.extensions import ExtensionError
 from platform_core.platform.http.errors import ErrorResponse
 from platform_core.platform.messaging.consumer import Subscription
 from platform_core.public import Extension, ExtensionContext, Registration
+from platform_core.training.public import IInterviewSessions
 
 ALEMBIC_INI = Path(__file__).resolve().parents[2] / "alembic.ini"
 
@@ -100,10 +102,28 @@ def test_extension_subscribes_next_to_core(settings: Settings) -> None:
     assert [item.queue for item in container.subscriptions] == [
         "platform-core.cv-results",
         "platform-core.notifications",
+        "platform-core.interview-events",
+        "platform-core.finished-interviews",
+        "platform-core.report-results",
         "core.queue",
         "paid.queue",
     ]
     assert contexts[0].unit_of_work() is not contexts[0].unit_of_work()
+
+
+def test_extension_gets_the_services_of_core(settings: Settings) -> None:
+    contexts: list[ExtensionContext] = []
+
+    def register(context: ExtensionContext) -> Registration:
+        contexts.append(context)
+        return Registration()
+
+    container = build_container(settings, extensions=[Extension("paid", register)])
+
+    sessions = contexts[0].service(IInterviewSessions)  # type: ignore[type-abstract]
+    assert sessions is container.training.sessions
+    with pytest.raises(ExtensionError, match="Core has no service IGreeting"):
+        contexts[0].service(IGreeting)  # type: ignore[type-abstract]
 
 
 @pytest.mark.parametrize(

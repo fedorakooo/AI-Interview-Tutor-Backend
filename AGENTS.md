@@ -13,7 +13,7 @@
   | `platform-core` | `apps/platform-core` |
   | `interview-runtime` | `apps/interview-runtime` |
   | `cv-analysis-worker` | `workers/cv-analysis` |
-  | `ai-processing-worker` | `workers/ai-processing` (planned) |
+  | `ai-processing-worker` | `workers/ai-processing` |
   | `notification-worker` | `workers/notification` |
   | `user-management-service` | `user-management-service` |
   | `contracts` | `libs/contracts` |
@@ -76,3 +76,12 @@ Triage uses the default label vocabulary. See `docs/agents/triage-labels.md`.
 ### Domain docs
 
 Domain documentation uses a multi-context layout. See `docs/agents/domain.md`.
+
+## Code Comments & Documentation Policy
+
+- **Code as Source of Truth:** Write self-documenting code using clear, descriptive variable and function names instead of relying on comments.
+- **No Obvious Comments:** NEVER write comments that merely narrate or summarize what the code is doing (e.g., `// increment counter`, `// fetch user data`).
+- **Explain "Why", Not "What":** Only add comments when explaining *why* a non-obvious decision was made (e.g., workarounds for external API quirks, specific business constraints, performance optimizations).
+- **Keep Comments Synced:** If you modify existing logic, you MUST update or delete any adjacent comments that become outdated. Outdated comments are worse than no comments.
+- **No AI Chatter:** Do not leave placeholder comments, conversational notes, or section dividers like `// --- Methods ---` in the final code.
+- **Types & Docstrings:** Rely on strict type annotations (TypeScript, Python type hints, etc.) rather than verbose docstrings. Write docstrings/JSDoc only for complex public APIs or non-trivial data structures.

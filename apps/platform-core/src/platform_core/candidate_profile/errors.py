@@ -9,6 +9,10 @@ class CvConsentRequiredError(Exception):
     """The user has not accepted the current version of the consent to the external AI provider."""
 
 
+class CvNotReadyError(Exception):
+    """The analysis is still running or has failed, so there is nothing to use."""
+
+
 class CvLimitReachedError(Exception):
     pass
 
@@ -38,6 +42,7 @@ CV_ERRORS: ErrorTable = {
     CvConsentRequiredError: ErrorResponse(
         409, "CV_CONSENT_REQUIRED", "Accept the transfer of the CV to the external AI provider first"
     ),
+    CvNotReadyError: ErrorResponse(409, "CV_NOT_READY", "The analysis of the CV is not completed"),
     CvLimitReachedError: ErrorResponse(
         409, "CV_LIMIT_REACHED", "You already have 5 CVs here. Delete one of them first"
     ),

@@ -103,6 +103,16 @@ def test_application_uses_tables_created_later_by_the_migrator(new_table: str, r
     assert [tuple(row) for row in rows] == [(1, "changed")]
 
 
+def test_core_only_reads_and_adds_to_the_credit_ledger() -> None:
+    run("core_app", "SELECT * FROM public.credit_ledger LIMIT 1")
+    for statement in (
+        "UPDATE public.credit_ledger SET interviews = 0",
+        "DELETE FROM public.credit_ledger",
+        "TRUNCATE public.credit_ledger",
+    ):
+        denied("core_app", statement)
+
+
 @pytest.mark.parametrize(("role", "schema"), APP_SCHEMAS.items())
 def test_application_cannot_change_the_schema(new_table: str, role: str, schema: str) -> None:
     denied(role, f"CREATE TABLE {schema}.forbidden (id int)")

@@ -17,6 +17,13 @@ from shared_models.assessment.contracts import (
     upcast_template_v1,
 )
 from shared_models.assessment.evidence import EvidenceLevel, Verdict
+from shared_models.assessment.report_texts import (
+    ReportEvidenceInput,
+    ReportTexts,
+    ReportTextsInput,
+    ReportTopicInput,
+    ReportTopicText,
+)
 from shared_models.assessment.views import (
     AssessmentCoverageView,
     AssessmentOverview,
@@ -31,6 +38,11 @@ from shared_models.assessment.views import (
     RedFlagOverview,
     ReviewEntryView,
     ReviewRequest,
+    SessionCoverageView,
+    SessionEvidenceView,
+    SessionMessageView,
+    SessionQuoteView,
+    SessionResultView,
     TemplateDraftRequest,
     TimelineEntry,
 )
@@ -48,7 +60,17 @@ __all__ = [
     "FocusDetail",
     "FocusOverview",
     "RedFlagOverview",
+    "ReportEvidenceInput",
+    "ReportTexts",
+    "ReportTextsInput",
+    "ReportTopicInput",
+    "ReportTopicText",
     "ReviewRequest",
+    "SessionCoverageView",
+    "SessionEvidenceView",
+    "SessionMessageView",
+    "SessionQuoteView",
+    "SessionResultView",
     "TemplateDraftRequest",
     "TimelineEntry",
     "AssessmentCompleted",
