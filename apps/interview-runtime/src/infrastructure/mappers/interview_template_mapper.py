@@ -4,6 +4,7 @@ from shared_models.assessment import CustomQuestion as ContractCustomQuestion
 from shared_models.assessment import CvPolicy as ContractCvPolicy
 from shared_models.assessment import FocusArea as ContractFocusArea
 from shared_models.assessment import FocusMethod as ContractFocusMethod
+from shared_models.assessment.contracts import TEMPLATE_SCHEMA_VERSION
 from shared_models.interview import TrainingTemplateSnapshot
 
 from src.domain.enums.assessment_mode import AssessmentMode
@@ -18,6 +19,7 @@ class InterviewTemplateMapper:
     @staticmethod
     def to_contract(template: InterviewTemplate) -> AssessmentTemplateSnapshot:
         return AssessmentTemplateSnapshot(
+            schema_version=TEMPLATE_SCHEMA_VERSION,
             mode=ContractAssessmentMode(template.mode.value),
             question_count=template.question_count,
             duration_minutes=template.duration_minutes,

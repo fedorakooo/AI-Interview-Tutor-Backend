@@ -18,6 +18,7 @@ from src.domain.exceptions.session_errors import (
     SessionCompletedError,
     SessionExpiredError,
     SessionFailedError,
+    SessionReplacedError,
 )
 
 from tests.fakes.harness import Harness
@@ -265,6 +266,11 @@ async def test_session_without_activity_is_abandoned() -> None:
 
     assert (await harness.state()).status == SessionStatus.ABANDONED
     assert harness.core_events == ["InterviewStarted", "InterviewAbandoned"]
+    for refused in (harness.answer, harness.skip, harness.hint, harness.end, harness.open):
+        with pytest.raises(SessionReplacedError):
+            await refused()
+
+    await harness.reconnect()
     for refused in (harness.answer, harness.skip, harness.hint, harness.end, harness.open):
         with pytest.raises(SessionAbandonedError):
             await refused()
