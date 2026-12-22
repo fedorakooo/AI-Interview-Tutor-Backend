@@ -41,6 +41,8 @@ class ReportTextsFailedPayload(BaseModel):
 class ReportTextsCompleted(EventEnvelope[ReportTextsCompletedPayload]):
     """The texts are written. Platform Core checks them before it shows them."""
 
+    model_config = ConfigDict(hide_input_in_errors=True)
+
     event_type: Literal["report_texts.completed"] = "report_texts.completed"
 
 
