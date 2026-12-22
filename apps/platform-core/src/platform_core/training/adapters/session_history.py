@@ -9,7 +9,7 @@ from sqlalchemy import Select, literal, select, tuple_
 
 from platform_core.platform.db.unit_of_work import SqlAlchemyUnitOfWork
 from platform_core.platform.pagination import Cursor
-from platform_core.training.adapters.models import InterviewSessionORM
+from platform_core.training.adapters.models import InterviewSessionORM, TrainingTemplateVersionORM
 from platform_core.training.domain.session import SessionStatus
 
 
@@ -25,6 +25,16 @@ class SessionSummary:
     start_deadline: datetime
     started_at: datetime | None
     finished_at: datetime | None
+
+
+@dataclass(frozen=True, kw_only=True)
+class FinishedSession:
+    """``template_id`` is the same for every version of a template and empty for an interview from a pasted text."""
+
+    id: UUID
+    template_id: UUID | None
+    level: InterviewLevel
+    finished_at: datetime
 
 
 async def find_own_sessions(
@@ -52,6 +62,35 @@ async def get_own_session(
     rows = await uow.session.execute(_own_sessions(workspace_id, user_id).where(InterviewSessionORM.id == session_id))
     row = rows.one_or_none()
     return _to_summary(row) if row else None
+
+
+async def find_own_finished_sessions(
+    workspace_id: UUID, user_id: UUID, uow: SqlAlchemyUnitOfWork
+) -> Sequence[FinishedSession]:
+    """Return every ended interview of one person that can have a result, in no special order.
+
+    The caller has checked the access to the workspace.
+    """
+    rows = await uow.session.execute(
+        select(
+            InterviewSessionORM.id,
+            TrainingTemplateVersionORM.template_id,
+            InterviewSessionORM.context["level"].astext.label("level"),
+            InterviewSessionORM.finished_at,
+        )
+        .outerjoin(TrainingTemplateVersionORM, TrainingTemplateVersionORM.id == InterviewSessionORM.template_version_id)
+        .where(
+            InterviewSessionORM.workspace_id == workspace_id,
+            InterviewSessionORM.user_id == user_id,
+            InterviewSessionORM.status.in_((SessionStatus.COMPLETED, SessionStatus.ABANDONED)),
+        )
+    )
+    return [
+        FinishedSession(
+            id=row.id, template_id=row.template_id, level=InterviewLevel(row.level), finished_at=row.finished_at
+        )
+        for row in rows
+    ]
 
 
 def _own_sessions(workspace_id: UUID, user_id: UUID) -> Select[Any]:

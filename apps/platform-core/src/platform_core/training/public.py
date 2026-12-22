@@ -2,7 +2,13 @@
 
 from platform_core.training.adapters.published_versions import get_published_version
 from platform_core.training.adapters.session_details import SessionDetails, get_session_details
-from platform_core.training.adapters.session_history import SessionSummary, find_own_sessions, get_own_session
+from platform_core.training.adapters.session_history import (
+    FinishedSession,
+    SessionSummary,
+    find_own_finished_sessions,
+    find_own_sessions,
+    get_own_session,
+)
 from platform_core.training.application.interfaces import (
     CreatedSession,
     IInterviewSessions,
@@ -26,6 +32,7 @@ from platform_core.training.domain.session import SessionSource, SessionStatus
 __all__ = [
     "ActiveSessionError",
     "CreatedSession",
+    "FinishedSession",
     "IInterviewSessions",
     "IdempotencyConflictError",
     "NewInterviewSession",
@@ -42,6 +49,7 @@ __all__ = [
     "TemplateChoiceFixedError",
     "TemplateChoiceRequiredError",
     "TemplateVersionNotFoundError",
+    "find_own_finished_sessions",
     "find_own_sessions",
     "get_own_session",
     "get_published_version",
