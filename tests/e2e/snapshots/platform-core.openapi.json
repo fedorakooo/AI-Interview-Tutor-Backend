@@ -634,6 +634,15 @@
         "title": "CatalogueTemplateResponse",
         "type": "object"
       },
+      "Change": {
+        "enum": [
+          "improved",
+          "declined",
+          "unchanged"
+        ],
+        "title": "Change",
+        "type": "string"
+      },
       "ChangePasswordRequest": {
         "properties": {
           "current_password": {
@@ -3644,6 +3653,107 @@
         "title": "TokenResponse",
         "type": "object"
       },
+      "TopicProgressResponse": {
+        "properties": {
+          "change": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Change"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "From the previous assessed verdict to the latest one. Empty with fewer than two"
+          },
+          "is_recurring_weakness": {
+            "description": "The two latest assessed results are weak",
+            "title": "Is Recurring Weakness",
+            "type": "boolean"
+          },
+          "results": {
+            "description": "The oldest first",
+            "items": {
+              "$ref": "#/components/schemas/TopicResultResponse"
+            },
+            "title": "Results",
+            "type": "array"
+          },
+          "template_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Empty for an interview from a pasted text",
+            "title": "Template Id"
+          },
+          "title": {
+            "description": "As in the latest interview",
+            "title": "Title",
+            "type": "string"
+          },
+          "topic_id": {
+            "description": "Unique only together with template_id",
+            "title": "Topic Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "topic_id",
+          "template_id",
+          "title",
+          "is_recurring_weakness",
+          "change",
+          "results"
+        ],
+        "title": "TopicProgressResponse",
+        "type": "object"
+      },
+      "TopicResultResponse": {
+        "properties": {
+          "finished_at": {
+            "format": "date-time",
+            "title": "Finished At",
+            "type": "string"
+          },
+          "is_assisted": {
+            "description": "At least one answer was given after a hint. False once the texts of the report are deleted",
+            "title": "Is Assisted",
+            "type": "boolean"
+          },
+          "is_report_partial": {
+            "description": "A required topic of this interview is not assessed",
+            "title": "Is Report Partial",
+            "type": "boolean"
+          },
+          "level": {
+            "$ref": "#/components/schemas/InterviewLevel"
+          },
+          "session_id": {
+            "format": "uuid",
+            "title": "Session Id",
+            "type": "string"
+          },
+          "verdict": {
+            "$ref": "#/components/schemas/Verdict"
+          }
+        },
+        "required": [
+          "session_id",
+          "finished_at",
+          "level",
+          "verdict",
+          "is_assisted",
+          "is_report_partial"
+        ],
+        "title": "TopicResultResponse",
+        "type": "object"
+      },
       "TopicSummary": {
         "description": "What a participant may know before the interview. The expected answers are not here.",
         "properties": {
@@ -3671,6 +3781,23 @@
           "weight"
         ],
         "title": "TopicSummary",
+        "type": "object"
+      },
+      "TrainingProgressResponse": {
+        "properties": {
+          "topics": {
+            "description": "The topics of the latest interview first",
+            "items": {
+              "$ref": "#/components/schemas/TopicProgressResponse"
+            },
+            "title": "Topics",
+            "type": "array"
+          }
+        },
+        "required": [
+          "topics"
+        ],
+        "title": "TrainingProgressResponse",
         "type": "object"
       },
       "TrainingTemplateSnapshot": {
@@ -8556,6 +8683,61 @@
         "summary": "Get Catalogue",
         "tags": [
           "Training templates"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspace_id}/training-progress": {
+      "get": {
+        "description": "Compare the own finished interviews in this workspace topic by topic. Other workspaces never count.",
+        "operationId": "get_training_progress_api_v1_workspaces__workspace_id__training_progress_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "workspace_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Workspace Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrainingProgressResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "description": "The role in the workspace does not allow this"
+          },
+          "404": {
+            "description": "Not found, or the workspace belongs to other people"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Get Training Progress",
+        "tags": [
+          "Interview history"
         ]
       }
     },
