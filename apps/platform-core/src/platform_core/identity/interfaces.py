@@ -16,6 +16,10 @@ class IUserRepository(ABC):
     async def get_many(self, user_ids: Iterable[UUID]) -> list[User]: ...
 
     @abstractmethod
+    async def hold_many(self, user_ids: Iterable[UUID]) -> set[UUID]:
+        """Keep these users from a deletion until the end of the transaction. Return the ids that exist."""
+
+    @abstractmethod
     async def get_by_username(self, username: str) -> User | None: ...
 
     @abstractmethod

@@ -44,6 +44,11 @@ class UserRepository(IUserRepository):
         rows = await self._session.scalars(select(UserORM).where(UserORM.id.in_(list(user_ids))))
         return [_to_user(row) for row in rows]
 
+    async def hold_many(self, user_ids: Iterable[UUID]) -> set[UUID]:
+        # FOR KEY SHARE, the lock that a foreign key to the user takes too. The rows are locked in the order of the ids.
+        query = select(UserORM.id).where(UserORM.id.in_(list(user_ids))).order_by(UserORM.id)
+        return set(await self._session.scalars(query.with_for_update(read=True, key_share=True)))
+
     async def get_by_username(self, username: str) -> User | None:
         row = await self._session.scalar(select(UserORM).where(UserORM.username == username))
         return _to_user(row) if row else None

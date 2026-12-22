@@ -1,7 +1,14 @@
 """What the other modules may use from Identity."""
 
 from platform_core.identity.access import CurrentUser, PlatformAdmin
-from platform_core.identity.accounts import Account, copy_subscription_tier, find_account, get_account, get_accounts
+from platform_core.identity.accounts import (
+    Account,
+    copy_subscription_tier,
+    find_account,
+    get_account,
+    get_accounts,
+    hold_accounts,
+)
 from platform_core.identity.consents.use_cases import has_current_consent
 from platform_core.identity.entities import ConsentKind, PlatformRole
 from platform_core.identity.profile.steps import IAccountDeletionStep
@@ -22,4 +29,5 @@ __all__ = [
     "get_account",
     "get_accounts",
     "has_current_consent",
+    "hold_accounts",
 ]

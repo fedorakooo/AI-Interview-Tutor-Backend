@@ -40,11 +40,14 @@ class InterviewUsage(IInterviewUsage):
         self._clock = clock
 
     async def check_available(self, workspace_id: UUID, uow: SqlAlchemyUnitOfWork) -> None:
-        own = self._share(uow)
-        current = await self._get_current_period(await get_open_workspace(workspace_id, uow), own)
-        period = await own.usage_periods.find(current) or current
-        if period.used + period.reserved + INTERVIEW > period.interview_limit:
+        if await self._count_left(workspace_id, uow) < INTERVIEW:
             raise UsageLimitExceededError()
+
+    async def count_available(self, workspace_id: UUID, uow: SqlAlchemyUnitOfWork) -> int:
+        try:
+            return max(0, await self._count_left(workspace_id, uow))
+        except (PlanRequiredError, TrialNotActivatedError):
+            return 0
 
     async def reserve(
         self, workspace_id: UUID, operation_id: UUID, uow: SqlAlchemyUnitOfWork, *, expires_at: datetime
@@ -111,6 +114,12 @@ class InterviewUsage(IInterviewUsage):
                 output_tokens=usage.output_tokens,
             )
         )
+
+    async def _count_left(self, workspace_id: UUID, uow: SqlAlchemyUnitOfWork) -> int:
+        own = self._share(uow)
+        current = await self._get_current_period(await get_open_workspace(workspace_id, uow), own)
+        period = await own.usage_periods.find(current) or current
+        return period.interview_limit - period.used - period.reserved
 
     async def _get_current_period(self, workspace: Workspace, own: IBillingUnitOfWork) -> UsagePeriod:
         subscription = await own.subscriptions.get(workspace.id)
