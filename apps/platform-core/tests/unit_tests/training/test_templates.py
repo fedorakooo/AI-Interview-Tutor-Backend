@@ -15,9 +15,15 @@ NOW = datetime(2026, 1, 1, tzinfo=UTC)
 USER = uuid4()
 
 
-def create_template(**changes: object) -> OrganizationTemplate[str]:
-    fields = {"workspace_id": uuid4(), "created_by": USER, "created_at": NOW, "updated_at": NOW, "draft": "first"}
-    return OrganizationTemplate(**{**fields, **changes})
+def create_template(*, draft_needs_review: bool = False) -> OrganizationTemplate[str]:
+    return OrganizationTemplate(
+        workspace_id=uuid4(),
+        created_by=USER,
+        created_at=NOW,
+        updated_at=NOW,
+        draft="first",
+        draft_needs_review=draft_needs_review,
+    )
 
 
 def test_every_publication_adds_the_next_version() -> None:
