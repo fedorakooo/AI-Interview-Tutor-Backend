@@ -3,6 +3,11 @@
 from platform_core.training.adapters.published_versions import get_published_version
 from platform_core.training.adapters.session_details import SessionDetails, get_session_details
 from platform_core.training.adapters.session_history import SessionSummary, find_own_sessions, get_own_session
+from platform_core.training.adapters.session_template import (
+    SessionTemplate,
+    get_catalogue_topic_names,
+    get_session_template,
+)
 from platform_core.training.application.interfaces import (
     CreatedSession,
     IInterviewSessions,
@@ -38,12 +43,15 @@ __all__ = [
     "SessionSource",
     "SessionStatus",
     "SessionSummary",
+    "SessionTemplate",
     "TemplateArchivedError",
     "TemplateChoiceFixedError",
     "TemplateChoiceRequiredError",
     "TemplateVersionNotFoundError",
     "find_own_sessions",
+    "get_catalogue_topic_names",
     "get_own_session",
     "get_published_version",
     "get_session_details",
+    "get_session_template",
 ]
