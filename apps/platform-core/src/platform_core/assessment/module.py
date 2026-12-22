@@ -13,6 +13,7 @@ from platform_core.assessment.api.admin_routes import create_feedback_admin_rout
 from platform_core.assessment.api.errors import ASSESSMENT_ERRORS
 from platform_core.assessment.api.history_routes import create_history_router
 from platform_core.assessment.api.internal_routes import create_internal_reports_router
+from platform_core.assessment.api.progress_routes import create_progress_router
 from platform_core.assessment.api.routes import create_feedback_router
 from platform_core.assessment.application.account_deletion import EraseReportsOfAccount
 from platform_core.assessment.application.collection import CollectResults, FinishedInterviews, TextRequests
@@ -25,6 +26,7 @@ from platform_core.assessment.application.history import (
     ListInterviews,
 )
 from platform_core.assessment.application.interfaces import IReportNotifier
+from platform_core.assessment.application.progress import GetTrainingProgress
 from platform_core.assessment.application.texts import FinishOverdueTexts, FinishReport, GetTextsInput, TextResults
 from platform_core.config import Settings
 from platform_core.identity.public import IAccountDeletionStep
@@ -70,6 +72,7 @@ def build_assessment(
             GetOwnTranscript(unit_of_work, interviews),
         )
     )
+    public.include_router(create_progress_router(GetTrainingProgress(unit_of_work)))
     public.include_router(
         create_feedback_admin_router(ListFeedback(unit_of_work), OpenTranscript(unit_of_work, interviews))
     )

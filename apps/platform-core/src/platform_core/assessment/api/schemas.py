@@ -8,6 +8,7 @@ from shared_models.interview import InterviewLanguage, InterviewLevel
 
 from platform_core.assessment.application.history import HistoryEntry, HistoryPage, Report
 from platform_core.assessment.domain.assessment import AssessmentStatus
+from platform_core.assessment.domain.progress import Change, TopicProgress
 from platform_core.assessment.domain.report import TopicDetails
 from platform_core.assessment.domain.scoring import TopicScore, Verdict
 from platform_core.assessment.domain.session_result import EvidenceLevel, Message
@@ -146,3 +147,33 @@ class ReportResponse(ReportStateResponse):
             created_at=assessment.created_at,
             finished_at=assessment.finished_at,
         )
+
+
+class TopicResultResponse(BaseModel):
+    session_id: UUID
+    finished_at: datetime
+    level: InterviewLevel
+    verdict: Verdict
+    is_assisted: bool = Field(
+        description="At least one answer was given after a hint. False once the texts of the report are deleted"
+    )
+    is_report_partial: bool = Field(description="A required topic of this interview is not assessed")
+
+
+class TopicProgressResponse(BaseModel):
+    topic_id: str = Field(description="Unique only together with template_id")
+    template_id: UUID | None = Field(description="Empty for an interview from a pasted text")
+    title: str = Field(description="As in the latest interview")
+    is_recurring_weakness: bool = Field(description="The two latest assessed results are weak")
+    change: Change | None = Field(
+        description="From the previous assessed verdict to the latest one. Empty with fewer than two"
+    )
+    results: list[TopicResultResponse] = Field(description="The oldest first")
+
+
+class TrainingProgressResponse(BaseModel):
+    topics: list[TopicProgressResponse] = Field(description="The topics of the latest interview first")
+
+    @classmethod
+    def from_topics(cls, topics: Iterable[TopicProgress]) -> "TrainingProgressResponse":
+        return cls(topics=[TopicProgressResponse.model_validate(item, from_attributes=True) for item in topics])

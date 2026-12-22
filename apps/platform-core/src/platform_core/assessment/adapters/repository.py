@@ -4,8 +4,8 @@ from typing import Any
 from uuid import UUID
 
 from pydantic import TypeAdapter
-from sqlalchemy import case, delete, func, select, update
-from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy import case, cast, delete, func, select, update
+from sqlalchemy.dialects.postgresql import JSONB, JSONPATH, insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from platform_core.assessment.adapters.models import (
@@ -20,6 +20,7 @@ from platform_core.assessment.domain.report import ReportDetails, TopicDetails
 from platform_core.assessment.domain.scoring import TopicScore, Verdict
 
 TOPICS: TypeAdapter[tuple[TopicDetails, ...]] = TypeAdapter(tuple[TopicDetails, ...])
+ASSISTED_TOPICS = "$[*] ? (@.evidence[*].is_assisted == true).topic_id"
 
 
 class AssessmentRepository(IAssessmentRepository):
@@ -96,7 +97,30 @@ class AssessmentRepository(IAssessmentRepository):
             .where(AssessmentTopicORM.assessment_id == assessment_id)
             .order_by(AssessmentTopicORM.position)
         )
-        return [TopicScore(row.topic_id, row.title, row.required, row.weight, Verdict(row.verdict)) for row in rows]
+        return [_to_score(row) for row in rows]
+
+    async def find_scores(self, assessment_ids: Sequence[UUID]) -> dict[UUID, list[TopicScore]]:
+        rows = await self._session.scalars(
+            select(AssessmentTopicORM)
+            .where(AssessmentTopicORM.assessment_id.in_(assessment_ids))
+            .order_by(AssessmentTopicORM.assessment_id, AssessmentTopicORM.position)
+        )
+        scores: dict[UUID, list[TopicScore]] = {}
+        for row in rows:
+            scores.setdefault(row.assessment_id, []).append(_to_score(row))
+        return scores
+
+    async def find_assisted_topics(self, assessment_ids: Sequence[UUID]) -> dict[UUID, frozenset[str]]:
+        # The quotes and the texts lie in the same column, so the database takes out only the ids.
+        topic_ids = func.jsonb_path_query_array(
+            AssessmentDetailsORM.topics, cast(ASSISTED_TOPICS, JSONPATH), type_=JSONB
+        )
+        rows = await self._session.execute(
+            select(AssessmentDetailsORM.assessment_id, topic_ids).where(
+                AssessmentDetailsORM.assessment_id.in_(assessment_ids)
+            )
+        )
+        return {assessment_id: frozenset(found) for assessment_id, found in rows}
 
     async def get_details(self, assessment_id: UUID) -> ReportDetails | None:
         row = await self._session.get(AssessmentDetailsORM, assessment_id, populate_existing=True)
@@ -214,6 +238,10 @@ def _to_assessment(row: AssessmentORM) -> Assessment:
         failure_code=row.failure_code,
         finished_at=row.finished_at,
     )
+
+
+def _to_score(row: AssessmentTopicORM) -> TopicScore:
+    return TopicScore(row.topic_id, row.title, row.required, row.weight, Verdict(row.verdict))
 
 
 def _to_feedback(row: AssessmentFeedbackORM) -> Feedback:
