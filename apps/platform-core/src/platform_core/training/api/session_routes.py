@@ -1,25 +1,21 @@
-from typing import Annotated, Any
+from typing import Any
 from uuid import UUID
 
-from fastapi import APIRouter, Header, Response
+from fastapi import APIRouter, Response
 from shared_models.interview import InterviewContext
 
 from platform_core.identity.public import CurrentUser
 from platform_core.platform.http.internal import InternalServiceGuard
-from platform_core.training.api.schemas import ConnectionTokenResponse, SessionRequest, SessionResponse
+from platform_core.training.api.schemas import (
+    ConnectionTokenResponse,
+    IdempotencyKey,
+    SessionRequest,
+    SessionResponse,
+)
 from platform_core.training.application.interfaces import NewInterviewSession
 from platform_core.training.application.sessions import GetSessionContext, IssueConnectionToken, StartSession
 from platform_core.workspaces.public import ACCESS_RESPONSES
 
-IdempotencyKey = Annotated[
-    str,
-    Header(
-        alias="Idempotency-Key",
-        min_length=1,
-        max_length=255,
-        description="A new random value for every new interview. A repeated request with it returns the same session.",
-    ),
-]
 CREATE_RESPONSES: dict[int | str, dict[str, Any]] = {
     200: {"model": SessionResponse, "description": "The session that the first request with this key created"},
     403: {

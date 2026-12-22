@@ -1,4 +1,5 @@
 from abc import ABC, abstractmethod
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from datetime import datetime
 from uuid import UUID
@@ -14,6 +15,7 @@ from shared_models.interview import (
 
 from platform_core.platform.audit.log import IAuditLog
 from platform_core.platform.db.unit_of_work import SqlAlchemyUnitOfWork
+from platform_core.platform.messaging.interfaces import IOutbox
 from platform_core.training.application.content import CatalogueTemplate, TemplateContent
 from platform_core.training.application.generated_draft import GeneratedDraft
 from platform_core.training.domain.interview_draft import InterviewDraft
@@ -113,7 +115,13 @@ class ConnectionToken:
 
 class IInterviewSessions(ABC):
     @abstractmethod
-    async def create(self, request: NewInterviewSession, uow: SqlAlchemyUnitOfWork) -> CreatedSession:
+    async def create(
+        self,
+        request: NewInterviewSession,
+        uow: SqlAlchemyUnitOfWork,
+        *,
+        check_new: Callable[[], Awaitable[None]] | None = None,
+    ) -> CreatedSession:
         """Create a session and reserve its interview in the transaction of the caller.
 
         It checks everything itself: the access, the active session, the template, the CV and the limit. After any
@@ -121,6 +129,9 @@ class IInterviewSessions(ABC):
 
         It locks the account and then the workspace. A caller with rows of its own takes the same locks before them:
         ``get_account(..., for_update=True)``, ``hold_open_workspace``, its rows, and then this method.
+
+        ``check_new`` raises when the caller has a reason of its own against another interview. It runs only for a new
+        key and without an active session, so a repeated request still gets the session of the first one.
         """
 
 
@@ -250,6 +261,10 @@ class ITrainingUnitOfWork(SqlAlchemyUnitOfWork):
     @property
     @abstractmethod
     def audit(self) -> IAuditLog: ...
+
+    @property
+    @abstractmethod
+    def outbox(self) -> IOutbox: ...
 
     @abstractmethod
     async def get_published_version(
