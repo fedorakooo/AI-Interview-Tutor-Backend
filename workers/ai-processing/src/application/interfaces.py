@@ -5,7 +5,14 @@ from uuid import UUID
 from ai_providers import ModelCall
 from pydantic import BaseModel
 from shared_models.assessment import ReportTexts, ReportTextsInput
-from shared_models.messaging import EventEnvelope, TextTaskInput
+from shared_models.messaging import (
+    CoveredPoint,
+    EventEnvelope,
+    GeneratedQuestion,
+    QuizAnswerInput,
+    QuizInput,
+    TextTaskInput,
+)
 
 
 @dataclass(frozen=True)
@@ -19,6 +26,23 @@ class WrittenTexts:
 @dataclass(frozen=True)
 class WrittenText:
     text: str = field(repr=False)
+    model: str
+    calls: tuple[ModelCall, ...]
+
+
+@dataclass(frozen=True)
+class WrittenQuiz:
+    questions: list[GeneratedQuestion] = field(repr=False)
+    prompt_version: str
+    model: str
+    calls: tuple[ModelCall, ...]
+
+
+@dataclass(frozen=True)
+class CheckedAnswer:
+    covered: list[CoveredPoint] = field(repr=False)
+    feedback: str = field(repr=False)
+    prompt_version: str
     model: str
     calls: tuple[ModelCall, ...]
 
@@ -51,6 +75,28 @@ class ITextWriter(ABC):
     @abstractmethod
     async def write(self, task: TextTaskInput) -> WrittenText:
         """Raises WritingError."""
+
+
+class IQuizSource(ABC):
+    """Both methods raise TaskGoneError, or a retryable WritingError when Platform Core gives no answer."""
+
+    @abstractmethod
+    async def get_quiz(self, quiz_id: UUID) -> QuizInput: ...
+
+    @abstractmethod
+    async def get_answer(self, attempt_id: UUID) -> QuizAnswerInput: ...
+
+
+class IQuizWriter(ABC):
+    @abstractmethod
+    async def write(self, quiz: QuizInput) -> WrittenQuiz:
+        """Raises WritingError. Core checks the rules of the questions."""
+
+
+class IAnswerChecker(ABC):
+    @abstractmethod
+    async def check(self, given: QuizAnswerInput) -> CheckedAnswer:
+        """Find the points of the rubric that the answer covers. Raises WritingError."""
 
 
 class IEventPublisher(ABC):

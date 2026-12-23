@@ -9,15 +9,24 @@ from uuid import uuid4
 import pytest_asyncio
 from aio_pika import ExchangeType, Message
 from aio_pika.abc import AbstractChannel, AbstractIncomingMessage, AbstractQueue
-from shared_models.messaging import ReportTextsCompleted, ReportTextsFailed, ReportTextsRequested
+from shared_models.messaging import (
+    QuizGenerated,
+    QuizRequested,
+    ReportTextsCompleted,
+    ReportTextsFailed,
+    ReportTextsRequested,
+)
 from src.adapters.broker import connect
 from src.adapters.event_publisher import EVENTS_EXCHANGE, EventPublisher
 from src.adapters.task_consumer import TaskConsumer
 from src.application.errors import WritingError
+from src.application.quiz_tasks import WriteQuiz
 from src.application.write_report_texts import WriteReportTexts
 from src.config import RabbitMQSettings
 
 from tests.fakes import TEXTS, FakeSource, FakeWriter, make_report
+from tests.unit_tests.test_quiz_agents import QUIZ
+from tests.unit_tests.test_quiz_tasks import CARD, FakeQuizzes
 
 DELAYS = (timedelta(milliseconds=100), timedelta(milliseconds=200))
 REPORT = make_report()
@@ -121,3 +130,23 @@ async def test_malformed_task_does_not_stop_the_worker(stand: Stand) -> None:
 
     assert json.loads((await stand.result()).body)["event_type"] == "report_texts.completed"
     assert (await stand.dead_letter()).body == b"not json"
+
+
+async def test_quiz_goes_through_the_broker_in_both_directions(stand: Stand) -> None:
+    quizzes = FakeQuizzes()
+    name = f"test.quizzes.{uuid4()}"
+    exchange = await stand.channel.get_exchange(EVENTS_EXCHANGE)
+    results = await stand.channel.declare_queue(f"test.quiz-results.{uuid4()}", exclusive=True)
+    await results.bind(exchange, "quiz.*")
+    consumer = TaskConsumer(stand.settings, name, QuizRequested, WriteQuiz(quizzes, quizzes, stand.publisher), DELAYS)
+    stand.task = asyncio.create_task(consumer.run())
+    await stand.channel.declare_queue(name, durable=True)
+    task = QuizRequested(quiz_id=QUIZ.quiz_id).model_dump_json().encode()
+    await stand.channel.default_exchange.publish(Message(task), routing_key=name)
+
+    event = QuizGenerated.model_validate_json((await take(results)).body)
+
+    assert (event.payload.quiz_id, event.payload.questions) == (QUIZ.quiz_id, [CARD])
+    await stand.stop()
+    for queue in (name, f"{name}.dlq", f"{name}.retry.100ms", f"{name}.retry.200ms"):
+        await stand.channel.queue_delete(queue)
