@@ -42,6 +42,7 @@ USAGE = {
     "total_tokens": 2,
 }
 # The data of a report is JSON inside of the JSON of the request, so its quotation marks are escaped.
+QUESTION_COUNT = re.compile(r"number_of_questions\W+(\d+)")
 TOPIC_ID = re.compile(r'\\"topic_id\\": \\"(\w+)\\"')
 UNEXPECTED: list[str] = []
 CALLS: list[dict] = []
@@ -49,6 +50,11 @@ CALLS: list[dict] = []
 
 class UnexpectedRequestError(Exception):
     pass
+
+
+def quiz_question(number: int) -> dict:
+    choices = [{"text": "Right", "is_correct": True}, {"text": "Wrong", "is_correct": False}]
+    return {"type": "single_choice", "prompt": f"Scripted question {number}?", "choices": choices}
 
 
 def structured_output(fields: set[str], prompt: str) -> dict:
@@ -87,6 +93,11 @@ def structured_output(fields: set[str], prompt: str) -> dict:
     if fields == {"matches"}:
         # No topic of the scenario has an equal one in the catalogue.
         return {"matches": []}
+    if fields == {"questions"}:
+        count = int(QUESTION_COUNT.findall(prompt)[-1])
+        return {"questions": [quiz_question(number) for number in range(1, count + 1)]}
+    if fields == {"covered", "feedback"}:
+        return {"covered": [], "feedback": "Name the points of the rubric."}
     if fields == {"text"}:
         return {"text": WRITTEN_TEXT}
     raise UnexpectedRequestError(f"unknown output schema with fields {sorted(fields)}")

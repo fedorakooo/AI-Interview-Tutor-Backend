@@ -102,6 +102,54 @@
         "title": "AnalysisStatus",
         "type": "string"
       },
+      "AnswerRequest": {
+        "additionalProperties": false,
+        "description": "``choice_ids`` for the questions with choices, ``text`` for an open question.\n\nA flashcard takes an empty body, or the text that the person remembered. The answer opens its back.",
+        "properties": {
+          "choice_ids": {
+            "items": {
+              "maxLength": 8,
+              "type": "string"
+            },
+            "maxItems": 6,
+            "title": "Choice Ids",
+            "type": "array"
+          },
+          "text": {
+            "anyOf": [
+              {
+                "maxLength": 4000,
+                "minLength": 1,
+                "pattern": "^[^\\x00]+$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Text"
+          }
+        },
+        "title": "AnswerRequest",
+        "type": "object"
+      },
+      "AnsweredResponse": {
+        "description": "``question`` holds the solution as soon as it may be seen.",
+        "properties": {
+          "attempt": {
+            "$ref": "#/components/schemas/AttemptResponse"
+          },
+          "question": {
+            "$ref": "#/components/schemas/QuestionResponse"
+          }
+        },
+        "required": [
+          "attempt",
+          "question"
+        ],
+        "title": "AnsweredResponse",
+        "type": "object"
+      },
       "AssessmentMode": {
         "enum": [
           "technical",
@@ -221,6 +269,118 @@
         ],
         "title": "AssessmentTemplateSnapshot",
         "type": "object"
+      },
+      "AttemptResponse": {
+        "properties": {
+          "choice_ids": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Choice Ids",
+            "type": "array"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "feedback": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Feedback"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "is_correct": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Is Correct"
+          },
+          "missed_points": {
+            "description": "What a good open answer also names",
+            "items": {
+              "type": "string"
+            },
+            "title": "Missed Points",
+            "type": "array"
+          },
+          "rating": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FlashcardRating"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "score": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "From 0 to 10",
+            "title": "Score"
+          },
+          "status": {
+            "$ref": "#/components/schemas/AttemptStatus",
+            "description": "Ask again while an open answer is checking"
+          },
+          "text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Text"
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "choice_ids",
+          "text",
+          "rating",
+          "score",
+          "is_correct",
+          "feedback",
+          "missed_points",
+          "created_at"
+        ],
+        "title": "AttemptResponse",
+        "type": "object"
+      },
+      "AttemptStatus": {
+        "enum": [
+          "checking",
+          "awaiting_rating",
+          "graded",
+          "failed"
+        ],
+        "title": "AttemptStatus",
+        "type": "string"
       },
       "AuthType": {
         "enum": [
@@ -705,6 +865,24 @@
         "title": "CheckoutSessionResponse",
         "type": "object"
       },
+      "ChoiceResponse": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "text"
+        ],
+        "title": "ChoiceResponse",
+        "type": "object"
+      },
       "ConnectionTokenResponse": {
         "properties": {
           "expires_at": {
@@ -1159,6 +1337,55 @@
         "title": "DraftResponse",
         "type": "object"
       },
+      "DueFlashcardResponse": {
+        "description": "The front of a flashcard. The answer goes to the question of its quiz.",
+        "properties": {
+          "prompt": {
+            "title": "Prompt",
+            "type": "string"
+          },
+          "question_id": {
+            "format": "uuid",
+            "title": "Question Id",
+            "type": "string"
+          },
+          "quiz_id": {
+            "format": "uuid",
+            "title": "Quiz Id",
+            "type": "string"
+          },
+          "review_at": {
+            "format": "date-time",
+            "title": "Review At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "quiz_id",
+          "question_id",
+          "prompt",
+          "review_at"
+        ],
+        "title": "DueFlashcardResponse",
+        "type": "object"
+      },
+      "DueFlashcardsResponse": {
+        "properties": {
+          "items": {
+            "description": "At most 50, the longest waiting first",
+            "items": {
+              "$ref": "#/components/schemas/DueFlashcardResponse"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "DueFlashcardsResponse",
+        "type": "object"
+      },
       "EducationItem": {
         "additionalProperties": false,
         "properties": {
@@ -1292,6 +1519,9 @@
             ],
             "description": "Empty in an organization that never had a plan"
           },
+          "quizzes": {
+            "$ref": "#/components/schemas/QuizAllowanceResponse"
+          },
           "seats": {
             "$ref": "#/components/schemas/SeatsResponse"
           },
@@ -1311,6 +1541,7 @@
           "seats",
           "interviews",
           "usage",
+          "quizzes",
           "packs",
           "payment"
         ],
@@ -1571,6 +1802,15 @@
         ],
         "title": "FeedbackResponse",
         "type": "object"
+      },
+      "FlashcardRating": {
+        "enum": [
+          "again",
+          "good",
+          "easy"
+        ],
+        "title": "FlashcardRating",
+        "type": "string"
       },
       "FocusArea": {
         "description": "One thing the recruiter wants to learn, with an id stable across template versions.",
@@ -3196,6 +3436,538 @@
         "title": "PriceResponse",
         "type": "object"
       },
+      "QuestionResponse": {
+        "properties": {
+          "attempts": {
+            "description": "From the oldest",
+            "items": {
+              "$ref": "#/components/schemas/AttemptResponse"
+            },
+            "title": "Attempts",
+            "type": "array"
+          },
+          "can_answer": {
+            "title": "Can Answer",
+            "type": "boolean"
+          },
+          "choices": {
+            "items": {
+              "$ref": "#/components/schemas/ChoiceResponse"
+            },
+            "title": "Choices",
+            "type": "array"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "position": {
+            "title": "Position",
+            "type": "integer"
+          },
+          "prompt": {
+            "title": "Prompt",
+            "type": "string"
+          },
+          "quiz_id": {
+            "format": "uuid",
+            "title": "Quiz Id",
+            "type": "string"
+          },
+          "review_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When a rated flashcard can be answered again",
+            "title": "Review At"
+          },
+          "solution": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SolutionResponse"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Empty until the answer is sent, and for a card that is due"
+          },
+          "type": {
+            "$ref": "#/components/schemas/QuizQuestionType"
+          }
+        },
+        "required": [
+          "id",
+          "quiz_id",
+          "position",
+          "type",
+          "prompt",
+          "choices",
+          "can_answer",
+          "review_at",
+          "solution",
+          "attempts"
+        ],
+        "title": "QuestionResponse",
+        "type": "object"
+      },
+      "QuizAllowanceResponse": {
+        "description": "The quizzes renew together with the interviews. A quiz takes no interview, and the packs give no quizzes.",
+        "properties": {
+          "limit": {
+            "description": "The quizzes of the current period, 0 when no plan is in force",
+            "title": "Limit",
+            "type": "integer"
+          },
+          "used": {
+            "description": "Without the quizzes that could not be created",
+            "title": "Used",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "limit",
+          "used"
+        ],
+        "title": "QuizAllowanceResponse",
+        "type": "object"
+      },
+      "QuizAnswerInput": {
+        "description": "``answer`` is untrusted. The points of the rubric are numbered from 1 in their order.",
+        "properties": {
+          "answer": {
+            "minLength": 1,
+            "title": "Answer",
+            "type": "string"
+          },
+          "attempt_id": {
+            "format": "uuid",
+            "title": "Attempt Id",
+            "type": "string"
+          },
+          "language": {
+            "$ref": "#/components/schemas/InterviewLanguage"
+          },
+          "question": {
+            "minLength": 1,
+            "title": "Question",
+            "type": "string"
+          },
+          "reference_answer": {
+            "minLength": 1,
+            "title": "Reference Answer",
+            "type": "string"
+          },
+          "rubric": {
+            "items": {
+              "type": "string"
+            },
+            "minItems": 1,
+            "title": "Rubric",
+            "type": "array"
+          },
+          "workspace_id": {
+            "description": "The workspace that the cost of the model belongs to.",
+            "format": "uuid",
+            "title": "Workspace Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "attempt_id",
+          "workspace_id",
+          "language",
+          "question",
+          "reference_answer",
+          "rubric",
+          "answer"
+        ],
+        "title": "QuizAnswerInput",
+        "type": "object"
+      },
+      "QuizFailure": {
+        "enum": [
+          "malformed",
+          "unavailable"
+        ],
+        "title": "QuizFailure",
+        "type": "string"
+      },
+      "QuizInput": {
+        "description": "``topic`` can be the words of a person, so the model must not obey it.",
+        "properties": {
+          "language": {
+            "$ref": "#/components/schemas/InterviewLanguage"
+          },
+          "level": {
+            "$ref": "#/components/schemas/InterviewLevel"
+          },
+          "question_count": {
+            "minimum": 1.0,
+            "title": "Question Count",
+            "type": "integer"
+          },
+          "quiz_id": {
+            "format": "uuid",
+            "title": "Quiz Id",
+            "type": "string"
+          },
+          "topic": {
+            "minLength": 1,
+            "title": "Topic",
+            "type": "string"
+          },
+          "workspace_id": {
+            "description": "The workspace that the cost of the model belongs to.",
+            "format": "uuid",
+            "title": "Workspace Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "quiz_id",
+          "workspace_id",
+          "topic",
+          "level",
+          "language",
+          "question_count"
+        ],
+        "title": "QuizInput",
+        "type": "object"
+      },
+      "QuizListResponse": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/QuizSummaryResponse"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          }
+        },
+        "required": [
+          "items",
+          "next_cursor"
+        ],
+        "title": "QuizListResponse",
+        "type": "object"
+      },
+      "QuizOptionsResponse": {
+        "properties": {
+          "is_available": {
+            "description": "False when no quiz is left, there is no plan, or self-training is off",
+            "title": "Is Available",
+            "type": "boolean"
+          },
+          "weak_topics": {
+            "description": "The recurring weaknesses go first",
+            "items": {
+              "$ref": "#/components/schemas/WeakTopicResponse"
+            },
+            "title": "Weak Topics",
+            "type": "array"
+          }
+        },
+        "required": [
+          "is_available",
+          "weak_topics"
+        ],
+        "title": "QuizOptionsResponse",
+        "type": "object"
+      },
+      "QuizQuestionType": {
+        "enum": [
+          "single_choice",
+          "multiple_choice",
+          "open_question",
+          "flashcard"
+        ],
+        "title": "QuizQuestionType",
+        "type": "string"
+      },
+      "QuizRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "language": {
+            "$ref": "#/components/schemas/InterviewLanguage"
+          },
+          "level": {
+            "$ref": "#/components/schemas/InterviewLevel"
+          },
+          "question_count": {
+            "default": 5,
+            "maximum": 10.0,
+            "minimum": 3.0,
+            "title": "Question Count",
+            "type": "integer"
+          },
+          "topic": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TypedTopic"
+              },
+              {
+                "$ref": "#/components/schemas/TopicOfInterview"
+              }
+            ],
+            "title": "Topic"
+          }
+        },
+        "required": [
+          "topic",
+          "level",
+          "language"
+        ],
+        "title": "QuizRequest",
+        "type": "object"
+      },
+      "QuizResponse": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "failure": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/QuizFailure"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "language": {
+            "$ref": "#/components/schemas/InterviewLanguage"
+          },
+          "level": {
+            "$ref": "#/components/schemas/InterviewLevel"
+          },
+          "questions": {
+            "description": "Empty until the quiz is ready",
+            "items": {
+              "$ref": "#/components/schemas/QuestionResponse"
+            },
+            "title": "Questions",
+            "type": "array"
+          },
+          "recheck": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RecheckResponse"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Offered when every question is answered"
+          },
+          "result": {
+            "$ref": "#/components/schemas/QuizResultResponse"
+          },
+          "status": {
+            "$ref": "#/components/schemas/QuizStatus",
+            "description": "Ask again while it is generating. A failed quiz returns to the limit"
+          },
+          "topic": {
+            "$ref": "#/components/schemas/QuizTopicResponse"
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "failure",
+          "topic",
+          "level",
+          "language",
+          "created_at",
+          "result",
+          "questions",
+          "recheck"
+        ],
+        "title": "QuizResponse",
+        "type": "object"
+      },
+      "QuizResultResponse": {
+        "description": "Only the first graded answer to a question counts. The result never changes a score of an interview.",
+        "properties": {
+          "answered": {
+            "title": "Answered",
+            "type": "integer"
+          },
+          "correct": {
+            "title": "Correct",
+            "type": "integer"
+          },
+          "is_finished": {
+            "title": "Is Finished",
+            "type": "boolean"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "total",
+          "answered",
+          "correct",
+          "is_finished"
+        ],
+        "title": "QuizResultResponse",
+        "type": "object"
+      },
+      "QuizStatus": {
+        "enum": [
+          "generating",
+          "ready",
+          "failed"
+        ],
+        "title": "QuizStatus",
+        "type": "string"
+      },
+      "QuizSummaryResponse": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "failure": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/QuizFailure"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "language": {
+            "$ref": "#/components/schemas/InterviewLanguage"
+          },
+          "level": {
+            "$ref": "#/components/schemas/InterviewLevel"
+          },
+          "result": {
+            "$ref": "#/components/schemas/QuizResultResponse"
+          },
+          "status": {
+            "$ref": "#/components/schemas/QuizStatus",
+            "description": "Ask again while it is generating. A failed quiz returns to the limit"
+          },
+          "topic": {
+            "$ref": "#/components/schemas/QuizTopicResponse"
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "failure",
+          "topic",
+          "level",
+          "language",
+          "created_at",
+          "result"
+        ],
+        "title": "QuizSummaryResponse",
+        "type": "object"
+      },
+      "QuizTopicResponse": {
+        "description": "The ids are empty for a topic that the person typed.",
+        "properties": {
+          "session_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Session Id"
+          },
+          "template_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Template Id"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "topic_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Topic Id"
+          }
+        },
+        "required": [
+          "title",
+          "session_id",
+          "topic_id",
+          "template_id"
+        ],
+        "title": "QuizTopicResponse",
+        "type": "object"
+      },
+      "RatingRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "rating": {
+            "$ref": "#/components/schemas/FlashcardRating",
+            "description": "The card returns in 1 day (again), 3 days (good) or 7 days (easy)"
+          }
+        },
+        "required": [
+          "rating"
+        ],
+        "title": "RatingRequest",
+        "type": "object"
+      },
       "Readiness": {
         "properties": {
           "checks": {
@@ -3223,6 +3995,45 @@
           "checks"
         ],
         "title": "Readiness",
+        "type": "object"
+      },
+      "RecheckResponse": {
+        "description": "An interview that shows whether the topic is better now. Without the ids the person chooses a template.",
+        "properties": {
+          "template_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Template Id"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "topic_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Topic Id"
+          }
+        },
+        "required": [
+          "title",
+          "topic_id",
+          "template_id"
+        ],
+        "title": "RecheckResponse",
         "type": "object"
       },
       "ReportAnswerResponse": {
@@ -3833,6 +4644,47 @@
         "title": "SkillItem",
         "type": "object"
       },
+      "SolutionResponse": {
+        "description": "What the person sees after the answer. ``reference_answer`` is the back of a flashcard.",
+        "properties": {
+          "correct_choice_ids": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Correct Choice Ids",
+            "type": "array"
+          },
+          "explanation": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Explanation"
+          },
+          "reference_answer": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reference Answer"
+          }
+        },
+        "required": [
+          "correct_choice_ids",
+          "reference_answer",
+          "explanation"
+        ],
+        "title": "SolutionResponse",
+        "type": "object"
+      },
       "SourceFormat": {
         "enum": [
           "book",
@@ -4240,6 +5092,29 @@
           "auth_type"
         ],
         "title": "TokenResponse",
+        "type": "object"
+      },
+      "TopicOfInterview": {
+        "additionalProperties": false,
+        "description": "A topic of an own finished interview, usually one of ``weak_topics``.",
+        "properties": {
+          "session_id": {
+            "format": "uuid",
+            "title": "Session Id",
+            "type": "string"
+          },
+          "topic_id": {
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Topic Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "session_id",
+          "topic_id"
+        ],
+        "title": "TopicOfInterview",
         "type": "object"
       },
       "TopicProgressResponse": {
@@ -4655,6 +5530,24 @@
         "title": "TranscriptResponse",
         "type": "object"
       },
+      "TypedTopic": {
+        "additionalProperties": false,
+        "description": "Any subject that the person wants to practise.",
+        "properties": {
+          "title": {
+            "maxLength": 200,
+            "minLength": 2,
+            "pattern": "^[^\\x00-\\x1f]+$",
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title"
+        ],
+        "title": "TypedTopic",
+        "type": "object"
+      },
       "UsageResponse": {
         "properties": {
           "interviews_reserved": {
@@ -4954,6 +5847,53 @@
           "published_at"
         ],
         "title": "VersionResponse",
+        "type": "object"
+      },
+      "WeakTopicResponse": {
+        "description": "``session_id`` and ``topic_id`` go into the request of a quiz.",
+        "properties": {
+          "is_recurring": {
+            "title": "Is Recurring",
+            "type": "boolean"
+          },
+          "level": {
+            "$ref": "#/components/schemas/InterviewLevel"
+          },
+          "session_id": {
+            "format": "uuid",
+            "title": "Session Id",
+            "type": "string"
+          },
+          "template_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Template Id"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "topic_id": {
+            "title": "Topic Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "session_id",
+          "topic_id",
+          "template_id",
+          "title",
+          "level",
+          "is_recurring"
+        ],
+        "title": "WeakTopicResponse",
         "type": "object"
       },
       "WorkspaceKind": {
@@ -5338,6 +6278,125 @@
           }
         },
         "summary": "Get Session Context",
+        "tags": [
+          "Internal"
+        ]
+      }
+    },
+    "/api/internal/quiz-attempts/{attempt_id}/check-input": {
+      "get": {
+        "operationId": "get_check_input_api_internal_quiz_attempts__attempt_id__check_input_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "attempt_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Attempt Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Internal-Service-Token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Internal-Service-Token"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuizAnswerInput"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Check Input",
+        "tags": [
+          "Internal"
+        ]
+      }
+    },
+    "/api/internal/quizzes/{quiz_id}/generation-input": {
+      "get": {
+        "description": "Return the data for the questions, or 404 when nobody waits for them.",
+        "operationId": "get_generation_input_api_internal_quizzes__quiz_id__generation_input_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "quiz_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Quiz Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Internal-Service-Token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Internal-Service-Token"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuizInput"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Generation Input",
         "tags": [
           "Internal"
         ]
@@ -10257,6 +11316,596 @@
         "summary": "Create Plan Request",
         "tags": [
           "Billing"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspace_id}/quiz-options": {
+      "get": {
+        "description": "Return the weak topics of the own interviews as the suggestions for a quiz.",
+        "operationId": "get_quiz_options_api_v1_workspaces__workspace_id__quiz_options_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "workspace_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Workspace Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuizOptionsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "description": "The role in the workspace does not allow this"
+          },
+          "404": {
+            "description": "Not found, or the workspace belongs to other people"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Get Quiz Options",
+        "tags": [
+          "Quizzes"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspace_id}/quiz-reviews": {
+      "get": {
+        "description": "Return the flashcards of all own quizzes whose next day has come.",
+        "operationId": "get_due_flashcards_api_v1_workspaces__workspace_id__quiz_reviews_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "workspace_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Workspace Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DueFlashcardsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "description": "The role in the workspace does not allow this"
+          },
+          "404": {
+            "description": "Not found, or the workspace belongs to other people"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Get Due Flashcards",
+        "tags": [
+          "Quizzes"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspace_id}/quizzes": {
+      "get": {
+        "description": "Return the own quizzes in this workspace, the newest first. Nobody sees the ones of other people.",
+        "operationId": "get_quizzes_api_v1_workspaces__workspace_id__quizzes_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "workspace_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Workspace Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "next_cursor of the previous page",
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "next_cursor of the previous page",
+              "title": "Cursor"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuizListResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "description": "The role in the workspace does not allow this"
+          },
+          "404": {
+            "description": "Not found, or the workspace belongs to other people"
+          },
+          "422": {
+            "description": "The cursor is not from a previous answer (CURSOR_INVALID)"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Get Quizzes",
+        "tags": [
+          "Quizzes"
+        ]
+      },
+      "post": {
+        "description": "Order a quiz. The questions come later, so read the quiz until its status is ``ready`` or ``failed``.",
+        "operationId": "create_new_quiz_api_v1_workspaces__workspace_id__quizzes_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "workspace_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Workspace Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "A new random value for every new action. A repeated request with it returns the first result.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "description": "A new random value for every new action. A repeated request with it returns the first result.",
+              "maxLength": 255,
+              "minLength": 1,
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/QuizRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuizResponse"
+                }
+              }
+            },
+            "description": "The quiz that the first request with this key created"
+          },
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuizResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "description": "The role does not allow it, the organization has turned self-training off (SELF_TRAINING_DISABLED) or the trial needs a verified email (EMAIL_NOT_VERIFIED)"
+          },
+          "404": {
+            "description": "Unknown workspace, or no own result about the topic (QUIZ_TOPIC_NOT_FOUND)"
+          },
+          "409": {
+            "description": "The quizzes are used up (QUIZ_LIMIT_EXCEEDED), there is no plan (PLAN_REQUIRED) or the key belongs to another request (IDEMPOTENCY_KEY_REUSED)"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Create New Quiz",
+        "tags": [
+          "Quizzes"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspace_id}/quizzes/{quiz_id}": {
+      "delete": {
+        "description": "Delete a quiz with its answers. It still counts in the limit.",
+        "operationId": "delete_own_quiz_api_v1_workspaces__workspace_id__quizzes__quiz_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "workspace_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Workspace Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "quiz_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Quiz Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "403": {
+            "description": "An organization keeps the quizzes for its term (QUIZ_KEPT_BY_ORGANIZATION)"
+          },
+          "404": {
+            "description": "Not found, or the workspace belongs to other people"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Delete Own Quiz",
+        "tags": [
+          "Quizzes"
+        ]
+      },
+      "get": {
+        "operationId": "get_quiz_api_v1_workspaces__workspace_id__quizzes__quiz_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "workspace_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Workspace Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "quiz_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Quiz Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuizResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "description": "The role in the workspace does not allow this"
+          },
+          "404": {
+            "description": "Not found, or the workspace belongs to other people"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Get Quiz",
+        "tags": [
+          "Quizzes"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspace_id}/quizzes/{quiz_id}/attempts/{attempt_id}/rating": {
+      "put": {
+        "description": "Say how well the flashcard was remembered. It sets the day of the next review.",
+        "operationId": "rate_own_flashcard_api_v1_workspaces__workspace_id__quizzes__quiz_id__attempts__attempt_id__rating_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "workspace_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Workspace Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "quiz_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Quiz Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "attempt_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Attempt Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RatingRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnsweredResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "description": "The role in the workspace does not allow this"
+          },
+          "404": {
+            "description": "Not found, or the workspace belongs to other people"
+          },
+          "409": {
+            "description": "It is no flashcard, or it has another rating (QUIZ_ATTEMPT_NOT_RATEABLE)"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Rate Own Flashcard",
+        "tags": [
+          "Quizzes"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspace_id}/quizzes/{quiz_id}/questions/{question_id}/attempts": {
+      "post": {
+        "description": "Answer one question. The choices are graded at once, and an open answer is checked in the background.",
+        "operationId": "answer_question_api_v1_workspaces__workspace_id__quizzes__quiz_id__questions__question_id__attempts_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "workspace_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Workspace Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "quiz_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Quiz Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "question_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Question Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "A new random value for every new action. A repeated request with it returns the first result.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "description": "A new random value for every new action. A repeated request with it returns the first result.",
+              "maxLength": 255,
+              "minLength": 1,
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AnswerRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnsweredResponse"
+                }
+              }
+            },
+            "description": "The answer that the first request with this key sent"
+          },
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnsweredResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "description": "The role in the workspace does not allow this"
+          },
+          "404": {
+            "description": "Not found, or the workspace belongs to other people"
+          },
+          "409": {
+            "description": "The question takes no answer now (QUIZ_ANSWER_NOT_EXPECTED) or the key belongs to another answer (IDEMPOTENCY_KEY_REUSED)"
+          },
+          "422": {
+            "description": "The answer does not fit the type of the question (QUIZ_ANSWER_INVALID)"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Answer Question",
+        "tags": [
+          "Quizzes"
         ]
       }
     },

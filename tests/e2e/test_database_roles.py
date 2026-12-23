@@ -24,6 +24,9 @@ ISOLATED_TABLES = {
     "cv_documents",
     "interview_drafts",
     "interview_sessions",
+    "quiz_attempts",
+    "quiz_questions",
+    "quizzes",
 }
 
 
