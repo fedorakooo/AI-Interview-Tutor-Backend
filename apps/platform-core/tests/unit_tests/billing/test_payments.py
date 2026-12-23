@@ -4,6 +4,7 @@ from uuid import uuid4
 
 import pytest
 
+from platform_core.billing.domain.errors import PlanNotAvailableError
 from platform_core.billing.domain.payments import (
     GRACE_PERIOD,
     PaidSubscription,
@@ -78,13 +79,15 @@ def test_a_live_subscription_gives_the_plan() -> None:
 
 def test_the_plan_follows_the_payment() -> None:
     subscription = Subscription.trial(WORKSPACE, START - timedelta(days=5))
-    subscription.follow_payment(copy(REMOTE), LIMITS)
+    subscription.follow_payment(copy(REMOTE), LIMITS, is_organization=True)
     assert (subscription.plan, subscription.seats, subscription.interviews_per_seat) == (Plan.TEAM, 5, 20)
     assert (subscription.period_start, subscription.paid_subscription_id) == (START, "sub_1")
     current = subscription.current_period(LIMITS, START + timedelta(days=1))
     assert current is not None and (current.interview_limit, subscription.renews_at(current)) == (100, FEBRUARY)
     # A new number for new customers does not change what this one bought.
-    subscription.follow_payment(copy(replace(REMOTE, seats=6)), replace(LIMITS, team_interviews_per_seat=1))
+    subscription.follow_payment(
+        copy(replace(REMOTE, seats=6)), replace(LIMITS, team_interviews_per_seat=1), is_organization=True
+    )
     assert (subscription.seats, subscription.interviews_per_seat) == (6, 20)
 
     subscription.assign(Plan.TEAM, PlanTerms(5, FEBRUARY), LIMITS, seats_taken=1, now=START)
@@ -94,7 +97,16 @@ def test_the_plan_follows_the_payment() -> None:
 @pytest.mark.parametrize("cancels_at", [None, FEBRUARY])
 def test_a_cancelled_plan_shows_no_renewal(cancels_at: datetime | None) -> None:
     subscription = Subscription(WORKSPACE)
-    subscription.follow_payment(copy(replace(REMOTE, plan=Plan.PRO, cancels_at=cancels_at)), LIMITS)
+    subscription.follow_payment(
+        copy(replace(REMOTE, plan=Plan.PRO, cancels_at=cancels_at)), LIMITS, is_organization=False
+    )
     current = subscription.current_period(LIMITS, START)
     assert current is not None
     assert subscription.renews_at(current) == (None if cancels_at else FEBRUARY)
+
+
+def test_a_paid_plan_must_fit_the_workspace() -> None:
+    subscription = Subscription.trial(WORKSPACE, START)
+    with pytest.raises(PlanNotAvailableError):
+        subscription.follow_payment(copy(REMOTE), LIMITS, is_organization=False)
+    assert subscription == Subscription.trial(WORKSPACE, START)

@@ -19,9 +19,9 @@ from platform_core.billing.api.payment_routes import (
 from platform_core.billing.application.packs import StartPackCheckout
 from platform_core.billing.application.payment_checks import (
     CheckPayments,
-    EndOrphanSubscriptions,
     ListPaymentIssues,
     ResolvePaymentIssue,
+    StopPaymentsOfClosedWorkspaces,
 )
 from platform_core.billing.application.payment_events import HandlePaymentEvent
 from platform_core.billing.application.payment_interfaces import IPaymentProvider
@@ -89,7 +89,12 @@ def build_payments(
             create_payment_admin_router(ListPaymentIssues(tools), ResolvePaymentIssue(tools)),
         ),
         background_tasks=(
-            BackgroundTask("orphan subscriptions", EndOrphanSubscriptions(tools), 600, max_failure_delay_seconds=600),
+            BackgroundTask(
+                "payments of closed workspaces",
+                StopPaymentsOfClosedWorkspaces(tools),
+                60,
+                max_failure_delay_seconds=600,
+            ),
             BackgroundTask("payment check", CheckPayments(tools), 24 * 3600, max_failure_delay_seconds=600),
         ),
         close=close,

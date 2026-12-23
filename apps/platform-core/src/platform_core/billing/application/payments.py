@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from uuid import UUID
 
 from platform_core.billing.application.interfaces import IBillingUnitOfWork, IPaymentLock
-from platform_core.billing.application.payment_interfaces import Checkout, IPaymentProvider
+from platform_core.billing.application.payment_interfaces import IPaymentProvider
 from platform_core.billing.domain.errors import (
     NoPaidSubscriptionError,
     PaidOnlineError,
@@ -17,7 +17,13 @@ from platform_core.billing.domain.errors import (
     SeatsTakenError,
 )
 from platform_core.billing.domain.packs import PackOffer
-from platform_core.billing.domain.payments import PaidSubscription, PaymentCustomer, PaymentStatus
+from platform_core.billing.domain.payments import (
+    CheckoutKind,
+    PaidSubscription,
+    PaymentCheckout,
+    PaymentCustomer,
+    PaymentStatus,
+)
 from platform_core.billing.domain.plans import Plan, PlanLimits, PlanPrice
 from platform_core.billing.domain.subscription import Subscription, check_plan_is_available
 from platform_core.platform.clock import Clock
@@ -91,11 +97,10 @@ class StartPlanCheckout:
                 customer = await uow.payments.get_customer(workspace_id)
             if customer is None:
                 customer = PaymentCustomer(workspace_id, await provider.create_customer(workspace_id))
-            if customer.open_checkout_id:
-                await _close_checkout(customer.open_checkout_id, provider, unit_of_work)
+            await close_plan_checkout(workspace_id, provider, unit_of_work)
             checkout = await provider.open_plan_checkout(customer.customer_id, workspace_id, plan, seats)
-            customer.open_checkout_id = checkout.id
-            await save_checkout(customer, checkout, user_id, provider, unit_of_work)
+            opened = PaymentCheckout(checkout.id, workspace_id, CheckoutKind.PLAN, self._tools.clock())
+            await save_checkout(customer, opened, user_id, provider, unit_of_work)
         return checkout.url
 
     async def _check(
@@ -105,11 +110,8 @@ class StartPlanCheckout:
         check_plan_is_available(plan, is_organization=access.workspace.kind == WorkspaceKind.ORGANIZATION)
         if plan not in self._tools.prices:
             raise PaymentsUnavailableError()
-        if any(item.is_live for item in await uow.payments.find_by_workspace(workspace_id)):
-            raise PaidOnlineError()
-        subscription = await uow.subscriptions.get(workspace_id)
-        given = subscription.plan in (Plan.PRO, Plan.TEAM) and subscription.paid_subscription_id is None
-        if given and subscription.is_in_force(self._tools.clock()):
+        await check_not_paid_online(workspace_id, uow)
+        if (await uow.subscriptions.get(workspace_id)).is_given_by_hand(self._tools.clock()):
             raise PlanAlreadyActiveError()
         return _check_seats(plan, seats, await count_seats(workspace_id, uow))
 
@@ -195,7 +197,7 @@ async def check_payer(workspace_id: UUID, user_id: UUID, tools: PaymentTools) ->
 
 async def save_checkout(
     customer: PaymentCustomer,
-    checkout: Checkout,
+    checkout: PaymentCheckout,
     user_id: UUID,
     provider: IPaymentProvider,
     unit_of_work: Callable[[], IBillingUnitOfWork],
@@ -205,21 +207,33 @@ async def save_checkout(
         async with unit_of_work() as uow:
             await require_access(customer.workspace_id, user_id, Permission.MANAGE_PAYMENTS, uow, for_update=True)
             await uow.payments.save_customer(customer)
+            await uow.payments.add_checkout(checkout)
     except Exception:
         await provider.close_checkout(checkout.id)
         raise
 
 
-async def _close_checkout(
-    checkout_id: str, provider: IPaymentProvider, unit_of_work: Callable[[], IBillingUnitOfWork]
+async def check_not_paid_online(workspace_id: UUID, uow: IBillingUnitOfWork) -> None:
+    if any(item.is_live for item in await uow.payments.find_by_workspace(workspace_id)):
+        raise PaidOnlineError()
+
+
+async def close_plan_checkout(
+    workspace_id: UUID, provider: IPaymentProvider, unit_of_work: Callable[[], IBillingUnitOfWork]
 ) -> None:
-    bought_id = await provider.close_checkout(checkout_id)
-    if bought_id is None:
-        return
+    """Nobody can pay for a plan after this. Raises PaymentInProgressError if somebody already has.
+
+    The caller holds the lock of the payments.
+    """
     async with unit_of_work() as uow:
-        bought = await uow.payments.get(bought_id)
-    if bought is None or not bought.is_final:
-        raise PaymentInProgressError()
+        checkouts = await uow.payments.find_plan_checkouts(workspace_id)
+    for checkout in checkouts:
+        bought_id = await provider.close_checkout(checkout.id)
+        async with unit_of_work() as uow:
+            bought = await uow.payments.get(bought_id) if bought_id else None
+            if bought_id and (bought is None or not bought.is_final):
+                raise PaymentInProgressError()
+            await uow.payments.delete_checkout(checkout.id)
 
 
 async def _get_live(subscription: Subscription, uow: IBillingUnitOfWork) -> PaidSubscription:

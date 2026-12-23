@@ -42,6 +42,8 @@ class PlanCheckout:
 class PackCheckout:
     workspace_id: UUID
     pack: PackOffer
+    is_closed: bool = False
+    payment_id: str | None = None
 
 
 class LocalPaymentProvider(IPaymentProvider):
@@ -71,9 +73,11 @@ class LocalPaymentProvider(IPaymentProvider):
         return Checkout(checkout_id, f"{self._page_url}?checkout={checkout_id}")
 
     async def close_checkout(self, checkout_id: str) -> str | None:
-        checkout = self.checkouts[checkout_id]
-        checkout.is_closed = True
-        return checkout.subscription_id
+        if checkout_id in self.pack_checkouts:
+            self.pack_checkouts[checkout_id].is_closed = True
+            return self.pack_checkouts[checkout_id].payment_id
+        self.checkouts[checkout_id].is_closed = True
+        return self.checkouts[checkout_id].subscription_id
 
     async def open_portal(self, customer_id: str) -> str:
         return f"{self._page_url}?portal={customer_id}"
@@ -131,8 +135,11 @@ class LocalPaymentProvider(IPaymentProvider):
 
     def pay_pack(self, checkout_id: str) -> str:
         """Pay for a pack and return the payment."""
-        checkout = self.pack_checkouts.pop(checkout_id)
-        payment_id, pack = self._next_id("pi"), checkout.pack
+        checkout = self.pack_checkouts[checkout_id]
+        if checkout.is_closed or checkout.payment_id:
+            raise PaymentProviderError()
+        checkout.payment_id = payment_id = self._next_id("pi")
+        pack = checkout.pack
         self.pack_payments[payment_id] = PackPayment(
             id=payment_id,
             workspace_id=checkout.workspace_id,
@@ -172,7 +179,8 @@ class LocalPaymentProvider(IPaymentProvider):
         return self._sign({"type": "subscription.changed", "subscription_id": subscription_id})
 
     def report_pack(self, payment_id: str) -> Webhook:
-        return self._sign({"type": "payment.changed", "payment_id": payment_id})
+        checkouts = [key for key, item in self.pack_checkouts.items() if item.payment_id == payment_id]
+        return self._sign({"type": "payment.changed", "payment_id": payment_id, "checkout_id": checkouts[0]})
 
     def _sign(self, event: dict[str, str]) -> Webhook:
         body = json.dumps({"id": self._next_id("evt"), **event}).encode()

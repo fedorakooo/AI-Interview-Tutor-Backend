@@ -9,7 +9,13 @@ from platform_core.billing.application.payments import PaymentTools, check_payer
 from platform_core.billing.application.plan_assignment import lock_workspace
 from platform_core.billing.domain.errors import PaymentsUnavailableError, PlanRequiredError
 from platform_core.billing.domain.packs import InterviewPack, PackPayment
-from platform_core.billing.domain.payments import PaymentCustomer, PaymentIssue, PaymentIssueKind
+from platform_core.billing.domain.payments import (
+    CheckoutKind,
+    PaymentCheckout,
+    PaymentCustomer,
+    PaymentIssue,
+    PaymentIssueKind,
+)
 from platform_core.workspaces.public import Permission, WorkspaceNotFoundError, require_access
 
 logger = logging.getLogger(__name__)
@@ -36,7 +42,8 @@ class StartPackCheckout:
             if customer is None:
                 customer = PaymentCustomer(workspace_id, await provider.create_customer(workspace_id))
             checkout = await provider.open_pack_checkout(customer.customer_id, workspace_id, offer)
-            await save_checkout(customer, checkout, user_id, provider, unit_of_work)
+            opened = PaymentCheckout(checkout.id, workspace_id, CheckoutKind.PACK, self._tools.clock())
+            await save_checkout(customer, opened, user_id, provider, unit_of_work)
         return checkout.url
 
 

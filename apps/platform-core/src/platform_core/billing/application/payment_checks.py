@@ -1,33 +1,45 @@
 """Background work and administration that keep the payments and the plans together."""
 
 import logging
+from collections.abc import Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass, replace
 from datetime import timedelta
 from uuid import UUID
 
 from platform_core.billing.application.interfaces import IBillingUnitOfWork
+from platform_core.billing.application.packs import save_pack
+from platform_core.billing.application.payment_events import save_subscription
 from platform_core.billing.application.payment_interfaces import IPaymentProvider
 from platform_core.billing.application.payments import PaymentTools
 from platform_core.billing.domain.errors import PaymentBusyError, PaymentIssueNotFoundError, PaymentProviderError
 from platform_core.billing.domain.payments import (
+    CheckoutKind,
     PaidSubscription,
+    PaymentCheckout,
     PaymentIssue,
     PaymentIssueKind,
     PaymentStatus,
     ProviderSubscription,
     choose_subscription,
 )
-from platform_core.workspaces.public import WorkspaceStatus, get_workspaces
+from platform_core.workspaces.public import WorkspaceKind, WorkspaceStatus, get_workspaces
 
 logger = logging.getLogger(__name__)
 
 # Longer than the provider repeats a message that was not delivered.
 PACK_CHECK_PERIOD = timedelta(days=30)
+# A page of the provider lives for a day, so an older one cannot be paid.
+CHECKOUT_LIFETIME = timedelta(days=2)
 LIVE = (PaymentStatus.ACTIVE, PaymentStatus.PAST_DUE)
 
 
-class EndOrphanSubscriptions:
-    """Stops the payments for the workspaces that were closed or deleted. The paid rest of the month is not refunded."""
+class StopPaymentsOfClosedWorkspaces:
+    """Closes the payment pages and ends the subscriptions of the workspaces that were closed or deleted.
+
+    It works after the transaction that closed the workspace, because the provider can be slow or unavailable. A page
+    that was paid before is recorded as an issue, and nothing is refunded automatically.
+    """
 
     def __init__(self, tools: PaymentTools) -> None:
         self._tools = tools
@@ -37,21 +49,55 @@ class EndOrphanSubscriptions:
         if provider is None:
             return False
         async with self._tools.unit_of_work() as uow:
+            checkouts = await uow.payments.find_checkouts()
+            open_ids = await _find_open({item.workspace_id for item in checkouts}, uow)
+        for checkout in checkouts:
+            if checkout.workspace_id not in open_ids:
+                with _skip_failure(checkout.id):
+                    await self._close(checkout, provider)
+            elif checkout.kind == CheckoutKind.PACK and checkout.created_at < self._tools.clock() - CHECKOUT_LIFETIME:
+                async with self._tools.unit_of_work() as uow:
+                    await uow.payments.delete_checkout(checkout.id)
+
+        async with self._tools.unit_of_work() as uow:
             running = await uow.payments.find_not_ended()
             open_ids = await _find_open({item.workspace_id for item in running}, uow)
         for item in running:
-            if item.workspace_id in open_ids:
-                continue
-            try:
-                async with self._tools.lock.hold(item.workspace_id) as unit_of_work:
-                    ended = await provider.end_now(item.id)
-                    async with unit_of_work() as uow:
-                        copy = PaidSubscription.copy(ended, item.workspace_id, item.plan, item, self._tools.clock())
-                        await uow.payments.save(copy)
-            except (PaymentProviderError, PaymentBusyError):
-                # The others must not wait for this one. The next run tries it again.
-                logger.error("Could not stop the payments of a closed workspace subscription_id=%s", item.id)
+            if item.workspace_id not in open_ids:
+                with _skip_failure(item.id):
+                    await self._end(item, provider)
         return False
+
+    async def _close(self, checkout: PaymentCheckout, provider: IPaymentProvider) -> None:
+        async with self._tools.lock.hold(checkout.workspace_id) as unit_of_work:
+            bought_id = await provider.close_checkout(checkout.id)
+            subscription = payment = None
+            if bought_id and checkout.kind == CheckoutKind.PLAN:
+                subscription = await provider.get_subscription(bought_id)
+            elif bought_id:
+                payment = await provider.get_pack_payment(bought_id)
+            async with unit_of_work() as uow:
+                if subscription is not None:
+                    await save_subscription(subscription, checkout.workspace_id, self._tools, uow)
+                if payment is not None:
+                    await save_pack(payment, self._tools, uow)
+                await uow.payments.delete_checkout(checkout.id)
+
+    async def _end(self, item: PaidSubscription, provider: IPaymentProvider) -> None:
+        async with self._tools.lock.hold(item.workspace_id) as unit_of_work:
+            ended = await provider.end_now(item.id)
+            async with unit_of_work() as uow:
+                copy = PaidSubscription.copy(ended, item.workspace_id, item.plan, item, self._tools.clock())
+                await uow.payments.save(copy)
+
+
+@contextmanager
+def _skip_failure(external_id: str) -> Iterator[None]:
+    """The others must not wait for this one. The next run tries it again."""
+    try:
+        yield
+    except (PaymentProviderError, PaymentBusyError):
+        logger.error("Could not stop the payments of a closed workspace external_id=%s", external_id)
 
 
 @dataclass(frozen=True)
@@ -169,8 +215,12 @@ class CheckPayments:
         chosen = choose_subscription(every, plan.paid_subscription_id, plan.period_start)
         if chosen is None or chosen.id != copy.id:
             return []
+        [workspace] = (await get_workspaces({copy.workspace_id}, uow)).values()
+        is_organization = workspace.kind == WorkspaceKind.ORGANIZATION
+        if plan.is_given_by_hand(self._tools.clock()) or copy.plan.is_for_organizations != is_organization:
+            return ["workspace_plan"] if copy.is_live else []
         expected = replace(plan)
-        expected.follow_payment(copy, self._tools.limits)
+        expected.follow_payment(copy, self._tools.limits, is_organization=is_organization)
         return [] if plan == expected else ["workspace_plan"]
 
 

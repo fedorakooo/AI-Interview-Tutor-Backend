@@ -11,7 +11,7 @@ import pytest_asyncio
 
 from platform_core.billing.adapters.payment_lock import PaymentLock
 from platform_core.billing.adapters.payment_providers.local import LocalPaymentProvider, Webhook
-from platform_core.billing.application.payment_checks import CheckPayments, EndOrphanSubscriptions
+from platform_core.billing.application.payment_checks import CheckPayments, StopPaymentsOfClosedWorkspaces
 from platform_core.billing.application.payment_events import HandlePaymentEvent
 from platform_core.billing.application.payments import PaymentTools
 from platform_core.billing.domain.plans import Plan
@@ -36,7 +36,7 @@ class Payments:
             self.usage.unit_of_work, self.lock, self.provider, {}, {}, self.usage.limits, self.usage.clock
         )
         self.check = CheckPayments(self.tools)
-        self.end_orphans = EndOrphanSubscriptions(self.tools)
+        self.stop_payments = StopPaymentsOfClosedWorkspaces(self.tools)
 
     async def request(self, by: Session, method: str, workspace_id: str, path: str, **options: Any) -> httpx.Response:
         return await by.request(method, f"/workspaces/{workspace_id}/billing{path}", **options)
@@ -122,4 +122,6 @@ def provider_of(billing: Billing) -> LocalPaymentProvider:
 async def payments(billing: Billing, usage: Usage) -> AsyncIterator[Payments]:
     yield Payments(billing, usage, provider_of(billing))
     # Nothing refers to a deleted workspace from these tables, so the common cleanup does not reach them.
-    await billing.identity.query("TRUNCATE payment_events, payment_issues, paid_subscriptions, subscriptions CASCADE")
+    await billing.identity.query(
+        "TRUNCATE payment_events, payment_issues, payment_checkouts, paid_subscriptions, subscriptions CASCADE"
+    )

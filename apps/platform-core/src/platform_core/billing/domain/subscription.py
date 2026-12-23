@@ -70,8 +70,13 @@ class Subscription:
         self.interviews_per_seat = limits.team_interviews_per_seat if plan == Plan.TEAM else None
         self.paid_subscription_id = None
 
-    def follow_payment(self, paid: PaidSubscription, limits: PlanLimits) -> None:
+    def is_given_by_hand(self, now: datetime) -> bool:
+        """Tell whether the platform team gave a full plan that is in force. A payment does not replace it."""
+        return self.plan in (Plan.PRO, Plan.TEAM) and self.paid_subscription_id is None and self.is_in_force(now)
+
+    def follow_payment(self, paid: PaidSubscription, limits: PlanLimits, *, is_organization: bool) -> None:
         """Take over what the customer pays for. The seats may be fewer than are taken: then nobody new can join."""
+        check_plan_is_available(paid.plan, is_organization=is_organization)
         if paid.plan != Plan.TEAM:
             self.interviews_per_seat = None
         elif self.paid_subscription_id != paid.id or self.interviews_per_seat is None:

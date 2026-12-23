@@ -90,6 +90,10 @@ class PaidSubscription:
         return self.status in (PaymentStatus.ACTIVE, PaymentStatus.PAST_DUE)
 
     @property
+    def was_paid(self) -> bool:
+        return self.status in (PaymentStatus.ACTIVE, PaymentStatus.PAST_DUE, PaymentStatus.ENDED)
+
+    @property
     def is_final(self) -> bool:
         return self.status in (PaymentStatus.ENDED, PaymentStatus.EXPIRED)
 
@@ -141,15 +145,28 @@ class PaymentEvent:
     type: str
     subscription_id: str | None = None
     payment_id: str | None = None
+    checkout_id: str | None = None
 
 
-@dataclass
+@dataclass(frozen=True)
 class PaymentCustomer:
-    """``open_checkout_id`` is the last page for the payment of a plan. A new page closes it."""
-
     workspace_id: UUID
     customer_id: str
-    open_checkout_id: str | None = None
+
+
+class CheckoutKind(StrEnum):
+    PLAN = "plan"
+    PACK = "pack"
+
+
+@dataclass(frozen=True)
+class PaymentCheckout:
+    """A payment page that somebody can still pay. It must be closed together with its workspace."""
+
+    id: str
+    workspace_id: UUID
+    kind: CheckoutKind
+    created_at: datetime
 
 
 class PaymentIssueKind(StrEnum):
@@ -159,6 +176,12 @@ class PaymentIssueKind(StrEnum):
     DUPLICATE_SUBSCRIPTION = "duplicate_subscription"
     # The provider reported a subscription whose plan Core does not know.
     UNKNOWN_PLAN = "unknown_plan"
+    # The plan was paid after its workspace had been closed or deleted.
+    SUBSCRIPTION_WITHOUT_WORKSPACE = "subscription_without_workspace"
+    # The plan was paid while a plan of the platform team is in force, and that one stays.
+    MANUAL_PLAN_CONFLICT = "manual_plan_conflict"
+    # The paid plan is for the other kind of workspace, for example because of the settings of the provider.
+    WRONG_PLAN = "wrong_plan"
     # The daily check found that a pack and its payment disagree.
     PACK_MISMATCH = "pack_mismatch"
     # A refund was larger than the unused rest of the pack.

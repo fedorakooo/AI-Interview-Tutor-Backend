@@ -56,9 +56,9 @@ def build_billing(
     for item in (
         create_workspace_billing_router(get_entitlements, RequestPlan(unit_of_work)),
         create_billing_admin_router(
-            AssignPlan(unit_of_work, limits, clock),
+            AssignPlan(payments.tools),
             ListPlanRequests(unit_of_work),
-            ClosePlanRequest(unit_of_work, limits, clock),
+            ClosePlanRequest(payments.tools),
         ),
         create_legacy_billing_router(get_entitlements),
         *payments.routers,

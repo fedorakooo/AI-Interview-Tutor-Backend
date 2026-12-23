@@ -427,6 +427,30 @@ def test_rolled_back_packs_leave_their_interviews_in_the_periods(clean_database:
     assert query("SELECT id FROM interview_packs") == []
 
 
+def test_open_payment_pages_survive_the_new_table(clean_database: None, alembic_config: Config) -> None:
+    command.upgrade(alembic_config, BEFORE_WORKSPACES)
+    asyncio.run(execute(insert_user(ALICE, "alice")))
+    command.upgrade(alembic_config, PACKS)
+    asyncio.run(
+        execute(
+            "INSERT INTO payment_customers (workspace_id, customer_id, open_checkout_id)"
+            " SELECT id, 'cus_1', 'cs_1' FROM workspaces"
+        )
+    )
+    command.upgrade(alembic_config, "head")
+    assert [tuple(row) for row in query("SELECT id, kind FROM payment_checkouts")] == [("cs_1", "plan")]
+    asyncio.run(
+        execute(
+            "INSERT INTO payment_checkouts (id, workspace_id, kind) SELECT 'cs_2', id, 'pack' FROM workspaces",
+            "INSERT INTO payment_issues (id, kind, external_id, details, created_at)"
+            " SELECT gen_random_uuid(), kind, 'x', '{}', now() FROM unnest(ARRAY['wrong_plan', 'unknown_plan']) kind",
+        )
+    )
+    command.downgrade(alembic_config, PACKS)
+    assert [tuple(row) for row in query("SELECT open_checkout_id FROM payment_customers")] == [("cs_1",)]
+    assert [tuple(row) for row in query("SELECT kind FROM payment_issues")] == [("unknown_plan",)]
+
+
 def test_former_members_get_the_terms_of_the_deletion(clean_database: None, alembic_config: Config) -> None:
     command.upgrade(alembic_config, BEFORE_WORKSPACES)
     asyncio.run(execute(insert_user(ALICE, "alice"), insert_user(BORIS, "boris")))

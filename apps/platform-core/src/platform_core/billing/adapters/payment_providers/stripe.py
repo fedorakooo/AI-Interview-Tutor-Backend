@@ -93,8 +93,8 @@ class StripePaymentProvider(IPaymentProvider):
             found = await self._get(path)
         if found is None or found["status"] == "expired":
             return None
-        if found["status"] == "complete" and found["subscription"]:
-            return str(found["subscription"])
+        if found["status"] == "complete" and (bought := found["subscription"] or found["payment_intent"]):
+            return str(bought)
         raise PaymentProviderError()
 
     async def open_portal(self, customer_id: str) -> str:
@@ -170,16 +170,18 @@ class StripePaymentProvider(IPaymentProvider):
         try:
             event = json.loads(body)
             event_id, event_type, content = str(event["id"]), str(event["type"]), event["data"]["object"]
-            subscription_id = payment_id = None
+            subscription_id = payment_id = checkout_id = None
             if event_type.startswith("customer.subscription."):
                 subscription_id = str(content["id"])
             elif event_type.startswith("checkout.session.") and content.get("subscription"):
                 subscription_id = str(content["subscription"])
             elif event_type.startswith(PAYMENT_EVENTS) and content.get("payment_intent"):
                 payment_id = str(content["payment_intent"])
+            if event_type.startswith("checkout.session."):
+                checkout_id = str(content["id"])
         except (ValueError, KeyError, TypeError, AttributeError):
             raise InvalidWebhookError() from None
-        return PaymentEvent(event_id, event_type, subscription_id, payment_id)
+        return PaymentEvent(event_id, event_type, subscription_id, payment_id, checkout_id)
 
     async def _open_checkout(self, form: Form) -> Checkout:
         separator = "&" if "?" in self._page_url else "?"

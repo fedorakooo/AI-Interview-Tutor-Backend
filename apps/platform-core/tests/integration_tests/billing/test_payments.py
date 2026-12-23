@@ -16,7 +16,7 @@ from platform_core.billing.domain.plans import Plan
 from platform_core.config import PaymentSettings, Settings
 from platform_core.main import create_app
 from platform_core.workspaces.repository import WorkspaceRepository
-from tests.integration_tests.billing.conftest import Billing, answer
+from tests.integration_tests.billing.conftest import NEXT_YEAR, Billing, answer
 from tests.integration_tests.billing.payments import Payments, payments, settings
 from tests.integration_tests.billing.test_seats import slow
 
@@ -460,14 +460,149 @@ async def test_a_deleted_workspace_stops_paying(billing: Billing, payments: Paym
     assert [item.fields for item in await payments.check.check(payments.provider)] == [("workspace_closed",)] * 2
     # One that the provider refuses does not stop the others.
     refused = payments.provider.subscriptions.pop(team)
-    await payments.end_orphans()
+    await payments.stop_payments()
     assert payments.provider.subscriptions[pro].status == PaymentStatus.ENDED
     payments.provider.subscriptions[team] = refused
-    await payments.end_orphans()
+    await payments.stop_payments()
     states = {key: item.status for key, item in payments.provider.subscriptions.items()}
     assert states == {kept: PaymentStatus.ACTIVE, team: PaymentStatus.ENDED, pro: PaymentStatus.ENDED}
     await payments.send(late)
     assert await payments.check.check(payments.provider) == []
+
+
+@pytest.mark.parametrize("news_comes_before_the_task", [True, False])
+async def test_a_page_that_was_paid_after_the_closing_becomes_an_issue(
+    billing: Billing, payments: Payments, news_comes_before_the_task: bool
+) -> None:
+    owner, leaver = await billing.person("alice"), await billing.person("boris")
+    acme, personal = await billing.organization(owner, seats=None), await billing.personal(leaver)
+    pages = [await payments.checkout(acme, owner, "team", 3), await payments.checkout(personal, leaver)]
+    assert (await owner.request("DELETE", f"/workspaces/{acme}")).status_code == 204
+    assert (await leaver.request("DELETE", "/user/me/")).status_code == 204
+    news = [payments.provider.pay_checkout(page) for page in pages]
+    if news_comes_before_the_task:
+        for webhook in news:
+            await payments.send(webhook)
+    await payments.stop_payments()
+    team, pro = payments.provider.subscriptions
+    assert await payments.issues() == [
+        ("subscription_without_workspace", team, {"plan": "team", "seats": 3}, True),
+        ("subscription_without_workspace", pro, {"plan": "pro", "seats": 1}, True),
+    ]
+    assert {item.status for item in payments.provider.subscriptions.values()} == {PaymentStatus.ENDED}
+    for webhook in [*news, payments.provider.report(team), payments.provider.report(pro)]:
+        await payments.send(webhook)
+    await payments.stop_payments()
+    assert len(await payments.issues()) == 2
+
+
+async def test_the_pages_of_a_closed_workspace_are_closed(
+    billing: Billing, payments: Payments, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    owner, leaver = await billing.person("alice"), await billing.person("boris")
+    acme, personal = await billing.organization(owner, seats=3), await billing.personal(leaver)
+    plan, pack = await payments.checkout(personal, leaver), await payments.pack_checkout(acme, owner)
+    other = await payments.checkout(await billing.personal(owner), owner)
+    bought = await payments.buy_pack(acme, owner)
+    assert (await owner.request("DELETE", f"/workspaces/{acme}")).status_code == 204
+    assert (await leaver.request("DELETE", "/user/me/")).status_code == 204
+
+    async def fail(self: LocalPaymentProvider, checkout_id: str) -> None:
+        raise PaymentProviderError()
+
+    with monkeypatch.context() as patch:
+        patch.setattr(LocalPaymentProvider, "close_checkout", fail)
+        await payments.stop_payments()
+    await payments.stop_payments()
+    provider = payments.provider
+    assert (provider.checkouts[plan].is_closed, provider.pack_checkouts[pack].is_closed) == (True, True)
+    assert not provider.checkouts[other].is_closed
+    # The pack that was bought before the closing is not a problem.
+    assert (await payments.issues(), provider.pack_payments[bought].is_paid) == ([], True)
+    [left] = await billing.identity.query("SELECT id FROM payment_checkouts")
+    assert left.id == other
+
+
+async def test_a_workspace_that_closes_during_the_purchase_gets_no_page(
+    billing: Billing, payments: Payments, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    owner = await billing.person("alice")
+    acme = await billing.organization(owner, seats=None)
+    open_checkout = LocalPaymentProvider.open_plan_checkout
+
+    async def open_and_close_workspace(self: LocalPaymentProvider, *args: Any) -> Any:
+        assert (await owner.request("DELETE", f"/workspaces/{acme}")).status_code == 204
+        return await open_checkout(self, *args)
+
+    monkeypatch.setattr(LocalPaymentProvider, "open_plan_checkout", open_and_close_workspace)
+    response = await payments.request(owner, "POST", acme, "/checkout", json={"plan": "team", "seats": 2})
+    assert response.status_code == 404
+    assert [item.is_closed for item in payments.provider.checkouts.values()] == [True]
+
+
+@pytest.mark.parametrize("through_request", [True, False])
+async def test_an_assigned_plan_closes_the_page_of_the_customer(
+    billing: Billing, payments: Payments, through_request: bool
+) -> None:
+    owner = await billing.person("alice")
+    acme = await billing.organization(owner, seats=None)
+    request_id = (await billing.request_plan(acme, owner, "team")).json()["id"]
+    terms = {"seats": 9, "period_end": NEXT_YEAR.isoformat()}
+
+    async def assign() -> httpx.Response:
+        if through_request:
+            return await billing.admin.request("POST", f"/billing/admin/plan-requests/{request_id}/close", json=terms)
+        return await billing.assign(acme, "team", **terms)
+
+    paid_page = await payments.checkout(acme, owner, "team", 3)
+    paid = payments.provider.pay_checkout(paid_page)
+    # The news about the payment has not come yet.
+    assert answer(await assign()) == (409, "PAYMENT_IN_PROGRESS")
+    await payments.send(paid)
+    assert answer(await assign()) == (409, "PAID_ONLINE")
+    await payments.send(payments.provider.end(next(iter(payments.provider.subscriptions))))
+
+    page = await payments.checkout(acme, owner, "team", 3)
+    assert (await assign()).status_code == 200
+    with pytest.raises(PaymentProviderError):
+        payments.provider.pay_checkout(page)
+    assert await payments.plan(acme, owner) == (Plan.TEAM, True, 9)
+
+
+async def test_a_payment_does_not_replace_a_plan_of_the_platform_team(billing: Billing, payments: Payments) -> None:
+    owner = await billing.person("alice")
+    acme, provider = await billing.organization(owner, seats=None), payments.provider
+    paid = provider.pay_checkout(await payments.checkout(acme, owner, "team", 3))
+    [subscription_id] = provider.subscriptions
+    # ``Usage`` has no provider, like a process where the payments were just switched off.
+    await payments.usage.assign(acme, Plan.TEAM, seats=9)
+    await payments.send(paid)
+    assert await payments.plan(acme, owner) == (Plan.TEAM, True, 9)
+    assert await payments.issues() == [("manual_plan_conflict", subscription_id, {"plan": "team"}, True)]
+    assert [item.fields for item in await payments.check.check(provider)] == [("workspace_plan",)]
+    await billing.identity.query("UPDATE payment_issues SET resolved_at = now()")
+    await payments.send(provider.end(subscription_id))
+    assert [item[3] for item in await payments.issues()] == [False]
+    assert await payments.plan(acme, owner) == (Plan.TEAM, True, 9)
+    assert await payments.check.check(provider) == []
+
+
+async def test_a_paid_plan_of_the_other_kind_changes_nothing(billing: Billing, payments: Payments) -> None:
+    owner = await billing.person("alice")
+    personal, acme = await billing.personal(owner), await billing.organization(owner, seats=None)
+    provider = payments.provider
+    pro, team = await payments.buy(personal, owner), await payments.buy(acme, owner, "team", 4)
+    provider.subscriptions[pro] = replace(provider.subscriptions[pro], plan=Plan.TEAM, seats=2)
+    provider.subscriptions[team] = replace(provider.subscriptions[team], plan=Plan.PRO)
+    for subscription_id in (pro, team):
+        await payments.send(provider.report(subscription_id))
+    assert await payments.plan(personal, owner) == (Plan.PRO, True, 1)
+    assert await payments.plan(acme, owner) == (Plan.TEAM, True, 4)
+    assert await payments.issues() == [
+        ("wrong_plan", pro, {"plan": "team"}, True),
+        ("wrong_plan", team, {"plan": "pro"}, True),
+    ]
+    assert [item.fields for item in await payments.check.check(provider)] == [("workspace_plan",)] * 2
 
 
 async def test_without_a_provider_the_payments_are_off(settings: Settings, billing: Billing) -> None:

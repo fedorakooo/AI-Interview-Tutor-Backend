@@ -187,12 +187,15 @@ async def test_the_renewal_is_switched_in_the_form_that_stripe_stores() -> None:
 
 async def test_closing_a_checkout_finds_a_payment_that_was_faster() -> None:
     def session(status: str, subscription_id: str | None = None) -> Answer:
-        return 200, {"id": "cs_1", "status": status, "subscription": subscription_id}
+        content = {"id": "cs_1", "status": status, "subscription": subscription_id, "payment_intent": None}
+        return 200, content
 
     refused = (400, {"error": {"code": None}})
     assert await provider(Stripe(session("open"), session("expired"))).close_checkout("cs_1") is None
     assert await provider(Stripe(session("expired"))).close_checkout("cs_1") is None
     assert await provider(Stripe(session("complete", "sub_1"))).close_checkout("cs_1") == "sub_1"
+    pack = {"id": "cs_1", "status": "complete", "subscription": None, "payment_intent": "pi_1"}
+    assert await provider(Stripe((200, pack))).close_checkout("cs_1") == "pi_1"
     faster = Stripe(session("open"), refused, session("complete", "sub_1"))
     assert await provider(faster).close_checkout("cs_1") == "sub_1"
 

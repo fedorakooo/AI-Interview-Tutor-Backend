@@ -16,7 +16,21 @@ class PaymentCustomerORM(Base):
 
     workspace_id: Mapped[UUID] = mapped_column(ForeignKey("workspaces.id", ondelete="CASCADE"), primary_key=True)
     customer_id: Mapped[str] = mapped_column(String(255), unique=True)
-    open_checkout_id: Mapped[str | None] = mapped_column(String(255))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class PaymentCheckoutORM(Base):
+    """There is no foreign key, because the page must be closed after its workspace was deleted."""
+
+    __tablename__ = "payment_checkouts"
+    __table_args__ = (
+        CheckConstraint("kind IN ('plan', 'pack')", name="ck_payment_checkouts_kind"),
+        Index("ix_payment_checkouts_workspace_id", "workspace_id"),
+    )
+
+    id: Mapped[str] = mapped_column(String(255), primary_key=True)
+    workspace_id: Mapped[UUID]
+    kind: Mapped[str] = mapped_column(String(16))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
@@ -71,7 +85,8 @@ class PaymentIssueORM(Base):
     __table_args__ = (
         CheckConstraint(
             "kind IN ('subscription_mismatch', 'duplicate_subscription', 'unknown_plan', 'pack_mismatch',"
-            " 'pack_refund_shortfall', 'pack_without_workspace')",
+            " 'pack_refund_shortfall', 'pack_without_workspace', 'subscription_without_workspace',"
+            " 'manual_plan_conflict', 'wrong_plan')",
             name="ck_payment_issues_kind",
         ),
         Index(

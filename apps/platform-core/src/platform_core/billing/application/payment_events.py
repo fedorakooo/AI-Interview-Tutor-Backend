@@ -17,7 +17,7 @@ from platform_core.billing.domain.payments import (
     choose_subscription,
 )
 from platform_core.billing.domain.plans import Plan
-from platform_core.workspaces.public import Workspace, WorkspaceNotFoundError
+from platform_core.workspaces.public import Workspace, WorkspaceKind, WorkspaceNotFoundError
 
 logger = logging.getLogger(__name__)
 
@@ -55,9 +55,12 @@ class HandlePaymentEvent:
             async with unit_of_work() as uow:
                 await uow.payments.add_event(event)
                 if subscription is not None:
-                    await self._save_subscription(subscription, workspace_id, uow)
+                    await save_subscription(subscription, workspace_id, self._tools, uow)
                 if pack_payment is not None:
                     await save_pack(pack_payment, self._tools, uow)
+                    if event.checkout_id:
+                        # The page has done its work, and it cannot be paid again.
+                        await uow.payments.delete_checkout(event.checkout_id)
 
     async def _find_workspace(self, event: PaymentEvent) -> UUID | None:
         """Return None for the objects that Core did not create."""
@@ -70,50 +73,61 @@ class HandlePaymentEvent:
             return payment.workspace_id if payment else None
         return None
 
-    async def _save_subscription(
-        self, found: ProviderSubscription, workspace_id: UUID, uow: IBillingUnitOfWork
-    ) -> None:
-        workspace = await _lock_if_open(workspace_id, uow)
-        paid = await self._save_copy(found, workspace_id, uow)
-        if paid is not None and workspace is not None:
-            await self._change_plan(workspace, uow)
 
-    async def _save_copy(
-        self, found: ProviderSubscription, workspace_id: UUID, uow: IBillingUnitOfWork
-    ) -> PaidSubscription | None:
-        now = self._tools.clock()
-        known = await uow.payments.get(found.id)
-        plan = found.plan or (known.plan if known else None)
-        if plan not in (Plan.PRO, Plan.TEAM):
-            await _report(uow, PaymentIssue(PaymentIssueKind.UNKNOWN_PLAN, found.id, workspace_id, {}, now))
-            return None
-        paid = PaidSubscription.copy(found, workspace_id, plan, known, now)
-        await uow.payments.save(paid)
-        return paid
+async def save_subscription(
+    found: ProviderSubscription, workspace_id: UUID, tools: PaymentTools, uow: IBillingUnitOfWork
+) -> None:
+    """Follow this state of the subscription, which was read under the lock of the payments."""
+    workspace = await _lock_if_open(workspace_id, uow)
+    now = tools.clock()
+    known = await uow.payments.get(found.id)
+    plan = found.plan or (known.plan if known else None)
+    if plan not in (Plan.PRO, Plan.TEAM):
+        await _report(uow, PaymentIssue(PaymentIssueKind.UNKNOWN_PLAN, found.id, workspace_id, {}, now))
+        return
+    paid = PaidSubscription.copy(found, workspace_id, plan, known, now)
+    await uow.payments.save(paid)
+    if workspace is not None:
+        await _change_plan(workspace, tools, uow)
+    elif paid.was_paid and not (known and known.was_paid):
+        # The page was open when the workspace was closed. The payments stop by themselves, but the money stays.
+        details = {"plan": paid.plan, "seats": paid.seats}
+        issue = PaymentIssue(PaymentIssueKind.SUBSCRIPTION_WITHOUT_WORKSPACE, paid.id, workspace_id, details, now)
+        await _report(uow, issue)
 
-    async def _change_plan(self, workspace: Workspace, uow: IBillingUnitOfWork) -> None:
-        now = self._tools.clock()
-        every = await uow.payments.find_by_workspace(workspace.id)
-        live = [item.id for item in every if item.is_live]
-        if len(live) > 1:
-            details = {"subscription_ids": live}
-            issue = PaymentIssue(PaymentIssueKind.DUPLICATE_SUBSCRIPTION, live[0], workspace.id, details, now)
-            await _report(uow, issue)
 
-        subscription = await uow.subscriptions.get(workspace.id)
-        chosen = choose_subscription(every, subscription.paid_subscription_id, subscription.period_start)
-        if chosen is None:
-            return
-        await change_subscription(
-            uow,
-            workspace,
-            lambda current: current.follow_payment(chosen, self._tools.limits),
-            self._tools.limits,
-            action="billing.plan_paid",
-            # The provider is not a person, so the record names the owner, like the other automatic changes.
-            actor_user_id=workspace.owner_user_id,
-            now=now,
-        )
+async def _change_plan(workspace: Workspace, tools: PaymentTools, uow: IBillingUnitOfWork) -> None:
+    now, is_organization = tools.clock(), workspace.kind == WorkspaceKind.ORGANIZATION
+    every = await uow.payments.find_by_workspace(workspace.id)
+    live: list[str] = [item.id for item in every if item.is_live]
+    if len(live) > 1:
+        details = {"subscription_ids": live}
+        issue = PaymentIssue(PaymentIssueKind.DUPLICATE_SUBSCRIPTION, live[0], workspace.id, details, now)
+        await _report(uow, issue)
+
+    subscription = await uow.subscriptions.get(workspace.id)
+    chosen = choose_subscription(every, subscription.paid_subscription_id, subscription.period_start)
+    if chosen is None:
+        return
+    problem = None
+    if chosen.plan.is_for_organizations != is_organization:
+        problem = PaymentIssueKind.WRONG_PLAN
+    elif subscription.is_given_by_hand(now):
+        problem = PaymentIssueKind.MANUAL_PLAN_CONFLICT
+    if problem:
+        if chosen.is_live:
+            await _report(uow, PaymentIssue(problem, chosen.id, workspace.id, {"plan": chosen.plan}, now))
+        return
+    await change_subscription(
+        uow,
+        workspace,
+        lambda current: current.follow_payment(chosen, tools.limits, is_organization=is_organization),
+        tools.limits,
+        action="billing.plan_paid",
+        # The provider is not a person, so the record names the owner, like the other automatic changes.
+        actor_user_id=workspace.owner_user_id,
+        now=now,
+    )
 
 
 async def _lock_if_open(workspace_id: UUID, uow: IBillingUnitOfWork) -> Workspace | None:

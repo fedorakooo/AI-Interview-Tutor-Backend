@@ -7,6 +7,7 @@ from uuid import UUID
 from platform_core.billing.domain.packs import PackOffer, PackPayment
 from platform_core.billing.domain.payments import (
     PaidSubscription,
+    PaymentCheckout,
     PaymentCustomer,
     PaymentEvent,
     PaymentIssue,
@@ -43,7 +44,7 @@ class IPaymentProvider(ABC):
 
     @abstractmethod
     async def close_checkout(self, checkout_id: str) -> str | None:
-        """Stop the payment on this page. Return the subscription if the customer has already bought it there."""
+        """Stop the payment on this page. If it was already paid there, return the subscription or the payment."""
 
     @abstractmethod
     async def open_portal(self, customer_id: str) -> str:
@@ -95,6 +96,18 @@ class IPaymentRepository(ABC):
 
     @abstractmethod
     async def save_customer(self, customer: PaymentCustomer) -> None: ...
+
+    @abstractmethod
+    async def add_checkout(self, checkout: PaymentCheckout) -> None: ...
+
+    @abstractmethod
+    async def find_checkouts(self) -> list[PaymentCheckout]: ...
+
+    @abstractmethod
+    async def find_plan_checkouts(self, workspace_id: UUID) -> list[PaymentCheckout]: ...
+
+    @abstractmethod
+    async def delete_checkout(self, checkout_id: str) -> None: ...
 
     @abstractmethod
     async def get(self, subscription_id: str) -> PaidSubscription | None: ...

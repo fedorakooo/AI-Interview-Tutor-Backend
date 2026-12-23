@@ -2,19 +2,22 @@ from collections.abc import Collection
 from datetime import datetime
 from uuid import UUID
 
-from sqlalchemy import ColumnElement, func, select, update
+from sqlalchemy import ColumnElement, delete, func, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from platform_core.billing.adapters.payment_models import (
     PaidSubscriptionORM,
+    PaymentCheckoutORM,
     PaymentCustomerORM,
     PaymentEventORM,
     PaymentIssueORM,
 )
 from platform_core.billing.application.payment_interfaces import IPaymentIssueRepository, IPaymentRepository
 from platform_core.billing.domain.payments import (
+    CheckoutKind,
     PaidSubscription,
+    PaymentCheckout,
     PaymentCustomer,
     PaymentEvent,
     PaymentIssue,
@@ -45,15 +48,36 @@ class PaymentRepository(IPaymentRepository):
 
     async def get_customer(self, workspace_id: UUID) -> PaymentCustomer | None:
         row = await self._session.get(PaymentCustomerORM, workspace_id, populate_existing=True)
-        return PaymentCustomer(row.workspace_id, row.customer_id, row.open_checkout_id) if row else None
+        return PaymentCustomer(row.workspace_id, row.customer_id) if row else None
 
     async def save_customer(self, customer: PaymentCustomer) -> None:
-        values = {"customer_id": customer.customer_id, "open_checkout_id": customer.open_checkout_id}
         await self._session.execute(
             insert(PaymentCustomerORM)
-            .values(workspace_id=customer.workspace_id, **values)
-            .on_conflict_do_update(index_elements=[PaymentCustomerORM.workspace_id], set_=values)
+            .values(workspace_id=customer.workspace_id, customer_id=customer.customer_id)
+            .on_conflict_do_nothing(index_elements=[PaymentCustomerORM.workspace_id])
         )
+
+    async def add_checkout(self, checkout: PaymentCheckout) -> None:
+        self._session.add(
+            PaymentCheckoutORM(
+                id=checkout.id,
+                workspace_id=checkout.workspace_id,
+                kind=checkout.kind,
+                created_at=checkout.created_at,
+            )
+        )
+        await self._session.flush()
+
+    async def find_checkouts(self) -> list[PaymentCheckout]:
+        return await self._find_checkouts()
+
+    async def find_plan_checkouts(self, workspace_id: UUID) -> list[PaymentCheckout]:
+        return await self._find_checkouts(
+            PaymentCheckoutORM.workspace_id == workspace_id, PaymentCheckoutORM.kind == CheckoutKind.PLAN
+        )
+
+    async def delete_checkout(self, checkout_id: str) -> None:
+        await self._session.execute(delete(PaymentCheckoutORM).where(PaymentCheckoutORM.id == checkout_id))
 
     async def get(self, subscription_id: str) -> PaidSubscription | None:
         row = await self._session.get(PaidSubscriptionORM, subscription_id, populate_existing=True)
@@ -87,6 +111,13 @@ class PaymentRepository(IPaymentRepository):
             .values(id=subscription.id, **values)
             .on_conflict_do_update(index_elements=[PaidSubscriptionORM.id], set_={**values, "updated_at": func.now()})
         )
+
+    async def _find_checkouts(self, *conditions: ColumnElement[bool]) -> list[PaymentCheckout]:
+        query = select(PaymentCheckoutORM).where(*conditions).order_by(PaymentCheckoutORM.created_at)
+        return [
+            PaymentCheckout(row.id, row.workspace_id, CheckoutKind(row.kind), row.created_at)
+            for row in await self._session.scalars(query)
+        ]
 
     async def _find(self, *conditions: ColumnElement[bool]) -> list[PaidSubscription]:
         rows = await self._session.scalars(
