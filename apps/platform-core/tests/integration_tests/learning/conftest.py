@@ -6,7 +6,7 @@ from uuid import UUID, uuid4
 import httpx
 import pytest_asyncio
 from ai_providers.testing import FakeAiModels
-from shared_models.interview import InterviewLanguage, InterviewLevel
+from contracts.interview import InterviewLanguage, InterviewLevel
 
 from platform_core.learning.catalogue_file import CatalogueSource, SourceCatalogue
 from platform_core.learning.entities import LinkResult, SourceFormat

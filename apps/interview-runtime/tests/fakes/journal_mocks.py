@@ -1,7 +1,7 @@
 from dataclasses import dataclass
 from datetime import timedelta
 
-from shared_models.assessment import CvPolicy, EvidenceLevel
+from contracts.assessment import CvPolicy, EvidenceLevel
 from src.infrastructure.documents.evidence_document import EvidenceDocument, QuoteDocument
 from src.infrastructure.documents.session_event_document import (
     CandidateMessageDocument,

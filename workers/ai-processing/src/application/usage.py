@@ -2,7 +2,7 @@ from collections.abc import Sequence
 from uuid import UUID
 
 from ai_providers import ModelCall
-from shared_models.messaging import ModelUsageRecorded, ModelUsageRecordedPayload
+from contracts.messaging import ModelUsageRecorded, ModelUsageRecordedPayload
 
 from src.application.interfaces import IEventPublisher
 

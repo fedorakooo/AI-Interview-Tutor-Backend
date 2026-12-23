@@ -3,8 +3,8 @@ from datetime import datetime
 from typing import Literal
 from uuid import UUID
 
+from contracts.interview import InterviewLanguage, InterviewLevel
 from pydantic import BaseModel, Field
-from shared_models.interview import InterviewLanguage, InterviewLevel
 
 from platform_core.assessment.application.history import HistoryEntry, HistoryPage, Report
 from platform_core.assessment.domain.assessment import AssessmentStatus

@@ -1,15 +1,15 @@
 from uuid import UUID
 
 import pytest
-from pydantic import ValidationError
-from shared_models.cv import CVData
-from shared_models.messaging import (
+from contracts.cv import CVData
+from contracts.messaging import (
     CvAnalysisCompleted,
     CvAnalysisCompletedPayload,
     CvAnalysisFailed,
     EventEnvelope,
     ExtractionMetadata,
 )
+from pydantic import ValidationError
 
 CV_ID = UUID(int=1)
 METADATA = ExtractionMetadata(method="docling", page_count=1, char_count=10, duration_ms=5)

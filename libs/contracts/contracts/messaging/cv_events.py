@@ -3,9 +3,9 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from shared_models.cv.cv_data import CVData
-from shared_models.messaging.common import ExtractionMetadata
-from shared_models.messaging.envelope import EventEnvelope
+from contracts.cv.cv_data import CVData
+from contracts.messaging.common import ExtractionMetadata
+from contracts.messaging.envelope import EventEnvelope
 
 
 class CvAnalysisCompletedPayload(BaseModel):

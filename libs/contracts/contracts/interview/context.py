@@ -3,8 +3,8 @@ from uuid import UUID
 
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, model_validator
 
-from shared_models.assessment.contracts import CvPolicy
-from shared_models.interview.template import InterviewLevel, TrainingTemplateSnapshot
+from contracts.assessment.contracts import CvPolicy
+from contracts.interview.template import InterviewLevel, TrainingTemplateSnapshot
 
 INTERVIEW_CONTEXT_SCHEMA_VERSION: Final = 3
 # Purpose of the connection token of a session. A token holds only it, the session id and the expiry (ADR-0004).

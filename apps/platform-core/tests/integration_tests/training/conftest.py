@@ -9,9 +9,8 @@ import httpx
 import pytest
 import pytest_asyncio
 from ai_providers.testing import FakeAiModels
-from pydantic import SecretStr
-from shared_models.messaging.envelope import EventEnvelope
-from shared_models.messaging.interview_events import (
+from contracts.messaging.envelope import EventEnvelope
+from contracts.messaging.interview_events import (
     InterviewAbandoned,
     InterviewAbandonedPayload,
     InterviewCompleted,
@@ -21,6 +20,7 @@ from shared_models.messaging.interview_events import (
     InterviewStarted,
     InterviewStartedPayload,
 )
+from pydantic import SecretStr
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 
 from platform_core.billing.module import build_billing

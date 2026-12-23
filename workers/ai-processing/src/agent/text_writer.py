@@ -1,7 +1,7 @@
 from ai_providers import AiAgent, AiError, AiModels, AiOutputError, CallOutcome
+from contracts.messaging import TextTaskInput
+from contracts.messaging.text_events import GeneratedText
 from pydantic import BaseModel, Field, TypeAdapter, ValidationError
-from shared_models.messaging import TextTaskInput
-from shared_models.messaging.text_events import GeneratedText
 
 from src.application.errors import WritingError
 from src.application.interfaces import ITextWriter, WrittenText

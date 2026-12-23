@@ -3,9 +3,9 @@ from dataclasses import dataclass, field
 from uuid import UUID
 
 from ai_providers import ModelCall
+from contracts.assessment import ReportTexts, ReportTextsInput
+from contracts.messaging import EventEnvelope, TextTaskInput
 from pydantic import BaseModel
-from shared_models.assessment import ReportTexts, ReportTextsInput
-from shared_models.messaging import EventEnvelope, TextTaskInput
 
 
 @dataclass(frozen=True)

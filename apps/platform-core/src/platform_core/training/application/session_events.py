@@ -5,9 +5,9 @@ import logging
 from collections.abc import Awaitable, Callable
 from uuid import UUID
 
-from shared_models.messaging.delayed_retry import RejectedMessageError
-from shared_models.messaging.envelope import EventEnvelope
-from shared_models.messaging.interview_events import (
+from contracts.messaging.delayed_retry import RejectedMessageError
+from contracts.messaging.envelope import EventEnvelope
+from contracts.messaging.interview_events import (
     InterviewAbandoned,
     InterviewAbandonedPayload,
     InterviewCompleted,

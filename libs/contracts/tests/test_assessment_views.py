@@ -1,8 +1,8 @@
 from uuid import UUID
 
 import pytest
+from contracts.assessment import SessionResultView
 from pydantic import ValidationError
-from shared_models.assessment import SessionResultView
 
 QUOTE = {"event_seq": 3, "start": 4, "end": 7, "text": "GIL"}
 

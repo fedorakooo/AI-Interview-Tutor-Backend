@@ -1,4 +1,4 @@
-from shared_models.interview import InterviewContext
+from contracts.interview import InterviewContext
 
 from platform_core.assessment.domain.scoring import Topic
 

@@ -4,16 +4,16 @@ from uuid import UUID, uuid4
 
 import httpx
 import pytest
-from shared_models.assessment import AssessmentMode, CvPolicy
-from shared_models.interview import (
+from contracts.assessment import AssessmentMode, CvPolicy
+from contracts.interview import (
     CvSnapshot,
     CvSnapshotExperience,
     InterviewLanguage,
     TrainingTemplateSnapshot,
     TrainingTopic,
 )
-from shared_models.interview import InterviewContext as ContractInterviewContext
-from shared_models.interview import InterviewLevel as ContractInterviewLevel
+from contracts.interview import InterviewContext as ContractInterviewContext
+from contracts.interview import InterviewLevel as ContractInterviewLevel
 from src.domain.enums.interview_level import InterviewLevel
 from src.domain.exceptions.interview_context_errors import (
     InterviewContextNotFoundError,

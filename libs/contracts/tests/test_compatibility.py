@@ -11,8 +11,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from pydantic import BaseModel, ValidationError, create_model
-from shared_models.messaging import (
+from contracts.messaging import (
     cv_analysis,
     cv_events,
     envelope,
@@ -21,8 +20,9 @@ from shared_models.messaging import (
     send_email,
     text_events,
 )
-from shared_models.messaging.cv_analysis import CVAnalysisJobMessage
-from shared_models.messaging.envelope import EventEnvelope
+from contracts.messaging.cv_analysis import CVAnalysisJobMessage
+from contracts.messaging.envelope import EventEnvelope
+from pydantic import BaseModel, ValidationError, create_model
 
 SAMPLES = sorted(Path(__file__).with_name("message_samples").glob("*.json"))
 MODULES = (

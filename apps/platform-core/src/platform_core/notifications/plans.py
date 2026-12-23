@@ -1,6 +1,6 @@
 from datetime import UTC
 
-from shared_models.messaging.send_email import EmailTemplate
+from contracts.messaging.send_email import EmailTemplate
 
 from platform_core.billing.public import EndingPlan, IPlanNotifier, UsagePeriod
 from platform_core.notifications.workspace_emails import WorkspaceEmails

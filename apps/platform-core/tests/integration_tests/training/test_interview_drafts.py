@@ -10,7 +10,7 @@ import httpx
 import pytest
 from ai_providers import AiRequestRejectedError, AiUnavailableError, ModelCall
 from ai_providers.testing import FakeAiModels, FakeReply
-from shared_models.interview import InterviewLanguage, InterviewLevel, TrainingTemplateSnapshot
+from contracts.interview import InterviewLanguage, InterviewLevel, TrainingTemplateSnapshot
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from platform_core.training.adapters.draft_repository import DraftAttemptRepository

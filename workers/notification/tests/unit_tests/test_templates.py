@@ -1,5 +1,5 @@
 import pytest
-from shared_models.messaging.send_email import REQUIRED_EMAIL_PARAMS, EmailTemplate
+from contracts.messaging.send_email import REQUIRED_EMAIL_PARAMS, EmailTemplate
 from src.application.templates import TEMPLATES, render
 
 LINK = "https://example.com/page?token=a&b=1"

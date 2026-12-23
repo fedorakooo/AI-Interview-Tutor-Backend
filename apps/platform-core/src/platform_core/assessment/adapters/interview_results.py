@@ -1,8 +1,8 @@
 from uuid import UUID
 
 import httpx
+from contracts.assessment import SessionResultView
 from pydantic import ValidationError
-from shared_models.assessment import SessionResultView
 
 from platform_core.assessment.application.interfaces import IInterviewResults
 from platform_core.assessment.domain.errors import RuntimeUnavailableError, SessionResultNotFoundError

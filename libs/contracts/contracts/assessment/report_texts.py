@@ -5,7 +5,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
-from shared_models.assessment.evidence import EvidenceLevel, Verdict
+from contracts.assessment.evidence import EvidenceLevel, Verdict
 
 ReportText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=2000)]
 

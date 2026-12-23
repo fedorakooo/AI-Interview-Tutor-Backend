@@ -1,11 +1,11 @@
-from shared_models.interview.context import (
+from contracts.interview.context import (
     INTERVIEW_CONTEXT_SCHEMA_VERSION,
     INTERVIEW_SESSION_AUDIENCE,
     CvSnapshot,
     CvSnapshotExperience,
     InterviewContext,
 )
-from shared_models.interview.template import (
+from contracts.interview.template import (
     InterviewLanguage,
     InterviewLevel,
     TrainingDuration,

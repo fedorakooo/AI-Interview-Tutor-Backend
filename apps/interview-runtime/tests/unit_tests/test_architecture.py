@@ -44,9 +44,9 @@ ALLOWED_THIRD_PARTY: dict[str, set[str]] = {
     "domain": set(),
     "agents": {"ai_providers", "pydantic"},
 }
-SHARED_MODELS_FORBIDDEN = {"domain", "agents"}
-SHARED_MODELS_VIEWS_ONLY = {"application"}
-SHARED_MODELS_VIEWS_MODULE = "shared_models.assessment.views"
+CONTRACTS_FORBIDDEN = {"domain", "agents"}
+CONTRACTS_VIEWS_ONLY = {"application"}
+CONTRACTS_VIEWS_MODULE = "contracts.assessment.views"
 
 
 def _layer_of(path: Path) -> str:
@@ -73,14 +73,14 @@ def _imported_modules(tree: ast.AST) -> list[str]:
                 nested = f"{module}.{alias.name}"
                 if module.startswith("src") and _is_src_module(nested):
                     modules.append(nested)
-                elif module.startswith("shared_models"):
+                elif module.startswith("contracts"):
                     modules.append(nested)
                 else:
                     modules.append(module)
     return modules
 
 
-def _shared_models_defining_module(target: str) -> str:
+def _contracts_defining_module(target: str) -> str:
     module_name, _, name = target.rpartition(".")
     try:
         module = importlib.import_module(module_name)
@@ -104,11 +104,11 @@ def _check_src_import(layer: str, module: str) -> str | None:
     return None
 
 
-def _check_shared_models_import(layer: str, module: str) -> str | None:
-    if layer in SHARED_MODELS_FORBIDDEN:
-        return f"layer {layer} must not import shared_models"
-    if layer in SHARED_MODELS_VIEWS_ONLY and _shared_models_defining_module(module) != SHARED_MODELS_VIEWS_MODULE:
-        return f"layer {layer} may import only shared_models views and requests"
+def _check_contracts_import(layer: str, module: str) -> str | None:
+    if layer in CONTRACTS_FORBIDDEN:
+        return f"layer {layer} must not import contracts"
+    if layer in CONTRACTS_VIEWS_ONLY and _contracts_defining_module(module) != CONTRACTS_VIEWS_MODULE:
+        return f"layer {layer} may import only contracts views and requests"
     return None
 
 
@@ -129,8 +129,8 @@ def _check_import(layer: str, module: str) -> str | None:
     root = module.split(".")[0]
     if root == "src":
         return _check_src_import(layer, module)
-    if root == "shared_models":
-        return _check_shared_models_import(layer, module)
+    if root == "contracts":
+        return _check_contracts_import(layer, module)
     return _check_third_party_import(layer, module)
 
 

@@ -15,7 +15,7 @@ pydantic-settings = "^2.10.1"
 torch = { version = "~2.12.1", source = "pytorch-cpu" }
 torchvision = { version = "~0.27.1", source = "pytorch-cpu" }
 ai-providers = { path = "../../libs/ai_providers", develop = true }
-shared-models = { path = "../../libs/contracts", develop = true }
+contracts = { path = "../../libs/contracts", develop = true }
 
 [tool.poetry.group.dev.dependencies]
 pytest = "^8.4.2"

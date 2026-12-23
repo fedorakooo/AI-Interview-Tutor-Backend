@@ -9,7 +9,7 @@ from uuid import uuid4
 import pytest_asyncio
 from aio_pika import ExchangeType, Message
 from aio_pika.abc import AbstractChannel, AbstractIncomingMessage, AbstractQueue
-from shared_models.messaging import ReportTextsCompleted, ReportTextsFailed, ReportTextsRequested
+from contracts.messaging import ReportTextsCompleted, ReportTextsFailed, ReportTextsRequested
 from src.adapters.broker import connect
 from src.adapters.event_publisher import EVENTS_EXCHANGE, EventPublisher
 from src.adapters.task_consumer import TaskConsumer

@@ -3,7 +3,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from shared_models.assessment.evidence import EvidenceLevel
+from contracts.assessment.evidence import EvidenceLevel
 
 
 class SessionMessageView(BaseModel):

@@ -5,7 +5,7 @@ from typing import Any
 import pytest
 from ai_providers import AiAgent, AiRequestRejectedError, AiUnavailableError, CallOutcome, ModelCall
 from ai_providers.testing import FakeAiModels
-from shared_models.interview import InterviewLanguage, InterviewLevel
+from contracts.interview import InterviewLanguage, InterviewLevel
 
 from platform_core.training.adapters.template_drafter import INSTRUCTIONS, AiTemplateDrafter, render_request
 from platform_core.training.application.interfaces import DraftRequest

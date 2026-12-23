@@ -2,9 +2,9 @@ from dataclasses import replace
 from uuid import UUID, uuid4
 
 import pytest
+from contracts.assessment import SessionResultView
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
-from shared_models.assessment import SessionResultView
 from src.api.exception_handler import exception_container
 from src.api.internal.router import router as internal_router
 from src.config import settings

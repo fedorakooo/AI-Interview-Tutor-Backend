@@ -2,9 +2,9 @@ from datetime import datetime
 from typing import Literal
 from uuid import UUID
 
+from contracts.assessment import CvPolicy
+from contracts.interview import CvSnapshot, InterviewLevel
 from pydantic import BaseModel, ConfigDict, Field
-from shared_models.assessment import CvPolicy
-from shared_models.interview import CvSnapshot, InterviewLevel
 
 from src.infrastructure.documents.interview_template_document import InterviewTemplateDocument
 

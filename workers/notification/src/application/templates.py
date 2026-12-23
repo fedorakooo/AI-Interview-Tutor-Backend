@@ -4,7 +4,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from html import escape
 
-from shared_models.messaging.send_email import EmailTemplate
+from contracts.messaging.send_email import EmailTemplate
 
 from src.domain.entities import Email
 

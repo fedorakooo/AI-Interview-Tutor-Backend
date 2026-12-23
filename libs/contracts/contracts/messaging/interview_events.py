@@ -8,7 +8,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from shared_models.messaging.envelope import EventEnvelope
+from contracts.messaging.envelope import EventEnvelope
 
 
 class InterviewStartedPayload(BaseModel):

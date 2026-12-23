@@ -1,14 +1,14 @@
-from shared_models.messaging.common import ExtractionMetadata
-from shared_models.messaging.cv_analysis import CVAnalysisJobMessage
-from shared_models.messaging.cv_events import (
+from contracts.messaging.common import ExtractionMetadata
+from contracts.messaging.cv_analysis import CVAnalysisJobMessage
+from contracts.messaging.cv_events import (
     CvAnalysisCompleted,
     CvAnalysisCompletedPayload,
     CvAnalysisFailed,
     CvAnalysisFailedPayload,
 )
-from shared_models.messaging.delayed_retry import DEFAULT_RETRY_DELAYS, DelayedRetryPolicy, RejectedMessageError
-from shared_models.messaging.envelope import EventEnvelope
-from shared_models.messaging.interview_events import (
+from contracts.messaging.delayed_retry import DEFAULT_RETRY_DELAYS, DelayedRetryPolicy, RejectedMessageError
+from contracts.messaging.envelope import EventEnvelope
+from contracts.messaging.interview_events import (
     InterviewAbandoned,
     InterviewAbandonedPayload,
     InterviewCompleted,
@@ -20,14 +20,14 @@ from shared_models.messaging.interview_events import (
     ModelUsageRecorded,
     ModelUsageRecordedPayload,
 )
-from shared_models.messaging.report_events import (
+from contracts.messaging.report_events import (
     ReportTextsCompleted,
     ReportTextsCompletedPayload,
     ReportTextsFailed,
     ReportTextsFailedPayload,
     ReportTextsRequested,
 )
-from shared_models.messaging.retry_policy import (
+from contracts.messaging.retry_policy import (
     DLQ_ALERT_MARKER,
     DLQ_ORIGINAL_QUEUE_HEADER,
     DLQ_REASON_HEADER,
@@ -35,8 +35,8 @@ from shared_models.messaging.retry_policy import (
     RETRY_HEADER,
     get_retry_count,
 )
-from shared_models.messaging.send_email import EmailCategory, EmailTemplate, SendEmailRequested
-from shared_models.messaging.text_events import (
+from contracts.messaging.send_email import EmailCategory, EmailTemplate, SendEmailRequested
+from contracts.messaging.text_events import (
     TextCompleted,
     TextCompletedPayload,
     TextFailed,

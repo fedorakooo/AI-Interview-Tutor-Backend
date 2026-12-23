@@ -3,7 +3,7 @@ from typing import Annotated, Final, Literal, Self
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
-from shared_models.assessment.contracts import (
+from contracts.assessment.contracts import (
     AssessmentMode,
     CustomQuestion,
     CvPolicy,

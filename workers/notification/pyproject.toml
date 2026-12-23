@@ -12,7 +12,7 @@ asyncpg = "^0.30.0"
 pydantic = "^2.11.5"
 pydantic-settings = "^2.9.1"
 boto3 = "^1.38.36"
-shared-models = { path = "../../libs/contracts", develop = true }
+contracts = { path = "../../libs/contracts", develop = true }
 
 [tool.poetry.group.dev.dependencies]
 # The migration job runs in the image of Platform Core, so the worker itself does not need Alembic.

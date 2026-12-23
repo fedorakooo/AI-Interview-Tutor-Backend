@@ -1,4 +1,4 @@
-from shared_models.assessment import SessionResultView
+from contracts.assessment import SessionResultView
 
 from src.domain.entities.session_state import SessionState
 

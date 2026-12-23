@@ -1,9 +1,9 @@
 from dataclasses import replace
 from uuid import UUID
 
-from shared_models.assessment import CvPolicy as ContractCvPolicy
-from shared_models.interview import InterviewContext as ContractInterviewContext
-from shared_models.interview import InterviewLevel as ContractInterviewLevel
+from contracts.assessment import CvPolicy as ContractCvPolicy
+from contracts.interview import InterviewContext as ContractInterviewContext
+from contracts.interview import InterviewLevel as ContractInterviewLevel
 
 from src.domain.enums.cv_policy import CvPolicy
 from src.domain.enums.interview_level import InterviewLevel

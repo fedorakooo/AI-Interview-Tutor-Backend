@@ -1,6 +1,6 @@
 import pytest
+from contracts.assessment import CvPolicy
 from pydantic import ValidationError
-from shared_models.assessment import CvPolicy
 from src.infrastructure.documents.evidence_document import QuoteDocument
 from src.infrastructure.documents.session_event_document import (
     SessionCompletedDocument,

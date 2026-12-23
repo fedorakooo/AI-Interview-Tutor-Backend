@@ -1,6 +1,6 @@
 import json
 
-from shared_models.assessment import ReportTextsInput
+from contracts.assessment import ReportTextsInput
 
 # A change of the instructions or of the data needs a new version, because every report stores it.
 PROMPT_VERSION = "report-texts-1"

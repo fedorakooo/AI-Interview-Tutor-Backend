@@ -1,8 +1,8 @@
 from typing import Any
 from uuid import UUID
 
+from contracts.interview import InterviewLanguage
 from fastapi import APIRouter
-from shared_models.interview import InterviewLanguage
 
 from platform_core.identity.public import CurrentUser
 from platform_core.training.api.schemas import (

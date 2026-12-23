@@ -1,7 +1,7 @@
 from abc import ABC, abstractmethod
 from uuid import UUID
 
-from shared_models.assessment import SessionResultView
+from contracts.assessment import SessionResultView
 
 
 class ISessionResultService(ABC):

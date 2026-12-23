@@ -2,7 +2,7 @@ from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-from shared_models.cv.cv_items import (
+from contracts.cv.cv_items import (
     EducationItem,
     ExperienceItem,
     LanguageItem,

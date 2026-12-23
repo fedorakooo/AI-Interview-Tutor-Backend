@@ -5,7 +5,7 @@ from uuid import UUID, uuid4
 import pytest
 from ai_providers import ModelCall
 from ai_providers.testing import FakeAiModels
-from shared_models.interview import InterviewLanguage, InterviewLevel
+from contracts.interview import InterviewLanguage, InterviewLevel
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncEngine
 

@@ -5,8 +5,8 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from shared_models.assessment.report_texts import ReportTexts
-from shared_models.messaging.envelope import EventEnvelope
+from contracts.assessment.report_texts import ReportTexts
+from contracts.messaging.envelope import EventEnvelope
 
 
 class ReportTextsRequested(BaseModel):

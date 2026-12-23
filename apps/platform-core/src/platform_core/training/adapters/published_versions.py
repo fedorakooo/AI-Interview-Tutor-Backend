@@ -1,6 +1,6 @@
 from uuid import UUID
 
-from shared_models.interview import InterviewLanguage, InterviewLevel
+from contracts.interview import InterviewLanguage, InterviewLevel
 from sqlalchemy import select
 
 from platform_core.platform.db.unit_of_work import SqlAlchemyUnitOfWork

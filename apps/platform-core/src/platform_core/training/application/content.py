@@ -4,15 +4,15 @@ import re
 from enum import StrEnum
 from typing import Annotated, Final, Self
 
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
-from shared_models.assessment import AssessmentMode, CvPolicy, FocusMethod
-from shared_models.interview import (
+from contracts.assessment import AssessmentMode, CvPolicy, FocusMethod
+from contracts.interview import (
     InterviewLanguage,
     InterviewLevel,
     TrainingDuration,
     TrainingTemplateSnapshot,
     TrainingTopic,
 )
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
 from platform_core.training.domain.errors import TemplateChoiceFixedError, TemplateChoiceRequiredError
 

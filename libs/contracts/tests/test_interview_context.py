@@ -3,9 +3,9 @@ from typing import Any
 from uuid import UUID
 
 import pytest
+from contracts.assessment.contracts import CvPolicy
+from contracts.interview import InterviewContext
 from pydantic import ValidationError
-from shared_models.assessment.contracts import CvPolicy
-from shared_models.interview import InterviewContext
 
 TEMPLATE = {
     "level": "middle",

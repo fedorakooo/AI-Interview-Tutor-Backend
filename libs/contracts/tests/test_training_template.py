@@ -1,9 +1,9 @@
 from typing import Any
 
 import pytest
+from contracts.assessment import CvPolicy
+from contracts.interview import TrainingTemplateSnapshot
 from pydantic import ValidationError
-from shared_models.assessment import CvPolicy
-from shared_models.interview import TrainingTemplateSnapshot
 
 
 def topic(**changes: Any) -> dict[str, Any]:

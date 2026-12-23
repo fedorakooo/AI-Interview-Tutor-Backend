@@ -2,7 +2,7 @@ import asyncio
 import logging
 import time
 
-from shared_models.messaging import (
+from contracts.messaging import (
     CvAnalysisCompleted,
     CvAnalysisCompletedPayload,
     CvAnalysisFailed,

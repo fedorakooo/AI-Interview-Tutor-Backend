@@ -5,7 +5,7 @@ from enum import StrEnum
 from typing import Final
 from uuid import UUID
 
-from shared_models.interview import InterviewLanguage, InterviewLevel
+from contracts.interview import InterviewLanguage, InterviewLevel
 
 LEVELS: Final = (InterviewLevel.JUNIOR, InterviewLevel.MIDDLE, InterviewLevel.SENIOR)
 

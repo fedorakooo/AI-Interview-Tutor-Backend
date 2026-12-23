@@ -3,7 +3,7 @@
 from collections import Counter
 
 import pytest
-from shared_models.interview import InterviewLanguage, InterviewLevel
+from contracts.interview import InterviewLanguage, InterviewLevel
 
 from platform_core.training.adapters.catalogue_files import read_catalogue
 from platform_core.training.application.content import CatalogueFile, CatalogueKind

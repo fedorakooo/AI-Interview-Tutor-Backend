@@ -1,9 +1,9 @@
 from uuid import UUID
 
 import httpx
+from contracts.assessment import ReportTextsInput
+from contracts.messaging import TextTaskInput
 from pydantic import BaseModel, ValidationError
-from shared_models.assessment import ReportTextsInput
-from shared_models.messaging import TextTaskInput
 
 from src.application.errors import TaskGoneError, WritingError
 from src.application.interfaces import IReportSource, ITextSource

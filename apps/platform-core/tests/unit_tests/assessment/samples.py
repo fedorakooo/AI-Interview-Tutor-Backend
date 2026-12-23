@@ -4,8 +4,8 @@ import json
 from pathlib import Path
 from typing import Any
 
-from shared_models.assessment import SessionResultView
-from shared_models.interview import TrainingTemplateSnapshot
+from contracts.assessment import SessionResultView
+from contracts.interview import TrainingTemplateSnapshot
 
 from platform_core.assessment.adapters.interview_results import _to_result
 from platform_core.assessment.domain.scoring import Topic

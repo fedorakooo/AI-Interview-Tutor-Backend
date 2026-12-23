@@ -1,7 +1,7 @@
 from typing import Literal
 
+from contracts.assessment import AssessmentMode, CvPolicy, FocusMethod
 from pydantic import BaseModel, Field
-from shared_models.assessment import AssessmentMode, CvPolicy, FocusMethod
 
 
 class FocusAreaDocument(BaseModel):

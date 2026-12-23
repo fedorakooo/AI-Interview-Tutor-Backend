@@ -1,12 +1,12 @@
 import logging
 
-from shared_models.messaging.cv_events import (
+from contracts.messaging.cv_events import (
     CvAnalysisCompleted,
     CvAnalysisCompletedPayload,
     CvAnalysisFailed,
     CvAnalysisFailedPayload,
 )
-from shared_models.messaging.envelope import EventEnvelope
+from contracts.messaging.envelope import EventEnvelope
 
 from platform_core.candidate_profile.policies import RESULT_LIFETIME
 from platform_core.candidate_profile.unit_of_work import CandidateProfileUnitOfWork

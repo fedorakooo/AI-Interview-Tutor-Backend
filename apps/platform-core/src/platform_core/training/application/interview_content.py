@@ -8,7 +8,7 @@ from collections.abc import Collection, Sequence
 from typing import Final
 from uuid import UUID
 
-from shared_models.interview import InterviewLanguage, InterviewLevel, TrainingTemplateSnapshot, TrainingTopic
+from contracts.interview import InterviewLanguage, InterviewLevel, TrainingTemplateSnapshot, TrainingTopic
 
 from platform_core.training.application.content import CATALOGUE_DURATION, TemplateContent
 from platform_core.training.application.generated_draft import GeneratedDraft, GeneratedTopic, build_content

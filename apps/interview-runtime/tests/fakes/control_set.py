@@ -1,6 +1,6 @@
 from dataclasses import dataclass
 
-from shared_models.assessment import CvPolicy
+from contracts.assessment import CvPolicy
 
 from tests.fakes.template import mock_template, mock_topic
 

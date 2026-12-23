@@ -2,7 +2,7 @@ from datetime import UTC, datetime, timedelta
 from uuid import UUID
 
 import jwt
-from shared_models.interview import INTERVIEW_SESSION_AUDIENCE
+from contracts.interview import INTERVIEW_SESSION_AUDIENCE
 
 from tests.conftest import PRIVATE_KEY
 

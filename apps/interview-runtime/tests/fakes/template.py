@@ -1,8 +1,8 @@
 from datetime import UTC, datetime
 from uuid import UUID, uuid5
 
-from shared_models.assessment import AssessmentMode, CustomQuestion, CvPolicy, FocusMethod
-from shared_models.interview import InterviewLanguage, InterviewLevel, TrainingTemplateSnapshot, TrainingTopic
+from contracts.assessment import AssessmentMode, CustomQuestion, CvPolicy, FocusMethod
+from contracts.interview import InterviewLanguage, InterviewLevel, TrainingTemplateSnapshot, TrainingTopic
 
 _NAMESPACE = UUID("6f1c2a4e-0b7d-4c1a-9a55-3d2f8e6b7c10")
 MOCK_STARTED_AT = datetime(2026, 11, 2, 10, 0, tzinfo=UTC)

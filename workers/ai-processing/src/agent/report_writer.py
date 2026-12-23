@@ -1,6 +1,6 @@
 from ai_providers import AiAgent, AiError, AiModels, AiOutputError, CallOutcome
+from contracts.assessment import ReportTexts, ReportTextsInput, ReportTopicText
 from pydantic import ValidationError
-from shared_models.assessment import ReportTexts, ReportTextsInput, ReportTopicText
 
 from src.agent.prompts import INSTRUCTIONS, PROMPT_VERSION, render_report
 from src.agent.schemas import ReportTextsSchema

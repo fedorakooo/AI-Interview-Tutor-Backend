@@ -10,8 +10,7 @@ import httpx
 import pytest
 import pytest_asyncio
 from ai_providers.testing import FakeAiModels
-from pydantic import SecretStr
-from shared_models.assessment import (
+from contracts.assessment import (
     EvidenceLevel,
     ReportTexts,
     ReportTopicText,
@@ -21,20 +20,21 @@ from shared_models.assessment import (
     SessionQuoteView,
     SessionResultView,
 )
-from shared_models.interview import InterviewContext, TrainingTemplateSnapshot
-from shared_models.messaging.envelope import EventEnvelope
-from shared_models.messaging.interview_events import (
+from contracts.interview import InterviewContext, TrainingTemplateSnapshot
+from contracts.messaging.envelope import EventEnvelope
+from contracts.messaging.interview_events import (
     InterviewAbandoned,
     InterviewAbandonedPayload,
     InterviewCompleted,
     InterviewCompletedPayload,
 )
-from shared_models.messaging.report_events import (
+from contracts.messaging.report_events import (
     ReportTextsCompleted,
     ReportTextsCompletedPayload,
     ReportTextsFailed,
     ReportTextsFailedPayload,
 )
+from pydantic import SecretStr
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 
 from platform_core.assessment.adapters.interview_results import RuntimeInterviewResults

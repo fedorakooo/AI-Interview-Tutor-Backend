@@ -6,7 +6,7 @@ from datetime import timedelta
 from aio_pika import DeliveryMode, Message
 from aio_pika.abc import AbstractChannel, AbstractIncomingMessage, AbstractQueue
 
-from shared_models.messaging.retry_policy import (
+from contracts.messaging.retry_policy import (
     DLQ_ALERT_MARKER,
     DLQ_ORIGINAL_QUEUE_HEADER,
     DLQ_REASON_HEADER,

@@ -14,7 +14,7 @@ import sys
 from uuid import uuid4
 
 from ai_providers import AiModels, AiProviderSettings, ModelCall
-from shared_models.interview import InterviewLanguage, InterviewLevel
+from contracts.interview import InterviewLanguage, InterviewLevel
 
 from platform_core.config import TrainingSettings
 from platform_core.training.adapters.template_drafter import AiTemplateDrafter

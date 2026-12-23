@@ -1,7 +1,7 @@
-from shared_models.assessment import AssessmentMode as ContractAssessmentMode
-from shared_models.assessment import CvPolicy as ContractCvPolicy
-from shared_models.assessment import FocusMethod as ContractFocusMethod
-from shared_models.interview import TrainingTemplateSnapshot
+from contracts.assessment import AssessmentMode as ContractAssessmentMode
+from contracts.assessment import CvPolicy as ContractCvPolicy
+from contracts.assessment import FocusMethod as ContractFocusMethod
+from contracts.interview import TrainingTemplateSnapshot
 
 from src.domain.enums.assessment_mode import AssessmentMode
 from src.domain.enums.cv_policy import CvPolicy

@@ -1,7 +1,7 @@
 from datetime import datetime
 from uuid import UUID
 
-from shared_models.interview import CvSnapshot, InterviewContext
+from contracts.interview import CvSnapshot, InterviewContext
 from sqlalchemy import Text, case, cast, delete, func, literal, select, update
 from sqlalchemy.dialects.postgresql import ARRAY, JSONB
 from sqlalchemy.ext.asyncio import AsyncSession

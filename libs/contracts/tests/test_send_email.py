@@ -2,8 +2,8 @@ from typing import Any
 from uuid import uuid4
 
 import pytest
+from contracts.messaging.send_email import REQUIRED_EMAIL_PARAMS, EmailTemplate, SendEmailRequested
 from pydantic import ValidationError
-from shared_models.messaging.send_email import REQUIRED_EMAIL_PARAMS, EmailTemplate, SendEmailRequested
 
 SECRET_LINK = "https://example.com/reset?token=secret"
 

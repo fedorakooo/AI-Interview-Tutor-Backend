@@ -1,6 +1,6 @@
 import pytest
+from contracts.interview import InterviewLanguage, InterviewLevel, TrainingDuration
 from pydantic import ValidationError
-from shared_models.interview import InterviewLanguage, InterviewLevel, TrainingDuration
 
 from platform_core.training.application.content import TemplateContent
 from platform_core.training.application.generated_draft import GeneratedDraft, build_content, closest_duration

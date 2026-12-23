@@ -1,7 +1,7 @@
 [tool.poetry]
-name = "shared-models"
+name = "contracts"
 version = "0.1.0"
-description = "Shared CV and messaging models for AI Interview Tutor microservices"
+description = "Contracts between Platform Core, Interview Runtime and the workers"
 authors = ["Aliaksandr Fedaraka <fedorakooo@gmail.com>"]
 
 [tool.poetry.dependencies]

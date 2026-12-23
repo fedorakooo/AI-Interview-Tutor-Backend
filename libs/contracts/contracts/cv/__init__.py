@@ -1,5 +1,5 @@
-from shared_models.cv.cv_data import CVData
-from shared_models.cv.cv_items import (
+from contracts.cv.cv_data import CVData
+from contracts.cv.cv_items import (
     AchievementItem,
     EducationItem,
     ExperienceItem,

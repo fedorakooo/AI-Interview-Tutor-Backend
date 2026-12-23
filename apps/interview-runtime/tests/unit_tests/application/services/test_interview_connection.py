@@ -3,8 +3,8 @@ from datetime import UTC, datetime, timedelta
 from uuid import uuid4
 
 import pytest
+from contracts.interview import INTERVIEW_SESSION_AUDIENCE
 from jwt_handler.handlers import InterviewSessionTokenIssuer
-from shared_models.interview import INTERVIEW_SESSION_AUDIENCE
 from src.config import settings
 from src.domain.enums.cv_policy import CvPolicy
 from src.domain.exceptions.interview_context_errors import (

@@ -1,7 +1,7 @@
 from uuid import UUID
 
+from contracts.messaging.text_events import TextTaskInput
 from fastapi import APIRouter, HTTPException
-from shared_models.messaging.text_events import TextTaskInput
 
 from platform_core.platform.http.internal import InternalServiceGuard
 from platform_core.text_tasks.interfaces import ITextTaskSource

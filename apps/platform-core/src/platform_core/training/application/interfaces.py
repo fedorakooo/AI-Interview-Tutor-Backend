@@ -5,7 +5,7 @@ from datetime import datetime
 from uuid import UUID
 
 from ai_providers import ModelCall
-from shared_models.interview import (
+from contracts.interview import (
     InterviewContext,
     InterviewLanguage,
     InterviewLevel,

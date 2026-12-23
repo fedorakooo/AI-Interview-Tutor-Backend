@@ -5,7 +5,7 @@ from collections.abc import AsyncIterator, Callable
 from datetime import datetime
 from uuid import UUID
 
-from shared_models.messaging.delayed_retry import describe_error
+from contracts.messaging.delayed_retry import describe_error
 
 from platform_core.identity.emails import AccountEmails
 from platform_core.identity.entities import (

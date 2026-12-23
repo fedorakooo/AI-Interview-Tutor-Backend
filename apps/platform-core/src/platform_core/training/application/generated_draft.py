@@ -4,15 +4,15 @@ import re
 from collections.abc import Iterable
 from typing import cast, get_args
 
-from pydantic import BaseModel, Field
-from shared_models.assessment import AssessmentMode, CustomQuestion, FocusMethod
-from shared_models.interview import (
+from contracts.assessment import AssessmentMode, CustomQuestion, FocusMethod
+from contracts.interview import (
     InterviewLanguage,
     InterviewLevel,
     TrainingDuration,
     TrainingTemplateSnapshot,
     TrainingTopic,
 )
+from pydantic import BaseModel, Field
 
 from platform_core.training.application.content import TemplateContent
 from platform_core.training.domain.errors import EmptyDraftError

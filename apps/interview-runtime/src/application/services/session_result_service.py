@@ -1,6 +1,6 @@
 from uuid import UUID
 
-from shared_models.assessment import SessionResultView
+from contracts.assessment import SessionResultView
 
 from src.application.interfaces.session_result_service import ISessionResultService
 from src.application.mappers.session_result_mapper import SessionResultMapper

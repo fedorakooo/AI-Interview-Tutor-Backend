@@ -5,7 +5,7 @@ from collections.abc import Callable, Sequence
 from datetime import datetime, timedelta
 from uuid import UUID
 
-from shared_models.messaging.delayed_retry import describe_error
+from contracts.messaging.delayed_retry import describe_error
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from platform_core.platform.background import BackgroundTask

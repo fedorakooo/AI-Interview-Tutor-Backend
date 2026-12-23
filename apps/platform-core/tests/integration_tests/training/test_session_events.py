@@ -10,9 +10,9 @@ import pytest
 import pytest_asyncio
 from aio_pika import Message
 from aio_pika.abc import AbstractChannel
-from shared_models.messaging.delayed_retry import RejectedMessageError
-from shared_models.messaging.envelope import EventEnvelope
-from shared_models.messaging.interview_events import (
+from contracts.messaging.delayed_retry import RejectedMessageError
+from contracts.messaging.envelope import EventEnvelope
+from contracts.messaging.interview_events import (
     InterviewAbandoned,
     InterviewAbandonedPayload,
     InterviewCompleted,

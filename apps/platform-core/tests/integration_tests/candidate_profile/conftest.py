@@ -12,8 +12,8 @@ import httpx
 import pytest_asyncio
 from aio_pika import Message
 from aio_pika.abc import AbstractChannel
-from shared_models.messaging import CvAnalysisCompleted, CvAnalysisFailed
-from shared_models.messaging.cv_events import CvAnalysisFailedPayload
+from contracts.messaging import CvAnalysisCompleted, CvAnalysisFailed
+from contracts.messaging.cv_events import CvAnalysisFailedPayload
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from platform_core.candidate_profile.analysis.results import create_results_subscription

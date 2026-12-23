@@ -1,5 +1,5 @@
 import pytest
-from shared_models.messaging import ReportTextsRequested
+from contracts.messaging import ReportTextsRequested
 from src.application.errors import TaskGoneError, WritingError
 from src.application.write_report_texts import WriteReportTexts
 

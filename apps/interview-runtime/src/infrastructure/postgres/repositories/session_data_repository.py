@@ -1,6 +1,6 @@
 from uuid import UUID
 
-from shared_models.interview import CvSnapshot
+from contracts.interview import CvSnapshot
 from sqlalchemy import Text, cast, delete, func, literal, update
 from sqlalchemy.dialects.postgresql import ARRAY, JSONB, Insert, insert
 from sqlalchemy.ext.asyncio import AsyncEngine

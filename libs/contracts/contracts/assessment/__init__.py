@@ -1,18 +1,18 @@
-from shared_models.assessment.contracts import (
+from contracts.assessment.contracts import (
     AssessmentMode,
     CustomQuestion,
     CvPolicy,
     FocusMethod,
 )
-from shared_models.assessment.evidence import EvidenceLevel, Verdict
-from shared_models.assessment.report_texts import (
+from contracts.assessment.evidence import EvidenceLevel, Verdict
+from contracts.assessment.report_texts import (
     ReportEvidenceInput,
     ReportTexts,
     ReportTextsInput,
     ReportTopicInput,
     ReportTopicText,
 )
-from shared_models.assessment.views import (
+from contracts.assessment.views import (
     SessionCoverageView,
     SessionEvidenceView,
     SessionMessageView,

@@ -2,10 +2,10 @@ from datetime import datetime
 from typing import Annotated, Self
 from uuid import UUID
 
+from contracts.assessment import CvPolicy
+from contracts.interview import InterviewLanguage, InterviewLevel, TrainingDuration, TrainingTopic
 from fastapi import Header
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
-from shared_models.assessment import CvPolicy
-from shared_models.interview import InterviewLanguage, InterviewLevel, TrainingDuration, TrainingTopic
 
 from platform_core.training.application.content import CATALOGUE_DURATION, CatalogueKind, TemplateContent
 from platform_core.training.application.interfaces import CatalogueEntry, Draft, DraftRequest, TemplateDetails

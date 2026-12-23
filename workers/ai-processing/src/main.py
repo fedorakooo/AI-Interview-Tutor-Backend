@@ -3,7 +3,7 @@ import logging
 import signal
 
 from ai_providers import AiModels
-from shared_models.messaging import ReportTextsRequested, TextRequested
+from contracts.messaging import ReportTextsRequested, TextRequested
 
 from src.adapters.event_publisher import EventPublisher
 from src.adapters.platform_core import PlatformCoreTasks, create_client

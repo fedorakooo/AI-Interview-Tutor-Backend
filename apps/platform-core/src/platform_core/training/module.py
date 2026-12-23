@@ -6,9 +6,9 @@ from datetime import timedelta
 
 import httpx
 from ai_providers import AiModels, AiProviderSettings
+from contracts.interview import INTERVIEW_SESSION_AUDIENCE
 from fastapi import APIRouter
 from jwt_handler.handlers import InterviewSessionTokenIssuer
-from shared_models.interview import INTERVIEW_SESSION_AUDIENCE
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from platform_core.billing.public import IInterviewUsage

@@ -3,7 +3,7 @@ from collections.abc import Callable
 from datetime import UTC, datetime
 from uuid import UUID, uuid4
 
-from shared_models.messaging.cv_analysis import CVAnalysisJobMessage
+from contracts.messaging.cv_analysis import CVAnalysisJobMessage
 
 from platform_core.candidate_profile.entities import CvDocument, CvFile
 from platform_core.candidate_profile.errors import (

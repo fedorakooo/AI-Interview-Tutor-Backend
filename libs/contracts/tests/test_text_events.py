@@ -1,8 +1,8 @@
 from uuid import UUID
 
 import pytest
+from contracts.messaging import TextCompleted, TextCompletedPayload, TextRequested, TextTaskInput
 from pydantic import ValidationError
-from shared_models.messaging import TextCompleted, TextCompletedPayload, TextRequested, TextTaskInput
 
 TASK_ID = UUID(int=1)
 

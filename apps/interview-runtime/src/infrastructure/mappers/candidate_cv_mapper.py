@@ -1,4 +1,4 @@
-from shared_models.interview import CvSnapshot, CvSnapshotExperience
+from contracts.interview import CvSnapshot, CvSnapshotExperience
 
 from src.domain.value_objects.candidate_cv import CandidateCv
 from src.domain.value_objects.cv_experience import CvExperience

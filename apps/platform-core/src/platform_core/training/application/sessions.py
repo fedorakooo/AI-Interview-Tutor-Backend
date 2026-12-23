@@ -9,9 +9,9 @@ from datetime import datetime
 from typing import Any
 from uuid import UUID, uuid4
 
+from contracts.assessment import CvPolicy
+from contracts.interview import CvSnapshot, InterviewContext, TrainingTemplateSnapshot
 from jwt_handler.handlers import InterviewSessionTokenIssuer
-from shared_models.assessment import CvPolicy
-from shared_models.interview import CvSnapshot, InterviewContext, TrainingTemplateSnapshot
 
 from platform_core.billing.public import IInterviewUsage, ReservationNotFoundError
 from platform_core.candidate_profile.public import get_cv_snapshot

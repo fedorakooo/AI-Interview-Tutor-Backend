@@ -9,7 +9,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
-from shared_models.messaging.envelope import EventEnvelope
+from contracts.messaging.envelope import EventEnvelope
 
 GeneratedText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=4000)]
 

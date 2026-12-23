@@ -2,8 +2,8 @@ from typing import Any
 from uuid import UUID, uuid4
 
 import pytest
+from contracts.interview import InterviewLanguage, InterviewLevel, TrainingTemplateSnapshot
 from pydantic import ValidationError
-from shared_models.interview import InterviewLanguage, InterviewLevel, TrainingTemplateSnapshot
 
 from platform_core.training.adapters.catalogue_files import read_catalogue
 from platform_core.training.application.content import CatalogueTopic, TemplateContent
