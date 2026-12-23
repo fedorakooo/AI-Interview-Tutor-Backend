@@ -62,8 +62,6 @@ class ApplyRetention:
         for step in self._steps:
             await step.erase_workspace(workspace.id, uow)
         await uow.workspaces.delete(workspace.id)
-        if not await uow.legacy_copy.delete(workspace.id):
-            logger.warning("Hiring flow still uses the closed organization workspace_id=%s", workspace.id)
         uow.audit.record(
             "workspace.erased",
             actor_user_id=workspace.owner_user_id,

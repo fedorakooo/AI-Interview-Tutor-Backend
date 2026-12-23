@@ -16,7 +16,7 @@ from platform_core.candidate_profile.interfaces import ICvStorage
 from platform_core.candidate_profile.policies import MAX_CVS_IN_WORKSPACE, check_file, clean_filename, object_key
 from platform_core.candidate_profile.unit_of_work import CandidateProfileUnitOfWork
 from platform_core.identity.public import ConsentKind, get_account, has_current_consent
-from platform_core.workspaces.public import Permission, get_personal_workspace, require_access
+from platform_core.workspaces.public import Permission, require_access
 
 logger = logging.getLogger(__name__)
 
@@ -47,19 +47,10 @@ class UploadCv:
         self._requests = requests
 
     async def __call__(self, workspace_id: UUID, user_id: UUID, file: CvFile) -> CvDocument:
-        return await self._upload(workspace_id, user_id, file, needs_consent=True)
-
-    async def to_personal_workspace(self, user_id: UUID, file: CvFile) -> CvDocument:
-        """TEMP(step-5.12): the current frontend does not ask for the consent until step 5.8."""
-        async with self._unit_of_work() as uow:
-            workspace = await get_personal_workspace(user_id, uow)
-        return await self._upload(workspace.id, user_id, file, needs_consent=False)
-
-    async def _upload(self, workspace_id: UUID, user_id: UUID, file: CvFile, *, needs_consent: bool) -> CvDocument:
         check_file(file)
         # A refused upload must not reach the storage, so the rules are checked once before it.
         async with self._unit_of_work() as uow:
-            await self._check_rules(workspace_id, user_id, uow, needs_consent=needs_consent)
+            await self._check_rules(workspace_id, user_id, uow)
 
         correlation_id = uuid4()
         cv = CvDocument(
@@ -75,7 +66,7 @@ class UploadCv:
                 # Parallel uploads of one user wait here, so each of them counts the CVs of the others. The account
                 # comes before the workspace, like in the deletion of an account.
                 await get_account(user_id, uow, for_update=True)
-                await self._check_rules(workspace_id, user_id, uow, needs_consent=needs_consent, for_update=True)
+                await self._check_rules(workspace_id, user_id, uow, for_update=True)
                 await uow.cvs.add(cv)
                 await self._requests.add(cv, uow)
                 uow.audit.record(
@@ -87,16 +78,10 @@ class UploadCv:
         return cv
 
     async def _check_rules(
-        self,
-        workspace_id: UUID,
-        user_id: UUID,
-        uow: CandidateProfileUnitOfWork,
-        *,
-        needs_consent: bool,
-        for_update: bool = False,
+        self, workspace_id: UUID, user_id: UUID, uow: CandidateProfileUnitOfWork, *, for_update: bool = False
     ) -> None:
         await require_access(workspace_id, user_id, Permission.MANAGE_OWN_CVS, uow, for_update=for_update)
-        if needs_consent and not await has_current_consent(user_id, ConsentKind.CV_AI_PROVIDER, uow):
+        if not await has_current_consent(user_id, ConsentKind.CV_AI_PROVIDER, uow):
             raise CvConsentRequiredError()
         if await uow.cvs.count(workspace_id, user_id) >= MAX_CVS_IN_WORKSPACE:
             raise CvLimitReachedError()
@@ -117,16 +102,6 @@ class ListCvs:
         async with self._unit_of_work() as uow:
             await require_access(workspace_id, user_id, Permission.MANAGE_OWN_CVS, uow)
             return await uow.cvs.find(workspace_id, user_id)
-
-    async def get_from_personal_workspace(self, user_id: UUID, correlation_id: UUID | None) -> CvDocument:
-        """TEMP(step-5.12): without an id it is the newest CV."""
-        async with self._unit_of_work() as uow:
-            workspace = await get_personal_workspace(user_id, uow)
-            cvs = await uow.cvs.find(workspace.id, user_id)
-        found = next((cv for cv in cvs if correlation_id in (None, cv.correlation_id)), None)
-        if found is None:
-            raise CvNotFoundError()
-        return found
 
 
 class GetCv:

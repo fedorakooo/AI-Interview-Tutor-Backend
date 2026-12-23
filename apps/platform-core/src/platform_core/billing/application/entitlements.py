@@ -8,13 +8,7 @@ from platform_core.billing.domain.plans import Plan, PlanLimits
 from platform_core.billing.domain.subscription import Subscription
 from platform_core.identity.public import get_account
 from platform_core.platform.clock import Clock
-from platform_core.workspaces.public import (
-    Permission,
-    count_seats,
-    get_open_workspace,
-    get_personal_workspace,
-    require_access,
-)
+from platform_core.workspaces.public import Permission, count_seats, get_open_workspace, require_access
 
 
 @dataclass(frozen=True)
@@ -47,12 +41,6 @@ class GetEntitlements:
         async with self._unit_of_work() as uow:
             await require_access(workspace_id, user_id, Permission.VIEW_BILLING, uow)
             return await self._read(workspace_id, uow)
-
-    async def of_personal_workspace(self, user_id: UUID) -> Entitlements:
-        """TEMP(step-5.12): the old route does not name a workspace."""
-        async with self._unit_of_work() as uow:
-            workspace = await get_personal_workspace(user_id, uow)
-            return await self._read(workspace.id, uow)
 
     async def _read(self, workspace_id: UUID, uow: IBillingUnitOfWork) -> Entitlements:
         now = self._clock()

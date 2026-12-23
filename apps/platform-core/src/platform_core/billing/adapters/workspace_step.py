@@ -30,9 +30,5 @@ class BillingWorkspaceStep(IWorkspaceStep):
     async def member_joined(self, workspace_id: UUID, user_id: UUID, uow: SqlAlchemyUnitOfWork) -> None:
         """The invitation took the seat before, so a plan that ended since then does not matter."""
 
-    async def member_added(self, workspace_id: UUID, user_id: UUID, uow: SqlAlchemyUnitOfWork) -> None:
-        subscription = await BillingUnitOfWork.sharing(uow).subscriptions.get(workspace_id)
-        subscription.check_direct_member(await count_seats(workspace_id, uow), datetime.now(UTC))
-
     async def member_left(self, workspace_id: UUID, user_id: UUID, uow: SqlAlchemyUnitOfWork) -> None:
         """The seat is free at once, because the count includes only active members."""

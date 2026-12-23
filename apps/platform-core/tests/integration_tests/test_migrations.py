@@ -12,7 +12,6 @@ from sqlalchemy.ext.asyncio import create_async_engine
 from platform_core.config import PostgresSettings, Settings
 from platform_core.main import create_app
 from platform_core.platform.db.base import Base
-from platform_core.platform.db.legacy_tables import LEGACY_TABLES
 from tests.integration_tests.conftest import SERVICE_ROLE, empty_database, execute
 
 # The last revision that user-management-service applied itself.
@@ -21,6 +20,7 @@ BEFORE_WORKSPACES, WORKSPACES, SUBSCRIPTIONS = "a1c2e3f4a5b6", "b4d6f8a0c2e4", "
 BEFORE_CV_DOCUMENTS = SUBSCRIPTIONS
 BEFORE_OUTBOX_EXPIRY = "e1a3c5d7f9b2"
 BEFORE_RETENTION = "a4c6e8f0b2d5"
+BEFORE_REMOVAL, REMOVAL = "c8e0a2b4d6f7", "d0f2a4b6c8e1"
 BEFORE_USAGE, USAGE = "a7c9e1b3d5f8", "b8d0f2a4c6e9"
 HISTORY = [
     "0167f6ba46f8",
@@ -129,7 +129,7 @@ def test_moderators_become_ordinary_users(clean_database: None, alembic_config: 
     )
     command.upgrade(alembic_config, "head")
     roles = query("SELECT username, role::text FROM users ORDER BY username")
-    assert roles == [("ADMIN", "ADMIN"), ("MODERATOR", "USER"), ("USER", "USER")]
+    assert roles == [("ADMIN", "PLATFORM_ADMIN"), ("MODERATOR", "USER"), ("USER", "USER")]
 
 
 def insert_user(user_id: str, name: str) -> str:
@@ -188,7 +188,7 @@ def test_users_and_organizations_become_workspaces(clean_database: None, alembic
             insert_member(CLOSED, CLARA, "admin", "inactive"),
         )
     )
-    command.upgrade(alembic_config, "head")
+    command.upgrade(alembic_config, BEFORE_REMOVAL)
 
     state = rows_as_text(WORKSPACES_WITH_MEMBERS)
     organizations = [row for row in state if row[1] == "organization"]
@@ -209,16 +209,17 @@ def test_users_and_organizations_become_workspaces(clean_database: None, alembic
     assert {(OLD_OWNER, BORIS, "admin", "active"), (OLD_OWNER, DENIS, "hiring_manager", "active")} <= set(legacy)
 
     # A repeated migration adds nothing, and neither do its statements when they run again.
-    command.upgrade(alembic_config, "head")
+    command.upgrade(alembic_config, BEFORE_REMOVAL)
     asyncio.run(execute(*ScriptDirectory.from_config(alembic_config).get_revision(WORKSPACES).module.FILL))
     assert rows_as_text(WORKSPACES_WITH_MEMBERS) == state
 
     # A rollback keeps what the hiring flow reads, and the next upgrade restores the organizations from it.
     command.downgrade(alembic_config, BEFORE_WORKSPACES)
     assert rows_as_text(LEGACY_MEMBERS) == legacy
-    command.upgrade(alembic_config, "head")
+    command.upgrade(alembic_config, BEFORE_REMOVAL)
     restored = rows_as_text(WORKSPACES_WITH_MEMBERS)
     assert [row for row in restored if row[1] == "organization"] == organizations
+    command.upgrade(alembic_config, "head")
     start_and_check_readiness()
 
 
@@ -266,7 +267,7 @@ def test_old_plans_become_subscriptions(clean_database: None, alembic_config: Co
     )
     asyncio.run(execute(*invitations))
     old = query(OLD_PLANS)
-    command.upgrade(alembic_config, "head")
+    command.upgrade(alembic_config, BEFORE_REMOVAL)
 
     plans = [tuple(row) for row in query(PLANS)]
     assert plans == [
@@ -285,8 +286,9 @@ def test_old_plans_become_subscriptions(clean_database: None, alembic_config: Co
     assert [tuple(row) for row in query(PLANS)] == plans
     command.downgrade(alembic_config, WORKSPACES)
     assert query(OLD_PLANS) == old
-    command.upgrade(alembic_config, "head")
+    command.upgrade(alembic_config, BEFORE_REMOVAL)
     assert [tuple(row) for row in query(PLANS)] == plans
+    command.upgrade(alembic_config, "head")
     start_and_check_readiness()
 
 
@@ -312,7 +314,7 @@ def test_old_cvs_move_to_the_personal_workspace_and_are_analyzed_again(
             ),
         )
     )
-    command.upgrade(alembic_config, "head")
+    command.upgrade(alembic_config, BEFORE_REMOVAL)
     # The analyzed data was in MongoDB, so the file is analyzed again. It is due at once.
     assert query(
         "SELECT d.object_key, u.username, d.original_filename, d.status, d.error_code,"
@@ -406,6 +408,121 @@ def test_former_members_get_the_terms_of_the_deletion(clean_database: None, alem
     command.downgrade(alembic_config, BEFORE_RETENTION)
 
 
+HIRING_TABLES = "SELECT relname FROM pg_class WHERE relkind = 'r' AND relnamespace = 'public'::regnamespace ORDER BY 1"
+VACANCY, TEMPLATE, INVITATION, ATTEMPT = (f"00000000-0000-4000-8000-0000000000b{number}" for number in range(1, 5))
+
+
+def insert_attempt(organization_id: str, user_id: str) -> tuple[str, ...]:
+    """One candidate with a CV and a decision, so every foreign key of the hiring flow is in use."""
+    return (
+        "INSERT INTO vacancies (id, organization_id, title, job_description, seniority, language, created_by)"
+        f" VALUES ('{VACANCY}', '{organization_id}', 'Backend', 'Text', 'middle', 'en', '{user_id}')",
+        "INSERT INTO assessment_templates (id, vacancy_id, version, snapshot, created_by)"
+        f" VALUES ('{TEMPLATE}', '{VACANCY}', 1, '{{}}', '{user_id}')",
+        "INSERT INTO candidate_invitations (id, organization_id, vacancy_id, template_id, template_version, token_hash,"
+        f" candidate_email_normalized, expires_at, created_by) VALUES ('{INVITATION}', '{organization_id}',"
+        f" '{VACANCY}', '{TEMPLATE}', 1, 'hash', 'candidate@example.com', now(), '{user_id}')",
+        "INSERT INTO candidate_attempts (id, invitation_id, candidate_email_normalized, consent_version, consented_at)"
+        f" VALUES ('{ATTEMPT}', '{INVITATION}', 'candidate@example.com', '1', now())",
+        "INSERT INTO assessment_cv_uploads (id, attempt_id, correlation_id, s3_object_key)"
+        f" VALUES (gen_random_uuid(), '{ATTEMPT}', gen_random_uuid(), 'assessment-cvs/1.pdf')",
+        "INSERT INTO human_decisions (id, attempt_id, decision, actor_user_id)"
+        f" VALUES (gen_random_uuid(), '{ATTEMPT}', 'hold', '{user_id}')",
+        "INSERT INTO human_decision_history (id, attempt_id, decision, actor_user_id, version)"
+        f" VALUES (gen_random_uuid(), '{ATTEMPT}', 'hold', '{user_id}', 1)",
+    )
+
+
+def insert_old_state(alembic_config: Config) -> None:
+    """The database of the first milestone with an organization that recruits, upgraded to the last hiring revision."""
+    command.upgrade(alembic_config, BEFORE_WORKSPACES)
+    asyncio.run(
+        execute(
+            insert_user(ALICE, "alice"),
+            insert_user(BORIS, "boris"),
+            "UPDATE users SET role = 'ADMIN' WHERE username = 'boris'",
+            "UPDATE users SET subscription_tier = 'pro' WHERE username = 'alice'",
+            insert_organization(ACME, "Acme", ALICE),
+            insert_member(ACME, ALICE, "admin"),
+            insert_member(ACME, BORIS, "recruiter"),
+            *insert_attempt(ACME, ALICE),
+            "INSERT INTO user_cv_uploads (id, user_id, correlation_id, s3_object_key)"
+            f" VALUES (gen_random_uuid(), '{ALICE}', gen_random_uuid(), 'cvs/1.pdf')",
+            f"INSERT INTO referral_codes (code, owner_user_id) VALUES ('CODE', '{ALICE}')",
+        )
+    )
+    command.upgrade(alembic_config, BEFORE_REMOVAL)
+
+
+def test_removal_of_the_hiring_flow_keeps_the_data_of_core(clean_database: None, alembic_config: Config) -> None:
+    insert_old_state(alembic_config)
+    kept = (WORKSPACES_WITH_MEMBERS, PLANS, "SELECT id, object_key, status FROM cv_documents")
+    before, tables = [query(statement) for statement in kept], query(HIRING_TABLES)
+
+    command.upgrade(alembic_config, "head")
+
+    assert [query(statement) for statement in kept] == before
+    assert {row.relname for row in query(HIRING_TABLES)} == {*Base.metadata.tables, "alembic_version"}
+    assert query("SELECT column_name FROM information_schema.columns WHERE column_name = 'mongo_document_id'") == []
+    # Only the administrator logs in again, because the tokens carry the old name of the role.
+    assert query("SELECT username, role::text, auth_version FROM users ORDER BY 1") == [
+        ("alice", "USER", 0),
+        ("boris", "PLATFORM_ADMIN", 1),
+    ]
+    assert query("SELECT unnest(enum_range(NULL::userrole))::text") == [("USER",), ("PLATFORM_ADMIN",)]
+    start_and_check_readiness()
+
+    # A rollback has no candidates any more, but the older revisions find the organizations, the plans and the CVs.
+    command.downgrade(alembic_config, BEFORE_REMOVAL)
+    assert query(HIRING_TABLES) == tables
+    assert query("SELECT count(*) FROM candidate_attempts") == [(0,)]
+    assert query("SELECT username, role::text, auth_version FROM users ORDER BY 1") == [
+        ("alice", "USER", 0),
+        ("boris", "ADMIN", 2),
+    ]
+    assert query(OLD_PLANS) == [("Acme", "team"), ("alice", "pro"), ("boris", "free")]
+    command.downgrade(alembic_config, BEFORE_WORKSPACES)
+    command.upgrade(alembic_config, "head")
+    organizations = [row[2:] for row in before[0] if row.kind == "organization"]
+    assert [row[2:] for row in query(WORKSPACES_WITH_MEMBERS) if row.kind == "organization"] == organizations
+    assert [row[:4] for row in query(PLANS)] == [row[:4] for row in before[1]]
+    assert query("SELECT id, object_key, status FROM cv_documents") == before[2]
+
+
+@pytest.mark.parametrize(
+    ("change", "message"),
+    [
+        (insert_organization(CLOSED, "Lost", ALICE), f"organizations have no workspace.*{CLOSED}"),
+        (insert_member(ACME, CLARA, "recruiter"), f"members of organizations are not in the workspace.*{ACME}/{CLARA}"),
+    ],
+)
+def test_removal_stops_when_something_was_not_copied(
+    clean_database: None, alembic_config: Config, change: str, message: str
+) -> None:
+    insert_old_state(alembic_config)
+    asyncio.run(execute(insert_user(CLARA, "clara"), change))
+    with pytest.raises(DBAPIError, match=message):
+        command.upgrade(alembic_config, "head")
+    assert query("SELECT version_num FROM alembic_version") == [(BEFORE_REMOVAL,)]
+    assert query("SELECT count(*) FROM candidate_attempts") == [(1,)]
+
+
+def test_removal_accepts_the_copy_of_an_erased_organization(clean_database: None, alembic_config: Config) -> None:
+    """The old retention left it when a candidate still referred to it."""
+    insert_old_state(alembic_config)
+    asyncio.run(
+        execute(
+            insert_organization(CLOSED, "Erased", ALICE),
+            insert_member(CLOSED, ALICE, "admin", "inactive"),
+            "INSERT INTO audit_records (action, actor_user_id, target_type, target_id)"
+            f" VALUES ('workspace.erased', '{ALICE}', 'workspace', '{CLOSED}')",
+        )
+    )
+    command.upgrade(alembic_config, "head")
+    assert query("SELECT version_num FROM alembic_version") == [(REMOVAL,)]
+    assert query(f"SELECT 1 FROM workspaces WHERE id = '{CLOSED}'") == []
+
+
 def test_repeated_upgrade_changes_nothing(clean_database: None, alembic_config: Config) -> None:
     command.upgrade(alembic_config, "head")
     before = schema()
@@ -423,7 +540,7 @@ def test_outbox_and_inbox_can_be_rolled_back(clean_database: None, alembic_confi
 
 
 def test_migrations_match_the_models_of_core(migrated_database: None, alembic_config: Config) -> None:
-    """Raises when autogenerate finds a difference, for example a legacy table that it would drop."""
+    """Raises when autogenerate finds a difference, for example a table that no model knows."""
     command.check(alembic_config)
 
 
@@ -439,6 +556,4 @@ def test_every_table_has_one_owner(migrated_database: None) -> None:
         finally:
             await engine.dispose()
 
-    core_tables = set(Base.metadata.tables)
-    assert not core_tables & LEGACY_TABLES
-    assert asyncio.run(run()) == core_tables | LEGACY_TABLES | {"alembic_version"}
+    assert asyncio.run(run()) == set(Base.metadata.tables) | {"alembic_version"}

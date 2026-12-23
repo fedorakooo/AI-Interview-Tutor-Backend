@@ -14,12 +14,12 @@ from platform_core.identity.entities import (
     DeletionReason,
     NewUser,
     OrderField,
+    PlatformRole,
     User,
     UserFilter,
 )
 from platform_core.identity.errors import UserAlreadyExistsError, UserDeletionConflictError
 from platform_core.identity.interfaces import IAccountDeletionRepository, IConsentRepository, IUserRepository
-from platform_core.identity.legacy_roles import UserRole, to_legacy_role, to_platform_role
 from platform_core.identity.models import AccountDeletionORM, ConsentORM, UserORM
 
 UNIQUE_VIOLATION = "23505"
@@ -91,7 +91,7 @@ class UserRepository(IUserRepository):
             email=user.email,
             hashed_password=user.hashed_password,
             is_email_verified=user.is_email_verified,
-            role=UserRole.USER,
+            role=PlatformRole.USER,
         )
         self._session.add(row)
         return await self._flush(row)
@@ -100,11 +100,8 @@ class UserRepository(IUserRepository):
         row = await self._session.get_one(UserORM, user.id)
         for name in EDITABLE_FIELDS:
             setattr(row, name, getattr(user, name))
-        row.role = to_legacy_role(user.role)
+        row.role = user.role
         return await self._flush(row)
-
-    async def copy_subscription_tier(self, user_id: UUID, tier: str) -> None:
-        await self._session.execute(update(UserORM).where(UserORM.id == user_id).values(subscription_tier=tier))
 
     async def record_activity(self, user_id: UUID, now: datetime) -> None:
         await self._set_activity(user_id, last_active_at=now, inactivity_notice_at=None)
@@ -149,10 +146,9 @@ def _to_user(row: UserORM) -> User:
     return User(
         id=row.id,
         username=row.username,
-        role=to_platform_role(row.role),
+        role=row.role,
         created_at=row.created_at,
         modified_at=row.modified_at,
-        subscription_tier=row.subscription_tier,
         last_active_at=row.last_active_at,
         inactivity_notice_at=row.inactivity_notice_at,
         **{name: getattr(row, name) for name in EDITABLE_FIELDS},

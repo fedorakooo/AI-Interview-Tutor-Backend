@@ -111,15 +111,12 @@ def _is_available(plan: Plan, is_organization: bool) -> bool:
     return True
 
 
-def test_seats_are_checked_for_invitations_and_direct_members() -> None:
+def test_seats_are_checked_for_invitations() -> None:
     team = assigned(Plan.TEAM, 2, YEAR)
-    for check in (team.check_invitation, team.check_direct_member):
-        check(2, NOW)
-        with pytest.raises(SeatLimitReachedError):
-            check(3, NOW)
-        with pytest.raises(PlanRequiredError):
-            check(1, YEAR)
-    without_plan = Subscription(uuid4())
-    without_plan.check_direct_member(50, NOW)
+    team.check_invitation(2, NOW)
+    with pytest.raises(SeatLimitReachedError):
+        team.check_invitation(3, NOW)
     with pytest.raises(PlanRequiredError):
-        without_plan.check_invitation(1, NOW)
+        team.check_invitation(1, YEAR)
+    with pytest.raises(PlanRequiredError):
+        Subscription(uuid4()).check_invitation(1, NOW)

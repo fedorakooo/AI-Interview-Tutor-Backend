@@ -8,7 +8,6 @@ from uuid import UUID
 from platform_core.billing.application.interfaces import IBillingUnitOfWork
 from platform_core.billing.domain.plans import Plan, PlanLimits
 from platform_core.billing.domain.subscription import PlanTerms, Subscription, check_plan_is_available
-from platform_core.identity.public import get_account
 from platform_core.platform.clock import Clock
 from platform_core.workspaces.public import Workspace, WorkspaceKind, count_seats, get_open_workspace
 
@@ -29,10 +28,6 @@ class AssignPlan:
 
 async def lock_workspace(workspace_id: UUID, uow: IBillingUnitOfWork) -> Workspace:
     """Stop the invitations and the other changes of the seats until the end of the transaction."""
-    workspace = await get_open_workspace(workspace_id, uow)
-    if workspace.kind == WorkspaceKind.PERSONAL:
-        # The copy writes the account, and an account is always locked before its workspace.
-        await get_account(workspace.owner_user_id, uow, for_update=True)
     return await get_open_workspace(workspace_id, uow, for_update=True)
 
 
@@ -56,7 +51,6 @@ async def assign_plan(
     subscription.assign(plan, terms, limits, seats_taken=seats_taken, now=now)
     await uow.subscriptions.save(subscription)
     await _open_period(uow, subscription, limits, now)
-    await uow.legacy_plans.refresh(workspace, subscription)
     uow.audit.record(
         "billing.plan_assigned",
         actor_user_id=actor_user_id,

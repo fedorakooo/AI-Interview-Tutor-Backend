@@ -8,8 +8,6 @@ OAUTH_STATE_TTL_SECONDS = 600
 
 
 class RedisRefreshTokenStore(IRefreshTokenStore):
-    """The keys are the same as in user-management-service, so a token that it revoked stays revoked."""
-
     def __init__(self, redis: Redis) -> None:
         self._redis = redis
 

@@ -60,7 +60,6 @@ class CreateOrganization:
         async with self._unit_of_work() as uow:
             await uow.workspaces.add(workspace)
             _record(uow, "workspace.created", workspace.id, user_id)
-            await uow.legacy_copy.refresh(workspace.id)
             for step in self._steps:
                 await step.workspace_created(workspace, uow)
         return WorkspaceAccess(workspace, WorkspaceRole.OWNER)
@@ -82,7 +81,6 @@ class UpdateWorkspace:
                     setattr(workspace, name, given[name])
                 await uow.workspaces.save(workspace)
                 _record(uow, "workspace.updated", workspace_id, user_id, fields=changed)
-                await uow.legacy_copy.refresh(workspace_id)
             return access
 
 
@@ -101,7 +99,6 @@ class CloseOrganization:
             await uow.workspaces.save(access.workspace)
             await uow.invitations.revoke_pending(workspace_id)
             _record(uow, "workspace.closed", workspace_id, user_id)
-            await uow.legacy_copy.refresh(workspace_id)
             for step in self._steps:
                 await step.workspace_closed(workspace_id, user_id, uow)
 

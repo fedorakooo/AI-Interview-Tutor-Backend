@@ -102,31 +102,11 @@ async def test_plan_of_an_organization_does_not_touch_personal_workspaces(billin
     robin = await billing.join(acme, owner, "robin")
     for person in (owner, robin):
         assert (await billing.entitlements(await billing.personal(person), person))["plan"] == "trial"
-        assert (await person.request("GET", "/user/me/")).json()["subscription_tier"] == "free"
-        assert (await person.request("GET", "/billing/entitlements")).json()["tier"] == "free"
     assert (await billing.entitlements(other, owner))["plan"] is None
 
     assert (await billing.assign(await billing.personal(robin), "pro")).status_code == 200
     found = await billing.entitlements(acme, owner)
     assert (found["plan"], found["seats"]["total"]) == ("team", 3)
-
-
-async def test_old_columns_repeat_the_plan(billing: Billing) -> None:
-    """TEMP(step-5.12)"""
-    owner = await billing.person("alice")
-    acme = await billing.organization(owner, seats=None)
-    await billing.assign(acme, "team_pilot")
-    [listed] = (await owner.request("GET", "/orgs/mine")).json()
-    assert listed["plan"] == "team"
-    await billing.assign(await billing.personal(owner), "pro")
-    # The other changes of the same rows keep the copy.
-    await owner.request("PATCH", f"/workspaces/{acme}", json={"name": "Renamed"})
-    await owner.request("PATCH", "/user/me/", json={"first_name": "Alice"})
-    rows = await billing.identity.query(
-        "SELECT o.name, o.plan, u.first_name, u.subscription_tier FROM organizations o"
-        " JOIN users u ON u.id = o.owner_user_id"
-    )
-    assert rows == [("Renamed", "team", "Alice", "pro")]
 
 
 async def test_seats_cannot_be_reduced_below_the_taken_ones(billing: Billing) -> None:
@@ -194,32 +174,3 @@ async def test_plan_stops_when_its_period_ends(billing: Billing) -> None:
         await billing.end_plan(workspace_id)
         found = await billing.entitlements(workspace_id, owner)
         assert (found["plan"], found["status"], found["interviews"]["limit"]) == (plan, "inactive", 0)
-    old = (await owner.request("GET", "/billing/entitlements")).json()
-    assert old == {"tier": "free", "limits": {"interviews_per_month": 0}, "usage": {"interviews_per_month": 0}}
-
-
-async def test_old_entitlements_show_the_personal_workspace(billing: Billing) -> None:
-    """TEMP(step-5.12): the frontend reads the tier and ``interviews_per_month``."""
-    owner = await billing.person("alice")
-    for tier, limit in (("free", 3), ("pro", 30)):
-        response = await owner.request("GET", "/billing/entitlements")
-        assert (response.status_code, response.json()) == (
-            200,
-            {"tier": tier, "limits": {"interviews_per_month": limit}, "usage": {"interviews_per_month": 0}},
-        )
-        await billing.assign(await billing.personal(owner), "pro")
-    assert (await billing.identity.client.get("/api/v1/billing/entitlements")).status_code == 401
-
-
-@pytest.mark.parametrize("tier", ["pro", "team"])
-async def test_checkout_is_unavailable_and_keeps_the_plan(billing: Billing, tier: str) -> None:
-    owner = await billing.person("alice")
-    body = {"tier": tier, "success_url": "http://localhost/ok", "cancel_url": "http://localhost/cancel"}
-    response = await owner.request("POST", "/billing/checkout-session", json=body)
-    assert response.status_code == 503
-    assert response.json() == {
-        "code": "BILLING_UNAVAILABLE",
-        "detail": "Billing is unavailable",
-        "error_code": "BILLING_UNAVAILABLE",
-    }
-    assert (await billing.entitlements(await billing.personal(owner), owner))["plan"] == "trial"

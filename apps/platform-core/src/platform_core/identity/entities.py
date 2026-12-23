@@ -72,7 +72,6 @@ class User:
     role: PlatformRole
     is_blocked: bool
     is_email_verified: bool
-    subscription_tier: str
     mfa_secret: str | None
     auth_version: int
     created_at: datetime

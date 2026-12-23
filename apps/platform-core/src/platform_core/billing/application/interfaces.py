@@ -12,7 +12,6 @@ from platform_core.billing.domain.subscription import Subscription
 from platform_core.billing.domain.usage_period import UsageChange, UsagePeriod
 from platform_core.platform.audit.log import IAuditLog
 from platform_core.platform.db.unit_of_work import SqlAlchemyUnitOfWork
-from platform_core.workspaces.public import Workspace
 
 
 @dataclass(frozen=True)
@@ -195,13 +194,6 @@ class IInterviewUsage(ABC):
         """Store the cost of one call to a model. Without a known price it is stored as unpriced."""
 
 
-class ILegacyPlanCopy(ABC):
-    """TEMP(step-5.12): the old columns with the plan. Nothing else writes them."""
-
-    @abstractmethod
-    async def refresh(self, workspace: Workspace, subscription: Subscription) -> None: ...
-
-
 class IBillingUnitOfWork(SqlAlchemyUnitOfWork):
     """Extends the common unit of work, because the functions of Workspaces and Identity join its transaction."""
 
@@ -228,7 +220,3 @@ class IBillingUnitOfWork(SqlAlchemyUnitOfWork):
     @property
     @abstractmethod
     def audit(self) -> IAuditLog: ...
-
-    @property
-    @abstractmethod
-    def legacy_plans(self) -> ILegacyPlanCopy: ...

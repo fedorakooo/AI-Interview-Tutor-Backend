@@ -71,7 +71,7 @@ def answer(response: httpx.Response) -> tuple[int, str]:
 @pytest_asyncio.fixture
 async def billing(settings: Settings, engine: AsyncEngine) -> AsyncIterator[Billing]:
     async with running_identity(settings, engine) as identity:
-        yield Billing(identity, await identity.sign_up("admin", role="ADMIN"))
+        yield Billing(identity, await identity.sign_up("admin", role="PLATFORM_ADMIN"))
 
 
 PLAN_PAGE = "http://localhost:3000/workspace-plan"

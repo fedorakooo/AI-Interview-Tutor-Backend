@@ -79,7 +79,7 @@ async def test_every_error_has_one_format(
 ) -> None:
     response = await client.get(path)
     assert response.status_code == status
-    assert response.json() == {"code": code, "detail": detail, "error_code": code}
+    assert response.json() == {"code": code, "detail": detail}
 
 
 async def test_error_headers_are_sent(client: httpx.AsyncClient) -> None:
@@ -90,7 +90,7 @@ async def test_validation_error_names_the_field_but_not_the_input(client: httpx.
     response = await client.post("/credentials", json={"password": "my-secret"})
     assert response.status_code == 422
     body = response.json()
-    assert body["code"] == body["error_code"] == "VALIDATION_ERROR"
+    assert body["code"] == "VALIDATION_ERROR"
     assert "body.email: Field required" in body["detail"]
     assert "body.password: " in body["detail"]
     assert "my-secret" not in response.text
@@ -108,6 +108,5 @@ async def test_body_shows_only_the_named_fields_of_the_exception(client: httpx.A
     assert response.json() == {
         "code": "BUSY",
         "detail": "Finish the other one first",
-        "error_code": "BUSY",
         "busy_with": "00000000-0000-0000-0000-000000000007",
     }

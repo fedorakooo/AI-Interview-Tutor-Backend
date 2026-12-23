@@ -37,7 +37,6 @@ async def test_deleted_cv_leaves_neither_data_nor_a_file(cvs: Cvs) -> None:
     assert (await robin.request("DELETE", url)).status_code == 404
     rows = await cvs.query("SELECT id::text FROM cv_documents WHERE user_id = :id", id=robin.user_id)
     assert [row.id for row in rows] == [kept["id"]]
-    assert (await cvs.internal("GET", deleted["correlation_id"])).status_code == 404
 
     await delete_files(cvs)
     assert before - await cvs.bucket.keys() == {f"cvs/{robin.user_id}/{deleted['correlation_id']}.pdf"}
@@ -146,18 +145,18 @@ async def test_storage_returns_a_file_and_tells_that_it_is_missing(cvs: Cvs) -> 
 
 async def test_files_without_a_record_are_deleted_after_a_day(cvs: Cvs, monkeypatch: pytest.MonkeyPatch) -> None:
     robin = await cvs.person("robin")
-    correlation_id = await cvs.add_old(robin)
+    correlation_id = await cvs.add_personal(robin)
     own, orphan = f"cvs/{robin.user_id}/{correlation_id}.pdf", f"cvs/{robin.user_id}/orphan.pdf"
-    hiring = "assessment-cvs/attempt/cv.pdf"
+    foreign = "other/file.pdf"
     await cvs.bucket.put(orphan)
-    await cvs.bucket.put(hiring)
+    await cvs.bucket.put(foreign)
     clean = DeleteOrphanCvFiles(cvs.unit_of_work, S3CvStorage(cvs.settings.s3))
 
     await clean()
-    assert await cvs.bucket.keys() == {own, orphan, hiring}
+    assert await cvs.bucket.keys() == {own, orphan, foreign}
 
     # A day passes: the storage sets the time of a file itself, so the limit moves instead.
     monkeypatch.setattr(files, "ORPHAN_AGE", -files.ORPHAN_AGE)
     await clean()
-    # The files of the hiring flow have no record in Core and belong to user-management-service.
-    assert await cvs.bucket.keys() == {own, hiring}
+    # The cleanup looks only at the folder of the CVs.
+    assert await cvs.bucket.keys() == {own, foreign}

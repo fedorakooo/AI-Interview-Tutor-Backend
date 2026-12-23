@@ -17,13 +17,6 @@ from platform_core.workspaces.invitations.use_cases import (
     ListInvitations,
     RevokeInvitation,
 )
-from platform_core.workspaces.legacy_orgs.routes import create_legacy_orgs_router
-from platform_core.workspaces.legacy_orgs.use_cases import (
-    AddLegacyMember,
-    ChangeLegacyRole,
-    ListLegacyOrganizations,
-    RemoveLegacyMember,
-)
 from platform_core.workspaces.members.routes import create_members_router
 from platform_core.workspaces.members.use_cases import ChangeMemberRole, ListMembers, RemoveMember, TransferOwnership
 from platform_core.workspaces.organizations.routes import create_organizations_router
@@ -55,33 +48,26 @@ def build_workspaces(
     def unit_of_work() -> WorkspacesUnitOfWork:
         return WorkspacesUnitOfWork(session_factory)
 
-    create_organization = CreateOrganization(unit_of_work, steps)
-    remove_member = RemoveMember(unit_of_work, steps)
-
     router = APIRouter(prefix="/api/v1")
     for item in (
         create_organizations_router(
             ListWorkspaces(unit_of_work),
-            create_organization,
+            CreateOrganization(unit_of_work, steps),
             GetWorkspace(unit_of_work),
             UpdateWorkspace(unit_of_work),
             CloseOrganization(unit_of_work, steps),
         ),
         create_members_router(
-            ListMembers(unit_of_work), ChangeMemberRole(unit_of_work), remove_member, TransferOwnership(unit_of_work)
+            ListMembers(unit_of_work),
+            ChangeMemberRole(unit_of_work),
+            RemoveMember(unit_of_work, steps),
+            TransferOwnership(unit_of_work),
         ),
         create_invitations_router(
             CreateInvitation(unit_of_work, steps, invitation_sender),
             ListInvitations(unit_of_work),
             RevokeInvitation(unit_of_work),
             AcceptInvitation(unit_of_work, steps),
-        ),
-        create_legacy_orgs_router(
-            create_organization,
-            ListLegacyOrganizations(unit_of_work),
-            AddLegacyMember(unit_of_work, steps),
-            ChangeLegacyRole(unit_of_work),
-            RemoveLegacyMember(unit_of_work, remove_member),
         ),
     ):
         router.include_router(item)

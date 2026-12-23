@@ -38,9 +38,6 @@ class Seats(IWorkspaceStep):
     async def member_joined(self, workspace_id: UUID, user_id: UUID, uow: SqlAlchemyUnitOfWork) -> None:
         await self._check("joined", workspace_id, uow)
 
-    async def member_added(self, workspace_id: UUID, user_id: UUID, uow: SqlAlchemyUnitOfWork) -> None:
-        await self._check("added", workspace_id, uow)
-
     async def member_left(self, workspace_id: UUID, user_id: UUID, uow: SqlAlchemyUnitOfWork) -> None:
         await self._check("left", workspace_id, uow)
 
@@ -74,7 +71,6 @@ async def test_steps_follow_the_seats(with_seats: Workspaces, seats: Seats) -> N
     acme = await with_seats.organization(owner)
     robin = await with_seats.join(acme, owner, "robin")
     await owner.request("DELETE", f"/workspaces/{acme}/members/{robin.user_id}")
-    await owner.request("POST", f"/orgs/{acme}/members", json={"email": "robin@example.com"})
     await owner.request("DELETE", f"/workspaces/{acme}")
     assert seats.events == [
         ("personal created", 1),
@@ -83,9 +79,7 @@ async def test_steps_follow_the_seats(with_seats: Workspaces, seats: Seats) -> N
         ("invited", 2),
         ("joined", 2),
         ("left", 1),
-        ("joined", 2),
-        ("added", 2),
-        ("closed", 2),
+        ("closed", 1),
     ]
 
 
@@ -111,4 +105,4 @@ async def test_refused_change_leaves_no_trace(with_seats: Workspaces, seats: Sea
     assert (await owner.request("POST", "/workspaces", json={"name": "Second"})).status_code == 500
     assert (await with_seats.identity.client.post("/api/v1/auth/signup", json=profile("robin"))).status_code == 500
     assert len(await with_seats.identity.query("SELECT id FROM users")) == 1
-    assert len(await with_seats.identity.query("SELECT id FROM organizations")) == 1
+    assert len(await with_seats.identity.query("SELECT id FROM workspaces WHERE kind = 'organization'")) == 1

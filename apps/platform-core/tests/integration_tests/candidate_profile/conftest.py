@@ -12,7 +12,6 @@ import httpx
 import pytest_asyncio
 from aio_pika import Message
 from aio_pika.abc import AbstractChannel
-from pydantic import SecretStr
 from shared_models.messaging import CvAnalysisCompleted, CvAnalysisFailed
 from shared_models.messaging.cv_events import CvAnalysisFailedPayload
 from sqlalchemy.ext.asyncio import AsyncEngine
@@ -29,7 +28,6 @@ from tests.integration_tests.identity.conftest import Session, running_identity
 from tests.integration_tests.workspaces.conftest import Workspaces
 
 PDF = b"%PDF-1.7 test"
-TOKEN = "internal-test-token"
 SAMPLES = Path(__file__).resolve().parents[5] / "libs/contracts/tests/message_samples"
 CONSENT = {"kind": "cv_ai_provider", "document_version": "2026-12-16"}
 
@@ -108,16 +106,16 @@ class Cvs(Workspaces):
         created: dict[str, Any] = response.json()
         return created
 
-    async def add_old(self, by: Session) -> str:
-        """Upload through the old route and return the correlation id."""
-        response = await by.request("POST", "/user/me/cv/", files={"file": ("robin.pdf", PDF, "application/pdf")})
-        assert response.status_code == 202, response.text
-        return str(response.json()["correlation_id"])
+    async def add_personal(self, by: Session) -> str:
+        """Upload to the personal workspace and return the correlation id."""
+        await self.accept(by)
+        return str((await self.add(await self.personal(by), by))["correlation_id"])
 
-    async def old_status(self, by: Session) -> dict[str, Any]:
-        response = await by.request("GET", "/user/me/cv/status")
+    async def newest(self, by: Session) -> dict[str, Any]:
+        """The last CV of the personal workspace."""
+        response = await by.request("GET", f"/workspaces/{await self.personal(by)}/cvs")
         assert response.status_code == 200, response.text
-        found: dict[str, Any] = response.json()
+        found: dict[str, Any] = response.json()[0]
         return found
 
     async def get(self, workspace_id: str, cv: dict[str, Any], by: Session) -> dict[str, Any]:
@@ -125,11 +123,6 @@ class Cvs(Workspaces):
         assert response.status_code == 200, response.text
         found: dict[str, Any] = response.json()
         return found
-
-    async def internal(self, method: str, correlation_id: str, token: str | None = TOKEN) -> httpx.Response:
-        headers = {"X-Internal-Service-Token": token} if token is not None else {}
-        path = f"/api/internal/cv-analyses/{correlation_id}"
-        return await self.identity.client.request(method, path, headers=headers)
 
     async def query(self, statement: str, **parameters: Any) -> list[Any]:
         return await self.identity.query(statement, **parameters)
@@ -140,17 +133,6 @@ class Cvs(Workspaces):
             queue=self.settings.rabbitmq.cv_analyzer_queue_name,
         )
         return [row.body for row in rows]
-
-    async def add_hiring_upload(self) -> str:
-        """A CV that user-management-service knows. The rows it refers to do not matter here."""
-        correlation_id = uuid4()
-        async with self.identity.engine.begin() as connection:
-            await connection.exec_driver_sql("SET LOCAL session_replication_role = replica")
-            await connection.exec_driver_sql(
-                "INSERT INTO assessment_cv_uploads (id, attempt_id, correlation_id, s3_object_key)"
-                f" VALUES ('{uuid4()}', '{uuid4()}', '{correlation_id}', 'assessment-cvs/{correlation_id}.pdf')"
-            )
-        return str(correlation_id)
 
     async def send(self, body: bytes) -> None:
         await self._declare_results()
@@ -174,9 +156,9 @@ class Cvs(Workspaces):
     async def wait_for_marker(self) -> None:
         """The queue keeps the order, so when the result of a new CV is there, everything before it is processed."""
         marker = await self.person(f"marker{uuid4().hex[:8]}", phone_number=f"+{uuid4().int % 10**12:012d}")
-        await self.publish(completed(await self.add_old(marker)))
+        await self.publish(completed(await self.add_personal(marker)))
         async with asyncio.timeout(20):
-            while (await self.old_status(marker))["status"] != "completed":
+            while (await self.newest(marker))["status"] != "completed":
                 await asyncio.sleep(0.05)
 
     def unit_of_work(self) -> CandidateProfileUnitOfWork:
@@ -196,7 +178,7 @@ def failed(correlation_id: str, error_code: str = "INVALID_PDF") -> CvAnalysisFa
 
 
 def code(response: httpx.Response) -> tuple[int, str]:
-    return response.status_code, response.json()["error_code"]
+    return response.status_code, response.json()["code"]
 
 
 @pytest_asyncio.fixture
@@ -206,7 +188,6 @@ async def cvs(settings: Settings, engine: AsyncEngine) -> AsyncIterator[Cvs]:
     settings.s3.bucket_name = f"test-{suffix}"
     settings.rabbitmq.cv_analyzer_queue_name = f"test.{suffix}.cv-analyze"
     settings.rabbitmq.cv_results_queue_name = f"test.{suffix}.cv-results"
-    settings.internal_service_token = SecretStr(TOKEN)
     bucket = Bucket(settings.s3.model_copy())
     broker = BrokerConnection(settings.rabbitmq.model_copy())
     channel = await (await broker.get()).channel(on_return_raises=True)
@@ -216,7 +197,7 @@ async def cvs(settings: Settings, engine: AsyncEngine) -> AsyncIterator[Cvs]:
     async with running_identity(settings, engine) as identity:
         async with AsyncExitStack() as running:
             yield Cvs(identity, settings, bucket, channel, running)
-        await identity.query("TRUNCATE cv_file_deletions, legacy_cv_results, assessment_cv_uploads")
+        await identity.query("TRUNCATE cv_file_deletions")
     for name in (settings.rabbitmq.cv_analyzer_queue_name, settings.rabbitmq.cv_results_queue_name):
         for ending in ("", ".dlq", ".retry.10000ms", ".retry.60000ms", ".retry.300000ms"):
             await channel.queue_delete(name + ending)

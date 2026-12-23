@@ -73,11 +73,6 @@ class Subscription:
         if seats_taken > self.seats:
             raise SeatLimitReachedError()
 
-    def check_direct_member(self, seats_taken: int, now: datetime) -> None:
-        """TEMP(step-5.12): the hiring flow adds people to organizations that never had a plan."""
-        if self.plan is not None:
-            self.check_invitation(seats_taken, now)
-
     def interview_limit(self, limits: PlanLimits, now: datetime) -> InterviewLimit:
         if not self.is_in_force(now):
             return InterviewLimit(0, is_monthly=False)

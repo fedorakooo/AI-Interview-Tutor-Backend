@@ -126,8 +126,6 @@ class LimitSessionsOfFormerMember(IWorkspaceStep):
         """Texts whose time is over are lost, even if the task has not erased them yet."""
         await self._join(uow).sessions.keep_texts(workspace_id, user_id, self._clock())
 
-    async def member_added(self, workspace_id: UUID, user_id: UUID, uow: SqlAlchemyUnitOfWork) -> None: ...
-
     async def member_left(self, workspace_id: UUID, user_id: UUID, uow: SqlAlchemyUnitOfWork) -> None:
         training, now = self._join(uow), self._clock()
         with_cv = await training.sessions.limit_texts(workspace_id, user_id, now + FORMER_MEMBER_TEXTS_LIFETIME)

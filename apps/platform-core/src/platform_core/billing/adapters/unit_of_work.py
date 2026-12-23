@@ -1,10 +1,8 @@
-from platform_core.billing.adapters.legacy_plans import LegacyPlanCopy
 from platform_core.billing.adapters.repository import PlanRequestRepository, SubscriptionRepository
 from platform_core.billing.adapters.usage_repository import CreditLedger, ReservationRepository, UsagePeriodRepository
 from platform_core.billing.application.interfaces import (
     IBillingUnitOfWork,
     ICreditLedger,
-    ILegacyPlanCopy,
     IPlanRequestRepository,
     IReservationRepository,
     ISubscriptionRepository,
@@ -37,7 +35,3 @@ class BillingUnitOfWork(IBillingUnitOfWork):
     @property
     def audit(self) -> IAuditLog:
         return SqlAlchemyAuditLog(self.session)
-
-    @property
-    def legacy_plans(self) -> ILegacyPlanCopy:
-        return LegacyPlanCopy(self)

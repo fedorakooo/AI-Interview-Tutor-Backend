@@ -1,13 +1,12 @@
 """Turns the answer of a model into a valid template. The answer is not trusted: every value is checked or limited."""
 
+import re
 from collections.abc import Iterable
-from typing import cast
+from typing import cast, get_args
 
 from pydantic import BaseModel, Field
 from shared_models.assessment import AssessmentMode, CustomQuestion, FocusMethod
-from shared_models.assessment.contracts import slugify_focus_id
 from shared_models.interview import (
-    TRAINING_DURATIONS,
     InterviewLanguage,
     InterviewLevel,
     TrainingDuration,
@@ -102,7 +101,7 @@ def build_content(
 
 
 def closest_duration(minutes: int) -> TrainingDuration:
-    return cast(TrainingDuration, min(TRAINING_DURATIONS, key=lambda allowed: abs(allowed - minutes)))
+    return cast(TrainingDuration, min(get_args(TrainingDuration), key=lambda allowed: abs(allowed - minutes)))
 
 
 def _to_topic(topic: GeneratedTopic, topic_id: str, weight: int, *, required: bool) -> TrainingTopic:
@@ -135,13 +134,17 @@ def _topic_ids(topics: dict[str, GeneratedTopic]) -> dict[str, str]:
     """Names without Latin letters all give the same id, so the repeated ones get a number."""
     ids: dict[str, str] = {}
     for name, topic in topics.items():
-        base = candidate = slugify_focus_id(topic.skill)
+        base = candidate = _slug(topic.skill)
         number = 1
         while candidate in ids.values():
             number += 1
             candidate = f"{base}_{number}"
         ids[name] = candidate
     return ids
+
+
+def _slug(skill: str) -> str:
+    return re.sub(r"[^a-z0-9]+", "_", skill.lower()).strip("_")[:48] or "focus"
 
 
 def _name(skill: str) -> str:

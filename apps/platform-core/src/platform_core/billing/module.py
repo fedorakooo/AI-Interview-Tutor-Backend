@@ -10,7 +10,6 @@ from platform_core.billing.adapters.unit_of_work import BillingUnitOfWork
 from platform_core.billing.adapters.workspace_step import BillingWorkspaceStep
 from platform_core.billing.api.admin_routes import create_billing_admin_router
 from platform_core.billing.api.errors import BILLING_ERRORS
-from platform_core.billing.api.legacy_routes import create_legacy_billing_router
 from platform_core.billing.api.workspace_routes import create_workspace_billing_router
 from platform_core.billing.application.background import CheckUsage, NotifyAboutPlanEnds
 from platform_core.billing.application.entitlements import GetEntitlements
@@ -45,17 +44,15 @@ def build_billing(
         return BillingUnitOfWork(session_factory)
 
     limits = PlanLimits(**settings.model_dump())
-    get_entitlements = GetEntitlements(unit_of_work, limits, clock)
 
     router = APIRouter(prefix="/api/v1")
     for item in (
-        create_workspace_billing_router(get_entitlements, RequestPlan(unit_of_work)),
+        create_workspace_billing_router(GetEntitlements(unit_of_work, limits, clock), RequestPlan(unit_of_work)),
         create_billing_admin_router(
             AssignPlan(unit_of_work, limits, clock),
             ListPlanRequests(unit_of_work),
             ClosePlanRequest(unit_of_work, limits, clock),
         ),
-        create_legacy_billing_router(get_entitlements),
     ):
         router.include_router(item)
     return BillingModule(

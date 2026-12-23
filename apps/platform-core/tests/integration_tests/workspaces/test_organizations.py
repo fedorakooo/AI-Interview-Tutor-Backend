@@ -19,8 +19,6 @@ async def test_registration_creates_one_personal_workspace(workspaces: Workspace
     }
     assert personal.items() >= expected.items()
     assert await workspaces.members(personal["id"]) == {robin.user_id: ("owner", "active")}
-    # The hiring flow knows only organizations.
-    assert await workspaces.identity.query("SELECT id FROM organizations") == []
 
 
 async def test_database_refuses_a_second_personal_workspace(workspaces: Workspaces) -> None:
@@ -155,4 +153,3 @@ async def test_closed_organization_is_unavailable_at_once(workspaces: Workspaces
     assert closed.status == "closed"
     assert abs((datetime.now(UTC) - closed.closed_at).total_seconds()) < 60
     assert (await workspaces.audit(acme))[-1][:2] == ("workspace.closed", owner.user_id)
-    assert set((await workspaces.legacy_members(acme)).values()) == {("admin", "inactive")}

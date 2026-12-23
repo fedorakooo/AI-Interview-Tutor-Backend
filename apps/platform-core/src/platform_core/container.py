@@ -182,7 +182,6 @@ def build_container(
     )
     subscriptions = [
         candidate_profile.subscription,
-        notifications.subscription,
         training.subscription,
         *assessment.subscriptions,
         learning.subscription,

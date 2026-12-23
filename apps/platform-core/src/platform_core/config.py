@@ -68,7 +68,6 @@ class RabbitMQSettings(BaseSettings):
     text_writer_queue_name: str = "text-requested"
     # Core reads these queues.
     cv_results_queue_name: str = "platform-core.cv-results"
-    notifications_queue_name: str = "platform-core.notifications"
     interview_events_queue_name: str = "platform-core.interview-events"
     finished_interviews_queue_name: str = "platform-core.finished-interviews"
     report_results_queue_name: str = "platform-core.report-results"
