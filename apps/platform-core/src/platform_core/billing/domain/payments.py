@@ -26,7 +26,8 @@ class ProviderSubscription:
     """The state of a subscription at the provider.
 
     ``workspace_id`` and ``plan`` are empty when the provider holds a subscription that Core did not create.
-    ``started_at`` is the date from which the provider counts the paid months.
+    ``started_at`` is the date from which the provider counts the paid months. ``pending_seats`` replace ``seats``
+    when the customer pays for them before ``pending_until``.
     """
 
     id: str
@@ -40,6 +41,8 @@ class ProviderSubscription:
     cancels_at: datetime | None = None
     ended_at: datetime | None = None
     ended_unpaid: bool = False
+    pending_seats: int | None = None
+    pending_until: datetime | None = None
 
 
 @dataclass(frozen=True)
@@ -58,6 +61,8 @@ class PaidSubscription:
     ended_at: datetime | None
     ended_unpaid: bool
     overdue_since: datetime | None
+    pending_seats: int | None = None
+    pending_until: datetime | None = None
 
     @classmethod
     def copy(
@@ -82,6 +87,8 @@ class PaidSubscription:
             ended_at=found.ended_at,
             ended_unpaid=found.ended_unpaid,
             overdue_since=((known and known.overdue_since) or now) if is_overdue else None,
+            pending_seats=found.pending_seats,
+            pending_until=found.pending_until,
         )
 
     @property
@@ -216,6 +223,8 @@ class PaymentIssueKind(StrEnum):
     PACK_WITHOUT_WORKSPACE = "pack_without_workspace"
     # A payment for a plan or a pack is disputed, or the dispute was lost.
     PAYMENT_DISPUTE = "payment_dispute"
+    # The payment for added seats failed, and the provider may have kept more seats than the customer agreed to.
+    SEATS_NOT_RESTORED = "seats_not_restored"
 
 
 @dataclass

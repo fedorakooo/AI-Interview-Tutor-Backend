@@ -443,7 +443,8 @@ def test_open_payment_pages_survive_the_new_table(clean_database: None, alembic_
         execute(
             "INSERT INTO payment_checkouts (id, workspace_id, kind) SELECT 'cs_2', id, 'pack' FROM workspaces",
             "INSERT INTO payment_issues (id, kind, external_id, details, created_at)"
-            " SELECT gen_random_uuid(), kind, 'x', '{}', now() FROM unnest(ARRAY['wrong_plan', 'unknown_plan']) kind",
+            " SELECT gen_random_uuid(), kind, 'x', '{}', now() FROM unnest(ARRAY['wrong_plan', 'payment_dispute',"
+            " 'seats_not_restored', 'unknown_plan']) kind",
         )
     )
     command.downgrade(alembic_config, PACKS)

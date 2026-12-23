@@ -110,6 +110,8 @@ class PaymentRepository(IPaymentRepository):
             "ended_at": subscription.ended_at,
             "ended_unpaid": subscription.ended_unpaid,
             "overdue_since": subscription.overdue_since,
+            "pending_seats": subscription.pending_seats,
+            "pending_until": subscription.pending_until,
         }
         await self._session.execute(
             insert(PaidSubscriptionORM)
@@ -223,6 +225,8 @@ def _to_subscription(row: PaidSubscriptionORM) -> PaidSubscription:
         ended_at=row.ended_at,
         ended_unpaid=row.ended_unpaid,
         overdue_since=row.overdue_since,
+        pending_seats=row.pending_seats,
+        pending_until=row.pending_until,
     )
 
 

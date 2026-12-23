@@ -10,8 +10,8 @@ from uuid import UUID, uuid4
 import httpx
 
 from platform_core.billing.adapters.payment_providers.signatures import SIGNATURE_HEADER, check_signature
-from platform_core.billing.application.payment_interfaces import Checkout, IPaymentProvider
-from platform_core.billing.domain.errors import InvalidWebhookError, PaymentProviderError
+from platform_core.billing.application.payment_interfaces import Checkout, IPaymentProvider, SeatsChange
+from platform_core.billing.domain.errors import InvalidWebhookError, PaymentProviderError, SeatsNotPaidError
 from platform_core.billing.domain.packs import PackOffer, PackPayment
 from platform_core.billing.domain.payments import (
     DisputeStatus,
@@ -120,7 +120,7 @@ class StripePaymentProvider(IPaymentProvider):
         form = {"customer": customer_id, "return_url": self._page_url}
         return str((await self._post("/billing_portal/sessions", form))["url"])
 
-    async def change_seats(self, subscription_id: str, seats: int, *, charge: bool) -> None:
+    async def change_seats(self, subscription_id: str, seats: int, *, charge: bool) -> SeatsChange:
         found = await self._get(_path(subscription_id))
         if found is None:
             raise PaymentProviderError()
@@ -130,8 +130,14 @@ class StripePaymentProvider(IPaymentProvider):
             "proration_behavior": "always_invoice" if charge else "none",
         }
         if charge:
-            form["payment_behavior"] = "pending_if_incomplete"
-        await self._post(_path(subscription_id), form)
+            form |= {"payment_behavior": "pending_if_incomplete", "expand[]": "latest_invoice"}
+        response = await self._send("POST", _path(subscription_id), data=form)
+        if response.status_code == httpx.codes.PAYMENT_REQUIRED:
+            raise SeatsNotPaidError()
+        content = await self._read(response)
+        changed = self._to_subscription(content)
+        is_pending = charge and changed.pending_seats is not None
+        return SeatsChange(changed, content["latest_invoice"]["hosted_invoice_url"] if is_pending else None)
 
     async def set_renewal(self, subscription_id: str, *, renews: bool) -> None:
         form = {"cancel_at_period_end": "false" if renews else "true"}
@@ -273,6 +279,8 @@ class StripePaymentProvider(IPaymentProvider):
         period_end = _to_time(item["current_period_end"])
         reason = (found.get("cancellation_details") or {}).get("reason")
         cancels_at = found.get("cancel_at")
+        pending = found.get("pending_update") or {}
+        [pending_item, *_] = pending.get("subscription_items") or [{}]
         return ProviderSubscription(
             id=found["id"],
             customer_id=found["customer"],
@@ -285,6 +293,8 @@ class StripePaymentProvider(IPaymentProvider):
             cancels_at=_to_time(cancels_at) if cancels_at else period_end if found["cancel_at_period_end"] else None,
             ended_at=_to_time(found["ended_at"]) if found.get("ended_at") else None,
             ended_unpaid=found["status"] == "canceled" and reason == "payment_failed",
+            pending_seats=pending_item.get("quantity"),
+            pending_until=_to_time(pending["expires_at"]) if pending else None,
         )
 
     def _to_plan(self, price_id: str, name: str | None) -> Plan | None:

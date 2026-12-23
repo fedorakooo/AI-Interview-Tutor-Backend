@@ -26,6 +26,14 @@ class Checkout:
     url: str
 
 
+@dataclass(frozen=True)
+class SeatsChange:
+    """``pay_url`` is the page for a payment that waits for the customer, for example because of a declined card."""
+
+    subscription: ProviderSubscription
+    pay_url: str | None = None
+
+
 class IPaymentProvider(ABC):
     """Takes payments. Every method except ``read_event`` can raise PaymentProviderError.
 
@@ -52,8 +60,12 @@ class IPaymentProvider(ABC):
         """Return the address of the page with the cards and the invoices of the customer."""
 
     @abstractmethod
-    async def change_seats(self, subscription_id: str, seats: int, *, charge: bool) -> None:
-        """With ``charge``, the rest of the month is paid at once and the seats change only after that."""
+    async def change_seats(self, subscription_id: str, seats: int, *, charge: bool) -> SeatsChange:
+        """With ``charge``, the rest of the month is paid at once and the seats change only after that.
+
+        A change that still waits for its payment is cancelled first. Raises SeatsNotPaidError if the payment was
+        refused.
+        """
 
     @abstractmethod
     async def set_renewal(self, subscription_id: str, *, renews: bool) -> None:

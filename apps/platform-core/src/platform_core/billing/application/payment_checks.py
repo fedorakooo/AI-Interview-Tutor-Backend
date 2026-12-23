@@ -264,7 +264,17 @@ def _compare_copy(copy: PaidSubscription, remote: ProviderSubscription | None) -
     if remote is None:
         return [] if copy.is_final else ["missing_at_provider"]
     expected = PaidSubscription.copy(remote, copy.workspace_id, remote.plan or copy.plan, copy, copy.started_at)
-    names = ("customer_id", "plan", "seats", "status", "started_at", "paid_period_end", "cancels_at", "ended_at")
+    names = (
+        "customer_id",
+        "plan",
+        "seats",
+        "status",
+        "started_at",
+        "paid_period_end",
+        "cancels_at",
+        "ended_at",
+        "pending_seats",
+    )
     return [name for name in names if getattr(copy, name) != getattr(expected, name)]
 
 

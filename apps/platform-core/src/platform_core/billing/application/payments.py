@@ -1,19 +1,23 @@
 """What a customer does with the payments. Nothing here changes a plan: only an event of the provider does."""
 
+import logging
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from uuid import UUID
 
 from platform_core.billing.application.interfaces import IBillingUnitOfWork, IPaymentLock
-from platform_core.billing.application.payment_interfaces import IPaymentProvider
+from platform_core.billing.application.payment_interfaces import IPaymentProvider, SeatsChange
 from platform_core.billing.domain.errors import (
     NoPaidSubscriptionError,
     PaidOnlineError,
     PaymentInProgressError,
     PaymentOverdueError,
+    PaymentProviderError,
     PaymentsUnavailableError,
     PlanAlreadyActiveError,
     PlanTermsError,
+    SeatsNotPaidError,
+    SeatsNotRestoredError,
     SeatsTakenError,
 )
 from platform_core.billing.domain.packs import PackOffer
@@ -22,12 +26,17 @@ from platform_core.billing.domain.payments import (
     PaidSubscription,
     PaymentCheckout,
     PaymentCustomer,
+    PaymentIssue,
+    PaymentIssueKind,
     PaymentStatus,
+    ProviderSubscription,
 )
 from platform_core.billing.domain.plans import Plan, PlanLimits, PlanPrice
 from platform_core.billing.domain.subscription import Subscription, check_plan_is_available
 from platform_core.platform.clock import Clock
 from platform_core.workspaces.public import Permission, WorkspaceKind, count_seats, require_access
+
+logger = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True)
@@ -134,13 +143,15 @@ class ChangePaidSeats:
     """Added seats are paid at once. Removed ones are not refunded and cost nothing from the next month.
 
     The interviews of a removed seat stay until the end of the month, so taking such a seat back is free and adds
-    nothing.
+    nothing. When only a part of the added seats was paid for before, there are two steps: that part is taken back for
+    free, and the rest is charged. If the rest is not paid, both steps are undone. Otherwise the next month would cost
+    more than the customer agreed to.
     """
 
     def __init__(self, tools: PaymentTools) -> None:
         self._tools = tools
 
-    async def __call__(self, workspace_id: UUID, user_id: UUID, seats: int) -> None:
+    async def __call__(self, workspace_id: UUID, user_id: UUID, seats: int) -> SeatsChange:
         await check_payer(workspace_id, user_id, self._tools)
         provider = self._tools.get_provider()
         async with self._tools.lock.hold(workspace_id) as unit_of_work:
@@ -156,13 +167,49 @@ class ChangePaidSeats:
                     raise SeatsTakenError()
                 covered = await self._count_covered_seats(subscription, uow)
             # The copy is older than the provider while an event is on its way.
-            found = await provider.get_subscription(paid.id)
-            current = found.seats if found else paid.seats
-            covered = max(current, covered)
-            if current < covered < seats:
-                await provider.change_seats(paid.id, covered, charge=False)
-            if seats != current:
-                await provider.change_seats(paid.id, seats, charge=seats > covered)
+            found = await _get_from_provider(paid.id, provider)
+            covered = max(found.seats, covered)
+            if seats == found.seats and found.pending_seats is None:
+                return SeatsChange(found)
+            if found.seats < covered < seats:
+                try:
+                    return await self._change_in_two_steps(found, covered, seats, provider)
+                except SeatsNotRestoredError:
+                    await self._report(paid, found.seats, covered, unit_of_work)
+                    raise SeatsNotPaidError() from None
+            return await provider.change_seats(paid.id, seats, charge=seats > covered)
+
+    async def _change_in_two_steps(
+        self, before: ProviderSubscription, covered: int, seats: int, provider: IPaymentProvider
+    ) -> SeatsChange:
+        failure: Exception = SeatsNotPaidError()
+        try:
+            await provider.change_seats(before.id, covered, charge=False)
+            change = await provider.change_seats(before.id, seats, charge=True)
+            if change.subscription.seats == seats:
+                return change
+        except (PaymentProviderError, SeatsNotPaidError) as error:
+            failure = error
+        try:
+            # The answer can be older than the payment, or it can be lost.
+            now = await _get_from_provider(before.id, provider)
+            if now.seats == seats:
+                return SeatsChange(now)
+            if now.seats != before.seats or now.pending_seats is not None:
+                await provider.change_seats(before.id, before.seats, charge=False)
+        except PaymentProviderError:
+            raise SeatsNotRestoredError() from None
+        raise failure
+
+    async def _report(
+        self, paid: PaidSubscription, agreed: int, covered: int, unit_of_work: Callable[[], IBillingUnitOfWork]
+    ) -> None:
+        kind, details = PaymentIssueKind.SEATS_NOT_RESTORED, {"agreed_seats": agreed, "seats": covered}
+        logger.error("Payment issue kind=%s external_id=%s", kind, paid.id)
+        async with unit_of_work() as uow:
+            await uow.payment_issues.report(
+                PaymentIssue(kind, paid.id, paid.workspace_id, details, self._tools.clock())
+            )
 
     async def _count_covered_seats(self, subscription: Subscription, uow: IBillingUnitOfWork) -> int:
         """The most seats that were paid for in the current month."""
@@ -171,6 +218,24 @@ class ChangePaidSeats:
         if period is None or not subscription.interviews_per_seat:
             return 0
         return period.interview_limit // subscription.interviews_per_seat
+
+
+class CancelPendingSeats:
+    """Gives up the added seats that wait for their payment. Without such seats, it changes nothing."""
+
+    def __init__(self, tools: PaymentTools) -> None:
+        self._tools = tools
+
+    async def __call__(self, workspace_id: UUID, user_id: UUID) -> None:
+        await check_payer(workspace_id, user_id, self._tools)
+        provider = self._tools.get_provider()
+        async with self._tools.lock.hold(workspace_id) as unit_of_work:
+            async with unit_of_work() as uow:
+                await require_access(workspace_id, user_id, Permission.MANAGE_PAYMENTS, uow)
+                paid = await _get_live(await uow.subscriptions.get(workspace_id), uow)
+            found = await _get_from_provider(paid.id, provider)
+            if found.pending_seats is not None:
+                await provider.change_seats(paid.id, found.seats, charge=False)
 
 
 class SetRenewal:
@@ -234,6 +299,13 @@ async def close_plan_checkout(
             if bought_id and (bought is None or not bought.is_final):
                 raise PaymentInProgressError()
             await uow.payments.delete_checkout(checkout.id)
+
+
+async def _get_from_provider(subscription_id: str, provider: IPaymentProvider) -> ProviderSubscription:
+    found = await provider.get_subscription(subscription_id)
+    if found is None:
+        raise PaymentProviderError()
+    return found
 
 
 async def _get_live(subscription: Subscription, uow: IBillingUnitOfWork) -> PaidSubscription:

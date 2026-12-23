@@ -78,5 +78,13 @@ class PaymentOverdueError(Exception):
     """The last payment failed, so the subscription cannot grow or shrink."""
 
 
+class SeatsNotPaidError(Exception):
+    """The payment for the added seats failed, so the number of seats has not changed."""
+
+
+class SeatsNotRestoredError(Exception):
+    """After a failed payment, the provider did not confirm that it has the old number of seats again."""
+
+
 class PaymentIssueNotFoundError(Exception):
     pass

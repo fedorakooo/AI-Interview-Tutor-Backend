@@ -8,7 +8,9 @@ from pydantic import BaseModel, Field
 from platform_core.billing.application.packs import StartPackCheckout
 from platform_core.billing.application.payment_checks import ListPaymentIssues, ResolvePaymentIssue
 from platform_core.billing.application.payment_events import HandlePaymentEvent
+from platform_core.billing.application.payment_interfaces import SeatsChange
 from platform_core.billing.application.payments import (
+    CancelPendingSeats,
     ChangePaidSeats,
     GetOffers,
     OpenPaymentPortal,
@@ -26,7 +28,7 @@ PAYMENT_RESPONSES: dict[int | str, dict[str, Any]] = {
     **ACCESS_RESPONSES,
     409: {"description": "The current plan or subscription does not allow it"},
     502: {"description": "The payment provider did not answer (PAYMENT_PROVIDER_ERROR)"},
-    503: {"description": "Online payments are off, or this plan has no price (PAYMENTS_UNAVAILABLE)"},
+    503: {"description": "This cannot be paid online (PAYMENTS_UNAVAILABLE), or try again (PAYMENT_BUSY)"},
 }
 
 
@@ -89,6 +91,25 @@ class SeatsChangeRequest(BaseModel):
     seats: int = Field(ge=1, le=10_000)
 
 
+class SeatsChangeResponse(BaseModel):
+    status: Literal["accepted", "pending"] = Field(description="Pending while the added seats wait for their payment")
+    seats: int = Field(description="The current number, which an accepted change shows in the entitlements a bit later")
+    pending_seats: int | None = Field(description="The number after the payment")
+    pending_until: datetime | None = Field(description="The added seats are cancelled if they are not paid until then")
+    pay_url: str | None = Field(description="A page of the payment provider where the added seats can be paid")
+
+    @classmethod
+    def from_change(cls, change: SeatsChange) -> "SeatsChangeResponse":
+        found = change.subscription
+        return cls(
+            status="accepted" if found.pending_seats is None else "pending",
+            seats=found.seats,
+            pending_seats=found.pending_seats,
+            pending_until=found.pending_until,
+            pay_url=change.pay_url,
+        )
+
+
 class PaymentIssueResponse(BaseModel):
     id: UUID
     kind: PaymentIssueKind
@@ -123,6 +144,7 @@ def create_payment_router(
     start_checkout: StartPlanCheckout,
     open_portal: OpenPaymentPortal,
     change_seats: ChangePaidSeats,
+    cancel_seats: CancelPendingSeats,
     set_renewal: SetRenewal,
     start_pack_checkout: StartPackCheckout,
 ) -> APIRouter:
@@ -154,10 +176,25 @@ def create_payment_router(
         """Open a page with the cards and the invoices."""
         return PaymentPageResponse(url=await open_portal(workspace_id, user.user_id))
 
-    @router.put("/seats", status_code=202, responses=PAYMENT_RESPONSES)
-    async def change_paid_seats(workspace_id: UUID, user: CurrentUser, body: SeatsChangeRequest) -> None:
-        """Added seats are charged at once and appear after the payment. Removed ones are not refunded."""
-        await change_seats(workspace_id, user.user_id, body.seats)
+    @router.put(
+        "/seats",
+        status_code=202,
+        responses={
+            **PAYMENT_RESPONSES,
+            402: {"description": "The payment failed, and the seats have not changed (SEATS_NOT_PAID)"},
+        },
+    )
+    async def change_paid_seats(workspace_id: UUID, user: CurrentUser, body: SeatsChangeRequest) -> SeatsChangeResponse:
+        """Added seats are charged at once and appear after the payment. Removed ones are not refunded.
+
+        A change replaces the previous one that still waits for its payment.
+        """
+        return SeatsChangeResponse.from_change(await change_seats(workspace_id, user.user_id, body.seats))
+
+    @router.delete("/seats/pending", status_code=202, responses=PAYMENT_RESPONSES)
+    async def cancel_pending_seats(workspace_id: UUID, user: CurrentUser) -> None:
+        """Give up the added seats that wait for their payment."""
+        await cancel_seats(workspace_id, user.user_id)
 
     @router.put("/cancellation", status_code=202, responses=PAYMENT_RESPONSES)
     async def cancel_subscription(workspace_id: UUID, user: CurrentUser) -> None:

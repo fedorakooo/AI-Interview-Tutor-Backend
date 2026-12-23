@@ -26,6 +26,7 @@ from platform_core.billing.application.payment_checks import (
 from platform_core.billing.application.payment_events import HandlePaymentEvent
 from platform_core.billing.application.payment_interfaces import IPaymentProvider
 from platform_core.billing.application.payments import (
+    CancelPendingSeats,
     ChangePaidSeats,
     GetOffers,
     OpenPaymentPortal,
@@ -82,6 +83,7 @@ def build_payments(
                 StartPlanCheckout(tools),
                 OpenPaymentPortal(tools),
                 ChangePaidSeats(tools),
+                CancelPendingSeats(tools),
                 SetRenewal(tools),
                 StartPackCheckout(tools),
             ),

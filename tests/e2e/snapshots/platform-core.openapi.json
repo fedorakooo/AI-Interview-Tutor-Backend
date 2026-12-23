@@ -2637,9 +2637,14 @@
           "subscription_mismatch",
           "duplicate_subscription",
           "unknown_plan",
+          "subscription_without_workspace",
+          "manual_plan_conflict",
+          "wrong_plan",
           "pack_mismatch",
           "pack_refund_shortfall",
-          "pack_without_workspace"
+          "pack_without_workspace",
+          "payment_dispute",
+          "seats_not_restored"
         ],
         "title": "PaymentIssueKind",
         "type": "string"
@@ -2790,6 +2795,31 @@
             "title": "Paid Until",
             "type": "string"
           },
+          "pending_seats": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Added seats wait for their payment: the number after it",
+            "title": "Pending Seats"
+          },
+          "pending_until": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The added seats are cancelled if they are not paid until then",
+            "title": "Pending Until"
+          },
           "status": {
             "$ref": "#/components/schemas/PaymentStatus"
           }
@@ -2798,6 +2828,8 @@
           "status",
           "paid_until",
           "cancels_at",
+          "pending_seats",
+          "pending_until",
           "grace_until"
         ],
         "title": "PaymentResponse",
@@ -3641,6 +3673,70 @@
           "seats"
         ],
         "title": "SeatsChangeRequest",
+        "type": "object"
+      },
+      "SeatsChangeResponse": {
+        "properties": {
+          "pay_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A page of the payment provider where the added seats can be paid",
+            "title": "Pay Url"
+          },
+          "pending_seats": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The number after the payment",
+            "title": "Pending Seats"
+          },
+          "pending_until": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The added seats are cancelled if they are not paid until then",
+            "title": "Pending Until"
+          },
+          "seats": {
+            "description": "The current number, which an accepted change shows in the entitlements a bit later",
+            "title": "Seats",
+            "type": "integer"
+          },
+          "status": {
+            "description": "Pending while the added seats wait for their payment",
+            "enum": [
+              "accepted",
+              "pending"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "seats",
+          "pending_seats",
+          "pending_until",
+          "pay_url"
+        ],
+        "title": "SeatsChangeResponse",
         "type": "object"
       },
       "SeatsResponse": {
@@ -6793,7 +6889,7 @@
             "description": "The payment provider did not answer (PAYMENT_PROVIDER_ERROR)"
           },
           "503": {
-            "description": "Online payments are off, or this plan has no price (PAYMENTS_UNAVAILABLE)"
+            "description": "This cannot be paid online (PAYMENTS_UNAVAILABLE), or try again (PAYMENT_BUSY)"
           }
         },
         "summary": "Receive Event",
@@ -8220,7 +8316,7 @@
             "description": "The payment provider did not answer (PAYMENT_PROVIDER_ERROR)"
           },
           "503": {
-            "description": "Online payments are off, or this plan has no price (PAYMENTS_UNAVAILABLE)"
+            "description": "This cannot be paid online (PAYMENTS_UNAVAILABLE), or try again (PAYMENT_BUSY)"
           }
         },
         "security": [
@@ -8280,7 +8376,7 @@
             "description": "The payment provider did not answer (PAYMENT_PROVIDER_ERROR)"
           },
           "503": {
-            "description": "Online payments are off, or this plan has no price (PAYMENTS_UNAVAILABLE)"
+            "description": "This cannot be paid online (PAYMENTS_UNAVAILABLE), or try again (PAYMENT_BUSY)"
           }
         },
         "security": [
@@ -8354,7 +8450,7 @@
             "description": "The payment provider did not answer (PAYMENT_PROVIDER_ERROR)"
           },
           "503": {
-            "description": "Online payments are off, or this plan has no price (PAYMENTS_UNAVAILABLE)"
+            "description": "This cannot be paid online (PAYMENTS_UNAVAILABLE), or try again (PAYMENT_BUSY)"
           }
         },
         "security": [
@@ -8537,7 +8633,7 @@
             "description": "The payment provider did not answer (PAYMENT_PROVIDER_ERROR)"
           },
           "503": {
-            "description": "Online payments are off, or this plan has no price (PAYMENTS_UNAVAILABLE)"
+            "description": "This cannot be paid online (PAYMENTS_UNAVAILABLE), or try again (PAYMENT_BUSY)"
           }
         },
         "security": [
@@ -8601,7 +8697,7 @@
             "description": "The payment provider did not answer (PAYMENT_PROVIDER_ERROR)"
           },
           "503": {
-            "description": "Online payments are off, or this plan has no price (PAYMENTS_UNAVAILABLE)"
+            "description": "This cannot be paid online (PAYMENTS_UNAVAILABLE), or try again (PAYMENT_BUSY)"
           }
         },
         "security": [
@@ -8617,7 +8713,7 @@
     },
     "/api/v1/workspaces/{workspace_id}/billing/seats": {
       "put": {
-        "description": "Added seats are charged at once and appear after the payment. Removed ones are not refunded.",
+        "description": "Added seats are charged at once and appear after the payment. Removed ones are not refunded.\n\nA change replaces the previous one that still waits for its payment.",
         "operationId": "change_paid_seats_api_v1_workspaces__workspace_id__billing_seats_put",
         "parameters": [
           {
@@ -8641,6 +8737,73 @@
           },
           "required": true
         },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SeatsChangeResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "402": {
+            "description": "The payment failed, and the seats have not changed (SEATS_NOT_PAID)"
+          },
+          "403": {
+            "description": "The role in the workspace does not allow this"
+          },
+          "404": {
+            "description": "Not found, or the workspace belongs to other people"
+          },
+          "409": {
+            "description": "The current plan or subscription does not allow it"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "502": {
+            "description": "The payment provider did not answer (PAYMENT_PROVIDER_ERROR)"
+          },
+          "503": {
+            "description": "This cannot be paid online (PAYMENTS_UNAVAILABLE), or try again (PAYMENT_BUSY)"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Change Paid Seats",
+        "tags": [
+          "Payments"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspace_id}/billing/seats/pending": {
+      "delete": {
+        "description": "Give up the added seats that wait for their payment.",
+        "operationId": "cancel_pending_seats_api_v1_workspaces__workspace_id__billing_seats_pending_delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "workspace_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Workspace Id",
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "202": {
             "content": {
@@ -8673,7 +8836,7 @@
             "description": "The payment provider did not answer (PAYMENT_PROVIDER_ERROR)"
           },
           "503": {
-            "description": "Online payments are off, or this plan has no price (PAYMENTS_UNAVAILABLE)"
+            "description": "This cannot be paid online (PAYMENTS_UNAVAILABLE), or try again (PAYMENT_BUSY)"
           }
         },
         "security": [
@@ -8681,7 +8844,7 @@
             "OAuth2PasswordBearer": []
           }
         ],
-        "summary": "Change Paid Seats",
+        "summary": "Cancel Pending Seats",
         "tags": [
           "Payments"
         ]

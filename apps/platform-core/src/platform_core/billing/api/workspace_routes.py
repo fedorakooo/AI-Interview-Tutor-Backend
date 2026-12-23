@@ -63,6 +63,8 @@ class PaymentResponse(BaseModel):
     status: PaymentStatus
     paid_until: datetime = Field(description="The end of the current month. While the status is past_due, it is unpaid")
     cancels_at: datetime | None = Field(description="Set when the subscription does not renew")
+    pending_seats: int | None = Field(description="Added seats wait for their payment: the number after it")
+    pending_until: datetime | None = Field(description="The added seats are cancelled if they are not paid until then")
     grace_until: datetime | None = Field(description="After a failed payment, the plan stops at this moment")
 
     @classmethod
@@ -71,6 +73,8 @@ class PaymentResponse(BaseModel):
             status=paid.status,
             paid_until=paid.paid_period_end,
             cancels_at=paid.cancels_at,
+            pending_seats=paid.pending_seats,
+            pending_until=paid.pending_until,
             grace_until=paid.grace_until,
         )
 

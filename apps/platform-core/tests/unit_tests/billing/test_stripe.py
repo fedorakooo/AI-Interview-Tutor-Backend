@@ -13,7 +13,7 @@ from pydantic import ValidationError
 
 from platform_core.billing.adapters.payment_providers.signatures import sign
 from platform_core.billing.adapters.payment_providers.stripe import API_URL, StripePaymentProvider, create_stripe_client
-from platform_core.billing.domain.errors import InvalidWebhookError, PaymentProviderError
+from platform_core.billing.domain.errors import InvalidWebhookError, PaymentProviderError, SeatsNotPaidError
 from platform_core.billing.domain.packs import PackOffer
 from platform_core.billing.domain.payments import DisputeStatus, PaymentDispute, PaymentStatus
 from platform_core.billing.domain.plans import Plan, PlanPrice
@@ -163,7 +163,14 @@ async def test_foreign_and_old_subscriptions() -> None:
 @pytest.mark.parametrize(
     ("charge", "expected"),
     [
-        (True, {"proration_behavior": "always_invoice", "payment_behavior": "pending_if_incomplete"}),
+        (
+            True,
+            {
+                "proration_behavior": "always_invoice",
+                "payment_behavior": "pending_if_incomplete",
+                "expand[]": "latest_invoice",
+            },
+        ),
         (False, {"proration_behavior": "none"}),
     ],
 )
@@ -172,6 +179,19 @@ async def test_added_seats_wait_for_the_payment(charge: bool, expected: dict[str
     await provider(stripe).change_seats("sub_1", 7, charge=charge)
     form = {"items[0][id]": "si_1", "items[0][quantity]": "7", **expected}
     assert stripe.sent()[1] == ("POST", "/subscriptions/sub_1", form)
+
+
+async def test_added_seats_that_are_not_paid() -> None:
+    pending = {"expires_at": 1767200000, "subscription_items": [{"id": "si_1", "quantity": 7}]}
+    waiting = subscription(pending_update=pending, latest_invoice={"hosted_invoice_url": "https://invoice"})
+    change = await provider(Stripe((200, subscription()), (200, waiting))).change_seats("sub_1", 7, charge=True)
+    found = change.subscription
+    assert (found.seats, found.pending_seats, change.pay_url) == (5, 7, "https://invoice")
+    assert found.pending_until == datetime.fromtimestamp(1767200000, UTC)
+
+    refused = Stripe((200, subscription()), (402, {"error": {"code": "card_declined"}}))
+    with pytest.raises(SeatsNotPaidError):
+        await provider(refused).change_seats("sub_1", 7, charge=True)
 
 
 async def test_the_renewal_is_switched_in_the_form_that_stripe_stores() -> None:

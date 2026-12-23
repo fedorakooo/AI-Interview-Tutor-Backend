@@ -7,12 +7,13 @@ of the customer and the bank, and each one returns the signed message that a rea
 import json
 from collections.abc import AsyncIterator, Mapping
 from dataclasses import dataclass, replace
-from datetime import datetime
+from datetime import datetime, timedelta
+from typing import Literal
 from uuid import UUID
 
 from platform_core.billing.adapters.payment_providers.signatures import SIGNATURE_HEADER, check_signature, sign
-from platform_core.billing.application.payment_interfaces import Checkout, IPaymentProvider
-from platform_core.billing.domain.errors import InvalidWebhookError, PaymentProviderError
+from platform_core.billing.application.payment_interfaces import Checkout, IPaymentProvider, SeatsChange
+from platform_core.billing.domain.errors import InvalidWebhookError, PaymentProviderError, SeatsNotPaidError
 from platform_core.billing.domain.packs import PackOffer, PackPayment
 from platform_core.billing.domain.payments import (
     DisputeStatus,
@@ -65,6 +66,8 @@ class LocalPaymentProvider(IPaymentProvider):
         self.disputes: dict[str, PaymentDispute] = {}
         # Every change of the seats: the subscription, the new number and whether it was charged.
         self.seat_changes: list[tuple[str, int, bool]] = []
+        # What the bank answers when added seats are charged.
+        self.seats_payment: Literal["paid", "waiting", "refused"] = "paid"
 
     async def create_customer(self, workspace_id: UUID) -> str:
         return self._customers.setdefault(workspace_id, self._next_id("cus"))
@@ -89,9 +92,15 @@ class LocalPaymentProvider(IPaymentProvider):
     async def open_portal(self, customer_id: str) -> str:
         return f"{self._page_url}?portal={customer_id}"
 
-    async def change_seats(self, subscription_id: str, seats: int, *, charge: bool) -> None:
+    async def change_seats(self, subscription_id: str, seats: int, *, charge: bool) -> SeatsChange:
         self.seat_changes.append((subscription_id, seats, charge))
-        self._change(subscription_id, seats=seats)
+        if charge and self.seats_payment == "refused":
+            raise SeatsNotPaidError()
+        if charge and self.seats_payment == "waiting":
+            until = self.clock().replace(microsecond=0) + timedelta(hours=23)
+            changed = self._change(subscription_id, pending_seats=seats, pending_until=until)
+            return SeatsChange(changed, f"{self._page_url}?invoice={subscription_id}")
+        return SeatsChange(self._change(subscription_id, seats=seats, pending_seats=None, pending_until=None))
 
     async def set_renewal(self, subscription_id: str, *, renews: bool) -> None:
         end = self._get(subscription_id).paid_period_end
@@ -176,6 +185,14 @@ class LocalPaymentProvider(IPaymentProvider):
             disputed = amount if status.takes_money else 0
             self.pack_payments[payment_id] = replace(self.pack_payments[payment_id], disputed_amount=disputed)
         return self._sign({"type": "dispute.changed", "payment_id": payment_id, "dispute_id": dispute.id})
+
+    def pay_seats(self, subscription_id: str) -> Webhook:
+        """Pay for the added seats that wait for it."""
+        seats = self._get(subscription_id).pending_seats
+        if seats is None:
+            raise PaymentProviderError()
+        self._change(subscription_id, seats=seats, pending_seats=None, pending_until=None)
+        return self.report(subscription_id)
 
     def renew(self, subscription_id: str) -> Webhook:
         """Charge for the month that contains the current time. It also pays an overdue month."""

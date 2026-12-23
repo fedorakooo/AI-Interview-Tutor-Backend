@@ -16,6 +16,7 @@ from platform_core.billing.domain.errors import (
     PlanRequiredError,
     PlanTermsError,
     SeatLimitReachedError,
+    SeatsNotPaidError,
     SeatsTakenError,
     TrialNotActivatedError,
     UsageLimitExceededError,
@@ -47,6 +48,7 @@ BILLING_ERRORS: ErrorTable = {
     PaymentInProgressError: ErrorResponse(409, "PAYMENT_IN_PROGRESS", "The last payment is still being confirmed"),
     NoPaidSubscriptionError: ErrorResponse(409, "NO_PAID_SUBSCRIPTION", "There is no online subscription to change"),
     PaymentOverdueError: ErrorResponse(409, "PAYMENT_OVERDUE", "Pay the last invoice first"),
+    SeatsNotPaidError: ErrorResponse(402, "SEATS_NOT_PAID", "The payment for the added seats failed"),
     PaymentIssueNotFoundError: ErrorResponse(404, "PAYMENT_ISSUE_NOT_FOUND", "Payment issue not found"),
     BillingUnavailableError: ErrorResponse(503, "BILLING_UNAVAILABLE", "Billing is unavailable"),
 }

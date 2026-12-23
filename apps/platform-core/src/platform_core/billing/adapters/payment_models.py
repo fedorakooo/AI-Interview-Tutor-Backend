@@ -62,6 +62,8 @@ class PaidSubscriptionORM(Base):
     ended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     ended_unpaid: Mapped[bool] = mapped_column(server_default=text("false"))
     overdue_since: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    pending_seats: Mapped[int | None]
+    pending_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
@@ -86,7 +88,8 @@ class PaymentIssueORM(Base):
         CheckConstraint(
             "kind IN ('subscription_mismatch', 'duplicate_subscription', 'unknown_plan', 'pack_mismatch',"
             " 'pack_refund_shortfall', 'pack_without_workspace', 'subscription_without_workspace',"
-            " 'manual_plan_conflict', 'wrong_plan', 'payment_dispute')",
+            " 'manual_plan_conflict', 'wrong_plan', 'payment_dispute',"
+            " 'seats_not_restored')",
             name="ck_payment_issues_kind",
         ),
         Index(

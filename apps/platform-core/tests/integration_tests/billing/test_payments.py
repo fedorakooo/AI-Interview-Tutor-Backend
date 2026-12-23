@@ -166,6 +166,7 @@ async def test_only_the_owner_and_the_admins_manage_the_payments(billing: Billin
         ("POST", "/checkout", {"plan": "team", "seats": 5}),
         ("POST", "/packs/checkout", {"code": "small"}),
         ("PUT", "/seats", {"seats": 6}),
+        ("DELETE", "/seats/pending", None),
         ("PUT", "/cancellation", None),
         ("DELETE", "/cancellation", None),
         ("POST", "/portal", None),
@@ -260,6 +261,117 @@ async def test_a_new_purchase_after_the_end(billing: Billing, payments: Payments
     await payments.send(payments.provider.report(first))
     assert await payments.plan(personal, alice) == (Plan.PRO, True, 1)
     assert (await payments.usage.entitlements(personal, alice)).subscription.paid_subscription_id == second
+
+
+@pytest.mark.parametrize("payment", ["waiting", "refused", "unavailable"])
+async def test_seats_that_are_not_paid_leave_the_old_number(
+    billing: Billing, payments: Payments, monkeypatch: pytest.MonkeyPatch, payment: Any
+) -> None:
+    owner = await billing.person("alice")
+    acme, provider = await billing.organization(owner, seats=None), payments.provider
+    subscription_id = await payments.buy(acme, owner, "team", 7)
+    await payments.request(owner, "PUT", acme, "/seats", json={"seats": 4})
+    await payments.send(provider.report(subscription_id))
+    provider.seat_changes.clear()
+    change_seats = LocalPaymentProvider.change_seats
+
+    async def fail_to_charge(self: LocalPaymentProvider, *args: Any, charge: bool) -> Any:
+        if charge:
+            raise PaymentProviderError()
+        return await change_seats(self, *args, charge=charge)
+
+    if payment == "unavailable":
+        monkeypatch.setattr(LocalPaymentProvider, "change_seats", fail_to_charge)
+    else:
+        provider.seats_payment = payment
+    # Seven seats are paid until the end of the month, and the eighth is not.
+    response = await payments.request(owner, "PUT", acme, "/seats", json={"seats": 8})
+    expected = (502, "PAYMENT_PROVIDER_ERROR") if payment == "unavailable" else (402, "SEATS_NOT_PAID")
+    assert answer(response) == expected
+    found = provider.subscriptions[subscription_id]
+    assert (found.seats, found.pending_seats) == (4, None)
+    assert [change[1:] for change in provider.seat_changes if not change[2]] == [(7, False), (4, False)]
+    await payments.send(provider.report(subscription_id))
+    assert await payments.plan(acme, owner) == (Plan.TEAM, True, 4)
+    assert await payments.issues() == []
+
+
+async def test_a_payment_that_was_faster_than_its_answer_is_not_undone(
+    billing: Billing, payments: Payments, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    owner = await billing.person("alice")
+    acme, provider = await billing.organization(owner, seats=None), payments.provider
+    subscription_id = await payments.buy(acme, owner, "team", 7)
+    await payments.request(owner, "PUT", acme, "/seats", json={"seats": 4})
+    await payments.send(provider.report(subscription_id))
+    change_seats = LocalPaymentProvider.change_seats
+
+    async def lose_the_answer(self: LocalPaymentProvider, *args: Any, charge: bool) -> Any:
+        change = await change_seats(self, *args, charge=charge)
+        if charge:
+            raise PaymentProviderError()
+        return change
+
+    monkeypatch.setattr(LocalPaymentProvider, "change_seats", lose_the_answer)
+    response = await payments.request(owner, "PUT", acme, "/seats", json={"seats": 8})
+    assert (response.status_code, response.json()["seats"]) == (202, 8)
+    assert provider.subscriptions[subscription_id].seats == 8
+
+
+async def test_seats_that_cannot_be_restored_become_an_issue(
+    billing: Billing, payments: Payments, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    owner = await billing.person("alice")
+    acme, provider = await billing.organization(owner, seats=None), payments.provider
+    subscription_id = await payments.buy(acme, owner, "team", 7)
+    await payments.request(owner, "PUT", acme, "/seats", json={"seats": 4})
+    await payments.send(provider.report(subscription_id))
+    change_seats = LocalPaymentProvider.change_seats
+
+    async def fail_after_the_first_step(self: LocalPaymentProvider, item: str, seats: int, *, charge: bool) -> Any:
+        if seats != 7:
+            raise PaymentProviderError()
+        return await change_seats(self, item, seats, charge=charge)
+
+    monkeypatch.setattr(LocalPaymentProvider, "change_seats", fail_after_the_first_step)
+    response = await payments.request(owner, "PUT", acme, "/seats", json={"seats": 8})
+    assert answer(response) == (402, "SEATS_NOT_PAID")
+    details = {"agreed_seats": 4, "seats": 7}
+    assert await payments.issues() == [("seats_not_restored", subscription_id, details, True)]
+
+
+async def test_added_seats_that_wait_for_a_payment_are_visible(billing: Billing, payments: Payments) -> None:
+    owner = await billing.person("alice")
+    acme, provider = await billing.organization(owner, seats=None), payments.provider
+    subscription_id = await payments.buy(acme, owner, "team", 3)
+    provider.seats_payment = "waiting"
+
+    async def add_seats(seats: int) -> dict[str, Any]:
+        response = await payments.request(owner, "PUT", acme, "/seats", json={"seats": seats})
+        assert response.status_code == 202, response.text
+        await payments.send(provider.report(subscription_id))
+        return dict(response.json())
+
+    async def pending() -> tuple[int, int | None, bool]:
+        found = await billing.entitlements(acme, owner)
+        return found["seats"]["total"], found["payment"]["pending_seats"], bool(found["payment"]["pending_until"])
+
+    body = await add_seats(5)
+    assert (body["status"], body["seats"], body["pending_seats"]) == ("pending", 3, 5)
+    assert body["pay_url"] and body["pending_until"]
+    assert await pending() == (3, 5, True)
+    assert await payments.check.check(provider) == []
+    # The same number as now gives up the change, like the route for it.
+    assert (await add_seats(3))["status"] == "accepted"
+    assert await pending() == (3, None, False)
+    await add_seats(6)
+    for _ in range(2):
+        assert (await payments.request(owner, "DELETE", acme, "/seats/pending")).status_code == 202
+        await payments.send(provider.report(subscription_id))
+        assert await pending() == (3, None, False)
+    await add_seats(4)
+    await payments.send(provider.pay_seats(subscription_id))
+    assert await pending() == (4, None, False)
 
 
 async def test_paid_seats_change_the_pool_by_the_rules_of_the_plan(billing: Billing, payments: Payments) -> None:
