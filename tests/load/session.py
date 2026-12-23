@@ -11,9 +11,9 @@ from uuid import uuid4
 from interview_client import InterviewClient
 from websockets.exceptions import ConnectionClosed
 
-from load.attempts import Attempt
 from load.config import LoadConfig
 from load.dialogue import answer_text
+from load.interviews import Interview
 
 FRAME_TIMEOUT_SECONDS = 60
 CONNECT_ATTEMPTS = 5
@@ -99,13 +99,13 @@ def plan_drops(config: LoadConfig, number: int) -> dict[int, Drop]:
 
 
 class InterviewSession:
-    """Plays one candidate from the first question to the end of the interview."""
+    """Plays one person from the first question to the end of the interview."""
 
-    def __init__(self, config: LoadConfig, number: int, attempt: Attempt) -> None:
-        self.result = SessionResult(number=number, session_id=attempt.id)
+    def __init__(self, config: LoadConfig, number: int, interview: Interview) -> None:
+        self.result = SessionResult(number=number, session_id=interview.id)
         self.opened = threading.Event()
         self._config = config
-        self._issue_token = attempt.issue_interview_token
+        self._issue_token = interview.issue_token
         self._rng = random.Random(f"{config.seed}:pace:{number}")
         self._drops = plan_drops(config, number)
         self.result.planned_drops = len(self._drops)
@@ -160,7 +160,7 @@ class InterviewSession:
         answer = Answer(turn, str(uuid4()), answer_text(self._config.seed, self.result.number, turn))
         self.result.answers.append(answer)
         if turn == self._config.answer_count:
-            # Issue a fresh token while the attempt still allows it, before the final reply can complete it.
+            # Issue a fresh token while the interview still allows it, before the final reply can complete it.
             self._replay_token = self._issue_token()
         sent_at = time.monotonic()
         self._current_client.send_answer(answer.text, answer.turn_id)
@@ -284,7 +284,7 @@ class InterviewSession:
     def _connect(self) -> None:
         for attempt in range(1, CONNECT_ATTEMPTS + 1):
             try:
-                # A token lives for 30 minutes, so every connection asks for a new one, as a reloaded page would.
+                # A token lives for 10 minutes, so every connection asks for a new one, as a reloaded page would.
                 token = self._issue_token()
                 self._client = LoadClient(token, self._last_event_id)
                 self._replay_token = token

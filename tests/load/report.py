@@ -120,7 +120,7 @@ def _method(config: LoadConfig) -> str:
             f"- **Fake LLM.** Log-normal delays as median:p95 in seconds: evaluation {config.evaluation_latency}, first"
             f" text {config.first_token_latency}, between parts {config.token_interval}. They are assumptions and not"
             " measurements of a provider.",
-            "- **Not covered.** The attempts have no CV, no reports are built, and the client, the stack and the fake"
+            "- **Not covered.** The interviews have no CV, no reports are built, and the client, the stack and the fake"
             " LLM share one machine.",
         )
     )
