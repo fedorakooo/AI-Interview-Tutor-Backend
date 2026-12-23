@@ -21,12 +21,6 @@ repos:
     rev: v1.15.0
     hooks:
       - id: mypy
-        name: mypy-user-management-service
-        files: ^user-management-service/
-        additional_dependencies: [ types-PyYAML ]
-        language_version: python3.12
-
-      - id: mypy
         name: mypy-interview-runtime
         files: ^apps/interview-runtime/
         additional_dependencies: [ types-PyYAML ]

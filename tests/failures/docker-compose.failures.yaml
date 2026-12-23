@@ -4,7 +4,6 @@ x-restart: &restart
 
 services:
   platform-core: *restart
-  user-management: *restart
   interview-service: *restart
   ai-processing-service: *restart
   notification-service: *restart

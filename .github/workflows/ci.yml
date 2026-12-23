@@ -68,7 +68,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - name: shared-models
+          - name: contracts
             working-directory: libs/contracts
             pytest-args: tests
           - name: jwt-handler
@@ -76,9 +76,6 @@ jobs:
             pytest-args: tests
           - name: platform-core
             working-directory: apps/platform-core
-            pytest-args: tests/unit_tests
-          - name: user-management
-            working-directory: user-management-service
             pytest-args: tests/unit_tests
           - name: interview
             working-directory: apps/interview-runtime
@@ -146,9 +143,6 @@ jobs:
             database: platform_core_test
             test-timeout: 15
             pytest-args: -v --durations=10
-          - name: user-management
-            working-directory: user-management-service
-            database: user_management_test
           - name: interview
             working-directory: apps/interview-runtime
             database: interview_test
@@ -311,8 +305,6 @@ jobs:
         include:
           - service: platform-core
             directory: apps/platform-core
-          - service: user-management-service
-            directory: user-management-service
           - service: interview-service
             directory: apps/interview-runtime
           - service: analyze-service

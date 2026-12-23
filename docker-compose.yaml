@@ -252,48 +252,6 @@ services:
     networks:
       - backend
 
-  user-management:
-    build:
-      context: .
-      dockerfile: user-management-service/Dockerfile
-    hostname: user-management
-    restart: unless-stopped
-    init: true
-    logging: *default-logging
-    environment:
-      <<: [*http-env, *core-app-env, *rabbitmq-env, *s3-env]
-      S3_CV_MAX_UPLOAD_BYTES:
-      RABBITMQ_CV_ANALYZER_QUEUE_NAME:
-      RABBITMQ_ASSESSMENT_COMPLETED_QUEUE_NAME:
-      RABBITMQ_SEND_EMAIL_QUEUE_NAME:
-      PUBLIC_KEY:
-      PRIVATE_KEY:
-      ASSESSMENT_INTERNAL_SERVICE_TOKEN:
-      ASSESSMENT_INVITATION_TOKEN_PEPPER:
-      ASSESSMENT_INVITATION_TTL_HOURS:
-      ASSESSMENT_CANDIDATE_ATTEMPT_TOKEN_EXPIRE_MINUTES:
-      ASSESSMENT_CANDIDATE_INTERVIEW_TOKEN_EXPIRE_MINUTES:
-      ASSESSMENT_RETENTION_JOB_ENABLED:
-      ASSESSMENT_RETENTION_JOB_INTERVAL_SECONDS:
-      ASSESSMENT_RETENTION_BATCH_SIZE:
-      INTERVIEW_SERVICE_URL:
-      INTERVIEW_SERVICE_TIMEOUT_SECONDS:
-      PLATFORM_CORE_URL: http://platform-core:8000
-      FEATURE_EMPLOYER_ASSESSMENT_DEMO:
-    expose:
-      - "8000"
-    depends_on:
-      platform-core-migrations:
-        condition: service_completed_successfully
-      postgres:
-        condition: service_healthy
-      rabbitmq:
-        condition: service_healthy
-      localstack:
-        condition: service_healthy
-    networks:
-      - backend
-
   # Applies the migrations of the interview schema and exits.
   interview-migrations:
     build:
@@ -323,26 +281,18 @@ services:
     logging: *default-logging
     environment:
       <<: [*http-env, *redis-env, *rabbitmq-env, *interview-db-env]
-      RABBITMQ_ASSESSMENT_COMPLETED_QUEUE_NAME:
       PUBLIC_KEY:
       PLATFORM_CORE_URL: http://platform-core:8000
       PLATFORM_CORE_INTERNAL_SERVICE_TOKEN: ${ASSESSMENT_INTERNAL_SERVICE_TOKEN:-}
-      USER_MANAGEMENT_URL: http://user-management:8000
-      USER_MANAGEMENT_TIMEOUT_SECONDS:
-      USER_MANAGEMENT_INTERNAL_SERVICE_TOKEN: ${ASSESSMENT_INTERNAL_SERVICE_TOKEN:-}
       INTERNAL_SERVICE_TOKEN: ${ASSESSMENT_INTERNAL_SERVICE_TOKEN:-}
       INTERVIEW_HELLO_TIMEOUT_SECONDS:
       INTERVIEW_EVALUATOR_MODELS:
       INTERVIEW_INTERVIEWER_MODELS:
       INTERVIEW_HINT_MODELS:
-      INTERVIEW_REPORT_MODELS:
-      INTERVIEW_SPEC_MODELS:
-      INTERVIEW_FEEDBACK_MODELS:
       AI_ATTEMPT_TIMEOUT_SECONDS:
       AI_CALL_TIMEOUT_SECONDS:
       AI_FIRST_TOKEN_TIMEOUT_SECONDS:
       AI_MAX_RETRIES:
-      FEATURE_EMPLOYER_ASSESSMENT_DEMO:
       OPENAI_API_KEY:
       OPENAI_BASE_URL:
       OPENROUTER_API_KEY:
