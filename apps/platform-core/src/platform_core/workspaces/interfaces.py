@@ -39,6 +39,10 @@ class IWorkspaceRepository(ABC):
         """Return the closed ones too."""
 
     @abstractmethod
+    async def has_open_organization(self) -> bool:
+        """Until the end of the transaction, no other transaction gets an answer."""
+
+    @abstractmethod
     async def owns_organization(self, user_id: UUID) -> bool:
         """Tell also about a closed one."""
 

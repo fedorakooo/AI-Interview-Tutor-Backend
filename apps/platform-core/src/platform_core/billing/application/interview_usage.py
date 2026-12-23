@@ -5,6 +5,7 @@ from datetime import datetime
 from uuid import UUID, uuid5
 
 from platform_core.billing.application.interfaces import IBillingUnitOfWork, IInterviewUsage, IPlanNotifier
+from platform_core.billing.application.subscriptions import read_subscription
 from platform_core.billing.domain.credits import LedgerEntry, LedgerEntryKind, ModelUsage
 from platform_core.billing.domain.errors import (
     OperationConflictError,
@@ -122,7 +123,7 @@ class InterviewUsage(IInterviewUsage):
         return period.interview_limit - period.used - period.reserved
 
     async def _get_current_period(self, workspace: Workspace, own: IBillingUnitOfWork) -> UsagePeriod:
-        subscription = await own.subscriptions.get(workspace.id)
+        subscription = await read_subscription(workspace.id, own, self._limits)
         current = subscription.current_period(self._limits, self._clock())
         if current is None:
             raise PlanRequiredError()

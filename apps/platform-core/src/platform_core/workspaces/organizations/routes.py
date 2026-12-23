@@ -41,7 +41,11 @@ def create_organizations_router(
     async def get_my_workspaces(user: CurrentUser) -> list[WorkspaceResponse]:
         return [WorkspaceResponse.from_access(item) for item in await list_workspaces(user.user_id)]
 
-    @router.post("", status_code=201)
+    @router.post(
+        "",
+        status_code=201,
+        responses={409: {"description": "The installation is for one organization and has it already"}},
+    )
     async def create(user: CurrentUser, body: OrganizationCreateRequest) -> WorkspaceResponse:
         """Create an organization. The personal workspace is created at the registration."""
         return WorkspaceResponse.from_access(await create_organization(user.user_id, body.name))

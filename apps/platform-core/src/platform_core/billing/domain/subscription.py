@@ -1,5 +1,5 @@
 from dataclasses import dataclass
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from enum import StrEnum
 from uuid import UUID
 
@@ -10,8 +10,11 @@ from platform_core.billing.domain.errors import (
     SeatLimitReachedError,
     SeatsTakenError,
 )
-from platform_core.billing.domain.plans import InterviewLimit, Plan, PlanLimits
+from platform_core.billing.domain.plans import UNLIMITED, InterviewLimit, Plan, PlanLimits
 from platform_core.billing.domain.usage_period import UsagePeriod, month_around
+
+# The usage without limits is counted by calendar months, so it starts at the beginning of a month.
+UNLIMITED_SINCE = datetime(2026, 1, 1, tzinfo=UTC)
 
 
 class SubscriptionStatus(StrEnum):
@@ -45,6 +48,20 @@ class Subscription:
     @classmethod
     def trial(cls, workspace_id: UUID, start: datetime) -> "Subscription":
         return cls(workspace_id, Plan.TRIAL, period_start=start, seats=1)
+
+    def without_limits(self) -> "Subscription":
+        """Return what is in force instead of the stored plan. It has no end, and only ``unlimited`` limits fit it.
+
+        A personal workspace always has a plan, so an empty one belongs to an organization.
+        """
+        is_personal = self.plan is not None and not self.plan.is_for_organizations
+        return Subscription(
+            self.workspace_id,
+            Plan.PRO if is_personal else Plan.TEAM,
+            period_start=UNLIMITED_SINCE,
+            seats=UNLIMITED,
+            interviews_per_seat=1,
+        )
 
     @property
     def status(self) -> SubscriptionStatus:

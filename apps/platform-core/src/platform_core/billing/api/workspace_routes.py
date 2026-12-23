@@ -36,6 +36,10 @@ class UsageResponse(BaseModel):
 class EntitlementsResponse(BaseModel):
     plan: Plan | None = Field(description="Empty in an organization that never had a plan")
     status: SubscriptionStatus = Field(description="Inactive without a plan and after its end")
+    is_unlimited: bool = Field(
+        description="True in an installation without Billing. The usage is counted, but no limit is in force, so the"
+        " plan, the limit of the interviews and the total of the seats mean nothing"
+    )
     period_start: datetime | None = Field(description="The activation of the plan")
     period_end: datetime | None = Field(description="The end of the plan. Empty when it has no end")
     seats: SeatsResponse
@@ -48,6 +52,7 @@ class EntitlementsResponse(BaseModel):
         return cls(
             plan=subscription.plan,
             status=SubscriptionStatus.ACTIVE if found.is_in_force else SubscriptionStatus.INACTIVE,
+            is_unlimited=found.is_unlimited,
             period_start=subscription.period_start,
             period_end=subscription.period_end,
             seats=SeatsResponse(total=subscription.seats or 0, taken=found.seats_taken),
@@ -83,13 +88,19 @@ class PlanRequestResponse(BaseModel):
         )
 
 
-def create_workspace_billing_router(get_entitlements: GetEntitlements, request_plan: RequestPlan) -> APIRouter:
+def create_workspace_billing_router(get_entitlements: GetEntitlements) -> APIRouter:
     router = APIRouter(prefix="/workspaces/{workspace_id}", tags=["Billing"])
 
     @router.get("/billing/entitlements", responses=ACCESS_RESPONSES)
     async def get_workspace_entitlements(workspace_id: UUID, user: CurrentUser) -> EntitlementsResponse:
         """Show the plan to the owner of the workspace and to the admins of an organization."""
         return EntitlementsResponse.from_entitlements(await get_entitlements(workspace_id, user.user_id))
+
+    return router
+
+
+def create_plan_requests_router(request_plan: RequestPlan) -> APIRouter:
+    router = APIRouter(prefix="/workspaces/{workspace_id}", tags=["Billing"])
 
     @router.post(
         "/plan-requests",

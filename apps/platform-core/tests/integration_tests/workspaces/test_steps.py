@@ -60,7 +60,7 @@ async def with_seats(
     monkeypatch.setattr(
         container,
         "build_workspaces",
-        lambda sessions, sender, steps: build_workspaces(sessions, sender, [*steps, seats]),
+        lambda sessions, sender, steps, **options: build_workspaces(sessions, sender, [*steps, seats], **options),
     )
     async with running_identity(settings, engine, raise_app_exceptions=False) as identity:
         yield Workspaces(identity)

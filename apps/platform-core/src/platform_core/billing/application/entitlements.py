@@ -4,6 +4,7 @@ from datetime import datetime
 from uuid import UUID
 
 from platform_core.billing.application.interfaces import IBillingUnitOfWork
+from platform_core.billing.application.subscriptions import read_subscription
 from platform_core.billing.domain.plans import Plan, PlanLimits
 from platform_core.billing.domain.subscription import Subscription
 from platform_core.identity.public import get_account
@@ -29,6 +30,7 @@ class Entitlements:
     is_in_force: bool
     interviews: InterviewAllowance
     seats_taken: int
+    is_unlimited: bool = False
 
 
 class GetEntitlements:
@@ -44,12 +46,13 @@ class GetEntitlements:
 
     async def _read(self, workspace_id: UUID, uow: IBillingUnitOfWork) -> Entitlements:
         now = self._clock()
-        subscription = await uow.subscriptions.get(workspace_id)
+        subscription = await read_subscription(workspace_id, uow, self._limits)
         return Entitlements(
             subscription,
             subscription.is_in_force(now),
             await self._read_interviews(subscription, now, uow),
             await count_seats(workspace_id, uow),
+            is_unlimited=self._limits.is_unlimited,
         )
 
     async def _read_interviews(

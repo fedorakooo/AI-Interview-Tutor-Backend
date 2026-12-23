@@ -44,6 +44,8 @@ def build_workspaces(
     session_factory: async_sessionmaker[AsyncSession],
     invitation_sender: IInvitationSender,
     steps: Sequence[IWorkspaceStep] = (),
+    *,
+    is_single_organization: bool = False,
 ) -> WorkspacesModule:
     def unit_of_work() -> WorkspacesUnitOfWork:
         return WorkspacesUnitOfWork(session_factory)
@@ -52,7 +54,7 @@ def build_workspaces(
     for item in (
         create_organizations_router(
             ListWorkspaces(unit_of_work),
-            CreateOrganization(unit_of_work, steps),
+            CreateOrganization(unit_of_work, steps, is_single=is_single_organization),
             GetWorkspace(unit_of_work),
             UpdateWorkspace(unit_of_work),
             CloseOrganization(unit_of_work, steps),

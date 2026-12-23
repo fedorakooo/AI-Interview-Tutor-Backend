@@ -11,7 +11,7 @@ from platform_core.workspaces.entities import (
     WorkspaceRole,
     WorkspaceStatus,
 )
-from platform_core.workspaces.errors import PersonalWorkspaceSettingError
+from platform_core.workspaces.errors import OrganizationExistsError, PersonalWorkspaceSettingError
 from platform_core.workspaces.policies import DEFAULT_RETENTION_DAYS, Permission
 from platform_core.workspaces.steps import IWorkspaceStep
 from platform_core.workspaces.unit_of_work import WorkspacesUnitOfWork
@@ -45,9 +45,18 @@ class GetWorkspace:
 
 
 class CreateOrganization:
-    def __init__(self, unit_of_work: Callable[[], WorkspacesUnitOfWork], steps: Sequence[IWorkspaceStep]) -> None:
+    """With ``is_single`` the installation has at most one open organization."""
+
+    def __init__(
+        self,
+        unit_of_work: Callable[[], WorkspacesUnitOfWork],
+        steps: Sequence[IWorkspaceStep],
+        *,
+        is_single: bool = False,
+    ) -> None:
         self._unit_of_work = unit_of_work
         self._steps = steps
+        self._is_single = is_single
 
     async def __call__(self, user_id: UUID, name: str) -> WorkspaceAccess:
         workspace = Workspace(
@@ -58,6 +67,8 @@ class CreateOrganization:
             retention_days=DEFAULT_RETENTION_DAYS,
         )
         async with self._unit_of_work() as uow:
+            if self._is_single and await uow.workspaces.has_open_organization():
+                raise OrganizationExistsError()
             await uow.workspaces.add(workspace)
             _record(uow, "workspace.created", workspace.id, user_id)
             for step in self._steps:

@@ -141,7 +141,12 @@ def build_container(
     service_session_factory = create_session_factory(service_engine)
     candidate_profile = build_candidate_profile(settings, session_factory, service_session_factory)
     notifications = build_notifications(settings, session_factory)
-    billing = build_billing(settings.billing, session_factory, notifications.plan_notifier)
+    billing = build_billing(
+        settings.billing,
+        session_factory,
+        notifications.plan_notifier,
+        is_unlimited=settings.single_organization,
+    )
     interview_runtime = httpx.AsyncClient(
         base_url=settings.interview_runtime.url,
         headers={"X-Internal-Service-Token": settings.internal_service_token.get_secret_value()},
@@ -205,6 +210,7 @@ def build_container(
             training.workspace_step,
             *(step for step in steps if isinstance(step, IWorkspaceStep)),
         ],
+        is_single_organization=settings.single_organization,
     )
     return Container(
         settings=settings,

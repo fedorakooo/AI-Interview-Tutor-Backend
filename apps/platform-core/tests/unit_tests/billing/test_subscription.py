@@ -10,7 +10,7 @@ from platform_core.billing.domain.errors import (
     SeatLimitReachedError,
     SeatsTakenError,
 )
-from platform_core.billing.domain.plans import InterviewLimit, Plan, PlanLimits
+from platform_core.billing.domain.plans import UNLIMITED, InterviewLimit, Plan, PlanLimits
 from platform_core.billing.domain.subscription import (
     PlanTerms,
     Subscription,
@@ -120,3 +120,21 @@ def test_seats_are_checked_for_invitations() -> None:
         team.check_invitation(1, YEAR)
     with pytest.raises(PlanRequiredError):
         Subscription(uuid4()).check_invitation(1, NOW)
+
+
+@pytest.mark.parametrize(
+    ("stored", "plan"),
+    [
+        (Subscription.trial(uuid4(), NOW), Plan.PRO),
+        (assigned(Plan.PRO, end=YEAR), Plan.PRO),
+        (Subscription(uuid4()), Plan.TEAM),
+        (assigned(Plan.TEAM, 2, YEAR), Plan.TEAM),
+    ],
+)
+def test_installation_without_limits_ignores_the_stored_plan(stored: Subscription, plan: Plan) -> None:
+    limits, after_the_plan = PlanLimits.unlimited(), YEAR + timedelta(days=40)
+    period = stored.without_limits().current_period(limits, after_the_plan)
+    assert period is not None
+    assert (period.plan, period.interview_limit) == (plan, UNLIMITED)
+    assert (period.starts_at.day, period.starts_at.hour) == (1, 0)
+    stored.without_limits().check_invitation(10_000, after_the_plan)

@@ -180,6 +180,8 @@ class Settings(ExtensionSettings):
     """Application settings container."""
 
     debug: bool = False
+    # The self-hosted installation: one organization, no plans, and the usage is counted but never limited.
+    single_organization: bool = False
     log_level: str = "INFO"
     cors_allowed_origins: list[str] = Field(default_factory=lambda: ["http://localhost:3000", "http://localhost"])
     readiness_timeout_seconds: float = 2.0
