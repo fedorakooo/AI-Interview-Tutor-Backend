@@ -14,6 +14,7 @@ from pydantic import ValidationError
 from platform_core.billing.adapters.payment_providers.signatures import sign
 from platform_core.billing.adapters.payment_providers.stripe import API_URL, StripePaymentProvider, create_stripe_client
 from platform_core.billing.domain.errors import InvalidWebhookError, PaymentProviderError
+from platform_core.billing.domain.packs import PackOffer
 from platform_core.billing.domain.payments import PaymentStatus
 from platform_core.billing.domain.plans import Plan, PlanPrice
 from platform_core.config import PaymentSettings
@@ -214,6 +215,72 @@ async def test_ending_is_safe_to_repeat() -> None:
     assert [method for method, _, _ in stripe.sent()] == ["GET", "DELETE", "GET", "GET"]
 
 
+def payment(**changes: Any) -> dict[str, Any]:
+    metadata = {"workspace_id": str(WORKSPACE), "pack_interviews": "10", "pack_valid_days": "90"}
+    base = {"id": "pi_1", "status": "succeeded", "amount": 900, "created": 1767182400, "metadata": metadata}
+    return {**base, **changes}
+
+
+def refunds(*items: tuple[int, str], has_more: bool = False) -> Answer:
+    data = [{"id": f"re_{amount}", "amount": amount, "status": status} for amount, status in items]
+    return 200, {"data": data, "has_more": has_more}
+
+
+async def test_a_pack_checkout_stores_what_was_sold() -> None:
+    stripe = Stripe((200, {"id": "cs_1", "url": "https://checkout.stripe.com/c/cs_1"}))
+    await provider(stripe).open_pack_checkout("cus_1", WORKSPACE, PackOffer("large", 10, 90, PRICES[Plan.PRO]))
+    assert stripe.sent()[0][2] == {
+        "mode": "payment",
+        "customer": "cus_1",
+        "line_items[0][price]": "price_pro",
+        "line_items[0][quantity]": "1",
+        "payment_intent_data[metadata][workspace_id]": str(WORKSPACE),
+        "payment_intent_data[metadata][pack_interviews]": "10",
+        "payment_intent_data[metadata][pack_valid_days]": "90",
+        "success_url": f"{PAGE}?payment=success",
+        "cancel_url": f"{PAGE}?payment=cancelled",
+    }
+
+
+async def test_the_state_of_a_pack_payment() -> None:
+    first, second = refunds((90, "succeeded"), (400, "failed"), has_more=True), refunds(
+        (10, "pending"), (5, "canceled")
+    )
+    stripe = Stripe((200, payment()), first, second, (200, payment(status="processing")), refunds())
+    found = await provider(stripe).get_pack_payment("pi_1")
+    assert found is not None
+    assert (found.workspace_id, found.interviews, found.valid_days, found.is_paid) == (WORKSPACE, 10, 90, True)
+    assert (found.paid_at, found.amount, found.refunded_amount) == (datetime(2025, 12, 31, 12, tzinfo=UTC), 900, 100)
+    assert found.refunded_interviews == 2
+    unpaid = await provider(stripe).get_pack_payment("pi_1")
+    assert unpaid is not None and not unpaid.is_paid
+
+
+async def test_payments_for_something_else_are_not_packs() -> None:
+    invoice = payment(id="pi_2", metadata={})
+    stripe = Stripe((200, invoice), (404, {}), (200, {"data": [invoice, payment()], "has_more": False}))
+    assert await provider(stripe).get_pack_payment("pi_2") is None
+    assert await provider(stripe).get_pack_payment("pi_3") is None
+    assert [item async for item in provider(stripe).list_pack_payments(NOW)] == ["pi_1"]
+    assert stripe.requests[-1].url.params["created[gte]"] == str(int(NOW.timestamp()))
+
+
+@pytest.mark.parametrize(
+    ("event_type", "content"),
+    [
+        ("checkout.session.completed", {"id": "cs_1", "subscription": None, "payment_intent": "pi_1"}),
+        ("checkout.session.async_payment_succeeded", {"id": "cs_1", "subscription": None, "payment_intent": "pi_1"}),
+        ("refund.created", {"id": "re_1", "payment_intent": "pi_1"}),
+        ("refund.failed", {"id": "re_1", "payment_intent": "pi_1"}),
+        ("charge.refunded", {"id": "ch_1", "payment_intent": "pi_1"}),
+    ],
+)
+def test_a_signed_event_names_the_payment(event_type: str, content: dict[str, Any]) -> None:
+    body = json.dumps({"id": "evt_1", "type": event_type, "data": {"object": content}}).encode()
+    event = read(body, sign(body, SECRET, NOW))
+    assert (event.subscription_id, event.payment_id) == (None, "pi_1")
+
+
 async def test_a_failure_does_not_leak_the_answer(caplog: pytest.LogCaptureFixture) -> None:
     def disconnect(request: httpx.Request) -> httpx.Response:
         raise httpx.ConnectError("no route")
@@ -302,6 +369,17 @@ def test_payments_are_off_and_have_no_prices_by_default() -> None:
     )
 
 
+PACK = {"code": "small", "interviews": 3, "valid_days": 30, "price_id": "price_small", "amount": 300}
+
+
+def test_packs_come_from_one_variable(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("PAYMENTS_PACKS", "")
+    assert PaymentSettings().packs == ()
+    monkeypatch.setenv("PAYMENTS_CURRENCY", "usd")
+    monkeypatch.setenv("PAYMENTS_PACKS", json.dumps([PACK]))
+    assert [item.model_dump() for item in PaymentSettings().packs] == [PACK]
+
+
 @pytest.mark.parametrize(
     "values",
     [
@@ -311,6 +389,10 @@ def test_payments_are_off_and_have_no_prices_by_default() -> None:
         {"pro_price_id": "price_pro", "pro_price_amount": 100},
         {"pro_price_amount": 100, "currency": "usd"},
         {"currency": "USD"},
+        {"packs": [PACK]},
+        {"packs": [PACK, PACK], "currency": "usd"},
+        {"packs": [{**PACK, "interviews": 0}], "currency": "usd"},
+        {"packs": [{**PACK, "price_id": ""}], "currency": "usd"},
     ],
 )
 def test_an_incomplete_configuration_stops_the_start(values: dict[str, Any]) -> None:

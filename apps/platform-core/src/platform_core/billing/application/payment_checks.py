@@ -2,6 +2,7 @@
 
 import logging
 from dataclasses import dataclass, replace
+from datetime import timedelta
 from uuid import UUID
 
 from platform_core.billing.application.interfaces import IBillingUnitOfWork
@@ -20,6 +21,8 @@ from platform_core.workspaces.public import WorkspaceStatus, get_workspaces
 
 logger = logging.getLogger(__name__)
 
+# Longer than the provider repeats a message that was not delivered.
+PACK_CHECK_PERIOD = timedelta(days=30)
 LIVE = (PaymentStatus.ACTIVE, PaymentStatus.PAST_DUE)
 
 
@@ -65,6 +68,7 @@ class CheckPayments:
     async def __call__(self) -> bool:
         if self._tools.provider is not None:
             await self.check(self._tools.provider)
+            await self.check_packs(self._tools.provider)
         return False
 
     async def check(self, provider: IPaymentProvider) -> list[SubscriptionMismatch]:
@@ -94,6 +98,45 @@ class CheckPayments:
             ids = [item.subscription_id for item in found]
             await uow.payment_issues.resolve_missing(PaymentIssueKind.SUBSCRIPTION_MISMATCH, ids, now)
         return found
+
+    async def check_packs(self, provider: IPaymentProvider) -> dict[str, list[str]]:
+        """Compare the recent payments and the packs that have not expired. Return the differences of every payment."""
+        now = self._tools.clock()
+        payment_ids = {item async for item in provider.list_pack_payments(now - PACK_CHECK_PERIOD)}
+        async with self._tools.unit_of_work() as uow:
+            payment_ids.update(item.payment_id for item in await uow.packs.find_all_active(now))
+        found = {}
+        for payment_id in sorted(payment_ids):
+            if await self._compare_pack(payment_id, provider) and (
+                fields := await self._compare_pack(payment_id, provider)
+            ):
+                found[payment_id] = fields
+
+        async with self._tools.unit_of_work() as uow:
+            for payment_id, fields in found.items():
+                logger.error("The payment provider and Core disagree payment_id=%s fields=%s", payment_id, fields)
+                details = {"fields": fields}
+                issue = PaymentIssue(PaymentIssueKind.PACK_MISMATCH, payment_id, None, details, now)
+                await uow.payment_issues.report(issue)
+            await uow.payment_issues.resolve_missing(PaymentIssueKind.PACK_MISMATCH, found.keys(), now)
+        return found
+
+    async def _compare_pack(self, payment_id: str, provider: IPaymentProvider) -> list[str]:
+        payment = await provider.get_pack_payment(payment_id)
+        async with self._tools.unit_of_work() as uow:
+            pack = await uow.packs.get_by_payment(payment_id)
+            if payment is None or not payment.is_paid:
+                return ["missing_at_provider"] if pack else []
+            if pack is None:
+                # The packs of a deleted workspace are deleted too.
+                is_expected = await _find_open({payment.workspace_id}, uow)
+                return ["missing_in_core"] if is_expected else []
+        differences = {
+            "workspace_id": pack.workspace_id != payment.workspace_id,
+            "interviews": pack.interviews != payment.interviews,
+            "refunded": pack.refunded != payment.refunded_interviews,
+        }
+        return [name for name, differs in differences.items() if differs]
 
     async def _compare(self, subscription_id: str, remote: ProviderSubscription | None) -> SubscriptionMismatch | None:
         async with self._tools.unit_of_work() as uow:

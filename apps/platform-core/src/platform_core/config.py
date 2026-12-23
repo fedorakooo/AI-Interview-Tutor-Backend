@@ -1,6 +1,6 @@
 from typing import Literal, Self
 
-from pydantic import Field, SecretStr, model_validator
+from pydantic import BaseModel, Field, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from sqlalchemy import URL
 
@@ -138,6 +138,16 @@ class BillingSettings(BaseSettings):
     model_config = SettingsConfigDict(env_prefix="BILLING_", env_file=".env", extra="ignore")
 
 
+class PackSettings(BaseModel):
+    """A pack of interviews that is sold on its own. ``price_id`` is a one-time price of the provider."""
+
+    code: str = Field(pattern="^[a-z0-9_-]{1,32}$")
+    interviews: int = Field(gt=0, le=10_000)
+    valid_days: int = Field(gt=0, le=3650)
+    price_id: str = Field(min_length=1)
+    amount: int = Field(gt=0)
+
+
 class PaymentSettings(BaseSettings):
     """The online payments. They are off without a provider, and a plan without a price cannot be bought online.
 
@@ -154,6 +164,8 @@ class PaymentSettings(BaseSettings):
     pro_price_amount: int | None = Field(default=None, gt=0)
     team_seat_price_id: str = ""
     team_seat_price_amount: int | None = Field(default=None, gt=0)
+    # A JSON list.
+    packs: tuple[PackSettings, ...] = ()
 
     model_config = SettingsConfigDict(env_prefix="PAYMENTS_", env_file=".env", extra="ignore", env_ignore_empty=True)
 
@@ -170,6 +182,10 @@ class PaymentSettings(BaseSettings):
         for price_id, amount in prices:
             if bool(price_id) != (amount is not None) or (price_id and not self.currency):
                 raise ValueError("A price needs its id, its amount and PAYMENTS_CURRENCY")
+        if self.packs and not self.currency:
+            raise ValueError("The packs need PAYMENTS_CURRENCY")
+        if len({item.code for item in self.packs}) != len(self.packs):
+            raise ValueError("Every pack needs its own code")
         return self
 
 

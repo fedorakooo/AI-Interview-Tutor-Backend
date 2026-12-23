@@ -129,11 +129,14 @@ class UsageReservationORM(Base):
         CheckConstraint("amount > 0", name="ck_usage_reservations_amount"),
         UniqueConstraint("operation_id", name="uq_usage_reservations_operation_id"),
         Index("ix_usage_reservations_period_id", "period_id"),
+        Index("ix_usage_reservations_pack_id", "pack_id"),
     )
 
     id: Mapped[UUID] = mapped_column(primary_key=True)
     operation_id: Mapped[UUID]
     period_id: Mapped[UUID] = mapped_column(ForeignKey("usage_periods.id", ondelete="CASCADE"))
+    # The interview is counted in this pack and not in the period.
+    pack_id: Mapped[UUID | None] = mapped_column(ForeignKey("interview_packs.id", ondelete="CASCADE"))
     amount: Mapped[int]
     status: Mapped[str] = mapped_column(String(16))
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
@@ -169,6 +172,7 @@ class CreditLedgerORM(Base):
         CheckConstraint("unpriced = (amount_microdollars IS NULL)", name="ck_credit_ledger_unpriced"),
         UniqueConstraint("entry_id", name="uq_credit_ledger_entry_id"),
         Index("ix_credit_ledger_period_id", "period_id"),
+        Index("ix_credit_ledger_pack_id", "pack_id"),
         Index("ix_credit_ledger_workspace_id", "workspace_id"),
     )
 
@@ -177,6 +181,7 @@ class CreditLedgerORM(Base):
     kind: Mapped[str] = mapped_column(String(32))
     workspace_id: Mapped[UUID]
     period_id: Mapped[UUID | None]
+    pack_id: Mapped[UUID | None]
     operation_id: Mapped[UUID | None]
     interviews: Mapped[int] = mapped_column(server_default=text("0"))
     provider: Mapped[str | None] = mapped_column(String(64))

@@ -1236,6 +1236,14 @@
           "interviews": {
             "$ref": "#/components/schemas/InterviewLimitResponse"
           },
+          "packs": {
+            "description": "The packs that have not expired, from the nearest end. They work only while a plan is in force",
+            "items": {
+              "$ref": "#/components/schemas/PackResponse"
+            },
+            "title": "Packs",
+            "type": "array"
+          },
           "payment": {
             "anyOf": [
               {
@@ -1303,6 +1311,7 @@
           "seats",
           "interviews",
           "usage",
+          "packs",
           "payment"
         ],
         "title": "EntitlementsResponse",
@@ -2379,6 +2388,14 @@
       },
       "OffersResponse": {
         "properties": {
+          "packs": {
+            "description": "Extra interviews for a workspace with a plan in force",
+            "items": {
+              "$ref": "#/components/schemas/PackOfferResponse"
+            },
+            "title": "Packs",
+            "type": "array"
+          },
           "plans": {
             "description": "Empty while nothing can be paid online: offer a request",
             "items": {
@@ -2389,7 +2406,8 @@
           }
         },
         "required": [
-          "plans"
+          "plans",
+          "packs"
         ],
         "title": "OffersResponse",
         "type": "object"
@@ -2529,11 +2547,99 @@
         "title": "OwnershipTransferRequest",
         "type": "object"
       },
+      "PackCheckoutRequest": {
+        "properties": {
+          "code": {
+            "maxLength": 32,
+            "title": "Code",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code"
+        ],
+        "title": "PackCheckoutRequest",
+        "type": "object"
+      },
+      "PackOfferResponse": {
+        "properties": {
+          "code": {
+            "description": "Send it to buy the pack",
+            "title": "Code",
+            "type": "string"
+          },
+          "interviews": {
+            "title": "Interviews",
+            "type": "integer"
+          },
+          "price": {
+            "$ref": "#/components/schemas/PriceResponse"
+          },
+          "valid_days": {
+            "description": "From the payment",
+            "title": "Valid Days",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "code",
+          "price",
+          "interviews",
+          "valid_days"
+        ],
+        "title": "PackOfferResponse",
+        "type": "object"
+      },
+      "PackResponse": {
+        "description": "Interviews that were bought once. They are used after the interviews of the period, the nearest end first.",
+        "properties": {
+          "expires_at": {
+            "format": "date-time",
+            "title": "Expires At",
+            "type": "string"
+          },
+          "interviews": {
+            "description": "Without the refunded ones",
+            "title": "Interviews",
+            "type": "integer"
+          },
+          "left": {
+            "title": "Left",
+            "type": "integer"
+          },
+          "purchased_at": {
+            "format": "date-time",
+            "title": "Purchased At",
+            "type": "string"
+          },
+          "reserved": {
+            "title": "Reserved",
+            "type": "integer"
+          },
+          "used": {
+            "title": "Used",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "interviews",
+          "used",
+          "reserved",
+          "left",
+          "purchased_at",
+          "expires_at"
+        ],
+        "title": "PackResponse",
+        "type": "object"
+      },
       "PaymentIssueKind": {
         "enum": [
           "subscription_mismatch",
           "duplicate_subscription",
-          "unknown_plan"
+          "unknown_plan",
+          "pack_mismatch",
+          "pack_refund_shortfall",
+          "pack_without_workspace"
         ],
         "title": "PaymentIssueKind",
         "type": "string"
@@ -8366,6 +8472,80 @@
           }
         ],
         "summary": "Get Workspace Offers",
+        "tags": [
+          "Payments"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspace_id}/billing/packs/checkout": {
+      "post": {
+        "description": "Open a page to pay for extra interviews. They appear when the provider confirms the payment.",
+        "operationId": "create_pack_checkout_api_v1_workspaces__workspace_id__billing_packs_checkout_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "workspace_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Workspace Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PackCheckoutRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaymentPageResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "description": "The role in the workspace does not allow this"
+          },
+          "404": {
+            "description": "Not found, or the workspace belongs to other people"
+          },
+          "409": {
+            "description": "The current plan or subscription does not allow it"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "502": {
+            "description": "The payment provider did not answer (PAYMENT_PROVIDER_ERROR)"
+          },
+          "503": {
+            "description": "Online payments are off, or this plan has no price (PAYMENTS_UNAVAILABLE)"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Create Pack Checkout",
         "tags": [
           "Payments"
         ]

@@ -1,10 +1,11 @@
-"""The only place where a payment changes a plan."""
+"""The only place where a payment changes a plan or a pack."""
 
 import logging
 from collections.abc import Mapping
 from uuid import UUID
 
 from platform_core.billing.application.interfaces import IBillingUnitOfWork
+from platform_core.billing.application.packs import refresh_pack
 from platform_core.billing.application.payments import PaymentTools
 from platform_core.billing.application.plan_assignment import change_subscription, lock_workspace
 from platform_core.billing.domain.payments import (
@@ -34,8 +35,12 @@ class HandlePaymentEvent:
     async def __call__(self, body: bytes, headers: Mapping[str, str]) -> None:
         event = self._tools.get_provider().read_event(body, headers)
         async with self._tools.unit_of_work() as uow:
-            if await uow.payments.add_event(event) and event.subscription_id:
+            if not await uow.payments.add_event(event):
+                return
+            if event.subscription_id:
                 await self._refresh_subscription(event.subscription_id, uow)
+            if event.payment_id:
+                await refresh_pack(event.payment_id, self._tools, uow)
 
     async def _refresh_subscription(self, subscription_id: str, uow: IBillingUnitOfWork) -> None:
         provider = self._tools.get_provider()

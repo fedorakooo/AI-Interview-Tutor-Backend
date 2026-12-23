@@ -14,6 +14,7 @@ from platform_core.billing.api.payment_routes import (
     create_payment_webhook_router,
 )
 from platform_core.billing.application.interfaces import IBillingUnitOfWork
+from platform_core.billing.application.packs import StartPackCheckout
 from platform_core.billing.application.payment_checks import (
     CheckPayments,
     EndOrphanSubscriptions,
@@ -30,6 +31,7 @@ from platform_core.billing.application.payments import (
     SetRenewal,
     StartPlanCheckout,
 )
+from platform_core.billing.domain.packs import PackOffer
 from platform_core.billing.domain.plans import Plan, PlanLimits, PlanPrice
 from platform_core.config import PaymentSettings, Settings
 from platform_core.platform.background import BackgroundTask
@@ -64,7 +66,7 @@ def build_payments(
         if client is not None:
             await client.aclose()
 
-    tools = PaymentTools(unit_of_work, provider, prices, limits, clock)
+    tools = PaymentTools(unit_of_work, provider, prices, _read_packs(settings.payments), limits, clock)
     return Payments(
         tools=tools,
         routers=(
@@ -74,6 +76,7 @@ def build_payments(
                 OpenPaymentPortal(tools),
                 ChangePaidSeats(tools),
                 SetRenewal(tools),
+                StartPackCheckout(tools),
             ),
             create_payment_webhook_router(HandlePaymentEvent(tools)),
             create_payment_admin_router(ListPaymentIssues(tools), ResolvePaymentIssue(tools)),
@@ -95,4 +98,13 @@ def _read_prices(settings: PaymentSettings) -> dict[Plan, PlanPrice]:
         plan: PlanPrice(price_id, amount, settings.currency)
         for plan, (price_id, amount) in configured.items()
         if price_id and amount is not None
+    }
+
+
+def _read_packs(settings: PaymentSettings) -> dict[str, PackOffer]:
+    return {
+        item.code: PackOffer(
+            item.code, item.interviews, item.valid_days, PlanPrice(item.price_id, item.amount, settings.currency)
+        )
+        for item in settings.packs
     }

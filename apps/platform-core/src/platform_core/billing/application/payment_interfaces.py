@@ -4,6 +4,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from uuid import UUID
 
+from platform_core.billing.domain.packs import PackOffer, PackPayment
 from platform_core.billing.domain.payments import (
     PaidSubscription,
     PaymentCustomer,
@@ -38,6 +39,9 @@ class IPaymentProvider(ABC):
     async def open_plan_checkout(self, customer_id: str, workspace_id: UUID, plan: Plan, seats: int) -> Checkout: ...
 
     @abstractmethod
+    async def open_pack_checkout(self, customer_id: str, workspace_id: UUID, pack: PackOffer) -> Checkout: ...
+
+    @abstractmethod
     async def close_checkout(self, checkout_id: str) -> str | None:
         """Stop the payment on this page. Return the subscription if the customer has already bought it there."""
 
@@ -62,6 +66,14 @@ class IPaymentProvider(ABC):
     @abstractmethod
     def list_subscriptions(self) -> AsyncIterator[ProviderSubscription]:
         """Return all of them, including the ended ones."""
+
+    @abstractmethod
+    async def get_pack_payment(self, payment_id: str) -> PackPayment | None:
+        """Return None for a payment that Core did not ask for, or that pays for something else."""
+
+    @abstractmethod
+    def list_pack_payments(self, since: datetime) -> AsyncIterator[str]:
+        """Return the payments for packs that were made after this moment."""
 
     @abstractmethod
     def read_event(self, body: bytes, headers: Mapping[str, str]) -> PaymentEvent:

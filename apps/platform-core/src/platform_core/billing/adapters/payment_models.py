@@ -70,7 +70,9 @@ class PaymentIssueORM(Base):
     __tablename__ = "payment_issues"
     __table_args__ = (
         CheckConstraint(
-            "kind IN ('subscription_mismatch', 'duplicate_subscription', 'unknown_plan')", name="ck_payment_issues_kind"
+            "kind IN ('subscription_mismatch', 'duplicate_subscription', 'unknown_plan', 'pack_mismatch',"
+            " 'pack_refund_shortfall', 'pack_without_workspace')",
+            name="ck_payment_issues_kind",
         ),
         Index(
             "uq_payment_issues_open", "kind", "external_id", unique=True, postgresql_where=text("resolved_at IS NULL")
@@ -87,3 +89,27 @@ class PaymentIssueORM(Base):
     resolved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     # Empty when the problem disappeared by itself.
     resolved_by: Mapped[UUID | None]
+
+
+class InterviewPackORM(Base):
+    """There is no check of the counters against ``interviews``, for the same reasons as in ``usage_periods``."""
+
+    __tablename__ = "interview_packs"
+    __table_args__ = (
+        CheckConstraint("interviews > 0 AND used >= 0 AND reserved >= 0", name="ck_interview_packs_counters"),
+        CheckConstraint("refunded BETWEEN 0 AND interviews", name="ck_interview_packs_refunded"),
+        CheckConstraint("expires_at > purchased_at", name="ck_interview_packs_dates"),
+        Index("ix_interview_packs_workspace_id_expires_at", "workspace_id", "expires_at"),
+    )
+
+    id: Mapped[UUID] = mapped_column(primary_key=True)
+    workspace_id: Mapped[UUID] = mapped_column(ForeignKey("workspaces.id", ondelete="CASCADE"))
+    # One payment gives one pack.
+    payment_id: Mapped[str] = mapped_column(String(255), unique=True)
+    interviews: Mapped[int]
+    refunded: Mapped[int] = mapped_column(server_default=text("0"))
+    used: Mapped[int] = mapped_column(server_default=text("0"))
+    reserved: Mapped[int] = mapped_column(server_default=text("0"))
+    purchased_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

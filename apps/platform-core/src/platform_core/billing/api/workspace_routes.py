@@ -7,6 +7,7 @@ from pydantic import BaseModel, Field
 
 from platform_core.billing.application.entitlements import Entitlements, GetEntitlements
 from platform_core.billing.application.plan_requests import RequestPlan
+from platform_core.billing.domain.packs import InterviewPack
 from platform_core.billing.domain.payments import PaidSubscription, PaymentStatus
 from platform_core.billing.domain.plan_request import PlanRequest, PlanRequestStatus
 from platform_core.billing.domain.plans import Plan
@@ -32,6 +33,28 @@ class InterviewLimitResponse(BaseModel):
 class UsageResponse(BaseModel):
     interviews_used: int = Field(description="Interviews of the current period that were started")
     interviews_reserved: int = Field(description="Interviews that were created and have not started yet")
+
+
+class PackResponse(BaseModel):
+    """Interviews that were bought once. They are used after the interviews of the period, the nearest end first."""
+
+    interviews: int = Field(description="Without the refunded ones")
+    used: int
+    reserved: int
+    left: int
+    purchased_at: datetime
+    expires_at: datetime
+
+    @classmethod
+    def from_pack(cls, pack: InterviewPack) -> "PackResponse":
+        return cls(
+            interviews=pack.interviews - pack.refunded,
+            used=pack.used,
+            reserved=pack.reserved,
+            left=pack.available,
+            purchased_at=pack.purchased_at,
+            expires_at=pack.expires_at,
+        )
 
 
 class PaymentResponse(BaseModel):
@@ -63,6 +86,9 @@ class EntitlementsResponse(BaseModel):
     seats: SeatsResponse
     interviews: InterviewLimitResponse
     usage: UsageResponse
+    packs: list[PackResponse] = Field(
+        description="The packs that have not expired, from the nearest end. They work only while a plan is in force"
+    )
     payment: PaymentResponse | None = Field(description="Empty when the plan is not paid online")
 
     @classmethod
@@ -81,6 +107,7 @@ class EntitlementsResponse(BaseModel):
                 needs_verified_email=interviews.needs_verified_email,
             ),
             usage=UsageResponse(interviews_used=interviews.used, interviews_reserved=interviews.reserved),
+            packs=[PackResponse.from_pack(item) for item in found.packs],
             payment=PaymentResponse.from_subscription(found.paid_subscription) if found.paid_subscription else None,
         )
 

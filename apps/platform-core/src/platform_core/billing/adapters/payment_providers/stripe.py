@@ -12,6 +12,7 @@ import httpx
 from platform_core.billing.adapters.payment_providers.signatures import SIGNATURE_HEADER, check_signature
 from platform_core.billing.application.payment_interfaces import Checkout, IPaymentProvider
 from platform_core.billing.domain.errors import InvalidWebhookError, PaymentProviderError
+from platform_core.billing.domain.packs import PackOffer, PackPayment
 from platform_core.billing.domain.payments import PaymentEvent, PaymentStatus, ProviderSubscription
 from platform_core.billing.domain.plans import Plan, PlanPrice
 from platform_core.platform.clock import Clock
@@ -33,6 +34,8 @@ STATUSES = {
     "canceled": PaymentStatus.ENDED,
     "incomplete_expired": PaymentStatus.EXPIRED,
 }
+
+PAYMENT_EVENTS = ("checkout.session.", "refund.", "charge.refund")
 
 type Form = dict[str, str]
 
@@ -64,6 +67,18 @@ class StripePaymentProvider(IPaymentProvider):
             "line_items[0][quantity]": str(seats),
             "subscription_data[metadata][workspace_id]": str(workspace_id),
             "subscription_data[metadata][plan]": plan,
+        }
+        return await self._open_checkout(form)
+
+    async def open_pack_checkout(self, customer_id: str, workspace_id: UUID, pack: PackOffer) -> Checkout:
+        form = {
+            "mode": "payment",
+            "customer": customer_id,
+            "line_items[0][price]": pack.price.price_id,
+            "line_items[0][quantity]": "1",
+            "payment_intent_data[metadata][workspace_id]": str(workspace_id),
+            "payment_intent_data[metadata][pack_interviews]": str(pack.interviews),
+            "payment_intent_data[metadata][pack_valid_days]": str(pack.valid_days),
         }
         return await self._open_checkout(form)
 
@@ -122,28 +137,49 @@ class StripePaymentProvider(IPaymentProvider):
         return self._to_subscription(found) if found else None
 
     async def list_subscriptions(self) -> AsyncIterator[ProviderSubscription]:
-        params = {"status": "all", "limit": str(PAGE_SIZE)}
-        while True:
-            page = await self._read(await self._send("GET", "/subscriptions", params=params))
-            for item in page["data"]:
-                yield self._to_subscription(item)
-            if not page["has_more"]:
-                return
-            params["starting_after"] = page["data"][-1]["id"]
+        async for item in self._list("/subscriptions", {"status": "all"}):
+            yield self._to_subscription(item)
+
+    async def get_pack_payment(self, payment_id: str) -> PackPayment | None:
+        found = await self._get(f"/payment_intents/{payment_id}")
+        if found is None or not _is_for_pack(found):
+            return None
+        metadata, refunded = found["metadata"], 0
+        # A payment has the refunds that are on their way, and a failed one returns the interviews.
+        async for item in self._list("/refunds", {"payment_intent": payment_id}):
+            if item["status"] not in ("failed", "canceled"):
+                refunded += item["amount"]
+        return PackPayment(
+            id=found["id"],
+            workspace_id=UUID(metadata["workspace_id"]),
+            interviews=int(metadata["pack_interviews"]),
+            valid_days=int(metadata["pack_valid_days"]),
+            is_paid=found["status"] == "succeeded",
+            paid_at=_to_time(found["created"]),
+            amount=found["amount"],
+            refunded_amount=refunded,
+        )
+
+    async def list_pack_payments(self, since: datetime) -> AsyncIterator[str]:
+        async for item in self._list("/payment_intents", {"created[gte]": str(int(since.timestamp()))}):
+            if _is_for_pack(item):
+                yield str(item["id"])
 
     def read_event(self, body: bytes, headers: Mapping[str, str]) -> PaymentEvent:
         check_signature(body, headers.get(SIGNATURE_HEADER), self._webhook_secret, self._clock())
         try:
             event = json.loads(body)
             event_id, event_type, content = str(event["id"]), str(event["type"]), event["data"]["object"]
-            subscription_id = None
+            subscription_id = payment_id = None
             if event_type.startswith("customer.subscription."):
                 subscription_id = str(content["id"])
             elif event_type.startswith("checkout.session.") and content.get("subscription"):
                 subscription_id = str(content["subscription"])
+            elif event_type.startswith(PAYMENT_EVENTS) and content.get("payment_intent"):
+                payment_id = str(content["payment_intent"])
         except (ValueError, KeyError, TypeError, AttributeError):
             raise InvalidWebhookError() from None
-        return PaymentEvent(event_id, event_type, subscription_id)
+        return PaymentEvent(event_id, event_type, subscription_id, payment_id)
 
     async def _open_checkout(self, form: Form) -> Checkout:
         separator = "&" if "?" in self._page_url else "?"
@@ -153,6 +189,16 @@ class StripePaymentProvider(IPaymentProvider):
         }
         created = await self._post("/checkout/sessions", {**form, **pages}, idempotency_key=str(uuid4()))
         return Checkout(str(created["id"]), str(created["url"]))
+
+    async def _list(self, path: str, params: Form) -> AsyncIterator[dict[str, Any]]:
+        params = {**params, "limit": str(PAGE_SIZE)}
+        while True:
+            page = await self._read(await self._send("GET", path, params=params))
+            for item in page["data"]:
+                yield item
+            if not page["has_more"]:
+                return
+            params["starting_after"] = page["data"][-1]["id"]
 
     async def _get(self, path: str, params: Form | None = None) -> dict[str, Any] | None:
         response = await self._send("GET", path, params=params)
@@ -211,6 +257,11 @@ def create_stripe_client(secret_key: str) -> httpx.AsyncClient:
     return httpx.AsyncClient(
         base_url=API_URL, headers={"Authorization": f"Bearer {secret_key}", "Stripe-Version": API_VERSION}, timeout=10
     )
+
+
+def _is_for_pack(payment: dict[str, Any]) -> bool:
+    metadata = payment["metadata"]
+    return bool(_to_workspace_id(metadata.get("workspace_id")) and metadata.get("pack_interviews"))
 
 
 def _path(subscription_id: str) -> str:

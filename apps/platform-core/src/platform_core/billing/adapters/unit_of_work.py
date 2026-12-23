@@ -1,4 +1,5 @@
 from platform_core.billing.adapters.legacy_plans import LegacyPlanCopy
+from platform_core.billing.adapters.pack_repository import PackRepository
 from platform_core.billing.adapters.payment_repository import PaymentIssueRepository, PaymentRepository
 from platform_core.billing.adapters.repository import PlanRequestRepository, SubscriptionRepository
 from platform_core.billing.adapters.usage_repository import CreditLedger, ReservationRepository, UsagePeriodRepository
@@ -6,6 +7,7 @@ from platform_core.billing.application.interfaces import (
     IBillingUnitOfWork,
     ICreditLedger,
     ILegacyPlanCopy,
+    IPackRepository,
     IPlanRequestRepository,
     IReservationRepository,
     ISubscriptionRepository,
@@ -27,6 +29,10 @@ class BillingUnitOfWork(IBillingUnitOfWork):
     @property
     def usage_periods(self) -> IUsagePeriodRepository:
         return UsagePeriodRepository(self.session)
+
+    @property
+    def packs(self) -> IPackRepository:
+        return PackRepository(self.session)
 
     @property
     def reservations(self) -> IReservationRepository:

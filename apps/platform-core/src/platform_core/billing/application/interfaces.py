@@ -6,6 +6,7 @@ from uuid import UUID
 
 from platform_core.billing.application.payment_interfaces import IPaymentIssueRepository, IPaymentRepository
 from platform_core.billing.domain.credits import LedgerEntry, ModelPrice, ModelUsage
+from platform_core.billing.domain.packs import InterviewPack
 from platform_core.billing.domain.plan_request import PlanRequest, PlanRequestStatus
 from platform_core.billing.domain.plans import Plan
 from platform_core.billing.domain.reservation import Reservation, ReservationStatus
@@ -24,14 +25,15 @@ class EndingPlan:
 
 @dataclass(frozen=True)
 class UsageMismatch:
-    """A period whose counters differ from the ledger or from its reservations."""
+    """A period or a pack whose counters differ from the ledger or from its reservations."""
 
-    period_id: UUID
+    period_id: UUID | None
     used: int
     reserved: int
     used_in_ledger: int
     settled_reservations: int
     held_reservations: int
+    pack_id: UUID | None = None
 
 
 class ISubscriptionRepository(ABC):
@@ -98,6 +100,29 @@ class IUsagePeriodRepository(ABC):
 
     @abstractmethod
     async def save_threshold(self, period: UsagePeriod) -> None: ...
+
+
+class IPackRepository(ABC):
+    """The locks are taken in one order: the workspace, the period, the packs."""
+
+    @abstractmethod
+    async def find_active(self, workspace_id: UUID, now: datetime, *, for_update: bool = False) -> list[InterviewPack]:
+        """Return the packs that have not expired, from the nearest end."""
+
+    @abstractmethod
+    async def find_all_active(self, now: datetime) -> list[InterviewPack]: ...
+
+    @abstractmethod
+    async def get_by_payment(self, payment_id: str, *, for_update: bool = False) -> InterviewPack | None: ...
+
+    @abstractmethod
+    async def add(self, pack: InterviewPack) -> None: ...
+
+    @abstractmethod
+    async def save_refunded(self, pack: InterviewPack) -> None: ...
+
+    @abstractmethod
+    async def change(self, pack_id: UUID, change: UsageChange) -> None: ...
 
 
 class IReservationRepository(ABC):
@@ -217,6 +242,10 @@ class IBillingUnitOfWork(SqlAlchemyUnitOfWork):
     @property
     @abstractmethod
     def usage_periods(self) -> IUsagePeriodRepository: ...
+
+    @property
+    @abstractmethod
+    def packs(self) -> IPackRepository: ...
 
     @property
     @abstractmethod

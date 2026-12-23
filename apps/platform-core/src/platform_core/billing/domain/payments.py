@@ -140,6 +140,7 @@ class PaymentEvent:
     id: str
     type: str
     subscription_id: str | None = None
+    payment_id: str | None = None
 
 
 @dataclass
@@ -158,6 +159,12 @@ class PaymentIssueKind(StrEnum):
     DUPLICATE_SUBSCRIPTION = "duplicate_subscription"
     # The provider reported a subscription whose plan Core does not know.
     UNKNOWN_PLAN = "unknown_plan"
+    # The daily check found that a pack and its payment disagree.
+    PACK_MISMATCH = "pack_mismatch"
+    # A refund was larger than the unused rest of the pack.
+    PACK_REFUND_SHORTFALL = "pack_refund_shortfall"
+    # A pack was paid after its workspace had been closed.
+    PACK_WITHOUT_WORKSPACE = "pack_without_workspace"
 
 
 @dataclass

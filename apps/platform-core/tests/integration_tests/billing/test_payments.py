@@ -1,6 +1,5 @@
 import asyncio
 import logging
-from collections.abc import AsyncIterator
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from typing import Any
@@ -8,7 +7,6 @@ from uuid import UUID, uuid4
 
 import httpx
 import pytest
-import pytest_asyncio
 
 from platform_core.billing.adapters.payment_providers.local import LocalPaymentProvider, Webhook
 from platform_core.billing.adapters.payment_repository import PaymentRepository
@@ -18,44 +16,17 @@ from platform_core.billing.domain.plans import Plan
 from platform_core.config import PaymentSettings, Settings
 from platform_core.main import create_app
 from platform_core.workspaces.repository import WorkspaceRepository
-from tests.integration_tests.billing.conftest import Billing, Usage, answer
-from tests.integration_tests.billing.payments import Payments
+from tests.integration_tests.billing.conftest import Billing, answer
+from tests.integration_tests.billing.payments import Payments, payments, settings
 from tests.integration_tests.billing.test_seats import slow
+
+__all__ = ["payments", "settings"]
 
 JANUARY = datetime(2035, 1, 31, 12, tzinfo=UTC)
 FEBRUARY = JANUARY.replace(month=2, day=28)
 MARCH = JANUARY.replace(month=3)
 
 repeated = pytest.mark.parametrize("attempt", range(3))
-
-
-@pytest.fixture
-def settings(settings: Settings) -> Settings:
-    payments = PaymentSettings(
-        provider="local",
-        currency="usd",
-        pro_price_id="price_pro",
-        pro_price_amount=100,
-        team_seat_price_id="price_seat",
-        team_seat_price_amount=200,
-    )
-    return settings.model_copy(update={"payments": payments, "debug": True})
-
-
-def provider_of(billing: Billing) -> LocalPaymentProvider:
-    transport: Any = billing.identity.client._transport
-    provider = transport.app.state.container.billing.payment_provider
-    assert isinstance(provider, LocalPaymentProvider)
-    return provider
-
-
-@pytest_asyncio.fixture
-async def payments(billing: Billing, usage: Usage) -> AsyncIterator[Payments]:
-    tables = "TRUNCATE payment_events, payment_issues, paid_subscriptions CASCADE"
-    yield Payments(billing, usage, provider_of(billing))
-    # Nothing refers to a deleted workspace from these tables, so the common cleanup does not reach them.
-    await billing.identity.query("UPDATE subscriptions SET paid_subscription_id = NULL")
-    await billing.identity.query(tables.replace(" CASCADE", ", subscriptions CASCADE"))
 
 
 async def test_a_payment_starts_the_plan_and_the_return_page_does_not(billing: Billing, payments: Payments) -> None:
@@ -193,6 +164,7 @@ async def test_only_the_owner_and_the_admins_manage_the_payments(billing: Billin
     calls: list[tuple[str, str, dict[str, Any] | None]] = [
         ("GET", "/offers", None),
         ("POST", "/checkout", {"plan": "team", "seats": 5}),
+        ("POST", "/packs/checkout", {"code": "small"}),
         ("PUT", "/seats", {"seats": 6}),
         ("PUT", "/cancellation", None),
         ("DELETE", "/cancellation", None),
@@ -202,7 +174,7 @@ async def test_only_the_owner_and_the_admins_manage_the_payments(billing: Billin
         for method, path, body in calls:
             response = await payments.request(person, method, acme, path, json=body)
             assert response.status_code == status, (path, response.text)
-    assert payments.provider.checkouts == {}
+    assert payments.provider.checkouts == payments.provider.pack_checkouts == {}
 
     await payments.buy(acme, admin, "team", 5)
     for person in (admin, owner):
@@ -499,9 +471,10 @@ async def test_without_a_provider_the_payments_are_off(settings: Settings, billi
     async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://core") as client:
         owner.client = client
         path = f"/workspaces/{await billing.personal(owner)}/billing"
-        assert (await owner.request("GET", f"{path}/offers")).json() == {"plans": []}
+        assert (await owner.request("GET", f"{path}/offers")).json() == {"plans": [], "packs": []}
         off = (503, "PAYMENTS_UNAVAILABLE")
         assert answer(await owner.request("POST", f"{path}/checkout", json={"plan": "pro"})) == off
+        assert answer(await owner.request("POST", f"{path}/packs/checkout", json={"code": "small"})) == off
         assert answer(await owner.request("POST", f"{path}/portal")) == off
         assert answer(await owner.request("PUT", f"{path}/seats", json={"seats": 2})) == off
         assert answer(await owner.request("PUT", f"{path}/cancellation")) == off

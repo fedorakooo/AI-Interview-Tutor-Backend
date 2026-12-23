@@ -5,6 +5,7 @@ from uuid import UUID
 from fastapi import APIRouter, Query, Request
 from pydantic import BaseModel, Field
 
+from platform_core.billing.application.packs import StartPackCheckout
 from platform_core.billing.application.payment_checks import ListPaymentIssues, ResolvePaymentIssue
 from platform_core.billing.application.payment_events import HandlePaymentEvent
 from platform_core.billing.application.payments import (
@@ -15,6 +16,7 @@ from platform_core.billing.application.payments import (
     SetRenewal,
     StartPlanCheckout,
 )
+from platform_core.billing.domain.packs import PackOffer
 from platform_core.billing.domain.payments import PaymentIssue, PaymentIssueKind
 from platform_core.billing.domain.plans import Plan
 from platform_core.identity.public import CurrentUser, PlatformAdmin
@@ -49,13 +51,34 @@ class PlanOfferResponse(BaseModel):
         )
 
 
+class PackOfferResponse(BaseModel):
+    code: str = Field(description="Send it to buy the pack")
+    price: PriceResponse
+    interviews: int
+    valid_days: int = Field(description="From the payment")
+
+    @classmethod
+    def from_offer(cls, offer: PackOffer) -> "PackOfferResponse":
+        return cls(
+            code=offer.code,
+            price=PriceResponse(amount=offer.price.amount, currency=offer.price.currency),
+            interviews=offer.interviews,
+            valid_days=offer.valid_days,
+        )
+
+
 class OffersResponse(BaseModel):
     plans: list[PlanOfferResponse] = Field(description="Empty while nothing can be paid online: offer a request")
+    packs: list[PackOfferResponse] = Field(description="Extra interviews for a workspace with a plan in force")
 
 
 class PlanCheckoutRequest(BaseModel):
     plan: Literal[Plan.PRO, Plan.TEAM]
     seats: int | None = Field(default=None, ge=1, le=10_000, description="Required for team, empty for pro")
+
+
+class PackCheckoutRequest(BaseModel):
+    code: str = Field(max_length=32)
 
 
 class PaymentPageResponse(BaseModel):
@@ -101,6 +124,7 @@ def create_payment_router(
     open_portal: OpenPaymentPortal,
     change_seats: ChangePaidSeats,
     set_renewal: SetRenewal,
+    start_pack_checkout: StartPackCheckout,
 ) -> APIRouter:
     """For the owner of the workspace and the admins of an organization."""
     router = APIRouter(prefix="/workspaces/{workspace_id}/billing", tags=["Payments"])
@@ -108,12 +132,22 @@ def create_payment_router(
     @router.get("/offers", responses=ACCESS_RESPONSES)
     async def get_workspace_offers(workspace_id: UUID, user: CurrentUser) -> OffersResponse:
         offers = await get_offers(workspace_id, user.user_id)
-        return OffersResponse(plans=[PlanOfferResponse.from_offer(item) for item in offers])
+        return OffersResponse(
+            plans=[PlanOfferResponse.from_offer(item) for item in offers.plans],
+            packs=[PackOfferResponse.from_offer(item) for item in offers.packs],
+        )
 
     @router.post("/checkout", status_code=201, responses=PAYMENT_RESPONSES)
     async def create_checkout(workspace_id: UUID, user: CurrentUser, body: PlanCheckoutRequest) -> PaymentPageResponse:
         """Open a page to pay for a plan. The plan starts when the provider confirms the payment, not on the return."""
         return PaymentPageResponse(url=await start_checkout(workspace_id, user.user_id, body.plan, body.seats))
+
+    @router.post("/packs/checkout", status_code=201, responses=PAYMENT_RESPONSES)
+    async def create_pack_checkout(
+        workspace_id: UUID, user: CurrentUser, body: PackCheckoutRequest
+    ) -> PaymentPageResponse:
+        """Open a page to pay for extra interviews. They appear when the provider confirms the payment."""
+        return PaymentPageResponse(url=await start_pack_checkout(workspace_id, user.user_id, body.code))
 
     @router.post("/portal", status_code=201, responses=PAYMENT_RESPONSES)
     async def create_portal(workspace_id: UUID, user: CurrentUser) -> PaymentPageResponse:

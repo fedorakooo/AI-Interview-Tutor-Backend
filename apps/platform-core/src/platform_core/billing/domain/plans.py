@@ -27,7 +27,7 @@ class PlanLimits:
 
 @dataclass(frozen=True)
 class PlanPrice:
-    """The price of one seat for a month. ``amount`` is in the smallest unit of the currency, and only for display."""
+    """``amount`` is in the smallest unit of the currency, and it is only for display."""
 
     price_id: str
     amount: int

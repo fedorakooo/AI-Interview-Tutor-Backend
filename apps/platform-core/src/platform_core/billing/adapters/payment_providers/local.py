@@ -13,6 +13,7 @@ from uuid import UUID
 from platform_core.billing.adapters.payment_providers.signatures import SIGNATURE_HEADER, check_signature, sign
 from platform_core.billing.application.payment_interfaces import Checkout, IPaymentProvider
 from platform_core.billing.domain.errors import InvalidWebhookError, PaymentProviderError
+from platform_core.billing.domain.packs import PackOffer, PackPayment
 from platform_core.billing.domain.payments import PaymentEvent, PaymentStatus, ProviderSubscription
 from platform_core.billing.domain.plans import Plan
 from platform_core.billing.domain.usage_period import month_around
@@ -37,6 +38,12 @@ class PlanCheckout:
     subscription_id: str | None = None
 
 
+@dataclass
+class PackCheckout:
+    workspace_id: UUID
+    pack: PackOffer
+
+
 class LocalPaymentProvider(IPaymentProvider):
     def __init__(self, page_url: str, clock: Clock) -> None:
         self._page_url = page_url
@@ -44,7 +51,9 @@ class LocalPaymentProvider(IPaymentProvider):
         self._customers: dict[UUID, str] = {}
         self.clock = clock
         self.checkouts: dict[str, PlanCheckout] = {}
+        self.pack_checkouts: dict[str, PackCheckout] = {}
         self.subscriptions: dict[str, ProviderSubscription] = {}
+        self.pack_payments: dict[str, PackPayment] = {}
         # Every change of the seats: the subscription, the new number and whether it was charged.
         self.seat_changes: list[tuple[str, int, bool]] = []
 
@@ -54,6 +63,11 @@ class LocalPaymentProvider(IPaymentProvider):
     async def open_plan_checkout(self, customer_id: str, workspace_id: UUID, plan: Plan, seats: int) -> Checkout:
         checkout_id = self._next_id("cs")
         self.checkouts[checkout_id] = PlanCheckout(customer_id, workspace_id, plan, seats)
+        return Checkout(checkout_id, f"{self._page_url}?checkout={checkout_id}")
+
+    async def open_pack_checkout(self, customer_id: str, workspace_id: UUID, pack: PackOffer) -> Checkout:
+        checkout_id = self._next_id("cs")
+        self.pack_checkouts[checkout_id] = PackCheckout(workspace_id, pack)
         return Checkout(checkout_id, f"{self._page_url}?checkout={checkout_id}")
 
     async def close_checkout(self, checkout_id: str) -> str | None:
@@ -82,6 +96,14 @@ class LocalPaymentProvider(IPaymentProvider):
         for item in list(self.subscriptions.values()):
             yield item
 
+    async def get_pack_payment(self, payment_id: str) -> PackPayment | None:
+        return self.pack_payments.get(payment_id)
+
+    async def list_pack_payments(self, since: datetime) -> AsyncIterator[str]:
+        for item in list(self.pack_payments.values()):
+            if item.paid_at >= since:
+                yield item.id
+
     def read_event(self, body: bytes, headers: Mapping[str, str]) -> PaymentEvent:
         check_signature(body, headers.get(SIGNATURE_HEADER), WEBHOOK_SECRET, self.clock())
         try:
@@ -107,6 +129,28 @@ class LocalPaymentProvider(IPaymentProvider):
         )
         return self.report(checkout.subscription_id)
 
+    def pay_pack(self, checkout_id: str) -> str:
+        """Pay for a pack and return the payment."""
+        checkout = self.pack_checkouts.pop(checkout_id)
+        payment_id, pack = self._next_id("pi"), checkout.pack
+        self.pack_payments[payment_id] = PackPayment(
+            id=payment_id,
+            workspace_id=checkout.workspace_id,
+            interviews=pack.interviews,
+            valid_days=pack.valid_days,
+            is_paid=True,
+            paid_at=self.clock().replace(microsecond=0),
+            amount=pack.price.amount,
+            refunded_amount=0,
+        )
+        return payment_id
+
+    def refund_pack(self, payment_id: str, amount: int) -> Webhook:
+        """Return this part of the price. A negative number takes a failed refund back."""
+        payment = self.pack_payments[payment_id]
+        self.pack_payments[payment_id] = replace(payment, refunded_amount=payment.refunded_amount + amount)
+        return self.report_pack(payment_id)
+
     def renew(self, subscription_id: str) -> Webhook:
         """Charge for the month that contains the current time. It also pays an overdue month."""
         _, end = month_around(self._get(subscription_id).started_at, self.clock())
@@ -125,8 +169,13 @@ class LocalPaymentProvider(IPaymentProvider):
 
     def report(self, subscription_id: str) -> Webhook:
         """Return a new message about the current state."""
-        event = {"id": self._next_id("evt"), "type": "subscription.changed", "subscription_id": subscription_id}
-        body = json.dumps(event).encode()
+        return self._sign({"type": "subscription.changed", "subscription_id": subscription_id})
+
+    def report_pack(self, payment_id: str) -> Webhook:
+        return self._sign({"type": "payment.changed", "payment_id": payment_id})
+
+    def _sign(self, event: dict[str, str]) -> Webhook:
+        body = json.dumps({"id": self._next_id("evt"), **event}).encode()
         return Webhook(body, {SIGNATURE_HEADER: sign(body, WEBHOOK_SECRET, self.clock())})
 
     def _get(self, subscription_id: str) -> ProviderSubscription:

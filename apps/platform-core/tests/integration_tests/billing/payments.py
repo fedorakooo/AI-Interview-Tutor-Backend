@@ -1,17 +1,20 @@
-"""Steps of the customers who pay online, shared by the tests of the plans and of the packs."""
+"""Steps and fixtures of the customers who pay online, shared by the tests of the plans and of the packs."""
 
+from collections.abc import AsyncIterator
 from dataclasses import dataclass, field
-from datetime import UTC, datetime
 from typing import Any
 from uuid import UUID
 
 import httpx
+import pytest
+import pytest_asyncio
 
 from platform_core.billing.adapters.payment_providers.local import LocalPaymentProvider, Webhook
 from platform_core.billing.application.payment_checks import CheckPayments, EndOrphanSubscriptions
 from platform_core.billing.application.payment_events import HandlePaymentEvent
 from platform_core.billing.application.payments import PaymentTools
 from platform_core.billing.domain.plans import Plan
+from platform_core.config import PackSettings, PaymentSettings, Settings
 from tests.integration_tests.billing.conftest import Billing, Usage
 from tests.integration_tests.identity.conftest import Session
 
@@ -27,7 +30,7 @@ class Payments:
 
     def __post_init__(self) -> None:
         self.provider.clock = self.usage.clock
-        self.tools = PaymentTools(self.usage.unit_of_work, self.provider, {}, self.usage.limits, self.usage.clock)
+        self.tools = PaymentTools(self.usage.unit_of_work, self.provider, {}, {}, self.usage.limits, self.usage.clock)
         self.check = CheckPayments(self.tools)
         self.end_orphans = EndOrphanSubscriptions(self.tools)
 
@@ -57,6 +60,22 @@ class Payments:
         assert subscription_id is not None
         return subscription_id
 
+    async def pack_checkout(self, workspace_id: str, by: Session, code: str = "small") -> str:
+        response = await self.request(by, "POST", workspace_id, "/packs/checkout", json={"code": code})
+        assert response.status_code == 201, response.text
+        return str(response.json()["url"]).split("?checkout=")[1]
+
+    async def buy_pack(self, workspace_id: str, by: Session, code: str = "small") -> str:
+        """Pay for a pack and return the payment."""
+        payment_id = self.provider.pay_pack(await self.pack_checkout(workspace_id, by, code))
+        await self.send(self.provider.report_pack(payment_id))
+        return payment_id
+
+    async def packs(self, workspace_id: str, by: Session) -> list[tuple[int, int, int, int]]:
+        """Return the paid, used, reserved and left interviews of every pack, from the nearest end."""
+        found = (await self.usage.entitlements(workspace_id, by)).packs
+        return [(item.interviews - item.refunded, item.used, item.reserved, item.available) for item in found]
+
     async def plan(self, workspace_id: str, by: Session) -> tuple[Plan | None, bool, int | None]:
         found = await self.usage.entitlements(workspace_id, by)
         return found.subscription.plan, found.is_in_force, found.subscription.seats
@@ -71,5 +90,32 @@ class Payments:
         )
 
 
-def real_now() -> datetime:
-    return datetime.now(UTC)
+@pytest.fixture
+def settings(settings: Settings) -> Settings:
+    payments = PaymentSettings(
+        provider="local",
+        currency="usd",
+        pro_price_id="price_pro",
+        pro_price_amount=100,
+        team_seat_price_id="price_seat",
+        team_seat_price_amount=200,
+        packs=(
+            PackSettings(code="small", interviews=3, valid_days=30, price_id="price_small", amount=300),
+            PackSettings(code="large", interviews=10, valid_days=90, price_id="price_large", amount=900),
+        ),
+    )
+    return settings.model_copy(update={"payments": payments, "debug": True})
+
+
+def provider_of(billing: Billing) -> LocalPaymentProvider:
+    transport: Any = billing.identity.client._transport
+    provider = transport.app.state.container.billing.payment_provider
+    assert isinstance(provider, LocalPaymentProvider)
+    return provider
+
+
+@pytest_asyncio.fixture
+async def payments(billing: Billing, usage: Usage) -> AsyncIterator[Payments]:
+    yield Payments(billing, usage, provider_of(billing))
+    # Nothing refers to a deleted workspace from these tables, so the common cleanup does not reach them.
+    await billing.identity.query("TRUNCATE payment_events, payment_issues, paid_subscriptions, subscriptions CASCADE")

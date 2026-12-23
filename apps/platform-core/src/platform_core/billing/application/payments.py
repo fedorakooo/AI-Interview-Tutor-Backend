@@ -16,6 +16,7 @@ from platform_core.billing.domain.errors import (
     PlanTermsError,
     SeatsTakenError,
 )
+from platform_core.billing.domain.packs import PackOffer
 from platform_core.billing.domain.payments import PaidSubscription, PaymentCustomer, PaymentStatus
 from platform_core.billing.domain.plans import Plan, PlanLimits, PlanPrice
 from platform_core.billing.domain.subscription import Subscription, check_plan_is_available
@@ -32,12 +33,19 @@ class PlanOffer:
 
 
 @dataclass(frozen=True)
+class Offers:
+    plans: list[PlanOffer]
+    packs: list[PackOffer]
+
+
+@dataclass(frozen=True)
 class PaymentTools:
     """What every use case about payments needs. Without ``provider`` the online payments are off."""
 
     unit_of_work: Callable[[], IBillingUnitOfWork]
     provider: IPaymentProvider | None
     prices: Mapping[Plan, PlanPrice]
+    packs: Mapping[str, PackOffer]
     limits: PlanLimits
     clock: Clock
 
@@ -51,19 +59,20 @@ class GetOffers:
     def __init__(self, tools: PaymentTools) -> None:
         self._tools = tools
 
-    async def __call__(self, workspace_id: UUID, user_id: UUID) -> list[PlanOffer]:
+    async def __call__(self, workspace_id: UUID, user_id: UUID) -> Offers:
         """Return nothing while the online payments are off."""
         async with self._tools.unit_of_work() as uow:
             access = await require_access(workspace_id, user_id, Permission.MANAGE_PAYMENTS, uow)
         if self._tools.provider is None:
-            return []
+            return Offers([], [])
         limits, is_organization = self._tools.limits, access.workspace.kind == WorkspaceKind.ORGANIZATION
         interviews = {Plan.PRO: limits.pro_interviews, Plan.TEAM: limits.team_interviews_per_seat}
-        return [
+        plans = [
             PlanOffer(plan, price, interviews[plan], is_per_seat=plan == Plan.TEAM)
             for plan, price in self._tools.prices.items()
             if plan.is_for_organizations == is_organization
         ]
+        return Offers(plans, list(self._tools.packs.values()))
 
 
 class StartPlanCheckout:
