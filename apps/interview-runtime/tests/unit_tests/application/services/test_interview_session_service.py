@@ -369,3 +369,37 @@ async def test_journal_without_a_context_continues_with_the_fetched_one(new_harn
 
     assert isinstance(outputs[-1], MessageCompleted)
     assert harness.interviewer.requests[-1].cv == TEST_CV
+
+
+async def test_covered_subtopics_are_recorded_for_the_topic_they_belong_to(new_harness: HarnessFactory) -> None:
+    evaluator = ScriptedEvaluator(
+        lambda request: EvaluationResult(
+            answer_was_complete=True,
+            evidence=(
+                EvidenceDraft(
+                    focus_id="api_design",
+                    level=EvidenceLevel.ADEQUATE,
+                    quotes=(request.answer_text,),
+                    reasoning="Explains idempotency.",
+                ),
+            ),
+            # The last two belong to a topic without evidence and to no topic.
+            covered_must_cover=("indexes", "idempotency", "GIL", "unknown"),
+        )
+    )
+    harness = new_harness(evaluator=evaluator)
+    await harness.open()
+
+    await harness.answer("an index and an idempotency key")
+
+    coverage = (await harness.state()).coverage
+    assert {focus_id: item.covered_must_cover for focus_id, item in coverage.items()} == {
+        "databases": ("indexes",),
+        "api_design": ("idempotency",),
+        "python_core": ("GIL",),
+    }
+    assert {focus_id: item.evidence_count for focus_id, item in coverage.items()} == {
+        "databases": 0,
+        "api_design": 1,
+        "python_core": 0,
+    }

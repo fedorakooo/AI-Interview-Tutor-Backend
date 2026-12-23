@@ -14,6 +14,9 @@ from src.domain.services.journal_folder import JournalFolder
 from src.domain.value_objects.ask_focus import AskFocus
 from src.domain.value_objects.ask_intro import AskIntro
 from src.domain.value_objects.complete import Complete
+from src.domain.value_objects.focus_coverage import FocusCoverage
+from src.domain.value_objects.interview_template import InterviewTemplate
+from src.domain.value_objects.message_record import MessageRecord
 
 from tests.fakes.builders import build_events, build_template
 
@@ -132,3 +135,57 @@ def test_pending_question_detection() -> None:
     assert planner.pending_question(JournalFolder.fold(events[:2])) is not None
     assert planner.pending_question(JournalFolder.fold(events[:3])) is None
     assert planner.pending_question(JournalFolder.fold(events)) is None
+
+
+def state_with(asked: dict[str, int], covered: tuple[str, ...] = ()) -> SessionState:
+    """A state with the number of the questions of every topic and the topics that have all their evidence."""
+    state = state_until(CvPolicy.REQUIRED, 1)
+    topics = [focus_id for focus_id, count in asked.items() for _ in range(count)]
+    state.messages = {
+        seq: MessageRecord(seq=seq, role="interviewer", text="?", kind=MessageKind.QUESTION, focus_id=focus_id)
+        for seq, focus_id in enumerate(topics, start=2)
+    }
+    state.questions_asked = len(topics)
+    state.coverage = {
+        focus_id: FocusCoverage(focus_id=focus_id, status=CoverageStatus.COVERED, evidence_count=2)
+        for focus_id in covered
+    }
+    return state
+
+
+def template_without_custom_questions(question_count: int) -> InterviewTemplate:
+    return replace(build_template(CvPolicy.REQUIRED), custom_questions=(), question_count=question_count)
+
+
+def test_evidence_from_other_answers_does_not_replace_the_question_of_a_required_topic() -> None:
+    state = state_with({"python_core": 2}, covered=("python_core", "databases", "api_design", "async_io", "testing"))
+    planner = InterviewPlanner(template_without_custom_questions(9))
+
+    assert planner.next_action(state, timedelta()) == AskFocus("databases", MessageKind.QUESTION)
+
+    asked = state_with(
+        {"python_core": 2, "databases": 1, "api_design": 1},
+        covered=("python_core", "databases", "api_design", "async_io", "testing"),
+    )
+    # Evidence from elsewhere still counts, so one question is enough, and an optional topic needs none.
+    assert planner.next_action(asked, timedelta()) == Complete(CompletionReason.ALL_COVERED)
+
+
+def test_last_questions_belong_to_the_required_topics_that_were_not_asked() -> None:
+    criteria = tuple(
+        replace(focus, min_evidence=3 if focus.id == "python_core" else 1)
+        for focus in build_template(CvPolicy.REQUIRED).criteria
+    )
+    planner = InterviewPlanner(replace(template_without_custom_questions(4), criteria=criteria))
+
+    assert planner.next_action(state_with({"python_core": 1}), timedelta()) == AskFocus(
+        "python_core", MessageKind.FOLLOW_UP
+    )
+    assert planner.next_action(state_with({"python_core": 2}), timedelta()) == AskFocus(
+        "databases", MessageKind.QUESTION
+    )
+    assert planner.next_action(state_with({"python_core": 2, "databases": 1}), timedelta()) == AskFocus(
+        "api_design", MessageKind.QUESTION
+    )
+    finished = state_with({"python_core": 2, "databases": 1, "api_design": 1})
+    assert planner.next_action(finished, timedelta()) == Complete(CompletionReason.QUESTION_BUDGET)
