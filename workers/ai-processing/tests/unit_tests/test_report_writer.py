@@ -75,3 +75,14 @@ async def test_reply_without_the_schema_can_be_repeated() -> None:
         await ReportWriter(FakeAiModels([{"summary": ""}, {"summary": ""}])).write(make_report())
 
     assert (caught.value.code, caught.value.retryable) == ("AI_INVALID_OUTPUT", True)
+
+
+async def test_prompt_explains_that_the_coverage_is_newer_than_the_reasoning() -> None:
+    models = FakeAiModels([reply("lists")])
+
+    await ReportWriter(models).write(make_report())
+
+    [prompt] = models.prompts
+    assert "'covered' lists the subtopics" in prompt and "it is final" in prompt
+    assert "ignore what it says about things that were not mentioned" in prompt
+    assert '"covered": ' in prompt and '"missed": ' in prompt
