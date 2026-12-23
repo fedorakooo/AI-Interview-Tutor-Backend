@@ -3,6 +3,8 @@ from uuid import UUID
 from shared_models.interview import InterviewLanguage, InterviewLevel
 
 from platform_core.platform.audit.log import IAuditLog, SqlAlchemyAuditLog
+from platform_core.platform.messaging.interfaces import IOutbox
+from platform_core.platform.messaging.outbox import SqlAlchemyOutbox
 from platform_core.training.adapters.draft_repository import DraftAttemptRepository, InterviewDraftRepository
 from platform_core.training.adapters.published_versions import get_published_version
 from platform_core.training.adapters.repository import CatalogueRepository, TemplateRepository
@@ -43,7 +45,19 @@ class TrainingUnitOfWork(ITrainingUnitOfWork):
     def audit(self) -> IAuditLog:
         return SqlAlchemyAuditLog(self.session)
 
+    @property
+    def outbox(self) -> IOutbox:
+        return SqlAlchemyOutbox(self.session)
+
     async def get_published_version(
-        self, version_id: UUID, workspace_id: UUID, *, level: InterviewLevel | None, language: InterviewLanguage | None
+        self,
+        version_id: UUID,
+        workspace_id: UUID,
+        *,
+        level: InterviewLevel | None,
+        language: InterviewLanguage | None,
+        accept_archived: bool = False,
     ) -> PublishedTemplateVersion:
-        return await get_published_version(version_id, workspace_id, self, level=level, language=language)
+        return await get_published_version(
+            version_id, workspace_id, self, level=level, language=language, accept_archived=accept_archived
+        )

@@ -1,4 +1,5 @@
 from abc import ABC, abstractmethod
+from collections.abc import Collection
 from dataclasses import dataclass
 from datetime import datetime
 from uuid import UUID
@@ -6,7 +7,7 @@ from uuid import UUID
 from platform_core.billing.domain.credits import LedgerEntry, ModelPrice, ModelUsage
 from platform_core.billing.domain.plan_request import PlanRequest, PlanRequestStatus
 from platform_core.billing.domain.plans import Plan
-from platform_core.billing.domain.reservation import Reservation
+from platform_core.billing.domain.reservation import Reservation, ReservationStatus
 from platform_core.billing.domain.subscription import Subscription
 from platform_core.billing.domain.usage_period import UsageChange, UsagePeriod
 from platform_core.platform.audit.log import IAuditLog
@@ -105,6 +106,9 @@ class IReservationRepository(ABC):
     async def get(self, operation_id: UUID) -> Reservation | None: ...
 
     @abstractmethod
+    async def get_statuses(self, operation_ids: Collection[UUID]) -> dict[UUID, ReservationStatus]: ...
+
+    @abstractmethod
     async def add(self, reservation: Reservation) -> bool:
         """Return False if the operation already has a reservation."""
 
@@ -155,6 +159,10 @@ class IInterviewUsage(ABC):
 
         It is for work that costs money before the interview exists. Later ``reserve`` still decides.
         """
+
+    @abstractmethod
+    async def count_available(self, workspace_id: UUID, uow: SqlAlchemyUnitOfWork) -> int:
+        """Return how many interviews ``reserve`` could still hold now. It is 0 when no plan is in force."""
 
     @abstractmethod
     async def reserve(

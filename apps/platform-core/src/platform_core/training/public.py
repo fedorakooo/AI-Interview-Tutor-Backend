@@ -9,11 +9,18 @@ from platform_core.training.adapters.session_history import (
     find_own_sessions,
     get_own_session,
 )
+from platform_core.training.adapters.session_sources import (
+    SourcedSession,
+    count_self_trainings,
+    find_sessions_by_source,
+)
 from platform_core.training.adapters.session_template import (
     SessionTemplate,
     get_catalogue_topic_names,
     get_session_template,
 )
+from platform_core.training.api.schemas import IdempotencyKey, SessionResponse
+from platform_core.training.application.events import InterviewSessionEnded, InterviewSessionEndedPayload
 from platform_core.training.application.interfaces import (
     CreatedSession,
     IInterviewSessions,
@@ -40,6 +47,9 @@ __all__ = [
     "FinishedSession",
     "IInterviewSessions",
     "IdempotencyConflictError",
+    "IdempotencyKey",
+    "InterviewSessionEnded",
+    "InterviewSessionEndedPayload",
     "NewInterviewSession",
     "PublishedTemplateVersion",
     "SelfTrainingDisabledError",
@@ -47,16 +57,20 @@ __all__ = [
     "SessionCvRequiredError",
     "SessionDetails",
     "SessionNotFoundError",
+    "SessionResponse",
     "SessionSource",
     "SessionStatus",
     "SessionSummary",
     "SessionTemplate",
+    "SourcedSession",
     "TemplateArchivedError",
     "TemplateChoiceFixedError",
     "TemplateChoiceRequiredError",
     "TemplateVersionNotFoundError",
+    "count_self_trainings",
     "find_own_finished_sessions",
     "find_own_sessions",
+    "find_sessions_by_source",
     "get_catalogue_topic_names",
     "get_own_session",
     "get_published_version",

@@ -9,11 +9,14 @@ from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 
 from platform_core.assessment.module import AssessmentModule, build_assessment
 from platform_core.billing.module import BillingModule, build_billing
+from platform_core.billing.public import IInterviewUsage
 from platform_core.candidate_profile.module import CandidateProfileModule, build_candidate_profile
 from platform_core.config import Settings
 from platform_core.identity.module import IdentityModule, build_identity
+from platform_core.identity.public import IAccountDeletionStep
 from platform_core.learning.module import LearningModule, build_learning
 from platform_core.notifications.module import NotificationsModule, build_notifications
+from platform_core.notifications.public import IWorkspaceEmails
 from platform_core.platform.background import BackgroundTask
 from platform_core.platform.db.engine import create_engine, create_session_factory
 from platform_core.platform.db.unit_of_work import SqlAlchemyUnitOfWork
@@ -22,6 +25,7 @@ from platform_core.platform.extensions import (
     ExtensionContext,
     Registration,
     check_queues,
+    check_steps,
     merge_dependencies,
 )
 from platform_core.platform.http.health import ReadinessCheck
@@ -32,6 +36,7 @@ from platform_core.platform.messaging.dispatcher import OutboxDispatcher
 from platform_core.training.module import TrainingModule, build_training
 from platform_core.training.public import IInterviewSessions
 from platform_core.workspaces.module import WorkspacesModule, build_workspaces
+from platform_core.workspaces.public import IWorkspaceStep
 
 
 @dataclass(frozen=True)
@@ -82,6 +87,7 @@ class Container:
             *self.training.background_tasks,
             *self.assessment.background_tasks,
             *self.learning.background_tasks,
+            *(task for added in self.registrations for task in added.background_tasks),
         ]
 
     async def close(self) -> None:
@@ -117,9 +123,16 @@ def build_container(
     assessment = build_assessment(settings, session_factory, interview_runtime, notifications.report_notifier)
     learning = build_learning(settings, session_factory, billing.interview_usage)
     context = ExtensionContext(
-        unit_of_work=lambda: SqlAlchemyUnitOfWork(session_factory), services={IInterviewSessions: training.sessions}
+        unit_of_work=lambda: SqlAlchemyUnitOfWork(session_factory),
+        services={
+            IInterviewSessions: training.sessions,
+            IInterviewUsage: billing.interview_usage,
+            IWorkspaceEmails: notifications.workspace_emails,
+        },
     )
     registrations = [item.register(context) for item in extensions]
+    steps = [step for added in registrations for step in added.steps]
+    check_steps(steps, (IWorkspaceStep, IAccountDeletionStep))
     subscriptions = [
         candidate_profile.subscription,
         notifications.subscription,
@@ -140,7 +153,11 @@ def build_container(
     workspaces = build_workspaces(
         session_factory,
         notifications.invitation_sender,
-        [billing.workspace_step, candidate_profile.workspace_step],
+        [
+            billing.workspace_step,
+            candidate_profile.workspace_step,
+            *(step for step in steps if isinstance(step, IWorkspaceStep)),
+        ],
     )
     return Container(
         settings=settings,
@@ -159,6 +176,7 @@ def build_container(
                 workspaces.deletion_step,
                 training.deletion_step,
                 assessment.deletion_step,
+                *(step for step in steps if isinstance(step, IAccountDeletionStep)),
             ],
         ),
         workspaces=workspaces,

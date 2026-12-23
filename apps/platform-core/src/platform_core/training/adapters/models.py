@@ -108,6 +108,9 @@ class InterviewSessionORM(Base):
         ),
         Index("ix_interview_sessions_start_deadline", "start_deadline", postgresql_where=text("status = 'created'")),
         Index("ix_interview_sessions_user_id", "user_id"),
+        Index(
+            "ix_interview_sessions_source", "source_id", "source_kind", postgresql_where=text("source_id IS NOT NULL")
+        ),
         Index("ix_interview_sessions_template_version_id", "template_version_id"),
     )
 

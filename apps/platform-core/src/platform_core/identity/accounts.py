@@ -37,6 +37,15 @@ async def get_accounts(user_ids: Iterable[UUID], uow: SqlAlchemyUnitOfWork) -> d
     return {user.id: _to_account(user) for user in await UserRepository(uow.session).get_many(user_ids)}
 
 
+async def hold_accounts(user_ids: Iterable[UUID], uow: SqlAlchemyUnitOfWork) -> set[UUID]:
+    """Lock the accounts that new rows will refer to, and return the ids that exist.
+
+    Like ``get_account(..., for_update=True)``, it comes before the lock of a workspace. Several transactions can hold
+    an account together.
+    """
+    return await UserRepository(uow.session).hold_many(user_ids)
+
+
 async def copy_subscription_tier(user_id: UUID, tier: str, uow: SqlAlchemyUnitOfWork) -> None:
     """TEMP(step-5.12): Billing repeats the plan of the personal workspace for the code that still reads the user."""
     await UserRepository(uow.session).copy_subscription_tier(user_id, tier)

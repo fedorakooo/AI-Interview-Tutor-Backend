@@ -3,7 +3,7 @@
 import hashlib
 import json
 import logging
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
@@ -74,7 +74,13 @@ class InterviewSessions(IInterviewSessions):
         self._usage = usage
         self._clock = clock
 
-    async def create(self, request: NewInterviewSession, uow: SqlAlchemyUnitOfWork) -> CreatedSession:
+    async def create(
+        self,
+        request: NewInterviewSession,
+        uow: SqlAlchemyUnitOfWork,
+        *,
+        check_new: Callable[[], Awaitable[None]] | None = None,
+    ) -> CreatedSession:
         training = self._join(uow)
         workspace_id, user_id = request.workspace_id, request.user_id
         # The lock lets one creation of a person run at a time, so a parallel repeat finds the session of the first.
@@ -94,6 +100,8 @@ class InterviewSessions(IInterviewSessions):
             check_self_training(workspace)
         if active_id := await training.sessions.get_active_id(workspace_id, user_id):
             raise ActiveSessionError(active_id)
+        if check_new is not None:
+            await check_new()
 
         session = await self._build(request, request_hash, training)
         await training.sessions.add(session)
@@ -246,7 +254,11 @@ def check_self_training(workspace: Workspace) -> None:
 async def _read_version(request: NewInterviewSession, uow: ITrainingUnitOfWork) -> _Basis:
     assert request.template_version_id is not None
     version = await uow.get_published_version(
-        request.template_version_id, request.workspace_id, level=request.level, language=request.language
+        request.template_version_id,
+        request.workspace_id,
+        level=request.level,
+        language=request.language,
+        accept_archived=request.accept_archived,
     )
     return _Basis(version.title, version.snapshot, version.number, version.id)
 

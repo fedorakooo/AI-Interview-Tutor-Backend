@@ -23,7 +23,8 @@ from platform_core.billing.public import IInterviewUsage, ModelUsage, Reservatio
 from platform_core.identity.public import get_account
 from platform_core.platform.db.unit_of_work import SqlAlchemyUnitOfWork
 from platform_core.platform.messaging.consumer import EventHandler, Subscription
-from platform_core.training.application.interfaces import ITrainingUnitOfWork
+from platform_core.training.application.events import InterviewSessionEnded, InterviewSessionEndedPayload
+from platform_core.training.application.interfaces import ITrainingUnitOfWork, Session
 from platform_core.training.domain.session import SessionOutcome, SessionStatus
 
 logger = logging.getLogger(__name__)
@@ -121,8 +122,22 @@ class SessionEvents:
             return False
         if session.finish(outcome, event.occurred_at):
             await training.sessions.save(session)
+            await training.outbox.add_event(_to_event(session))
             logger.info("Interview session ended session_id=%s status=%s", session_id, outcome)
         return True
+
+
+def _to_event(session: Session) -> InterviewSessionEnded:
+    source = session.source
+    return InterviewSessionEnded(
+        workspace_id=session.workspace_id,
+        payload=InterviewSessionEndedPayload(
+            session_id=session.id,
+            status=session.status,
+            source_kind=source.kind if source else None,
+            source_id=source.id if source else None,
+        ),
+    )
 
 
 async def _with_reservation(session_id: UUID, change: Awaitable[Reservation]) -> None:

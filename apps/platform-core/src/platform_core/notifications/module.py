@@ -13,6 +13,7 @@ from platform_core.notifications.invitations import InvitationEmails
 from platform_core.notifications.plans import PlanEmails
 from platform_core.notifications.preferences import create_preferences_router
 from platform_core.notifications.reports import ReportEmails
+from platform_core.notifications.workspace_emails import IWorkspaceEmails, WorkspaceEmails
 from platform_core.platform.db.unit_of_work import SqlAlchemyUnitOfWork
 from platform_core.platform.messaging.consumer import Subscription
 from platform_core.workspaces.public import IInvitationSender
@@ -25,6 +26,7 @@ class NotificationsModule:
     invitation_sender: IInvitationSender
     plan_notifier: IPlanNotifier
     report_notifier: IReportNotifier
+    workspace_emails: IWorkspaceEmails
 
 
 def build_notifications(settings: Settings, session_factory: async_sessionmaker[AsyncSession]) -> NotificationsModule:
@@ -39,4 +41,5 @@ def build_notifications(settings: Settings, session_factory: async_sessionmaker[
         invitation_sender=InvitationEmails(email_queue, settings.frontend.workspace_invitation_url),
         plan_notifier=PlanEmails(email_queue, settings.frontend.workspace_plan_url),
         report_notifier=ReportEmails(email_queue, settings.frontend.interview_report_url),
+        workspace_emails=WorkspaceEmails(email_queue),
     )

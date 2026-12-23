@@ -1,5 +1,6 @@
 """What the other modules may use from Billing."""
 
+from platform_core.billing.adapters.reservation_statuses import get_reservation_statuses
 from platform_core.billing.application.interfaces import EndingPlan, IInterviewUsage, IPlanNotifier
 from platform_core.billing.domain.credits import ModelUsage
 from platform_core.billing.domain.errors import (
@@ -27,4 +28,5 @@ __all__ = [
     "TrialNotActivatedError",
     "UsageLimitExceededError",
     "UsagePeriod",
+    "get_reservation_statuses",
 ]
