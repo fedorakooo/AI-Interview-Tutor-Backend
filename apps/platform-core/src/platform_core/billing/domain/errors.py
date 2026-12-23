@@ -40,3 +40,39 @@ class OperationConflictError(Exception):
 
 class ReservationNotFoundError(Exception):
     """The operation never reserved anything, or its workspace was deleted."""
+
+
+class PaymentsUnavailableError(Exception):
+    """No payment provider is configured, or the plan has no price."""
+
+
+class PaymentProviderError(Exception):
+    """The provider did not answer or refused the request."""
+
+
+class InvalidWebhookError(Exception):
+    """The message is not from the provider, or it is too old."""
+
+
+class PaidOnlineError(Exception):
+    """The workspace already pays for a subscription, which only the provider changes."""
+
+
+class PlanAlreadyActiveError(Exception):
+    """The platform team gave the plan, and it has not ended."""
+
+
+class PaymentInProgressError(Exception):
+    """The previous payment page was paid, and the provider has not reported it yet."""
+
+
+class NoPaidSubscriptionError(Exception):
+    """The workspace has no online subscription that allows this change."""
+
+
+class PaymentOverdueError(Exception):
+    """The last payment failed, so the subscription cannot grow or shrink."""
+
+
+class PaymentIssueNotFoundError(Exception):
+    pass

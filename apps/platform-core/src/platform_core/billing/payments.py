@@ -1,0 +1,98 @@
+"""Wires the online payments by hand."""
+
+from collections.abc import Awaitable, Callable, Sequence
+from dataclasses import dataclass
+
+import httpx
+from fastapi import APIRouter
+
+from platform_core.billing.adapters.payment_providers.local import LocalPaymentProvider
+from platform_core.billing.adapters.payment_providers.stripe import StripePaymentProvider, create_stripe_client
+from platform_core.billing.api.payment_routes import (
+    create_payment_admin_router,
+    create_payment_router,
+    create_payment_webhook_router,
+)
+from platform_core.billing.application.interfaces import IBillingUnitOfWork
+from platform_core.billing.application.payment_checks import (
+    CheckPayments,
+    EndOrphanSubscriptions,
+    ListPaymentIssues,
+    ResolvePaymentIssue,
+)
+from platform_core.billing.application.payment_events import HandlePaymentEvent
+from platform_core.billing.application.payment_interfaces import IPaymentProvider
+from platform_core.billing.application.payments import (
+    ChangePaidSeats,
+    GetOffers,
+    OpenPaymentPortal,
+    PaymentTools,
+    SetRenewal,
+    StartPlanCheckout,
+)
+from platform_core.billing.domain.plans import Plan, PlanLimits, PlanPrice
+from platform_core.config import PaymentSettings, Settings
+from platform_core.platform.background import BackgroundTask
+from platform_core.platform.clock import Clock
+
+
+@dataclass(frozen=True)
+class Payments:
+    tools: PaymentTools
+    routers: Sequence[APIRouter]
+    background_tasks: Sequence[BackgroundTask]
+    close: Callable[[], Awaitable[None]]
+
+
+def build_payments(
+    settings: Settings, unit_of_work: Callable[[], IBillingUnitOfWork], limits: PlanLimits, clock: Clock
+) -> Payments:
+    prices = _read_prices(settings.payments)
+    client: httpx.AsyncClient | None = None
+    provider: IPaymentProvider | None = None
+    page_url = settings.frontend.workspace_plan_url
+    if settings.payments.provider == "stripe":
+        client = create_stripe_client(settings.payments.stripe_secret_key.get_secret_value())
+        webhook_secret = settings.payments.stripe_webhook_secret.get_secret_value()
+        provider = StripePaymentProvider(client, webhook_secret, prices, page_url, clock)
+    elif settings.payments.provider == "local":
+        if not settings.debug:
+            raise ValueError("PAYMENTS_PROVIDER=local takes no money, so it works only with DEBUG=true")
+        provider = LocalPaymentProvider(page_url, clock)
+
+    async def close() -> None:
+        if client is not None:
+            await client.aclose()
+
+    tools = PaymentTools(unit_of_work, provider, prices, limits, clock)
+    return Payments(
+        tools=tools,
+        routers=(
+            create_payment_router(
+                GetOffers(tools),
+                StartPlanCheckout(tools),
+                OpenPaymentPortal(tools),
+                ChangePaidSeats(tools),
+                SetRenewal(tools),
+            ),
+            create_payment_webhook_router(HandlePaymentEvent(tools)),
+            create_payment_admin_router(ListPaymentIssues(tools), ResolvePaymentIssue(tools)),
+        ),
+        background_tasks=(
+            BackgroundTask("orphan subscriptions", EndOrphanSubscriptions(tools), 600, max_failure_delay_seconds=600),
+            BackgroundTask("payment check", CheckPayments(tools), 24 * 3600, max_failure_delay_seconds=600),
+        ),
+        close=close,
+    )
+
+
+def _read_prices(settings: PaymentSettings) -> dict[Plan, PlanPrice]:
+    configured = {
+        Plan.PRO: (settings.pro_price_id, settings.pro_price_amount),
+        Plan.TEAM: (settings.team_seat_price_id, settings.team_seat_price_amount),
+    }
+    return {
+        plan: PlanPrice(price_id, amount, settings.currency)
+        for plan, (price_id, amount) in configured.items()
+        if price_id and amount is not None
+    }

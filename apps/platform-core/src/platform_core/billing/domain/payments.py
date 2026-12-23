@@ -1,0 +1,174 @@
+"""Subscriptions that customers pay for online. The payment provider owns them, and Billing keeps a copy."""
+
+from dataclasses import dataclass, field
+from datetime import datetime, timedelta
+from enum import StrEnum
+from typing import Any
+from uuid import UUID, uuid4
+
+from platform_core.billing.domain.plans import Plan
+
+GRACE_PERIOD = timedelta(days=7)
+
+
+class PaymentStatus(StrEnum):
+    # The first payment has not succeeded, so the plan has not started.
+    PENDING = "pending"
+    ACTIVE = "active"
+    PAST_DUE = "past_due"
+    ENDED = "ended"
+    # The first payment never succeeded, and it is too late for it.
+    EXPIRED = "expired"
+
+
+@dataclass(frozen=True)
+class ProviderSubscription:
+    """The state of a subscription at the provider.
+
+    ``workspace_id`` and ``plan`` are empty when the provider holds a subscription that Core did not create.
+    ``started_at`` is the date from which the provider counts the paid months.
+    """
+
+    id: str
+    customer_id: str
+    workspace_id: UUID | None
+    plan: Plan | None
+    seats: int
+    status: PaymentStatus
+    started_at: datetime
+    paid_period_end: datetime
+    cancels_at: datetime | None = None
+    ended_at: datetime | None = None
+    ended_unpaid: bool = False
+
+
+@dataclass(frozen=True)
+class PaidSubscription:
+    """The stored copy. ``overdue_since`` is the moment when Core first learned about the failed payment."""
+
+    id: str
+    customer_id: str
+    workspace_id: UUID
+    plan: Plan
+    seats: int
+    status: PaymentStatus
+    started_at: datetime
+    paid_period_end: datetime
+    cancels_at: datetime | None
+    ended_at: datetime | None
+    ended_unpaid: bool
+    overdue_since: datetime | None
+
+    @classmethod
+    def copy(
+        cls,
+        found: ProviderSubscription,
+        workspace_id: UUID,
+        plan: Plan,
+        known: "PaidSubscription | None",
+        now: datetime,
+    ) -> "PaidSubscription":
+        is_overdue = found.status == PaymentStatus.PAST_DUE or found.ended_unpaid
+        return cls(
+            id=found.id,
+            customer_id=found.customer_id,
+            workspace_id=workspace_id,
+            plan=plan,
+            seats=found.seats if plan == Plan.TEAM else 1,
+            status=found.status,
+            started_at=found.started_at,
+            paid_period_end=found.paid_period_end,
+            cancels_at=found.cancels_at,
+            ended_at=found.ended_at,
+            ended_unpaid=found.ended_unpaid,
+            overdue_since=((known and known.overdue_since) or now) if is_overdue else None,
+        )
+
+    @property
+    def is_live(self) -> bool:
+        """The provider still charges for it, or tries to."""
+        return self.status in (PaymentStatus.ACTIVE, PaymentStatus.PAST_DUE)
+
+    @property
+    def is_final(self) -> bool:
+        return self.status in (PaymentStatus.ENDED, PaymentStatus.EXPIRED)
+
+    @property
+    def grace_until(self) -> datetime | None:
+        return self.overdue_since + GRACE_PERIOD if self.overdue_since else None
+
+    @property
+    def plan_end(self) -> datetime:
+        """The moment when the rights stop unless the provider reports something new.
+
+        An active subscription has the grace period after the paid month too, because the renewal is reported only
+        after that month has ended.
+        """
+        if self.grace_until:
+            end = min(self.grace_until, self.cancels_at or self.grace_until)
+        elif self.status == PaymentStatus.ENDED:
+            end = self.ended_at or self.paid_period_end
+        else:
+            end = self.cancels_at or self.paid_period_end + GRACE_PERIOD
+        return max(end, self.started_at + timedelta(seconds=1))
+
+
+def choose_subscription(
+    found: list[PaidSubscription], current_id: str | None, plan_start: datetime | None
+) -> PaidSubscription | None:
+    """Return the subscription that gives the plan, or None when the plan does not come from a payment.
+
+    An ended one matters while nothing newer replaced it, even if its end is the first thing that Core learned.
+    """
+    ordered = sorted(found, key=lambda item: (item.started_at, item.id))
+    live = [item for item in ordered if item.is_live]
+    current = next((item for item in ordered if item.id == current_id), None)
+    if live:
+        return current if current in live else live[0]
+    newer = [
+        item
+        for item in ordered
+        if item.status == PaymentStatus.ENDED and (plan_start is None or item.started_at > plan_start)
+    ]
+    return newer[-1] if newer else current
+
+
+@dataclass(frozen=True)
+class PaymentEvent:
+    """What a verified message of the provider is about. The state itself is always read from the provider."""
+
+    id: str
+    type: str
+    subscription_id: str | None = None
+
+
+@dataclass
+class PaymentCustomer:
+    """``open_checkout_id`` is the last page for the payment of a plan. A new page closes it."""
+
+    workspace_id: UUID
+    customer_id: str
+    open_checkout_id: str | None = None
+
+
+class PaymentIssueKind(StrEnum):
+    # The daily check found that the provider and Core disagree.
+    SUBSCRIPTION_MISMATCH = "subscription_mismatch"
+    # The workspace pays for more than one subscription.
+    DUPLICATE_SUBSCRIPTION = "duplicate_subscription"
+    # The provider reported a subscription whose plan Core does not know.
+    UNKNOWN_PLAN = "unknown_plan"
+
+
+@dataclass
+class PaymentIssue:
+    """Something that a person of the platform team has to look at. ``external_id`` is the object of the provider."""
+
+    kind: PaymentIssueKind
+    external_id: str
+    workspace_id: UUID | None
+    details: dict[str, Any]
+    created_at: datetime
+    resolved_at: datetime | None = None
+    resolved_by: UUID | None = None
+    id: UUID = field(default_factory=uuid4)

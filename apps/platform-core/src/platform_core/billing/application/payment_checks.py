@@ -1,0 +1,170 @@
+"""Background work and administration that keep the payments and the plans together."""
+
+import logging
+from dataclasses import dataclass, replace
+from uuid import UUID
+
+from platform_core.billing.application.interfaces import IBillingUnitOfWork
+from platform_core.billing.application.payment_interfaces import IPaymentProvider
+from platform_core.billing.application.payments import PaymentTools
+from platform_core.billing.domain.errors import PaymentIssueNotFoundError
+from platform_core.billing.domain.payments import (
+    PaidSubscription,
+    PaymentIssue,
+    PaymentIssueKind,
+    PaymentStatus,
+    ProviderSubscription,
+    choose_subscription,
+)
+from platform_core.workspaces.public import WorkspaceStatus, get_workspaces
+
+logger = logging.getLogger(__name__)
+
+LIVE = (PaymentStatus.ACTIVE, PaymentStatus.PAST_DUE)
+
+
+class EndOrphanSubscriptions:
+    """Stops the payments for the workspaces that were closed or deleted. The paid rest of the month is not refunded."""
+
+    def __init__(self, tools: PaymentTools) -> None:
+        self._tools = tools
+
+    async def __call__(self) -> bool:
+        provider = self._tools.provider
+        if provider is None:
+            return False
+        async with self._tools.unit_of_work() as uow:
+            running = await uow.payments.find_not_ended()
+            open_ids = await _find_open({item.workspace_id for item in running}, uow)
+        for item in running:
+            if item.workspace_id not in open_ids:
+                ended = await provider.end_now(item.id)
+                async with self._tools.unit_of_work() as uow:
+                    copy = PaidSubscription.copy(ended, item.workspace_id, item.plan, item, self._tools.clock())
+                    await uow.payments.save(copy)
+        return False
+
+
+@dataclass(frozen=True)
+class SubscriptionMismatch:
+    subscription_id: str
+    workspace_id: UUID | None
+    fields: tuple[str, ...]
+
+
+class CheckPayments:
+    """Compares the subscriptions of the provider with the copies and the plans. It reports and repairs nothing.
+
+    An event can arrive between the reads, so every difference is checked once more before it is reported. An issue is
+    closed by itself when the next check finds no difference.
+    """
+
+    def __init__(self, tools: PaymentTools) -> None:
+        self._tools = tools
+
+    async def __call__(self) -> bool:
+        if self._tools.provider is not None:
+            await self.check(self._tools.provider)
+        return False
+
+    async def check(self, provider: IPaymentProvider) -> list[SubscriptionMismatch]:
+        remote = {item.id: item async for item in provider.list_subscriptions()}
+        async with self._tools.unit_of_work() as uow:
+            copies = {item.id: item for item in await uow.payments.find_all()}
+        found = []
+        for subscription_id in sorted(remote.keys() | copies.keys()):
+            if await self._compare(subscription_id, remote.get(subscription_id)) is None:
+                continue
+            fresh = await provider.get_subscription(subscription_id)
+            if mismatch := await self._compare(subscription_id, fresh):
+                found.append(mismatch)
+
+        now = self._tools.clock()
+        async with self._tools.unit_of_work() as uow:
+            for item in found:
+                logger.error("The payment provider and Core disagree %s", item)
+                issue = PaymentIssue(
+                    PaymentIssueKind.SUBSCRIPTION_MISMATCH,
+                    item.subscription_id,
+                    item.workspace_id,
+                    {"fields": list(item.fields)},
+                    now,
+                )
+                await uow.payment_issues.report(issue)
+            ids = [item.subscription_id for item in found]
+            await uow.payment_issues.resolve_missing(PaymentIssueKind.SUBSCRIPTION_MISMATCH, ids, now)
+        return found
+
+    async def _compare(self, subscription_id: str, remote: ProviderSubscription | None) -> SubscriptionMismatch | None:
+        async with self._tools.unit_of_work() as uow:
+            copy = await uow.payments.get(subscription_id)
+            if copy is None:
+                is_ours = remote is not None and remote.workspace_id is not None
+                if remote is None or not is_ours or remote.status not in LIVE:
+                    return None
+                return SubscriptionMismatch(subscription_id, remote.workspace_id, ("missing_in_core",))
+            fields = _compare_copy(copy, remote)
+            fields += await self._compare_plan(copy, uow)
+        return SubscriptionMismatch(subscription_id, copy.workspace_id, tuple(fields)) if fields else None
+
+    async def _compare_plan(self, copy: PaidSubscription, uow: IBillingUnitOfWork) -> list[str]:
+        """Check the plan of the workspace against the subscription that should give it."""
+        if not await _find_open({copy.workspace_id}, uow):
+            return ["workspace_closed"] if copy.is_live else []
+        plan = await uow.subscriptions.get(copy.workspace_id)
+        every = await uow.payments.find_by_workspace(copy.workspace_id)
+        chosen = choose_subscription(every, plan.paid_subscription_id, plan.period_start)
+        if chosen is None or chosen.id != copy.id:
+            return []
+        expected = replace(plan)
+        expected.follow_payment(copy, self._tools.limits)
+        return [] if plan == expected else ["workspace_plan"]
+
+
+class ListPaymentIssues:
+    """For the platform team."""
+
+    def __init__(self, tools: PaymentTools) -> None:
+        self._tools = tools
+
+    async def __call__(self, *, is_open: bool | None, page: int, limit: int) -> tuple[list[PaymentIssue], int]:
+        async with self._tools.unit_of_work() as uow:
+            return await uow.payment_issues.find(is_open=is_open, limit=limit, offset=(page - 1) * limit)
+
+
+class ResolvePaymentIssue:
+    """A repeated call changes nothing."""
+
+    def __init__(self, tools: PaymentTools) -> None:
+        self._tools = tools
+
+    async def __call__(self, issue_id: UUID, *, actor_user_id: UUID) -> PaymentIssue:
+        async with self._tools.unit_of_work() as uow:
+            issue = await uow.payment_issues.get(issue_id)
+            if issue is None:
+                raise PaymentIssueNotFoundError()
+            if issue.resolved_at is None:
+                issue.resolved_at, issue.resolved_by = self._tools.clock(), actor_user_id
+                await uow.payment_issues.resolve(issue_id, actor_user_id, issue.resolved_at)
+                uow.audit.record(
+                    "billing.payment_issue_resolved",
+                    actor_user_id=actor_user_id,
+                    target_type="payment_issue",
+                    target_id=issue_id,
+                    workspace_id=issue.workspace_id,
+                    details={"kind": issue.kind},
+                )
+        return issue
+
+
+def _compare_copy(copy: PaidSubscription, remote: ProviderSubscription | None) -> list[str]:
+    if remote is None:
+        return [] if copy.is_final else ["missing_at_provider"]
+    expected = PaidSubscription.copy(remote, copy.workspace_id, remote.plan or copy.plan, copy, copy.started_at)
+    names = ("customer_id", "plan", "seats", "status", "started_at", "paid_period_end", "cancels_at", "ended_at")
+    return [name for name in names if getattr(copy, name) != getattr(expected, name)]
+
+
+async def _find_open(workspace_ids: set[UUID], uow: IBillingUnitOfWork) -> set[UUID]:
+    found = await get_workspaces(workspace_ids, uow)
+    return {item.id for item in found.values() if item.status == WorkspaceStatus.ACTIVE}

@@ -1,0 +1,146 @@
+"""A payment provider in the memory of the process, for tests and local development. It takes no money.
+
+The identifiers are numbered, so the same steps give the same result. The methods after ``read_event`` play the part
+of the customer and the bank, and each one returns the signed message that a real provider would send.
+"""
+
+import json
+from collections.abc import AsyncIterator, Mapping
+from dataclasses import dataclass, replace
+from datetime import datetime
+from uuid import UUID
+
+from platform_core.billing.adapters.payment_providers.signatures import SIGNATURE_HEADER, check_signature, sign
+from platform_core.billing.application.payment_interfaces import Checkout, IPaymentProvider
+from platform_core.billing.domain.errors import InvalidWebhookError, PaymentProviderError
+from platform_core.billing.domain.payments import PaymentEvent, PaymentStatus, ProviderSubscription
+from platform_core.billing.domain.plans import Plan
+from platform_core.billing.domain.usage_period import month_around
+from platform_core.platform.clock import Clock
+
+WEBHOOK_SECRET = "local-webhook-secret"
+
+
+@dataclass(frozen=True)
+class Webhook:
+    body: bytes
+    headers: dict[str, str]
+
+
+@dataclass
+class PlanCheckout:
+    customer_id: str
+    workspace_id: UUID
+    plan: Plan
+    seats: int
+    is_closed: bool = False
+    subscription_id: str | None = None
+
+
+class LocalPaymentProvider(IPaymentProvider):
+    def __init__(self, page_url: str, clock: Clock) -> None:
+        self._page_url = page_url
+        self._numbers: dict[str, int] = {}
+        self._customers: dict[UUID, str] = {}
+        self.clock = clock
+        self.checkouts: dict[str, PlanCheckout] = {}
+        self.subscriptions: dict[str, ProviderSubscription] = {}
+        # Every change of the seats: the subscription, the new number and whether it was charged.
+        self.seat_changes: list[tuple[str, int, bool]] = []
+
+    async def create_customer(self, workspace_id: UUID) -> str:
+        return self._customers.setdefault(workspace_id, self._next_id("cus"))
+
+    async def open_plan_checkout(self, customer_id: str, workspace_id: UUID, plan: Plan, seats: int) -> Checkout:
+        checkout_id = self._next_id("cs")
+        self.checkouts[checkout_id] = PlanCheckout(customer_id, workspace_id, plan, seats)
+        return Checkout(checkout_id, f"{self._page_url}?checkout={checkout_id}")
+
+    async def close_checkout(self, checkout_id: str) -> str | None:
+        checkout = self.checkouts[checkout_id]
+        checkout.is_closed = True
+        return checkout.subscription_id
+
+    async def open_portal(self, customer_id: str) -> str:
+        return f"{self._page_url}?portal={customer_id}"
+
+    async def change_seats(self, subscription_id: str, seats: int, *, charge: bool) -> None:
+        self.seat_changes.append((subscription_id, seats, charge))
+        self._change(subscription_id, seats=seats)
+
+    async def set_renewal(self, subscription_id: str, *, renews: bool) -> None:
+        end = self._get(subscription_id).paid_period_end
+        self._change(subscription_id, cancels_at=None if renews else end)
+
+    async def end_now(self, subscription_id: str) -> ProviderSubscription:
+        return self._change(subscription_id, status=PaymentStatus.ENDED, ended_at=self.clock())
+
+    async def get_subscription(self, subscription_id: str) -> ProviderSubscription | None:
+        return self.subscriptions.get(subscription_id)
+
+    async def list_subscriptions(self) -> AsyncIterator[ProviderSubscription]:
+        for item in list(self.subscriptions.values()):
+            yield item
+
+    def read_event(self, body: bytes, headers: Mapping[str, str]) -> PaymentEvent:
+        check_signature(body, headers.get(SIGNATURE_HEADER), WEBHOOK_SECRET, self.clock())
+        try:
+            return PaymentEvent(**json.loads(body))
+        except (ValueError, TypeError):
+            raise InvalidWebhookError() from None
+
+    def pay_checkout(self, checkout_id: str) -> Webhook:
+        checkout = self.checkouts[checkout_id]
+        if checkout.is_closed or checkout.subscription_id:
+            raise PaymentProviderError()
+        now = self.clock().replace(microsecond=0)
+        checkout.subscription_id = self._next_id("sub")
+        self.subscriptions[checkout.subscription_id] = ProviderSubscription(
+            id=checkout.subscription_id,
+            customer_id=checkout.customer_id,
+            workspace_id=checkout.workspace_id,
+            plan=checkout.plan,
+            seats=checkout.seats,
+            status=PaymentStatus.ACTIVE,
+            started_at=now,
+            paid_period_end=month_around(now, now)[1],
+        )
+        return self.report(checkout.subscription_id)
+
+    def renew(self, subscription_id: str) -> Webhook:
+        """Charge for the month that contains the current time. It also pays an overdue month."""
+        _, end = month_around(self._get(subscription_id).started_at, self.clock())
+        self._change(subscription_id, status=PaymentStatus.ACTIVE, paid_period_end=end)
+        return self.report(subscription_id)
+
+    def fail_renewal(self, subscription_id: str) -> Webhook:
+        """The new month has started, but its payment failed."""
+        _, end = month_around(self._get(subscription_id).started_at, self.clock())
+        self._change(subscription_id, status=PaymentStatus.PAST_DUE, paid_period_end=end)
+        return self.report(subscription_id)
+
+    def end(self, subscription_id: str, *, unpaid: bool = False) -> Webhook:
+        self._change(subscription_id, status=PaymentStatus.ENDED, ended_at=self.clock(), ended_unpaid=unpaid)
+        return self.report(subscription_id)
+
+    def report(self, subscription_id: str) -> Webhook:
+        """Return a new message about the current state."""
+        event = {"id": self._next_id("evt"), "type": "subscription.changed", "subscription_id": subscription_id}
+        body = json.dumps(event).encode()
+        return Webhook(body, {SIGNATURE_HEADER: sign(body, WEBHOOK_SECRET, self.clock())})
+
+    def _get(self, subscription_id: str) -> ProviderSubscription:
+        if subscription_id not in self.subscriptions:
+            raise PaymentProviderError()
+        return self.subscriptions[subscription_id]
+
+    def _change(
+        self, subscription_id: str, **changes: PaymentStatus | datetime | int | bool | None
+    ) -> ProviderSubscription:
+        changed = replace(self._get(subscription_id), **changes)  # type: ignore[arg-type]
+        self.subscriptions[subscription_id] = changed
+        return changed
+
+    def _next_id(self, prefix: str) -> str:
+        self._numbers[prefix] = self._numbers.get(prefix, 0) + 1
+        return f"{prefix}_local_{self._numbers[prefix]}"

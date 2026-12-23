@@ -1,0 +1,118 @@
+from abc import ABC, abstractmethod
+from collections.abc import AsyncIterator, Collection, Mapping
+from dataclasses import dataclass
+from datetime import datetime
+from uuid import UUID
+
+from platform_core.billing.domain.payments import (
+    PaidSubscription,
+    PaymentCustomer,
+    PaymentEvent,
+    PaymentIssue,
+    PaymentIssueKind,
+    ProviderSubscription,
+)
+from platform_core.billing.domain.plans import Plan
+
+
+@dataclass(frozen=True)
+class Checkout:
+    """A payment page of the provider. The customer enters the card there, so it never reaches Core."""
+
+    id: str
+    url: str
+
+
+class IPaymentProvider(ABC):
+    """Takes payments. Every method except ``read_event`` can raise PaymentProviderError.
+
+    The pages to return to come from the configuration of the adapter. A change is not final when a method returns:
+    the provider reports it with an event.
+    """
+
+    @abstractmethod
+    async def create_customer(self, workspace_id: UUID) -> str:
+        """Return the same customer when it is called again for the workspace soon after."""
+
+    @abstractmethod
+    async def open_plan_checkout(self, customer_id: str, workspace_id: UUID, plan: Plan, seats: int) -> Checkout: ...
+
+    @abstractmethod
+    async def close_checkout(self, checkout_id: str) -> str | None:
+        """Stop the payment on this page. Return the subscription if the customer has already bought it there."""
+
+    @abstractmethod
+    async def open_portal(self, customer_id: str) -> str:
+        """Return the address of the page with the cards and the invoices of the customer."""
+
+    @abstractmethod
+    async def change_seats(self, subscription_id: str, seats: int, *, charge: bool) -> None:
+        """With ``charge``, the rest of the month is paid at once and the seats change only after that."""
+
+    @abstractmethod
+    async def set_renewal(self, subscription_id: str, *, renews: bool) -> None:
+        """Without the renewal, the subscription ends together with the paid month."""
+
+    @abstractmethod
+    async def end_now(self, subscription_id: str) -> ProviderSubscription: ...
+
+    @abstractmethod
+    async def get_subscription(self, subscription_id: str) -> ProviderSubscription | None: ...
+
+    @abstractmethod
+    def list_subscriptions(self) -> AsyncIterator[ProviderSubscription]:
+        """Return all of them, including the ended ones."""
+
+    @abstractmethod
+    def read_event(self, body: bytes, headers: Mapping[str, str]) -> PaymentEvent:
+        """Check the signature and read the message. Raises InvalidWebhookError."""
+
+
+class IPaymentRepository(ABC):
+    """A caller that changes the data of an open workspace holds its lock."""
+
+    @abstractmethod
+    async def add_event(self, event: PaymentEvent) -> bool:
+        """Return False if the event was processed before. A parallel transaction with the same event is awaited."""
+
+    @abstractmethod
+    async def get_customer(self, workspace_id: UUID) -> PaymentCustomer | None: ...
+
+    @abstractmethod
+    async def save_customer(self, customer: PaymentCustomer) -> None: ...
+
+    @abstractmethod
+    async def get(self, subscription_id: str) -> PaidSubscription | None: ...
+
+    @abstractmethod
+    async def find_by_workspace(self, workspace_id: UUID) -> list[PaidSubscription]: ...
+
+    @abstractmethod
+    async def find_not_ended(self) -> list[PaidSubscription]: ...
+
+    @abstractmethod
+    async def find_all(self) -> list[PaidSubscription]: ...
+
+    @abstractmethod
+    async def save(self, subscription: PaidSubscription) -> None: ...
+
+
+class IPaymentIssueRepository(ABC):
+    @abstractmethod
+    async def report(self, issue: PaymentIssue) -> None:
+        """An open issue about the same object gets the new details."""
+
+    @abstractmethod
+    async def find(self, *, is_open: bool | None, limit: int, offset: int) -> tuple[list[PaymentIssue], int]:
+        """Return one page from the oldest issue, and the number of all matching issues."""
+
+    @abstractmethod
+    async def get(self, issue_id: UUID) -> PaymentIssue | None:
+        """Lock the issue."""
+
+    @abstractmethod
+    async def resolve(self, issue_id: UUID, user_id: UUID, now: datetime) -> None: ...
+
+    @abstractmethod
+    async def resolve_missing(self, kind: PaymentIssueKind, external_ids: Collection[str], now: datetime) -> None:
+        """Close the open issues of this kind about all other objects."""

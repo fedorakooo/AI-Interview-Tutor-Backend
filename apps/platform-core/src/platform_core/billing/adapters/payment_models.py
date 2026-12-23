@@ -1,0 +1,89 @@
+from datetime import datetime
+from typing import Any
+from uuid import UUID
+
+from sqlalchemy import CheckConstraint, DateTime, ForeignKey, Index, String, func, text
+from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.orm import Mapped, mapped_column
+
+from platform_core.platform.db.base import Base
+
+
+class PaymentCustomerORM(Base):
+    """The customer of the provider that pays for a workspace. It holds no name, address or card."""
+
+    __tablename__ = "payment_customers"
+
+    workspace_id: Mapped[UUID] = mapped_column(ForeignKey("workspaces.id", ondelete="CASCADE"), primary_key=True)
+    customer_id: Mapped[str] = mapped_column(String(255), unique=True)
+    open_checkout_id: Mapped[str | None] = mapped_column(String(255))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class PaidSubscriptionORM(Base):
+    """A copy of a subscription of the provider.
+
+    There is no foreign key, because the copy must outlive a deleted workspace until its subscription is cancelled.
+    """
+
+    __tablename__ = "paid_subscriptions"
+    __table_args__ = (
+        CheckConstraint("plan IN ('pro', 'team')", name="ck_paid_subscriptions_plan"),
+        CheckConstraint(
+            "status IN ('pending', 'active', 'past_due', 'ended', 'expired')", name="ck_paid_subscriptions_status"
+        ),
+        CheckConstraint("seats > 0", name="ck_paid_subscriptions_seats"),
+        Index("ix_paid_subscriptions_workspace_id", "workspace_id"),
+    )
+
+    id: Mapped[str] = mapped_column(String(255), primary_key=True)
+    customer_id: Mapped[str] = mapped_column(String(255))
+    workspace_id: Mapped[UUID]
+    plan: Mapped[str] = mapped_column(String(16))
+    seats: Mapped[int]
+    status: Mapped[str] = mapped_column(String(16))
+    started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    paid_period_end: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    cancels_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    ended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    ended_unpaid: Mapped[bool] = mapped_column(server_default=text("false"))
+    overdue_since: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
+    )
+
+
+class PaymentEventORM(Base):
+    """The primary key lets every event of the provider be processed once. The content is not stored."""
+
+    __tablename__ = "payment_events"
+
+    id: Mapped[str] = mapped_column(String(255), primary_key=True)
+    type: Mapped[str] = mapped_column(String(128))
+    received_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class PaymentIssueORM(Base):
+    """There are no foreign keys, because an issue about money outlives the workspace and the administrator."""
+
+    __tablename__ = "payment_issues"
+    __table_args__ = (
+        CheckConstraint(
+            "kind IN ('subscription_mismatch', 'duplicate_subscription', 'unknown_plan')", name="ck_payment_issues_kind"
+        ),
+        Index(
+            "uq_payment_issues_open", "kind", "external_id", unique=True, postgresql_where=text("resolved_at IS NULL")
+        ),
+        Index("ix_payment_issues_created_at", "created_at"),
+    )
+
+    id: Mapped[UUID] = mapped_column(primary_key=True)
+    kind: Mapped[str] = mapped_column(String(32))
+    external_id: Mapped[str] = mapped_column(String(255))
+    workspace_id: Mapped[UUID | None]
+    details: Mapped[dict[str, Any]] = mapped_column(JSONB)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    resolved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Empty when the problem disappeared by itself.
+    resolved_by: Mapped[UUID | None]

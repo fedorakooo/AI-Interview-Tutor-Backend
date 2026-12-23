@@ -10,6 +10,7 @@ from platform_core.billing.domain.errors import (
     SeatLimitReachedError,
     SeatsTakenError,
 )
+from platform_core.billing.domain.payments import PaidSubscription
 from platform_core.billing.domain.plans import InterviewLimit, Plan, PlanLimits
 from platform_core.billing.domain.usage_period import UsagePeriod, month_around
 
@@ -33,6 +34,7 @@ class Subscription:
 
     ``period_start`` is the activation and ``period_end`` is the moment when the plan stops, not the end of a month.
     Without ``period_end`` the plan has no end. The plan is empty in an organization that never had one.
+    ``paid_subscription_id`` names the online subscription that gave the plan.
     """
 
     workspace_id: UUID
@@ -41,6 +43,7 @@ class Subscription:
     period_end: datetime | None = None
     seats: int | None = None
     interviews_per_seat: int | None = None
+    paid_subscription_id: str | None = None
 
     @classmethod
     def trial(cls, workspace_id: UUID, start: datetime) -> "Subscription":
@@ -65,6 +68,16 @@ class Subscription:
             raise SeatsTakenError()
         self.plan, self.seats, self.period_start, self.period_end = plan, seats, start, end
         self.interviews_per_seat = limits.team_interviews_per_seat if plan == Plan.TEAM else None
+        self.paid_subscription_id = None
+
+    def follow_payment(self, paid: PaidSubscription, limits: PlanLimits) -> None:
+        """Take over what the customer pays for. The seats may be fewer than are taken: then nobody new can join."""
+        if paid.plan != Plan.TEAM:
+            self.interviews_per_seat = None
+        elif self.paid_subscription_id != paid.id or self.interviews_per_seat is None:
+            self.interviews_per_seat = limits.team_interviews_per_seat
+        self.plan, self.seats, self.paid_subscription_id = paid.plan, paid.seats, paid.id
+        self.period_start, self.period_end = paid.started_at, paid.plan_end
 
     def check_invitation(self, seats_taken: int, now: datetime) -> None:
         """``seats_taken`` already includes the new invitation."""

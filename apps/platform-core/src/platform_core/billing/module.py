@@ -1,6 +1,6 @@
 """Wires the module by hand."""
 
-from collections.abc import Sequence
+from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass
 
 from fastapi import APIRouter
@@ -16,10 +16,12 @@ from platform_core.billing.application.background import CheckUsage, NotifyAbout
 from platform_core.billing.application.entitlements import GetEntitlements
 from platform_core.billing.application.interfaces import IInterviewUsage, IPlanNotifier
 from platform_core.billing.application.interview_usage import InterviewUsage
+from platform_core.billing.application.payment_interfaces import IPaymentProvider
 from platform_core.billing.application.plan_assignment import AssignPlan
 from platform_core.billing.application.plan_requests import ClosePlanRequest, ListPlanRequests, RequestPlan
 from platform_core.billing.domain.plans import PlanLimits
-from platform_core.config import BillingSettings
+from platform_core.billing.payments import build_payments
+from platform_core.config import Settings
 from platform_core.platform.background import BackgroundTask
 from platform_core.platform.clock import Clock, utc_now
 from platform_core.platform.http.errors import ErrorTable
@@ -33,10 +35,12 @@ class BillingModule:
     workspace_step: IWorkspaceStep
     interview_usage: IInterviewUsage
     background_tasks: Sequence[BackgroundTask]
+    payment_provider: IPaymentProvider | None
+    close: Callable[[], Awaitable[None]]
 
 
 def build_billing(
-    settings: BillingSettings,
+    settings: Settings,
     session_factory: async_sessionmaker[AsyncSession],
     notifier: IPlanNotifier,
     clock: Clock = utc_now,
@@ -44,7 +48,8 @@ def build_billing(
     def unit_of_work() -> BillingUnitOfWork:
         return BillingUnitOfWork(session_factory)
 
-    limits = PlanLimits(**settings.model_dump())
+    limits = PlanLimits(**settings.billing.model_dump())
+    payments = build_payments(settings, unit_of_work, limits, clock)
     get_entitlements = GetEntitlements(unit_of_work, limits, clock)
 
     router = APIRouter(prefix="/api/v1")
@@ -56,6 +61,7 @@ def build_billing(
             ClosePlanRequest(unit_of_work, limits, clock),
         ),
         create_legacy_billing_router(get_entitlements),
+        *payments.routers,
     ):
         router.include_router(item)
     return BillingModule(
@@ -68,5 +74,8 @@ def build_billing(
                 "plan end notices", NotifyAboutPlanEnds(unit_of_work, notifier, clock), interval_seconds=600
             ),
             BackgroundTask("usage check", CheckUsage(unit_of_work), interval_seconds=3600),
+            *payments.background_tasks,
         ),
+        payment_provider=payments.tools.provider,
+        close=payments.close,
     )

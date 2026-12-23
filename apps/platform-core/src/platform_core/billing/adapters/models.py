@@ -43,6 +43,8 @@ class SubscriptionORM(Base):
     period_end: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     seats: Mapped[int | None]
     interviews_per_seat: Mapped[int | None]
+    # The online subscription that gave the plan. It is empty when the platform team gave it.
+    paid_subscription_id: Mapped[str | None] = mapped_column(ForeignKey("paid_subscriptions.id"))
     # The end of the plan that the owner and the admins were already told about.
     end_notice_for: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

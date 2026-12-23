@@ -117,6 +117,7 @@ class Container:
     async def close(self) -> None:
         await self.broker.close()
         await self.interview_runtime.aclose()
+        await self.billing.close()
         await self.redis.aclose()
         await self.engine.dispose()
         await self.service_engine.dispose()
@@ -141,7 +142,7 @@ def build_container(
     service_session_factory = create_session_factory(service_engine)
     candidate_profile = build_candidate_profile(settings, session_factory, service_session_factory)
     notifications = build_notifications(settings, session_factory)
-    billing = build_billing(settings.billing, session_factory, notifications.plan_notifier)
+    billing = build_billing(settings, session_factory, notifications.plan_notifier)
     interview_runtime = httpx.AsyncClient(
         base_url=settings.interview_runtime.url,
         headers={"X-Internal-Service-Token": settings.internal_service_token.get_secret_value()},

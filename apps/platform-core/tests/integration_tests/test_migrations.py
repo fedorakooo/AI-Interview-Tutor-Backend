@@ -22,6 +22,7 @@ BEFORE_CV_DOCUMENTS = SUBSCRIPTIONS
 BEFORE_OUTBOX_EXPIRY = "e1a3c5d7f9b2"
 BEFORE_RETENTION = "a4c6e8f0b2d5"
 BEFORE_USAGE, USAGE = "a7c9e1b3d5f8", "b8d0f2a4c6e9"
+BEFORE_PAYMENTS, PAYMENTS = "c8e0a2b4d6f7", "d9f1b3c5e7a8"
 HISTORY = [
     "0167f6ba46f8",
     "a1b2c3d4e5f6",
@@ -362,6 +363,32 @@ def test_usage_changes_no_subscription_and_can_be_rolled_back(clean_database: No
     command.downgrade(alembic_config, BEFORE_USAGE)
     assert (query(subscriptions), query(tables)) == (stored, before)
     assert query("SELECT count(*) FROM pg_proc WHERE proname = 'refuse_credit_ledger_change'") == [(0,)]
+
+
+def test_payments_change_no_subscription_and_can_be_rolled_back(clean_database: None, alembic_config: Config) -> None:
+    subscriptions = "SELECT workspace_id, plan, status, period_start, period_end, seats FROM subscriptions ORDER BY 1"
+    schema_objects = (
+        "SELECT c.relname, a.attname FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace"
+        " JOIN pg_attribute a ON a.attrelid = c.oid AND NOT a.attisdropped WHERE n.nspname = 'public' ORDER BY 1, 2"
+    )
+    command.upgrade(alembic_config, BEFORE_WORKSPACES)
+    asyncio.run(execute(insert_user(ALICE, "alice")))
+    command.upgrade(alembic_config, BEFORE_PAYMENTS)
+    stored, before = query(subscriptions), query(schema_objects)
+    command.upgrade(alembic_config, PAYMENTS)
+    assert query(subscriptions) == stored
+    asyncio.run(
+        execute(
+            "INSERT INTO paid_subscriptions (id, customer_id, workspace_id, plan, seats, status, started_at,"
+            " paid_period_end) SELECT 'sub_1', 'cus_1', workspace_id, 'pro', 1, 'active', now(),"
+            " now() + interval '1 month' FROM subscriptions",
+            "UPDATE subscriptions SET plan = 'pro', paid_subscription_id = 'sub_1',"
+            " period_end = now() + interval '37 days'",
+        )
+    )
+    paid = query(subscriptions)
+    command.downgrade(alembic_config, BEFORE_PAYMENTS)
+    assert (query(subscriptions), query(schema_objects)) == (paid, before)
 
 
 def test_former_members_get_the_terms_of_the_deletion(clean_database: None, alembic_config: Config) -> None:

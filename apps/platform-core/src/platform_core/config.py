@@ -1,4 +1,6 @@
-from pydantic import Field, SecretStr
+from typing import Literal, Self
+
+from pydantic import Field, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from sqlalchemy import URL
 
@@ -136,6 +138,41 @@ class BillingSettings(BaseSettings):
     model_config = SettingsConfigDict(env_prefix="BILLING_", env_file=".env", extra="ignore")
 
 
+class PaymentSettings(BaseSettings):
+    """The online payments. They are off without a provider, and a plan without a price cannot be bought online.
+
+    The amounts are only shown to the customer, in the smallest unit of the currency. The provider charges what its
+    own price says, so both must be changed together.
+    """
+
+    # "local" takes no money and exists for tests and development.
+    provider: Literal["stripe", "local"] | None = None
+    stripe_secret_key: SecretStr = SecretStr("")
+    stripe_webhook_secret: SecretStr = SecretStr("")
+    currency: str = Field(default="", pattern="^([a-z]{3})?$")
+    pro_price_id: str = ""
+    pro_price_amount: int | None = Field(default=None, gt=0)
+    team_seat_price_id: str = ""
+    team_seat_price_amount: int | None = Field(default=None, gt=0)
+
+    model_config = SettingsConfigDict(env_prefix="PAYMENTS_", env_file=".env", extra="ignore", env_ignore_empty=True)
+
+    @model_validator(mode="after")
+    def check_completeness(self) -> Self:
+        if self.provider == "stripe" and not (
+            self.stripe_secret_key.get_secret_value() and self.stripe_webhook_secret.get_secret_value()
+        ):
+            raise ValueError("Stripe needs PAYMENTS_STRIPE_SECRET_KEY and PAYMENTS_STRIPE_WEBHOOK_SECRET")
+        prices = (
+            (self.pro_price_id, self.pro_price_amount),
+            (self.team_seat_price_id, self.team_seat_price_amount),
+        )
+        for price_id, amount in prices:
+            if bool(price_id) != (amount is not None) or (price_id and not self.currency):
+                raise ValueError("A price needs its id, its amount and PAYMENTS_CURRENCY")
+        return self
+
+
 class TrainingSettings(BaseSettings):
     """The model that drafts a template from text. Its keys and the limits of one call are in AiProviderSettings."""
 
@@ -196,6 +233,7 @@ class Settings(ExtensionSettings):
     frontend: FrontendSettings = Field(default_factory=FrontendSettings)
     oauth: OAuthSettings = Field(default_factory=OAuthSettings)
     billing: BillingSettings = Field(default_factory=BillingSettings)
+    payments: PaymentSettings = Field(default_factory=PaymentSettings)
     training: TrainingSettings = Field(default_factory=TrainingSettings)
     learning: LearningSettings = Field(default_factory=LearningSettings)
     interview_runtime: InterviewRuntimeSettings = Field(default_factory=InterviewRuntimeSettings)

@@ -1,0 +1,228 @@
+"""Stripe over its HTTP API. The version is pinned, because the fields of a subscription differ between versions."""
+
+import json
+import logging
+from collections.abc import AsyncIterator, Mapping
+from datetime import UTC, datetime
+from typing import Any
+from uuid import UUID, uuid4
+
+import httpx
+
+from platform_core.billing.adapters.payment_providers.signatures import SIGNATURE_HEADER, check_signature
+from platform_core.billing.application.payment_interfaces import Checkout, IPaymentProvider
+from platform_core.billing.domain.errors import InvalidWebhookError, PaymentProviderError
+from platform_core.billing.domain.payments import PaymentEvent, PaymentStatus, ProviderSubscription
+from platform_core.billing.domain.plans import Plan, PlanPrice
+from platform_core.platform.clock import Clock
+
+logger = logging.getLogger(__name__)
+
+API_URL = "https://api.stripe.com/v1"
+API_VERSION = "2026-12-16.endive"
+PAGE_SIZE = 100
+
+STATUSES = {
+    "incomplete": PaymentStatus.PENDING,
+    # A trial of Stripe that ended without a card. Core never starts one.
+    "paused": PaymentStatus.PENDING,
+    "trialing": PaymentStatus.ACTIVE,
+    "active": PaymentStatus.ACTIVE,
+    "past_due": PaymentStatus.PAST_DUE,
+    "unpaid": PaymentStatus.PAST_DUE,
+    "canceled": PaymentStatus.ENDED,
+    "incomplete_expired": PaymentStatus.EXPIRED,
+}
+
+type Form = dict[str, str]
+
+
+class StripePaymentProvider(IPaymentProvider):
+    def __init__(
+        self,
+        client: httpx.AsyncClient,
+        webhook_secret: str,
+        prices: Mapping[Plan, PlanPrice],
+        page_url: str,
+        clock: Clock,
+    ) -> None:
+        self._client = client
+        self._webhook_secret = webhook_secret
+        self._prices = prices
+        self._page_url = page_url
+        self._clock = clock
+
+    async def create_customer(self, workspace_id: UUID) -> str:
+        form = {"metadata[workspace_id]": str(workspace_id)}
+        return str((await self._post("/customers", form, idempotency_key=f"customer-{workspace_id}"))["id"])
+
+    async def open_plan_checkout(self, customer_id: str, workspace_id: UUID, plan: Plan, seats: int) -> Checkout:
+        form = {
+            "mode": "subscription",
+            "customer": customer_id,
+            "line_items[0][price]": self._prices[plan].price_id,
+            "line_items[0][quantity]": str(seats),
+            "subscription_data[metadata][workspace_id]": str(workspace_id),
+            "subscription_data[metadata][plan]": plan,
+        }
+        return await self._open_checkout(form)
+
+    async def close_checkout(self, checkout_id: str) -> str | None:
+        path = f"/checkout/sessions/{checkout_id}"
+        found = await self._get(path)
+        if found is not None and found["status"] == "open":
+            response = await self._send("POST", f"{path}/expire")
+            if response.is_success:
+                return None
+            # The customer could pay after the first read.
+            found = await self._get(path)
+        if found is None or found["status"] == "expired":
+            return None
+        if found["status"] == "complete" and found["subscription"]:
+            return str(found["subscription"])
+        raise PaymentProviderError()
+
+    async def open_portal(self, customer_id: str) -> str:
+        form = {"customer": customer_id, "return_url": self._page_url}
+        return str((await self._post("/billing_portal/sessions", form))["url"])
+
+    async def change_seats(self, subscription_id: str, seats: int, *, charge: bool) -> None:
+        found = await self._get(_path(subscription_id))
+        if found is None:
+            raise PaymentProviderError()
+        form = {
+            "items[0][id]": found["items"]["data"][0]["id"],
+            "items[0][quantity]": str(seats),
+            "proration_behavior": "always_invoice" if charge else "none",
+        }
+        if charge:
+            form["payment_behavior"] = "pending_if_incomplete"
+        await self._post(_path(subscription_id), form)
+
+    async def set_renewal(self, subscription_id: str, *, renews: bool) -> None:
+        form = {"cancel_at_period_end": "false" if renews else "true"}
+        if renews:
+            found = await self._get(_path(subscription_id))
+            if found is not None and found["cancel_at"] and not found["cancel_at_period_end"]:
+                # The portal can store the end as a date, and Stripe does not accept both parameters together.
+                form = {"cancel_at": ""}
+        await self._post(_path(subscription_id), form)
+
+    async def end_now(self, subscription_id: str) -> ProviderSubscription:
+        found = await self.get_subscription(subscription_id)
+        if found is not None and found.status not in (PaymentStatus.ENDED, PaymentStatus.EXPIRED):
+            await self._read(await self._send("DELETE", _path(subscription_id)))
+            found = await self.get_subscription(subscription_id)
+        if found is None:
+            raise PaymentProviderError()
+        return found
+
+    async def get_subscription(self, subscription_id: str) -> ProviderSubscription | None:
+        found = await self._get(_path(subscription_id))
+        return self._to_subscription(found) if found else None
+
+    async def list_subscriptions(self) -> AsyncIterator[ProviderSubscription]:
+        params = {"status": "all", "limit": str(PAGE_SIZE)}
+        while True:
+            page = await self._read(await self._send("GET", "/subscriptions", params=params))
+            for item in page["data"]:
+                yield self._to_subscription(item)
+            if not page["has_more"]:
+                return
+            params["starting_after"] = page["data"][-1]["id"]
+
+    def read_event(self, body: bytes, headers: Mapping[str, str]) -> PaymentEvent:
+        check_signature(body, headers.get(SIGNATURE_HEADER), self._webhook_secret, self._clock())
+        try:
+            event = json.loads(body)
+            event_id, event_type, content = str(event["id"]), str(event["type"]), event["data"]["object"]
+            subscription_id = None
+            if event_type.startswith("customer.subscription."):
+                subscription_id = str(content["id"])
+            elif event_type.startswith("checkout.session.") and content.get("subscription"):
+                subscription_id = str(content["subscription"])
+        except (ValueError, KeyError, TypeError, AttributeError):
+            raise InvalidWebhookError() from None
+        return PaymentEvent(event_id, event_type, subscription_id)
+
+    async def _open_checkout(self, form: Form) -> Checkout:
+        separator = "&" if "?" in self._page_url else "?"
+        pages = {
+            "success_url": f"{self._page_url}{separator}payment=success",
+            "cancel_url": f"{self._page_url}{separator}payment=cancelled",
+        }
+        created = await self._post("/checkout/sessions", {**form, **pages}, idempotency_key=str(uuid4()))
+        return Checkout(str(created["id"]), str(created["url"]))
+
+    async def _get(self, path: str, params: Form | None = None) -> dict[str, Any] | None:
+        response = await self._send("GET", path, params=params)
+        return None if response.status_code == httpx.codes.NOT_FOUND else await self._read(response)
+
+    async def _post(self, path: str, form: Form, *, idempotency_key: str | None = None) -> dict[str, Any]:
+        headers = {"Idempotency-Key": idempotency_key} if idempotency_key else {}
+        return await self._read(await self._send("POST", path, data=form, headers=headers))
+
+    async def _send(self, method: str, path: str, **options: Any) -> httpx.Response:
+        try:
+            return await self._client.request(method, path, **options)
+        except httpx.HTTPError as error:
+            logger.warning("Stripe is unavailable error=%s", type(error).__name__)
+            raise PaymentProviderError() from None
+
+    async def _read(self, response: httpx.Response) -> dict[str, Any]:
+        try:
+            content = response.json()
+        except ValueError:
+            content = {}
+        if not response.is_success or not isinstance(content, dict):
+            # The message of Stripe can quote the request, so only its code is logged.
+            error = content.get("error") if isinstance(content, dict) else None
+            code = error.get("code") if isinstance(error, dict) else None
+            logger.warning("Stripe refused a request status=%s code=%s", response.status_code, code)
+            raise PaymentProviderError()
+        return content
+
+    def _to_subscription(self, found: dict[str, Any]) -> ProviderSubscription:
+        [item, *_] = found["items"]["data"]
+        period_end = _to_time(item["current_period_end"])
+        reason = (found.get("cancellation_details") or {}).get("reason")
+        cancels_at = found.get("cancel_at")
+        return ProviderSubscription(
+            id=found["id"],
+            customer_id=found["customer"],
+            workspace_id=_to_workspace_id(found["metadata"].get("workspace_id")),
+            plan=self._to_plan(item["price"]["id"], found["metadata"].get("plan")),
+            seats=item.get("quantity") or 1,
+            status=STATUSES[found["status"]],
+            started_at=_to_time(found["billing_cycle_anchor"]),
+            paid_period_end=period_end,
+            cancels_at=_to_time(cancels_at) if cancels_at else period_end if found["cancel_at_period_end"] else None,
+            ended_at=_to_time(found["ended_at"]) if found.get("ended_at") else None,
+            ended_unpaid=found["status"] == "canceled" and reason == "payment_failed",
+        )
+
+    def _to_plan(self, price_id: str, name: str | None) -> Plan | None:
+        """The metadata names the plan of a customer who pays an old price that is no longer configured."""
+        by_price = next((plan for plan, price in self._prices.items() if price.price_id == price_id), None)
+        return by_price or (Plan(name) if name in (Plan.PRO, Plan.TEAM) else None)
+
+
+def create_stripe_client(secret_key: str) -> httpx.AsyncClient:
+    return httpx.AsyncClient(
+        base_url=API_URL, headers={"Authorization": f"Bearer {secret_key}", "Stripe-Version": API_VERSION}, timeout=10
+    )
+
+
+def _path(subscription_id: str) -> str:
+    return f"/subscriptions/{subscription_id}"
+
+
+def _to_time(timestamp: int) -> datetime:
+    return datetime.fromtimestamp(timestamp, UTC)
+
+
+def _to_workspace_id(value: str | None) -> UUID | None:
+    try:
+        return UUID(value) if value else None
+    except ValueError:
+        return None

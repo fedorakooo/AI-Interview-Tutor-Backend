@@ -26,6 +26,15 @@ class PlanLimits:
 
 
 @dataclass(frozen=True)
+class PlanPrice:
+    """The price of one seat for a month. ``amount`` is in the smallest unit of the currency, and only for display."""
+
+    price_id: str
+    amount: int
+    currency: str
+
+
+@dataclass(frozen=True)
 class InterviewLimit:
     """``is_monthly`` is False when the interviews are given once for the whole plan."""
 

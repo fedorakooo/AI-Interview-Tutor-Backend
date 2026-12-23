@@ -4,6 +4,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from uuid import UUID
 
+from platform_core.billing.application.payment_interfaces import IPaymentIssueRepository, IPaymentRepository
 from platform_core.billing.domain.credits import LedgerEntry, ModelPrice, ModelUsage
 from platform_core.billing.domain.plan_request import PlanRequest, PlanRequestStatus
 from platform_core.billing.domain.plans import Plan
@@ -224,6 +225,14 @@ class IBillingUnitOfWork(SqlAlchemyUnitOfWork):
     @property
     @abstractmethod
     def ledger(self) -> ICreditLedger: ...
+
+    @property
+    @abstractmethod
+    def payments(self) -> IPaymentRepository: ...
+
+    @property
+    @abstractmethod
+    def payment_issues(self) -> IPaymentIssueRepository: ...
 
     @property
     @abstractmethod

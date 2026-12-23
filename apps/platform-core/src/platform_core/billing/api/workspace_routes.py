@@ -7,6 +7,7 @@ from pydantic import BaseModel, Field
 
 from platform_core.billing.application.entitlements import Entitlements, GetEntitlements
 from platform_core.billing.application.plan_requests import RequestPlan
+from platform_core.billing.domain.payments import PaidSubscription, PaymentStatus
 from platform_core.billing.domain.plan_request import PlanRequest, PlanRequestStatus
 from platform_core.billing.domain.plans import Plan
 from platform_core.billing.domain.subscription import SubscriptionStatus
@@ -33,14 +34,36 @@ class UsageResponse(BaseModel):
     interviews_reserved: int = Field(description="Interviews that were created and have not started yet")
 
 
+class PaymentResponse(BaseModel):
+    """The online subscription that gives the plan."""
+
+    status: PaymentStatus
+    paid_until: datetime = Field(description="The end of the current month. While the status is past_due, it is unpaid")
+    cancels_at: datetime | None = Field(description="Set when the subscription does not renew")
+    grace_until: datetime | None = Field(description="After a failed payment, the plan stops at this moment")
+
+    @classmethod
+    def from_subscription(cls, paid: PaidSubscription) -> "PaymentResponse":
+        return cls(
+            status=paid.status,
+            paid_until=paid.paid_period_end,
+            cancels_at=paid.cancels_at,
+            grace_until=paid.grace_until,
+        )
+
+
 class EntitlementsResponse(BaseModel):
     plan: Plan | None = Field(description="Empty in an organization that never had a plan")
     status: SubscriptionStatus = Field(description="Inactive without a plan and after its end")
     period_start: datetime | None = Field(description="The activation of the plan")
-    period_end: datetime | None = Field(description="The end of the plan. Empty when it has no end")
+    period_end: datetime | None = Field(
+        description="The end of the plan. Empty when it has no end. A plan that is paid online is prolonged with every"
+        " payment, and until the renewal is confirmed it works for 7 more days: show ``payment.paid_until`` for it"
+    )
     seats: SeatsResponse
     interviews: InterviewLimitResponse
     usage: UsageResponse
+    payment: PaymentResponse | None = Field(description="Empty when the plan is not paid online")
 
     @classmethod
     def from_entitlements(cls, found: Entitlements) -> "EntitlementsResponse":
@@ -58,6 +81,7 @@ class EntitlementsResponse(BaseModel):
                 needs_verified_email=interviews.needs_verified_email,
             ),
             usage=UsageResponse(interviews_used=interviews.used, interviews_reserved=interviews.reserved),
+            payment=PaymentResponse.from_subscription(found.paid_subscription) if found.paid_subscription else None,
         )
 
 
