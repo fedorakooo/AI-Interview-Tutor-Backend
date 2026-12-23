@@ -25,7 +25,29 @@ The private beta needs backend support for voice interviews, evidence-based feed
 - **Interview reports.** Interview Runtime extracts evidence from the answers and verifies the quotes against the transcript. Platform Core computes the scores from this evidence, and a worker writes the texts. A person reads the history, the report and the transcript of their own interviews.
 - **Organizations.** An organization invites members, publishes its own templates and has a plan with seats.
 - **PDF CV analysis.** A background worker fetches uploaded PDFs from S3-compatible storage, extracts text with Docling, and returns structured CV data, which Platform Core stores in PostgreSQL.
-- **Accounts and notifications.** Platform Core handles authentication and accounts. Transactional emails are delivered asynchronously through AWS SES.
+- **Accounts and notifications.** Platform Core handles authentication and accounts. Transactional emails are delivered asynchronously through AWS SES or a mail server of your own (SMTP).
+
+## Editions
+
+All editions run the same Platform Core. The open repositories hold everything that a company needs to train its people on its own server.
+
+| | Self-hosted, open | Hosted by us | Corporate, paid modules |
+| --- | --- | --- | --- |
+| Interviews, reports, history, CV analysis | Yes | Yes | Yes |
+| Organization with members, roles and own templates | One | Any number | Yes |
+| Limits | The usage is counted, not limited. No plans | Plans with interviews and seats | Plans with interviews and seats |
+| AI provider | Your own key | Ours | Ours |
+| Emails | Your SMTP server or AWS SES | AWS SES | AWS SES |
+| File storage | Any S3-compatible server | S3 | S3 |
+| Assignments to members with a due date, and their results for managers | No | No | Yes |
+| Insights about the training of the organization | No | No | Yes |
+| Source code | Public | Public | Closed repository |
+
+A company that wants to assign interviews to its people and to compare results needs the paid modules. They load through `EXTENSIONS`, and no image or source of this repository holds them. CI runs [a check](scripts/release/check_open_edition.py) of this for every build.
+
+`SINGLE_ORGANIZATION=true` turns the self-hosted mode on. The default is the hosted one. To install the self-hosted edition, follow [the instructions of the Infra repository](https://github.com/fedorakooo/AI-Interview-Tutor-Infra/blob/dev/self-hosted/README.md).
+
+The licence of future versions is still open, see [ADR-0006](docs/adr/0006-open-core-licence-and-editions.md). The version in this repository is under the [LICENSE](LICENSE) file.
 
 ---
 
@@ -43,7 +65,7 @@ cd AI-Interview-Tutor-Backend
 cp .env.example .env
 ```
 
-Set `PUBLIC_KEY` and `PRIVATE_KEY` in `.env` to a matching RSA PEM key pair for JWT signing, using quoted values for multiline PEMs. Add the LLM provider key, such as `OPENAI_API_KEY` for the default configuration. Set `ASSESSMENT_INTERNAL_SERVICE_TOKEN` to a shared secret, which the services use to call the internal routes of each other. Configure `SES_*` to exercise email delivery. See the [backend environment template](.env.example) and [interview model settings](apps/interview-runtime/.env.example).
+Set `PUBLIC_KEY` and `PRIVATE_KEY` in `.env` to a matching RSA PEM key pair for JWT signing, using quoted values for multiline PEMs. Add the LLM provider key, such as `OPENAI_API_KEY` for the default configuration. Set `ASSESSMENT_INTERNAL_SERVICE_TOKEN` to a shared secret, which the services use to call the internal routes of each other. Configure `SES_*`, or `EMAIL_PROVIDER=smtp` and `SMTP_*`, to exercise email delivery. See the [backend environment template](.env.example) and [interview model settings](apps/interview-runtime/.env.example).
 
 Start the application services and their dependencies from the backend repository root. The [direct-access override](docker-compose.dev-direct.yaml) publishes Interview on port 8001 and Platform Core on port 8002.
 
@@ -98,7 +120,7 @@ The migrations of this version delete the tables of the hiring flow, and with th
 bash scripts/ops/backup.sh ../before-update.dump --check
 ```
 
-With the Infra repository, set `COMPOSE_PROJECT_NAME` to the name of its stack for this script. The files of the CVs are in S3 and are not in the copy.
+With the Infra repository, set `COMPOSE_PROJECT_NAME` to the name of its stack for this script. The files of the CVs are in S3 and are not in the copy. `scripts/ops/files.sh save` copies them, and `scripts/ops/restore.sh` puts a copy of the database back.
 
 1. The migration of Platform Core stops when an organization or a member of the hiring flow has no copy in the workspaces. Nothing is changed then.
 2. Remove the container of the old service with `docker compose down --remove-orphans`. This keeps all volumes.
@@ -170,7 +192,7 @@ For CV analysis, Platform Core places the PDF in object storage and sends a job 
 | Backend | Python 3.12, FastAPI, Pydantic |
 | AI and document processing | Pydantic AI, Docling |
 | Persistence | PostgreSQL, Redis, S3-compatible object storage |
-| Messaging and email | RabbitMQ, AWS SES |
+| Messaging and email | RabbitMQ, AWS SES or SMTP |
 | Local development | Docker Compose |
 
 The [production Compose overlay](docker-compose.prod.yaml) hides infrastructure ports. The direct-access setup above starts the backend without a gateway.
