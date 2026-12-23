@@ -42,10 +42,14 @@ from platform_core.assessment.adapters.unit_of_work import AssessmentUnitOfWork
 from platform_core.assessment.application.collection import CollectResults, FinishedInterviews, TextRequests
 from platform_core.assessment.application.erasure import EraseExpiredTexts
 from platform_core.assessment.application.texts import FinishOverdueTexts, FinishReport, TextResults
+from platform_core.assessment.public import InterviewReportReady, InterviewReportReadyPayload
 from platform_core.candidate_profile.deletion.steps import DeleteCvsOfAccount, DeleteOldCvs
 from platform_core.config import Settings
 from platform_core.identity.profile.deletion import FinishAccountDeletions
 from platform_core.identity.unit_of_work import IdentityUnitOfWork
+from platform_core.knowledge.dictionary import read_skill_dictionary
+from platform_core.knowledge.recording import RecordReport
+from platform_core.knowledge.unit_of_work import KnowledgeUnitOfWork
 from platform_core.notifications.reports import ReportEmails
 from platform_core.training.adapters.catalogue_files import read_catalogue
 from platform_core.training.adapters.runtime_erasure import RuntimeData
@@ -123,6 +127,7 @@ class Reports(Interviews):
         emails = ReportEmails(queues.send_email_queue_name, self.settings.frontend.interview_report_url)
         finish = FinishReport(emails, self.clock)
         finished = FinishedInterviews(AssessmentUnitOfWork.sharing, self.clock)
+        self.record_report = RecordReport(KnowledgeUnitOfWork.sharing, read_skill_dictionary(), self.clock)
         self.subscriptions = (
             finished.subscription(queues.finished_interviews_queue_name),
             TextResults(AssessmentUnitOfWork.sharing, finish).subscription(queues.report_results_queue_name),
@@ -297,7 +302,19 @@ class Reports(Interviews):
     async def finished_report(self, person: Session, workspace_id: str | None = None, **result: Any) -> str:
         session_id = await self.report(person, workspace_id, **result)
         await self.deliver(await self.texts(session_id))
+        await self.record_profile(session_id)
         return session_id
+
+    async def record_profile(self, session_id: str) -> None:
+        """Deliver the event of the finished report to the knowledge profile."""
+        payload = InterviewReportReadyPayload(
+            assessment_id=(await self.assessment(session_id)).id, session_id=UUID(session_id)
+        )
+        await self.deliver_report(InterviewReportReady(payload=payload))
+
+    async def deliver_report(self, event: InterviewReportReady) -> None:
+        async with self.reports_unit_of_work() as uow:
+            await self.record_report.record(event, uow)
 
     async def complain(
         self, workspace_id: str, by: Session, session_id: str, comment: str = "The score is too low", **body: Any

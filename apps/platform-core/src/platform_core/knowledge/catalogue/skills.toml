@@ -1,0 +1,154 @@
+# The names that mean the same skill. The case, the spaces and the punctuation make no difference.
+# Join only full synonyms: a part of a skill, such as indexes of PostgreSQL, is a skill of its own.
+
+[[skills]]
+name = "PostgreSQL"
+synonyms = ["Postgres", "Postgre SQL", "PSQL", "PgSQL", "Постгрес", "СУБД PostgreSQL"]
+
+[[skills]]
+name = "SQL"
+synonyms = ["SQL queries", "Structured Query Language", "Запросы SQL", "SQL-запросы", "Язык SQL"]
+
+[[skills]]
+name = "MySQL"
+synonyms = ["My SQL"]
+
+[[skills]]
+name = "Microsoft SQL Server"
+synonyms = ["MS SQL", "MSSQL", "SQL Server", "MS SQL Server"]
+
+[[skills]]
+name = "MongoDB"
+synonyms = ["Mongo", "Mongo DB"]
+
+[[skills]]
+name = "ClickHouse"
+synonyms = ["Click House"]
+
+[[skills]]
+name = "Elasticsearch"
+synonyms = ["Elastic Search", "ES Elasticsearch"]
+
+[[skills]]
+name = "Apache Kafka"
+synonyms = ["Kafka"]
+
+[[skills]]
+name = "RabbitMQ"
+synonyms = ["Rabbit MQ", "Rabbit"]
+
+[[skills]]
+name = "Python"
+synonyms = ["Python 3", "Python3", "Питон"]
+
+[[skills]]
+name = "JavaScript"
+synonyms = ["JS", "Java Script", "ECMAScript", "ES6"]
+
+[[skills]]
+name = "TypeScript"
+synonyms = ["TS", "Type Script"]
+
+[[skills]]
+name = "Node.js"
+synonyms = ["Node", "NodeJS"]
+
+[[skills]]
+name = "React"
+synonyms = ["React.js", "ReactJS"]
+
+[[skills]]
+name = "Vue.js"
+synonyms = ["Vue", "VueJS"]
+
+[[skills]]
+name = "Next.js"
+synonyms = ["NextJS"]
+
+[[skills]]
+name = "Go"
+synonyms = ["Golang", "Go language", "Язык Go"]
+
+[[skills]]
+name = "C++"
+synonyms = ["CPP", "C plus plus"]
+
+[[skills]]
+name = "C#"
+synonyms = ["C Sharp", "CSharp"]
+
+[[skills]]
+name = ".NET"
+synonyms = ["dotnet", "dot NET", ".NET Core"]
+
+[[skills]]
+name = "Kubernetes"
+synonyms = ["K8s", "Kube", "Кубернетес"]
+
+[[skills]]
+name = "Docker"
+synonyms = ["Докер", "Docker containers"]
+
+[[skills]]
+name = "Terraform"
+synonyms = ["HashiCorp Terraform"]
+
+[[skills]]
+name = "Continuous integration and delivery"
+synonyms = ["CI/CD", "CICD", "CI CD pipelines", "Continuous integration", "Непрерывная интеграция и доставка"]
+
+[[skills]]
+name = "Amazon Web Services"
+synonyms = ["AWS", "Amazon AWS"]
+
+[[skills]]
+name = "Google Cloud"
+synonyms = ["GCP", "Google Cloud Platform"]
+
+[[skills]]
+name = "Microsoft Azure"
+synonyms = ["Azure"]
+
+[[skills]]
+name = "REST API"
+synonyms = ["REST", "RESTful API", "REST APIs", "RESTful"]
+
+[[skills]]
+name = "GraphQL"
+synonyms = ["Graph QL"]
+
+[[skills]]
+name = "gRPC"
+synonyms = ["Google RPC"]
+
+[[skills]]
+name = "Object-oriented programming"
+synonyms = ["OOP", "ООП", "Объектно-ориентированное программирование"]
+
+[[skills]]
+name = "Data structures"
+synonyms = ["Структуры данных"]
+
+[[skills]]
+name = "Algorithms"
+synonyms = ["Алгоритмы"]
+
+[[skills]]
+name = "System design"
+synonyms = ["Systems design", "Проектирование систем", "Системный дизайн"]
+
+[[skills]]
+name = "Design patterns"
+synonyms = ["Software design patterns", "Паттерны проектирования", "Шаблоны проектирования"]
+
+[[skills]]
+name = "Machine learning"
+synonyms = ["ML", "Машинное обучение"]
+
+[[skills]]
+name = "Git"
+synonyms = ["Git version control"]
+
+[[skills]]
+name = "Linux"
+synonyms = ["GNU/Linux", "Линукс"]

@@ -24,6 +24,9 @@ ISOLATED_TABLES = {
     "cv_documents",
     "interview_drafts",
     "interview_sessions",
+    "knowledge_profiles",
+    "skill_evidence",
+    "skills",
 }
 
 

@@ -1305,6 +1305,15 @@
         "title": "EvidenceLevel",
         "type": "string"
       },
+      "EvidenceSource": {
+        "enum": [
+          "system_template",
+          "organization_template",
+          "generated"
+        ],
+        "title": "EvidenceSource",
+        "type": "string"
+      },
       "ExperienceItem": {
         "additionalProperties": false,
         "properties": {
@@ -1659,6 +1668,15 @@
           "star"
         ],
         "title": "FocusMethod",
+        "type": "string"
+      },
+      "Gap": {
+        "enum": [
+          "weak",
+          "outdated",
+          "not_assessed"
+        ],
+        "title": "Gap",
         "type": "string"
       },
       "HTTPValidationError": {
@@ -2096,6 +2114,22 @@
           "expires_at"
         ],
         "title": "InvitationResponse",
+        "type": "object"
+      },
+      "KnowledgeProfileResponse": {
+        "properties": {
+          "skills": {
+            "items": {
+              "$ref": "#/components/schemas/SkillResponse"
+            },
+            "title": "Skills",
+            "type": "array"
+          }
+        },
+        "required": [
+          "skills"
+        ],
+        "title": "KnowledgeProfileResponse",
         "type": "object"
       },
       "LanguageItem": {
@@ -3237,6 +3271,16 @@
         "title": "ResetPasswordRequest",
         "type": "object"
       },
+      "Result": {
+        "enum": [
+          "strong",
+          "adequate",
+          "weak",
+          "not_assessed"
+        ],
+        "title": "Result",
+        "type": "string"
+      },
       "SeatsResponse": {
         "properties": {
           "taken": {
@@ -3397,6 +3441,53 @@
         "title": "SessionStatus",
         "type": "string"
       },
+      "SkillEvidenceResponse": {
+        "properties": {
+          "checked_at": {
+            "format": "date-time",
+            "title": "Checked At",
+            "type": "string"
+          },
+          "interview_level": {
+            "$ref": "#/components/schemas/InterviewLevel"
+          },
+          "is_assisted": {
+            "title": "Is Assisted",
+            "type": "boolean"
+          },
+          "result": {
+            "$ref": "#/components/schemas/Result"
+          },
+          "session_id": {
+            "format": "uuid",
+            "title": "Session Id",
+            "type": "string"
+          },
+          "source": {
+            "$ref": "#/components/schemas/EvidenceSource"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "topic_id": {
+            "title": "Topic Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "session_id",
+          "topic_id",
+          "title",
+          "result",
+          "is_assisted",
+          "source",
+          "interview_level",
+          "checked_at"
+        ],
+        "title": "SkillEvidenceResponse",
+        "type": "object"
+      },
       "SkillItem": {
         "additionalProperties": false,
         "properties": {
@@ -3425,6 +3516,93 @@
           "name"
         ],
         "title": "SkillItem",
+        "type": "object"
+      },
+      "SkillResponse": {
+        "properties": {
+          "change": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Change"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The latest interview against the one before it. Empty after only one"
+          },
+          "checked_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The latest interview with a verdict",
+            "title": "Checked At"
+          },
+          "evidence": {
+            "description": "From the oldest interview to the latest",
+            "items": {
+              "$ref": "#/components/schemas/SkillEvidenceResponse"
+            },
+            "title": "Evidence",
+            "type": "array"
+          },
+          "gap": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Gap"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why the skill needs another check. Empty when it needs none"
+          },
+          "is_outdated": {
+            "title": "Is Outdated",
+            "type": "boolean"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "level": {
+            "$ref": "#/components/schemas/Result"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "score": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "0 to 100. Empty while no interview has given a verdict",
+            "title": "Score"
+          }
+        },
+        "required": [
+          "key",
+          "name",
+          "level",
+          "score",
+          "change",
+          "gap",
+          "checked_at",
+          "is_outdated",
+          "evidence"
+        ],
+        "title": "SkillResponse",
         "type": "object"
       },
       "SourceFormat": {
@@ -8961,6 +9139,61 @@
         "summary": "Revoke",
         "tags": [
           "Workspace invitations"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspace_id}/knowledge-profile": {
+      "get": {
+        "description": "Return the own skills in this workspace with their level, change, gaps and evidence.\n\nOther workspaces never count, and nobody else can read the profile. A new report appears a little later.",
+        "operationId": "get_knowledge_profile_api_v1_workspaces__workspace_id__knowledge_profile_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "workspace_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Workspace Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KnowledgeProfileResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "description": "The role in the workspace does not allow this"
+          },
+          "404": {
+            "description": "Not found, or the workspace belongs to other people"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Get Knowledge Profile",
+        "tags": [
+          "Knowledge profile"
         ]
       }
     },

@@ -17,6 +17,7 @@ from platform_core.config import Settings
 from platform_core.data_export.module import DataExportModule, build_data_export
 from platform_core.identity.module import IdentityModule, build_identity
 from platform_core.identity.public import IAccountDeletionStep
+from platform_core.knowledge.module import KnowledgeModule, build_knowledge
 from platform_core.learning.module import LearningModule, build_learning
 from platform_core.notifications.module import NotificationsModule, build_notifications
 from platform_core.notifications.public import IWorkspaceEmails
@@ -68,6 +69,7 @@ class Container:
     training: TrainingModule
     assessment: AssessmentModule
     learning: LearningModule
+    knowledge: KnowledgeModule
     data_export: DataExportModule
     subscriptions: Sequence[Subscription]
     retention_tasks: Sequence[BackgroundTask] = ()
@@ -157,6 +159,7 @@ def build_container(
         session_factory, service_session_factory, assessment.interviews, candidate_profile.storage
     )
     learning = build_learning(settings, session_factory, service_session_factory, billing.interview_usage)
+    knowledge = build_knowledge(settings, session_factory)
     context = ExtensionContext(
         unit_of_work=lambda: SqlAlchemyUnitOfWork(session_factory),
         services={
@@ -186,6 +189,7 @@ def build_container(
         training.subscription,
         *assessment.subscriptions,
         learning.subscription,
+        knowledge.subscription,
         *subscriptions,
         *(item for added in registrations for item in added.subscriptions),
     ]
@@ -239,6 +243,7 @@ def build_container(
         training=training,
         assessment=assessment,
         learning=learning,
+        knowledge=knowledge,
         data_export=data_export,
         subscriptions=subscriptions,
         retention_tasks=retention_tasks,
