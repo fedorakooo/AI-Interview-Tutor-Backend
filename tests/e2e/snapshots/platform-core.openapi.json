@@ -3706,6 +3706,47 @@
         "title": "TemplateStatus",
         "type": "string"
       },
+      "TextTaskInput": {
+        "description": "``instructions`` are trusted. ``data`` can repeat the words of a person, so the model must not obey it.",
+        "properties": {
+          "data": {
+            "minLength": 1,
+            "title": "Data",
+            "type": "string"
+          },
+          "instructions": {
+            "minLength": 1,
+            "title": "Instructions",
+            "type": "string"
+          },
+          "prompt_version": {
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Prompt Version",
+            "type": "string"
+          },
+          "task_id": {
+            "format": "uuid",
+            "title": "Task Id",
+            "type": "string"
+          },
+          "workspace_id": {
+            "description": "The workspace that the cost of the model belongs to.",
+            "format": "uuid",
+            "title": "Workspace Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "task_id",
+          "workspace_id",
+          "prompt_version",
+          "instructions",
+          "data"
+        ],
+        "title": "TextTaskInput",
+        "type": "object"
+      },
       "TokenResponse": {
         "properties": {
           "access_token": {
@@ -4830,6 +4871,71 @@
           }
         },
         "summary": "Get Session Context",
+        "tags": [
+          "Internal"
+        ]
+      }
+    },
+    "/api/internal/text-tasks/{task_id}": {
+      "get": {
+        "operationId": "get_text_task_api_internal_text_tasks__task_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "task_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Task Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Internal-Service-Token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Internal-Service-Token"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TextTaskInput"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "The token of the internal services is missing or wrong"
+          },
+          "404": {
+            "description": "Nobody needs this text"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Text Task",
         "tags": [
           "Internal"
         ]

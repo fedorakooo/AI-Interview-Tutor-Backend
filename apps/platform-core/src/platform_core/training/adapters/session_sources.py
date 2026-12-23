@@ -5,21 +5,22 @@ from dataclasses import dataclass
 from datetime import datetime
 from uuid import UUID
 
-from sqlalchemy import func, select
+from sqlalchemy import ARRAY, Uuid, any_, func, literal, select
 
 from platform_core.billing.public import ReservationStatus, get_reservation_statuses
 from platform_core.platform.db.unit_of_work import SqlAlchemyUnitOfWork
-from platform_core.training.adapters.models import InterviewSessionORM
+from platform_core.training.adapters.models import InterviewSessionORM, TrainingTemplateVersionORM
 from platform_core.training.domain.session import SessionSource, SessionStatus
 
 
 @dataclass(frozen=True, kw_only=True)
 class SourcedSession:
     """``charge`` tells whether the interview is held, charged or given back. ``user_id`` is empty after the account
-    is deleted."""
+    is deleted. ``template_id`` is the same for every version of a template and empty for a pasted text."""
 
     id: UUID
     source: SessionSource
+    template_id: UUID | None
     user_id: UUID | None
     status: SessionStatus
     charge: ReservationStatus | None
@@ -36,13 +37,19 @@ async def find_sessions_by_source(
         select(
             InterviewSessionORM.id,
             InterviewSessionORM.source_id,
+            TrainingTemplateVersionORM.template_id,
             InterviewSessionORM.user_id,
             InterviewSessionORM.status,
             InterviewSessionORM.created_at,
             InterviewSessionORM.started_at,
             InterviewSessionORM.finished_at,
         )
-        .where(InterviewSessionORM.source_kind == kind, InterviewSessionORM.source_id.in_(source_ids))
+        .outerjoin(TrainingTemplateVersionORM, TrainingTemplateVersionORM.id == InterviewSessionORM.template_version_id)
+        # One array, because an organization can have more sources than a query can have parameters.
+        .where(
+            InterviewSessionORM.source_kind == kind,
+            InterviewSessionORM.source_id == any_(literal(list(source_ids), ARRAY(Uuid))),
+        )
         .order_by(InterviewSessionORM.created_at, InterviewSessionORM.id)
     )
     rows = found.all()
@@ -51,6 +58,7 @@ async def find_sessions_by_source(
         SourcedSession(
             id=row.id,
             source=SessionSource(kind, row.source_id),
+            template_id=row.template_id,
             user_id=row.user_id,
             status=SessionStatus(row.status),
             charge=charges.get(row.id),

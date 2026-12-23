@@ -6,7 +6,7 @@ from dataclasses import dataclass, field, replace
 from typing import Final
 
 from platform_core.assessment.domain.errors import InconsistentResultError
-from platform_core.assessment.domain.leaks import PHRASE_WORDS, has_internal_marker, has_reference_answer
+from platform_core.assessment.domain.leaks import PHRASE_WORDS, has_internal_marker, has_reference_answer, repeats_words
 from platform_core.assessment.domain.scoring import Topic, TopicScore, Verdict, compute_verdict
 from platform_core.assessment.domain.session_result import Evidence, EvidenceLevel, SessionResult
 
@@ -47,6 +47,11 @@ class TopicDetails:
     explanation: str | None = field(default=None, repr=False)
     improvement: str | None = field(default=None, repr=False)
 
+    @property
+    def points(self) -> tuple[str, ...]:
+        """What the template expects, whether the person has said it or not."""
+        return self.covered + self.missed
+
 
 @dataclass(frozen=True)
 class TopicText:
@@ -81,6 +86,10 @@ class ReportDetails:
         """Only these topics get texts. About the others there is nothing to say."""
         return tuple(item for item in self.topics if item.evidence)
 
+    @property
+    def quotes(self) -> list[str]:
+        return [quote for topic in self.topics for item in topic.evidence for quote in item.quotes]
+
     def find_problem(self, texts: ReportTexts, reference_answers: Sequence[str]) -> str | None:
         """Return why the texts must not be shown."""
         if texts.topics.keys() != {item.topic_id for item in self.topics_with_evidence}:
@@ -88,7 +97,7 @@ class ReportDetails:
         parts = [texts.summary]
         for topic in texts.topics.values():
             parts += [topic.explanation, topic.improvement]
-        quotes = [quote for topic in self.topics for item in topic.evidence for quote in item.quotes]
+        quotes = self.quotes
         if any(has_internal_marker(part) or has_reference_answer(part, reference_answers, quotes) for part in parts):
             return "leak"
         if any(_has_invented_quote(part, quotes) for part in parts):
@@ -107,6 +116,13 @@ class ReportDetails:
         return ReportDetails(
             summary=texts.summary, topics=topics, prompt_version=texts.prompt_version, model=texts.model
         )
+
+
+def without_quotes(text: str | None, quotes: Sequence[str]) -> str | None:
+    """Return the text for a reader who may not see the answers, or None when it repeats the person."""
+    if not text or repeats_words(text, quotes) or _find_quotations(text):
+        return None
+    return text
 
 
 def assess(
@@ -166,11 +182,12 @@ def _summarize(scores: Sequence[TopicScore], details: Sequence[TopicDetails], la
 def _has_invented_quote(text: str, quotes: Iterable[str]) -> bool:
     """A short phrase in quotation marks can be a term, but a longer one reads as the words of the person."""
     known = [_normalize(quote) for quote in quotes]
-    for groups in QUOTATION.findall(text):
-        phrase = _normalize(next(group for group in groups if group))
-        if len(phrase.split()) >= PHRASE_WORDS and not any(phrase in quote for quote in known):
-            return True
-    return False
+    return any(not any(phrase in quote for quote in known) for phrase in _find_quotations(text))
+
+
+def _find_quotations(text: str) -> list[str]:
+    phrases = [_normalize(next(group for group in groups if group)) for groups in QUOTATION.findall(text)]
+    return [phrase for phrase in phrases if len(phrase.split()) >= PHRASE_WORDS]
 
 
 def _normalize(text: str) -> str:

@@ -126,12 +126,13 @@ class AssessmentRepository(IAssessmentRepository):
         row = await self._session.get(AssessmentDetailsORM, assessment_id, populate_existing=True)
         if row is None:
             return None
-        return ReportDetails(
-            summary=row.summary,
-            topics=TOPICS.validate_python(row.topics),
-            prompt_version=row.prompt_version,
-            model=row.model,
+        return _to_details(row)
+
+    async def find_details(self, assessment_ids: Sequence[UUID]) -> dict[UUID, ReportDetails]:
+        rows = await self._session.scalars(
+            select(AssessmentDetailsORM).where(AssessmentDetailsORM.assessment_id.in_(assessment_ids))
         )
+        return {row.assessment_id: _to_details(row) for row in rows}
 
     async def save_details(self, assessment_id: UUID, details: ReportDetails) -> None:
         await self._session.merge(
@@ -237,6 +238,15 @@ def _to_assessment(row: AssessmentORM) -> Assessment:
         algorithm_version=row.algorithm_version,
         failure_code=row.failure_code,
         finished_at=row.finished_at,
+    )
+
+
+def _to_details(row: AssessmentDetailsORM) -> ReportDetails:
+    return ReportDetails(
+        summary=row.summary,
+        topics=TOPICS.validate_python(row.topics),
+        prompt_version=row.prompt_version,
+        model=row.model,
     )
 
 

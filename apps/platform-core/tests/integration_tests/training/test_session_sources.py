@@ -52,12 +52,16 @@ async def test_source_sees_its_sessions_with_the_charge(interviews: Interviews) 
     acme = await interviews.organization(owner)
     robin = await interviews.join(acme, owner, "robin")
     version, source_id = await interviews.own_version(acme, owner), uuid4()
+    [template] = await interviews.query(
+        "SELECT template_id AS id FROM training_template_versions WHERE id = :id", id=UUID(version)
+    )
 
     async def found() -> list[tuple[SessionStatus, ReservationStatus | None]]:
         async with interviews.unit_of_work() as uow:
             assert await find_sessions_by_source("other.reason", [source_id], uow) == []
             sessions = await find_sessions_by_source(KIND, [source_id, uuid4()], uow)
         assert {(item.source, item.user_id) for item in sessions} == {(SessionSource(KIND, source_id), robin.user_id)}
+        assert {item.template_id for item in sessions} == {template.id}
         return [(item.status, item.charge) for item in sessions]
 
     first = str((await create(interviews, acme, robin, version, source_id, "1")).id)

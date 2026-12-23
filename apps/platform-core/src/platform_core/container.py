@@ -3,11 +3,13 @@ from dataclasses import dataclass, field
 from typing import Any
 
 import httpx
+from fastapi import APIRouter
 from redis.asyncio import Redis
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 
 from platform_core.assessment.module import AssessmentModule, build_assessment
+from platform_core.assessment.public import IPersonalWords
 from platform_core.billing.module import BillingModule, build_billing
 from platform_core.billing.public import IInterviewUsage
 from platform_core.candidate_profile.module import CandidateProfileModule, build_candidate_profile
@@ -29,10 +31,15 @@ from platform_core.platform.extensions import (
     merge_dependencies,
 )
 from platform_core.platform.http.health import ReadinessCheck
+from platform_core.platform.http.internal import InternalServiceGuard
 from platform_core.platform.messaging.broker import BrokerConnection
 from platform_core.platform.messaging.cleanup import OutboxCleanup
 from platform_core.platform.messaging.consumer import EventConsumer, Subscription
 from platform_core.platform.messaging.dispatcher import OutboxDispatcher
+from platform_core.text_tasks.interfaces import NoTextTasks
+from platform_core.text_tasks.public import ITextTasks, ITextTaskSource
+from platform_core.text_tasks.requests import TextTasks
+from platform_core.text_tasks.routes import create_internal_text_tasks_router
 from platform_core.training.module import TrainingModule, build_training
 from platform_core.training.public import IInterviewSessions
 from platform_core.workspaces.module import WorkspacesModule, build_workspaces
@@ -66,6 +73,10 @@ class Container:
         implementation = self.extension_dependencies.get(interface, default)
         assert isinstance(implementation, interface)
         return implementation
+
+    def text_tasks_router(self) -> APIRouter:
+        source = self.dependency(ITextTaskSource, NoTextTasks())  # type: ignore[type-abstract]
+        return create_internal_text_tasks_router(source, InternalServiceGuard(self.settings.internal_service_token))
 
     def unit_of_work(self) -> SqlAlchemyUnitOfWork:
         return SqlAlchemyUnitOfWork(self.session_factory)
@@ -128,6 +139,8 @@ def build_container(
             IInterviewSessions: training.sessions,
             IInterviewUsage: billing.interview_usage,
             IWorkspaceEmails: notifications.workspace_emails,
+            IPersonalWords: assessment.personal_words,
+            ITextTasks: TextTasks(settings.rabbitmq.text_writer_queue_name),
         },
     )
     registrations = [item.register(context) for item in extensions]
