@@ -6,7 +6,7 @@ import pytest
 from shared_models.interview import InterviewLanguage, InterviewLevel
 
 from platform_core.training.adapters.catalogue_files import read_catalogue
-from platform_core.training.application.content import CatalogueFile, CatalogueKind
+from platform_core.training.application.content import CatalogueFile, CatalogueKind, check_evidence_fits
 from platform_core.training.domain.errors import TemplateChoiceRequiredError
 
 FILES = read_catalogue()
@@ -29,6 +29,7 @@ def test_every_choice_gives_a_complete_template(
     assert sum(topic.weight for topic in snapshot.topics) == 100
     assert len({topic.id for topic in snapshot.topics}) == len(snapshot.topics)
     assert any(topic.required for topic in snapshot.topics)
+    check_evidence_fits(snapshot)
     for topic in snapshot.topics:
         assert topic.guidance and topic.must_cover and topic.strong_signals and topic.weak_signals
         has_cyrillic = any("а" <= letter <= "я" for letter in topic.guidance.lower())

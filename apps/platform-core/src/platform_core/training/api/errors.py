@@ -8,6 +8,7 @@ from platform_core.training.domain.errors import (
     DraftTextTooLongError,
     DraftUnavailableError,
     EmptyDraftError,
+    EvidenceDoesNotFitError,
     IdempotencyConflictError,
     InterviewDraftNotFoundError,
     SelfTrainingDisabledError,
@@ -45,6 +46,7 @@ TRAINING_ERRORS: ErrorTable = {
     TemplateChoiceFixedError: ErrorResponse(
         422, "TRAINING_TEMPLATE_CHOICE_FIXED", "The template already sets the level and the language"
     ),
+    EvidenceDoesNotFitError: ErrorResponse(422, "TRAINING_TEMPLATE_EVIDENCE_DOES_NOT_FIT"),
     EmptyDraftError: ErrorResponse(
         422, "TRAINING_TEMPLATE_TEXT_UNSUITABLE", "The text gives no topics for a technical interview"
     ),
