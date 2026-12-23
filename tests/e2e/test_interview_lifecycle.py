@@ -106,6 +106,17 @@ def check_history(api: ApiClient, interview: Interview) -> None:
     assert weak["sources"] and {item["language"] for item in weak["sources"]} == {"ru"}
 
 
+def check_erasure(api: ApiClient, interview: Interview) -> None:
+    """The person deletes the interview, and its text disappears from both services."""
+    path = f"/api/v1/workspaces/{interview.workspace_id}/interview-sessions/{interview.session_id}"
+    api.call("DELETE", path, expect=204, token=interview.access_token)
+    for route in (path, f"{path}/transcript", f"{path}/report"):
+        api.call("GET", route, expect=404, token=interview.access_token)
+    journal = f"SELECT seq FROM interview.session_events WHERE session_id = '{interview.session_id}'"
+    wait_until(lambda: not run("interview_app", journal), description="the deletion of the journal", timeout=60)
+    assert interview.counters() == (1, 0)
+
+
 def used_tokens(api: ApiClient, before: tuple[int, int]) -> tuple[int, int]:
     after = api.count_llm_tokens()
     return after[0] - before[0], after[1] - before[1]
@@ -175,6 +186,7 @@ def test_first_answer_hint_skip_and_end_of_an_interview(api: ApiClient) -> None:
         description=f"the usage of the models {expected}",
         timeout=DELIVERY_TIMEOUT_SECONDS,
     )
+    check_erasure(api, interview)
     api.assert_llm_requests_expected()
 
 

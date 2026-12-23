@@ -15,16 +15,14 @@ from scenario import (
     CLOSING,
     CV_DATA,
     CV_PHRASE,
-    DRAFT_BRIEF,
     HINT,
     HINT_REQUEST,
     JOB_DRAFT,
     JOB_TEXT,
-    REPORT_TEXTS,
+    REPORT_SUMMARY,
     RUSSIAN_QUESTION,
     RUSSIAN_REQUEST,
     RUSSIAN_SUMMARY,
-    TEMPLATE_DRAFT,
     TURNS,
     WRITTEN_TEXT,
 )
@@ -62,20 +60,19 @@ def structured_output(fields: set[str], prompt: str) -> dict:
             "evidence": [turns[0].evidence] if turns[0].evidence else [],
             "covered_must_cover": list(turns[0].covered_must_cover),
         }
-    if "overall_summary" in fields:
-        return REPORT_TEXTS
     if "topic_texts" in fields:
-        if "Language of the report: Russian" not in prompt:
+        if "Language of the report: Russian" in prompt:
+            summary = RUSSIAN_SUMMARY
+            texts = {"explanation": "Вопрос пропущен.", "improvement": "Повторите основы темы."}
+        elif "Language of the report: English" in prompt:
+            summary = REPORT_SUMMARY
+            texts = {"explanation": "The answer names the right tool.", "improvement": "Practise with a real case."}
+        else:
             raise UnexpectedRequestError("report request without the language of the interview")
-        texts = {"explanation": "Вопрос пропущен.", "improvement": "Повторите основы темы."}
         return {
-            "summary": RUSSIAN_SUMMARY,
+            "summary": summary,
             "topic_texts": [{"topic_id": topic_id, **texts} for topic_id in TOPIC_ID.findall(prompt)],
         }
-    if "focus_areas" in fields:
-        if DRAFT_BRIEF not in prompt:
-            raise UnexpectedRequestError("template draft request without the scripted brief")
-        return TEMPLATE_DRAFT
     if {"topics", "custom_questions"} <= fields:
         if JOB_TEXT not in prompt:
             raise UnexpectedRequestError("training draft request without the scripted text")

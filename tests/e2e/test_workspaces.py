@@ -1,4 +1,4 @@
-"""Platform Core owns the organizations, and the hiring flow of the old service follows its copy."""
+"""The roles of a person in different organizations."""
 
 from api_client import ApiClient
 from platform_admin import give_team_plan, sign_up_platform_admin
@@ -16,8 +16,7 @@ def test_roles_are_independent_and_a_removal_acts_on_the_next_request(api: ApiCl
     for organization_id in (first, second):
         give_team_plan(api, admin_token, organization_id, seats=2)
     for organization_id in (first, second):
-        for path in (f"/api/v1/workspaces/{organization_id}", f"/api/v1/organizations/{organization_id}/vacancies"):
-            api.call("GET", path, token=token, expect=404)
+        api.call("GET", f"/api/v1/workspaces/{organization_id}", token=token, expect=404)
     invite_and_accept(api, first, alice_token, robin["email"], token, "admin")
     invite_and_accept(api, second, bella_token, robin["email"], token, "member")
 
@@ -26,19 +25,15 @@ def test_roles_are_independent_and_a_removal_acts_on_the_next_request(api: ApiCl
     api.call("GET", f"/api/v1/workspaces/{first}/members", token=token)
     api.call("GET", f"/api/v1/workspaces/{second}/members", token=token, expect=403)
 
-    # The same token works in both services until the removal, and stops in both at once.
-    routes = (f"/api/v1/workspaces/{first}", f"/api/v1/organizations/{first}/vacancies")
-    for route in routes:
-        api.call("GET", route, token=token)
+    # The same token works until the removal and stops at once.
+    api.call("GET", f"/api/v1/workspaces/{first}", token=token)
     api.call("DELETE", f"/api/v1/workspaces/{first}/members/{robin['id']}", token=alice_token, expect=204)
-    for route in routes:
-        api.call("GET", route, token=token, expect=404)
-    api.call("GET", f"/api/v1/organizations/{second}/vacancies", token=token)
+    api.call("GET", f"/api/v1/workspaces/{first}", token=token, expect=404)
+    api.call("GET", f"/api/v1/workspaces/{second}", token=token)
 
     api.call("DELETE", f"/api/v1/workspaces/{second}", token=bella_token, expect=204)
     for session in (token, bella_token):
-        for route in (f"/api/v1/workspaces/{second}", f"/api/v1/organizations/{second}/vacancies"):
-            api.call("GET", route, token=session, expect=404)
+        api.call("GET", f"/api/v1/workspaces/{second}", token=session, expect=404)
 
 
 def create_organization(api: ApiClient, token: str, name: str) -> str:

@@ -8,8 +8,6 @@ from api_client import ApiClient, absolute_url
 from platform_admin import next_year, sign_up_platform_admin
 from test_workspaces import create_organization
 
-OLD_ENTITLEMENTS = "/api/v1/billing/entitlements"
-
 
 def test_requested_plan_opens_the_seats_of_an_organization(api: ApiClient) -> None:
     (owner, token), admin_token = api.sign_up_verified(), sign_up_platform_admin(api)
@@ -55,26 +53,21 @@ def test_requested_plan_opens_the_seats_of_an_organization(api: ApiClient) -> No
     assert entitlements["period_start"] < interviews["renews_at"] < entitlements["period_end"]
     assert entitlements["usage"] == {"interviews_used": 0, "interviews_reserved": 0}
     # The plan of the organization is not the plan of its owner.
-    assert api.call("GET", OLD_ENTITLEMENTS, token=token)["tier"] == "free"
+    [personal] = [item for item in api.call("GET", "/api/v1/workspaces", token=token) if item["kind"] == "personal"]
+    own = api.call("GET", f"/api/v1/workspaces/{personal['id']}/billing/entitlements", token=token)
+    assert own["plan"] == "trial"
 
 
-def test_old_routes_show_the_plan_of_the_personal_workspace(api: ApiClient) -> None:
+def test_platform_team_gives_a_personal_plan(api: ApiClient) -> None:
     token, admin_token = api.log_in(api.sign_up()["username"])["access_token"], sign_up_platform_admin(api)
-    assert api.call("GET", OLD_ENTITLEMENTS, token=token) == {
-        "tier": "free",
-        "limits": {"interviews_per_month": 3},
-        "usage": {"interviews_per_month": 0},
-    }
-    checkout = {"tier": "pro", "success_url": "http://localhost/ok", "cancel_url": "http://localhost/cancel"}
-    refused = api.call("POST", "/api/v1/billing/checkout-session", token=token, expect=503, json=checkout)
-    assert refused["error_code"] == "BILLING_UNAVAILABLE"
-
     [personal] = api.call("GET", "/api/v1/workspaces", token=token)
+    url = f"/api/v1/workspaces/{personal['id']}/billing/entitlements"
+    trial = api.call("GET", url, token=token)
+    assert (trial["plan"], trial["interviews"]["limit"], trial["interviews"]["is_monthly"]) == ("trial", 3, False)
+
     plan = {"plan": "pro", "period_end": next_year()}
     plan_url = f"/api/v1/billing/admin/workspaces/{personal['id']}/subscription"
     api.call("PUT", plan_url, token=token, expect=403, json=plan)
     api.call("PUT", plan_url, token=admin_token, json=plan)
-    found = api.call("GET", OLD_ENTITLEMENTS, token=token)
-    assert (found["tier"], found["limits"]) == ("pro", {"interviews_per_month": 30})
-    # The old service reads the copy in the table of users.
-    assert api.call("GET", "/api/v1/privacy/export", token=token)["user"]["subscription_tier"] == "pro"
+    found = api.call("GET", url, token=token)
+    assert (found["plan"], found["interviews"]["limit"], found["interviews"]["is_monthly"]) == ("pro", 30, True)

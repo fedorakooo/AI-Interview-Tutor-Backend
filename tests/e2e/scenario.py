@@ -15,7 +15,6 @@ class Turn:
 
 PYTHON_QUOTE = "A semaphore limits how many requests run at the same time"
 DATABASE_QUOTE = "I compare the query plan before and after adding an index"
-RED_FLAG = "Blames other people"
 
 TURNS = (
     Turn(
@@ -58,23 +57,19 @@ HINT = "Вспомните, где вы уже встречали такую з�
 WRITTEN_TEXT = "Уверенно работает с конкурентностью. Стоит повторить планы запросов."
 CLOSING = "Thank you for your time. The interview is finished."
 
+# The two topics that the answers above are about.
 TEMPLATE = {
-    "schema_version": 2,
+    "level": "middle",
+    "language": "en",
     "mode": "technical",
     "question_count": 6,
     "duration_minutes": 30,
-    "attempt_limit": 1,
-    "language": "en",
-    "cv_policy": "required",
-    "brief": "Concurrency and database skills",
-    "red_flags": [RED_FLAG],
-    "criteria": [
+    "topics": [
         {
             "id": "python",
             "skill": "Python concurrency",
             "required": True,
             "weight": 60,
-            "expected_level": "middle",
             "strong_signals": ["Names a concurrency primitive"],
             "must_cover": ["Concurrency limits"],
             "min_evidence": 1,
@@ -85,7 +80,6 @@ TEMPLATE = {
             "skill": "Databases",
             "required": False,
             "weight": 40,
-            "expected_level": "middle",
             "must_cover": ["Indexes"],
             "min_evidence": 1,
             "max_questions": 2,
@@ -102,31 +96,6 @@ TEMPLATE = {
 }
 
 REPORT_SUMMARY = "Strong on concurrency, adequate on databases."
-REPORT_TEXTS = {
-    "overall_summary": REPORT_SUMMARY,
-    "focus": [
-        {
-            "focus_id": "python",
-            "summary_short": "Limits concurrency correctly",
-            "rationale": "The answer names a semaphore.",
-            "reference_comparison": "Matches the reference answer.",
-        },
-        {"focus_id": "databases", "summary_short": "Uses query plans", "rationale": "The answer compares plans."},
-    ],
-    # The quote is not in the transcript, so the service must drop this finding.
-    "red_flags": [{"flag": RED_FLAG, "quotes": ["It was their fault"], "reasoning": "Invented by the model."}],
-}
-
-DRAFT_BRIEF = "Check asynchronous programming and SQL tuning"
-TEMPLATE_DRAFT = {
-    "mode": "technical",
-    "question_count": 8,
-    "duration_minutes": 40,
-    "focus_areas": [
-        {"skill": "Async programming", "required": True, "weight": 3},
-        {"skill": "SQL tuning", "weight": 1},
-    ],
-}
 
 JOB_TEXT = "Backend developer who tunes SQL and builds REST services"
 JOB_DRAFT = {
