@@ -35,6 +35,13 @@ class UsageResponse(BaseModel):
     interviews_reserved: int = Field(description="Interviews that were created and have not started yet")
 
 
+class QuizAllowanceResponse(BaseModel):
+    """The quizzes renew together with the interviews. A quiz takes no interview, and the packs give no quizzes."""
+
+    limit: int = Field(description="The quizzes of the current period, 0 when no plan is in force")
+    used: int = Field(description="Without the quizzes that could not be created")
+
+
 class PackResponse(BaseModel):
     """Interviews that were bought once. They are used after the interviews of the period, the nearest end first."""
 
@@ -86,6 +93,7 @@ class EntitlementsResponse(BaseModel):
     seats: SeatsResponse
     interviews: InterviewLimitResponse
     usage: UsageResponse
+    quizzes: QuizAllowanceResponse
     packs: list[PackResponse] = Field(
         description="The packs that have not expired, from the nearest end. They work only while a plan is in force"
     )
@@ -107,6 +115,7 @@ class EntitlementsResponse(BaseModel):
                 needs_verified_email=interviews.needs_verified_email,
             ),
             usage=UsageResponse(interviews_used=interviews.used, interviews_reserved=interviews.reserved),
+            quizzes=QuizAllowanceResponse(limit=found.quiz_limit, used=found.quizzes_used),
             packs=[PackResponse.from_pack(item) for item in found.packs],
             payment=PaymentResponse.from_subscription(found.paid_subscription) if found.paid_subscription else None,
         )

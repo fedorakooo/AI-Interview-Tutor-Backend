@@ -68,6 +68,8 @@ class RabbitMQSettings(BaseSettings):
     cv_analyzer_queue_name: str = "cv-analyze-stream"
     report_writer_queue_name: str = "report-texts-requested"
     text_writer_queue_name: str = "text-requested"
+    quiz_writer_queue_name: str = "quiz-requested"
+    quiz_checker_queue_name: str = "quiz-answer-check-requested"
     # Core reads these queues.
     cv_results_queue_name: str = "platform-core.cv-results"
     notifications_queue_name: str = "platform-core.notifications"
@@ -75,6 +77,7 @@ class RabbitMQSettings(BaseSettings):
     finished_interviews_queue_name: str = "platform-core.finished-interviews"
     report_results_queue_name: str = "platform-core.report-results"
     source_matches_queue_name: str = "platform-core.source-matches"
+    quiz_results_queue_name: str = "platform-core.quiz-results"
 
     model_config = SettingsConfigDict(env_prefix="RABBITMQ_", env_file=".env", extra="ignore")
 
@@ -134,6 +137,11 @@ class BillingSettings(BaseSettings):
     team_pilot_seats: int = Field(default=5, ge=1)
     team_pilot_days: int = Field(default=30, ge=1)
     team_interviews_per_seat: int = Field(default=20, ge=0)
+    # Preliminary and low on purpose, because the specification sets no limit of the quizzes yet.
+    trial_quizzes: int = Field(default=1, ge=0)
+    pro_quizzes: int = Field(default=10, ge=0)
+    team_pilot_quizzes: int = Field(default=5, ge=0)
+    team_quizzes_per_seat: int = Field(default=5, ge=0)
 
     model_config = SettingsConfigDict(env_prefix="BILLING_", env_file=".env", extra="ignore")
 
