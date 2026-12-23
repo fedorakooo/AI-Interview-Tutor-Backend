@@ -13,7 +13,7 @@ from shared_models.messaging import ReportTextsCompleted, ReportTextsFailed, Rep
 from src.adapters.broker import connect
 from src.adapters.event_publisher import EVENTS_EXCHANGE, EventPublisher
 from src.adapters.task_consumer import TaskConsumer
-from src.application.errors import ReportTextsError
+from src.application.errors import WritingError
 from src.application.write_report_texts import WriteReportTexts
 from src.config import RabbitMQSettings
 
@@ -34,7 +34,9 @@ class Stand:
 
     def start(self, writer: FakeWriter) -> None:
         write_texts = WriteReportTexts(FakeSource(REPORT), writer, self.publisher)
-        self.task = asyncio.create_task(TaskConsumer(self.settings, write_texts, DELAYS).run())
+        queue = self.settings.report_writer_queue_name
+        consumer = TaskConsumer(self.settings, queue, ReportTextsRequested, write_texts, DELAYS)
+        self.task = asyncio.create_task(consumer.run())
 
     async def stop(self) -> None:
         if self.task is not None:
@@ -94,7 +96,7 @@ async def test_texts_are_an_event_in_the_common_exchange(stand: Stand) -> None:
 
 
 async def test_temporary_failure_is_repeated_before_one_result(stand: Stand) -> None:
-    writer = FakeWriter(*[ReportTextsError("AI_TIMEOUT", retryable=True)] * 2)
+    writer = FakeWriter(*[WritingError("AI_TIMEOUT", retryable=True)] * 2)
     stand.start(writer)
     await stand.send(BODY)
 
@@ -104,7 +106,7 @@ async def test_temporary_failure_is_repeated_before_one_result(stand: Stand) -> 
 
 
 async def test_last_failure_is_published_and_the_task_goes_to_the_dlq(stand: Stand) -> None:
-    stand.start(FakeWriter(*[ReportTextsError("AI_TIMEOUT", retryable=True)] * 3))
+    stand.start(FakeWriter(*[WritingError("AI_TIMEOUT", retryable=True)] * 3))
     await stand.send(BODY)
 
     event = ReportTextsFailed.model_validate_json((await stand.result()).body)

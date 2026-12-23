@@ -3,12 +3,15 @@ import logging
 import signal
 
 from ai_providers import AiModels
+from shared_models.messaging import ReportTextsRequested, TextRequested
 
 from src.adapters.event_publisher import EventPublisher
-from src.adapters.platform_core import PlatformCoreReports, create_client
+from src.adapters.platform_core import PlatformCoreTasks, create_client
 from src.adapters.task_consumer import TaskConsumer
 from src.agent.report_writer import ReportWriter
+from src.agent.text_writer import TextWriter
 from src.application.write_report_texts import WriteReportTexts
+from src.application.write_text import WriteText
 from src.config import Settings
 
 
@@ -20,12 +23,19 @@ def configure_logging(level: str) -> None:
 
 
 async def main(settings: Settings) -> None:
-    models = AiModels(settings.report_models, settings.ai_provider)
-    models.ensure_configured()
+    report_models = AiModels(settings.report_models, settings.ai_provider)
+    text_models = AiModels(settings.text_models or settings.report_models, settings.ai_provider)
+    for models in (report_models, text_models):
+        models.ensure_configured()
+    queues = settings.rabbitmq
     publisher = EventPublisher(settings.rabbitmq)
     async with create_client(settings.platform_core) as client:
-        write_texts = WriteReportTexts(PlatformCoreReports(client), ReportWriter(models), publisher)
-        task = asyncio.create_task(TaskConsumer(settings.rabbitmq, write_texts).run())
+        tasks = PlatformCoreTasks(client)
+        write_texts = WriteReportTexts(tasks, ReportWriter(report_models), publisher)
+        write_text = WriteText(tasks, TextWriter(text_models), publisher)
+        reports = TaskConsumer(queues, queues.report_writer_queue_name, ReportTextsRequested, write_texts)
+        texts = TaskConsumer(queues, queues.text_writer_queue_name, TextRequested, write_text)
+        task = asyncio.gather(reports.run(), texts.run())
         for name in (signal.SIGINT, signal.SIGTERM):
             asyncio.get_running_loop().add_signal_handler(name, task.cancel)
         try:
