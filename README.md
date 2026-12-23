@@ -71,7 +71,8 @@ The stack runs PostgreSQL 18.7. [The init script](infra/postgres/init/01-roles-a
 | Role | Access | Password variable |
 | --- | --- | --- |
 | `migrator` | Owns all schemas and tables, runs the migrations | `POSTGRES_MIGRATOR_PASSWORD` |
-| `core_app` | Reads and writes data in `public` | `POSTGRES_CORE_APP_PASSWORD` |
+| `core_app` | Reads and writes data in `public`. Row-level security shows it one workspace at a time | `POSTGRES_CORE_APP_PASSWORD` |
+| `core_service` | The background work of Platform Core over all workspaces | `POSTGRES_CORE_SERVICE_PASSWORD` |
 | `interview_app` | Reads and writes data in `interview` | `POSTGRES_INTERVIEW_APP_PASSWORD` |
 | `notification_app` | Reads and writes data in `notification` | `POSTGRES_NOTIFICATION_APP_PASSWORD` |
 
@@ -176,6 +177,17 @@ poetry run pytest tests/unit_tests
 ```
 
 Run the [end-to-end tests](tests/e2e/README.md) from the repository root with `bash scripts/run_e2e.sh`.
+
+`bash scripts/run_failures.sh` kills every service in the middle of an interview and checks that nothing is lost or charged twice.
+
+## Operations
+
+| Script | Purpose |
+| --- | --- |
+| [monitor.sh](scripts/ops/monitor.sh) | Checks the services, the queues and the outbox |
+| [backup.sh](scripts/ops/backup.sh) | Saves PostgreSQL, and with `--check` compares a restored copy |
+| [trace_interview.sh](scripts/ops/trace_interview.sh) | Collects the path of one interview |
+| [add-core-service-role.sh](infra/postgres/add-core-service-role.sh) | Adds the role `core_service` to an existing database before the migration |
 
 See the [CI workflow](.github/workflows/ci.yml) and [local integration test dependencies](user-management-service/docker-compose.test.yaml).
 
