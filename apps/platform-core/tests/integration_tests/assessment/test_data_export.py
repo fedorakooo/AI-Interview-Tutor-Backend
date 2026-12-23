@@ -139,6 +139,8 @@ async def test_copy_has_everything_personal_and_nothing_of_the_organization(expo
     await reports.deliver_end(corporate)
     others = await reports.finished_report(owner)
     await reports.deliver_end(others)
+    await reports.order_quiz(robin, personal, "Private quiz")
+    await reports.order_quiz(robin, acme, "Corporate quiz")
     preference = await robin.request("PUT", "/users/me/source-preferences", json={"preferred_format": "book"})
     assert preference.status_code == 200, preference.text
 
@@ -159,8 +161,9 @@ async def test_copy_has_everything_personal_and_nothing_of_the_organization(expo
     assert (interview["report"]["summary"], interview["report"]["overall_score"]) == ("A clear summary.", 100)
     assert interview["complaint"]["comment"] == "Private complaint"
     assert interview["transcript"] == [item.model_dump() for item in reports.runtime.results[own].messages]
+    assert [(item["topic"], item["status"]) for item in data["quizzes"]] == [("Private quiz", "generating")]
     text = json.dumps(data)
-    for foreign in (acme, "Acme", corporate, others, "hashed_password", "mfa"):
+    for foreign in (acme, "Acme", "Corporate quiz", corporate, others, "hashed_password", "mfa"):
         assert foreign not in text
 
 

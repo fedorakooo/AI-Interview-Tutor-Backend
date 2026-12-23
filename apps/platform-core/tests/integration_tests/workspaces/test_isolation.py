@@ -29,6 +29,9 @@ PROTECTED_TABLES = {
     "cv_documents",
     "interview_drafts",
     "interview_sessions",
+    "quiz_attempts",
+    "quiz_questions",
+    "quizzes",
 }
 
 ADD_CV = (
@@ -56,6 +59,21 @@ ADD_DETAILS = "INSERT INTO assessment_details (assessment_id, summary, topics) V
 ADD_FEEDBACK = (
     "INSERT INTO assessment_feedback (id, assessment_id, user_id, comment, created_at)"
     " VALUES (gen_random_uuid(), :assessment, :person, 'Wrong', now())"
+)
+
+ADD_QUIZ = (
+    "INSERT INTO quizzes (id, workspace_id, user_id, topic_title, level, language, question_count, status, requests,"
+    " idempotency_key, request_hash, created_at)"
+    " VALUES (:quiz, :workspace, :person, 'Python', 'middle', 'en', 3, 'ready', 1, 'key', 'hash', now())"
+)
+ADD_QUESTION = (
+    "INSERT INTO quiz_questions (id, quiz_id, position, type, prompt, choices, rubric)"
+    " VALUES (:question, :quiz, 0, 'flashcard', 'GIL', '[]', '[]')"
+)
+ADD_ATTEMPT = (
+    "INSERT INTO quiz_attempts (id, quiz_id, question_id, status, choice_ids, covered_points, requests,"
+    " idempotency_key, request_hash, created_at)"
+    " VALUES (gen_random_uuid(), :quiz, :question, 'awaiting_rating', '[]', '[]', 0, 'key', 'hash', now())"
 )
 
 
@@ -140,6 +158,10 @@ async def add_rows(workspaces: Workspaces, workspace_id: UUID, user_id: UUID) ->
     await query(ADD_TOPIC, assessment=assessment_id)
     await query(ADD_DETAILS, assessment=assessment_id)
     await query(ADD_FEEDBACK, assessment=assessment_id, person=user_id)
+    quiz_id, question_id = uuid4(), uuid4()
+    await query(ADD_QUIZ, quiz=quiz_id, **owner)
+    await query(ADD_QUESTION, quiz=quiz_id, question=question_id)
+    await query(ADD_ATTEMPT, quiz=quiz_id, question=question_id)
 
 
 async def visible(connection: AsyncConnection) -> dict[str, int]:
