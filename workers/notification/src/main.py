@@ -7,8 +7,10 @@ import asyncpg
 from src.adapters.delivery_repository import PostgresDeliveryRepository
 from src.adapters.email_consumer import EmailConsumer
 from src.adapters.ses_sender import SESEmailSender, create_ses_client
+from src.adapters.smtp_sender import SMTPEmailSender
 from src.application.send_email import SendEmail
-from src.config import PostgresSettings, Settings
+from src.config import EmailProvider, PostgresSettings, SESSettings, Settings, SMTPSettings
+from src.domain.interfaces import IEmailSender
 
 
 def configure_logging(level: str) -> None:
@@ -33,9 +35,16 @@ def create_pool(settings: PostgresSettings) -> asyncpg.Pool:
     )
 
 
+def create_sender(provider: EmailProvider) -> IEmailSender:
+    if provider == EmailProvider.SMTP:
+        return SMTPEmailSender(SMTPSettings())
+    ses = SESSettings()
+    return SESEmailSender(create_ses_client(ses), ses.sender_email)
+
+
 async def main(settings: Settings) -> None:
+    sender = create_sender(settings.email_provider)
     async with create_pool(settings.postgres) as pool:
-        sender = SESEmailSender(create_ses_client(settings.ses), settings.ses.sender_email)
         consumer = EmailConsumer(settings.rabbitmq, SendEmail(PostgresDeliveryRepository(pool), sender))
         stopped = asyncio.Event()
         for name in (signal.SIGINT, signal.SIGTERM):
