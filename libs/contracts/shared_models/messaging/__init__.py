@@ -1,4 +1,4 @@
-from shared_models.messaging.common import AnalysisStatus, ExtractionMetadata
+from shared_models.messaging.common import ExtractionMetadata
 from shared_models.messaging.cv_analysis import CVAnalysisJobMessage
 from shared_models.messaging.cv_events import (
     CvAnalysisCompleted,
@@ -8,7 +8,6 @@ from shared_models.messaging.cv_events import (
 )
 from shared_models.messaging.delayed_retry import DEFAULT_RETRY_DELAYS, DelayedRetryPolicy, RejectedMessageError
 from shared_models.messaging.envelope import EventEnvelope
-from shared_models.messaging.hiring_events import CandidateAssessmentCompleted, CandidateAssessmentCompletedPayload
 from shared_models.messaging.interview_events import (
     InterviewAbandoned,
     InterviewAbandonedPayload,
@@ -47,10 +46,7 @@ from shared_models.messaging.text_events import (
 )
 
 __all__ = [
-    "AnalysisStatus",
     "CVAnalysisJobMessage",
-    "CandidateAssessmentCompleted",
-    "CandidateAssessmentCompletedPayload",
     "CvAnalysisCompleted",
     "CvAnalysisCompletedPayload",
     "CvAnalysisFailed",

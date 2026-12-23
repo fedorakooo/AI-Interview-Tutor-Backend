@@ -1,5 +1,5 @@
 from enum import StrEnum
-from typing import Annotated, Final, Literal, Self, get_args
+from typing import Annotated, Final, Literal, Self
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
@@ -14,7 +14,6 @@ from shared_models.assessment.contracts import (
 
 TRAINING_TEMPLATE_SCHEMA_VERSION: Final = 3
 TrainingDuration = Literal[15, 30, 45, 60]
-TRAINING_DURATIONS: tuple[int, ...] = get_args(TrainingDuration)
 MAX_TOPICS = 10
 MAX_QUESTIONS = 30
 
@@ -40,11 +39,7 @@ class TrainingTopic(TopicDetails):
 
 
 class TrainingTemplateSnapshot(BaseModel):
-    """What one training asks about, for one level and in one language.
-
-    It follows version 2, which is AssessmentTemplateSnapshot. It has no red flags, and the number of attempts belongs
-    to an assignment.
-    """
+    """What one training asks about, for one level and in one language. The attempts belong to an assignment."""
 
     model_config = ConfigDict(frozen=True, hide_input_in_errors=True)
 

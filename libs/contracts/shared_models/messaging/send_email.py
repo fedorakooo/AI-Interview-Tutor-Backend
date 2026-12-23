@@ -16,9 +16,6 @@ class EmailTemplate(StrEnum):
     ASSIGNMENT_DUE_SOON = "assignment_due_soon"
     ASSIGNMENT_FINISHED = "assignment_finished"
     ACCOUNT_DELETION_SCHEDULED = "account_deletion_scheduled"
-    # TEMP(step-5.12): the emails of the old hiring flow.
-    ASSESSMENT_COMPLETED = "assessment_completed"
-    CANDIDATE_FEEDBACK = "candidate_feedback"
 
 
 class EmailCategory(StrEnum):
@@ -43,8 +40,6 @@ REQUIRED_EMAIL_PARAMS = MappingProxyType(
         EmailTemplate.ASSIGNMENT_DUE_SOON: frozenset({"workspace_name", "assignment_title", "due_at", "link"}),
         EmailTemplate.ASSIGNMENT_FINISHED: frozenset({"workspace_name", "assignment_title", "link"}),
         EmailTemplate.ACCOUNT_DELETION_SCHEDULED: frozenset({"deletes_on", "link"}),
-        EmailTemplate.ASSESSMENT_COMPLETED: frozenset({"workspace_name"}),
-        EmailTemplate.CANDIDATE_FEEDBACK: frozenset({"text"}),
     }
 )
 

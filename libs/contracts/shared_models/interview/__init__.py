@@ -5,16 +5,7 @@ from shared_models.interview.context import (
     CvSnapshotExperience,
     InterviewContext,
 )
-from shared_models.interview.mode import (
-    InterviewMode,
-    InterviewStartConfig,
-    InterviewTranscript,
-    TranscriptMessage,
-)
-from shared_models.interview.report import InterviewReport, SkillScore
-from shared_models.interview.session import InterviewSessionDocument, InterviewSessionStatus
 from shared_models.interview.template import (
-    TRAINING_DURATIONS,
     InterviewLanguage,
     InterviewLevel,
     TrainingDuration,
@@ -30,16 +21,7 @@ __all__ = [
     "InterviewContext",
     "InterviewLanguage",
     "InterviewLevel",
-    "InterviewMode",
-    "InterviewReport",
-    "InterviewSessionDocument",
-    "InterviewSessionStatus",
-    "InterviewStartConfig",
-    "InterviewTranscript",
-    "SkillScore",
-    "TRAINING_DURATIONS",
     "TrainingDuration",
     "TrainingTemplateSnapshot",
     "TrainingTopic",
-    "TranscriptMessage",
 ]

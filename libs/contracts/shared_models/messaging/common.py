@@ -1,13 +1,4 @@
-from enum import StrEnum
-
 from pydantic import BaseModel, Field
-
-
-class AnalysisStatus(StrEnum):
-    PENDING = "pending"
-    PROCESSING = "processing"
-    COMPLETED = "completed"
-    FAILED = "failed"
 
 
 class ExtractionMetadata(BaseModel):
