@@ -18,16 +18,20 @@ depends_on: str | None = None
 SCHEMA = "interview"
 
 # An erased session has no workspace either, but it has no journal. Its row stays, so it still refuses late writes.
-OLD_SESSIONS = f"""
-SELECT s.session_id FROM {SCHEMA}.sessions s
-WHERE s.workspace_id IS NULL AND EXISTS (SELECT FROM {SCHEMA}.session_events e WHERE e.session_id = s.session_id)
+# It is one statement, because without the journal the old sessions cannot be found any more.
+DELETE_OLD_SESSIONS = f"""
+WITH old AS (
+    SELECT s.session_id FROM {SCHEMA}.sessions s
+    WHERE s.workspace_id IS NULL AND EXISTS (SELECT FROM {SCHEMA}.session_events e WHERE e.session_id = s.session_id)
+), events AS (
+    DELETE FROM {SCHEMA}.session_events WHERE session_id IN (SELECT session_id FROM old)
+)
+DELETE FROM {SCHEMA}.sessions WHERE session_id IN (SELECT session_id FROM old)
 """
 
 
 def upgrade() -> None:
-    op.execute(f"CREATE TEMPORARY TABLE old_sessions ON COMMIT DROP AS {OLD_SESSIONS}")
-    for table in ("session_events", "sessions"):
-        op.execute(f"DELETE FROM {SCHEMA}.{table} WHERE session_id IN (SELECT session_id FROM old_sessions)")
+    op.execute(DELETE_OLD_SESSIONS)
     op.execute(f"DELETE FROM {SCHEMA}.outbox_messages WHERE message_type = 'AssessmentCompleted'")
     for table in ("feedback", "assessment_reviews", "assessments"):
         op.drop_table(table, schema=SCHEMA)
