@@ -16,21 +16,26 @@ class GetTrainingProgress:
     async def __call__(self, workspace_id: UUID, user_id: UUID) -> list[TopicProgress]:
         async with self._unit_of_work() as uow:
             await require_access(workspace_id, user_id, Permission.VIEW, uow)
-            sessions = await find_own_finished_sessions(workspace_id, user_id, uow)
-            assessments = await uow.assessments.find_by_sessions([item.id for item in sessions])
-            assessment_ids = [item.id for item in assessments.values()]
-            scores = await uow.assessments.find_scores(assessment_ids)
-            assisted = await uow.assessments.find_assisted_topics(assessment_ids)
-        return build_progress(
-            ScoredInterview(
-                session_id=session.id,
-                template_id=session.template_id,
-                level=session.level,
-                finished_at=session.finished_at,
-                is_partial=assessment.is_partial is True,
-                scores=scores[assessment.id],
-                assisted_topics=assisted.get(assessment.id, frozenset()),
-            )
-            for session in sessions
-            if (assessment := assessments.get(session.id)) and assessment.id in scores
+            return await read_progress(workspace_id, user_id, uow)
+
+
+async def read_progress(workspace_id: UUID, user_id: UUID, uow: IAssessmentUnitOfWork) -> list[TopicProgress]:
+    """The caller has checked the access to the workspace."""
+    sessions = await find_own_finished_sessions(workspace_id, user_id, uow)
+    assessments = await uow.assessments.find_by_sessions([item.id for item in sessions])
+    assessment_ids = [item.id for item in assessments.values()]
+    scores = await uow.assessments.find_scores(assessment_ids)
+    assisted = await uow.assessments.find_assisted_topics(assessment_ids)
+    return build_progress(
+        ScoredInterview(
+            session_id=session.id,
+            template_id=session.template_id,
+            level=session.level,
+            finished_at=session.finished_at,
+            is_partial=assessment.is_partial is True,
+            scores=scores[assessment.id],
+            assisted_topics=assisted.get(assessment.id, frozenset()),
         )
+        for session in sessions
+        if (assessment := assessments.get(session.id)) and assessment.id in scores
+    )
