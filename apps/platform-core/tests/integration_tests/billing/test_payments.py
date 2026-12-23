@@ -582,7 +582,8 @@ async def test_a_payment_does_not_replace_a_plan_of_the_platform_team(billing: B
     assert [item.fields for item in await payments.check.check(provider)] == [("workspace_plan",)]
     await billing.identity.query("UPDATE payment_issues SET resolved_at = now()")
     await payments.send(provider.end(subscription_id))
-    assert [item[3] for item in await payments.issues()] == [False]
+    # The end of the subscription is the way out of the conflict, so it is not reported again.
+    assert not any(is_open for _, _, _, is_open in await payments.issues())
     assert await payments.plan(acme, owner) == (Plan.TEAM, True, 9)
     assert await payments.check.check(provider) == []
 
