@@ -4,6 +4,8 @@ from datetime import datetime
 from uuid import UUID
 
 from platform_core.billing.application.interfaces import IBillingUnitOfWork
+from platform_core.billing.domain.packs import InterviewPack
+from platform_core.billing.domain.payments import PaidSubscription
 from platform_core.billing.domain.plans import Plan, PlanLimits
 from platform_core.billing.domain.subscription import Subscription
 from platform_core.identity.public import get_account
@@ -29,6 +31,8 @@ class Entitlements:
     is_in_force: bool
     interviews: InterviewAllowance
     seats_taken: int
+    packs: list[InterviewPack]
+    paid_subscription: PaidSubscription | None = None
 
 
 class GetEntitlements:
@@ -50,6 +54,8 @@ class GetEntitlements:
             subscription.is_in_force(now),
             await self._read_interviews(subscription, now, uow),
             await count_seats(workspace_id, uow),
+            await uow.packs.find_active(workspace_id, now),
+            await uow.payments.get(subscription.paid_subscription_id) if subscription.paid_subscription_id else None,
         )
 
     async def _read_interviews(

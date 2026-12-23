@@ -128,7 +128,7 @@ class Interviews(Training):
 
     def __post_init__(self) -> None:
         notifier = PlanEmails("test.send-email", "http://localhost:3000/workspace-plan")
-        self.usage = build_billing(self.settings.billing, self.session_factory, notifier, self.clock).interview_usage
+        self.usage = build_billing(self.settings, self.session_factory, notifier, self.clock).interview_usage
         self.sessions: IInterviewSessions = InterviewSessions(TrainingUnitOfWork.sharing, self.usage, self.clock)
         self.events = SessionEvents(TrainingUnitOfWork.sharing, self.usage)
         self.expire_one = ExpireSessions(self.unit_of_work, self.usage, self.clock)

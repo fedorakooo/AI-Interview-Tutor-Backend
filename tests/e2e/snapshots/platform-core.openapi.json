@@ -1081,6 +1081,25 @@
           "interviews": {
             "$ref": "#/components/schemas/InterviewLimitResponse"
           },
+          "packs": {
+            "description": "The packs that have not expired, from the nearest end. They work only while a plan is in force",
+            "items": {
+              "$ref": "#/components/schemas/PackResponse"
+            },
+            "title": "Packs",
+            "type": "array"
+          },
+          "payment": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PaymentResponse"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Empty when the plan is not paid online"
+          },
           "period_end": {
             "anyOf": [
               {
@@ -1091,7 +1110,7 @@
                 "type": "null"
               }
             ],
-            "description": "The end of the plan. Empty when it has no end",
+            "description": "The end of the plan. Empty when it has no end. A plan that is paid online is prolonged with every payment, and until the renewal is confirmed it works for 7 more days: show ``payment.paid_until`` for it",
             "title": "Period End"
           },
           "period_start": {
@@ -1136,7 +1155,9 @@
           "period_end",
           "seats",
           "interviews",
-          "usage"
+          "usage",
+          "packs",
+          "payment"
         ],
         "title": "EntitlementsResponse",
         "type": "object"
@@ -2097,6 +2118,32 @@
         "title": "OAuthCallbackBody",
         "type": "object"
       },
+      "OffersResponse": {
+        "properties": {
+          "packs": {
+            "description": "Extra interviews for a workspace with a plan in force",
+            "items": {
+              "$ref": "#/components/schemas/PackOfferResponse"
+            },
+            "title": "Packs",
+            "type": "array"
+          },
+          "plans": {
+            "description": "Empty while nothing can be paid online: offer a request",
+            "items": {
+              "$ref": "#/components/schemas/PlanOfferResponse"
+            },
+            "title": "Plans",
+            "type": "array"
+          }
+        },
+        "required": [
+          "plans",
+          "packs"
+        ],
+        "title": "OffersResponse",
+        "type": "object"
+      },
       "OrderField": {
         "enum": [
           "DESC",
@@ -2133,6 +2180,305 @@
         ],
         "title": "OwnershipTransferRequest",
         "type": "object"
+      },
+      "PackCheckoutRequest": {
+        "properties": {
+          "code": {
+            "maxLength": 32,
+            "title": "Code",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code"
+        ],
+        "title": "PackCheckoutRequest",
+        "type": "object"
+      },
+      "PackOfferResponse": {
+        "properties": {
+          "code": {
+            "description": "Send it to buy the pack",
+            "title": "Code",
+            "type": "string"
+          },
+          "interviews": {
+            "title": "Interviews",
+            "type": "integer"
+          },
+          "price": {
+            "$ref": "#/components/schemas/PriceResponse"
+          },
+          "valid_days": {
+            "description": "From the payment",
+            "title": "Valid Days",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "code",
+          "price",
+          "interviews",
+          "valid_days"
+        ],
+        "title": "PackOfferResponse",
+        "type": "object"
+      },
+      "PackResponse": {
+        "description": "Interviews that were bought once. They are used after the interviews of the period, the nearest end first.",
+        "properties": {
+          "expires_at": {
+            "format": "date-time",
+            "title": "Expires At",
+            "type": "string"
+          },
+          "interviews": {
+            "description": "Without the refunded ones",
+            "title": "Interviews",
+            "type": "integer"
+          },
+          "left": {
+            "title": "Left",
+            "type": "integer"
+          },
+          "purchased_at": {
+            "format": "date-time",
+            "title": "Purchased At",
+            "type": "string"
+          },
+          "reserved": {
+            "title": "Reserved",
+            "type": "integer"
+          },
+          "used": {
+            "title": "Used",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "interviews",
+          "used",
+          "reserved",
+          "left",
+          "purchased_at",
+          "expires_at"
+        ],
+        "title": "PackResponse",
+        "type": "object"
+      },
+      "PaymentIssueKind": {
+        "enum": [
+          "subscription_mismatch",
+          "duplicate_subscription",
+          "unknown_plan",
+          "subscription_without_workspace",
+          "manual_plan_conflict",
+          "wrong_plan",
+          "pack_mismatch",
+          "pack_refund_shortfall",
+          "pack_without_workspace",
+          "payment_dispute",
+          "seats_not_restored"
+        ],
+        "title": "PaymentIssueKind",
+        "type": "string"
+      },
+      "PaymentIssueResponse": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "details": {
+            "additionalProperties": true,
+            "title": "Details",
+            "type": "object"
+          },
+          "external_id": {
+            "description": "The object of the payment provider",
+            "title": "External Id",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/PaymentIssueKind"
+          },
+          "resolved_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resolved At"
+          },
+          "resolved_by": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Empty when the problem disappeared by itself",
+            "title": "Resolved By"
+          },
+          "workspace_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Workspace Id"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "external_id",
+          "workspace_id",
+          "details",
+          "created_at",
+          "resolved_at",
+          "resolved_by"
+        ],
+        "title": "PaymentIssueResponse",
+        "type": "object"
+      },
+      "PaymentIssuesResponse": {
+        "properties": {
+          "issues": {
+            "items": {
+              "$ref": "#/components/schemas/PaymentIssueResponse"
+            },
+            "title": "Issues",
+            "type": "array"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "issues",
+          "total"
+        ],
+        "title": "PaymentIssuesResponse",
+        "type": "object"
+      },
+      "PaymentPageResponse": {
+        "properties": {
+          "url": {
+            "description": "A page of the payment provider. Open it in the same tab",
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "url"
+        ],
+        "title": "PaymentPageResponse",
+        "type": "object"
+      },
+      "PaymentResponse": {
+        "description": "The online subscription that gives the plan.",
+        "properties": {
+          "cancels_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Set when the subscription does not renew",
+            "title": "Cancels At"
+          },
+          "grace_until": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "After a failed payment, the plan stops at this moment",
+            "title": "Grace Until"
+          },
+          "paid_until": {
+            "description": "The end of the current month. While the status is past_due, it is unpaid",
+            "format": "date-time",
+            "title": "Paid Until",
+            "type": "string"
+          },
+          "pending_seats": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Added seats wait for their payment: the number after it",
+            "title": "Pending Seats"
+          },
+          "pending_until": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The added seats are cancelled if they are not paid until then",
+            "title": "Pending Until"
+          },
+          "status": {
+            "$ref": "#/components/schemas/PaymentStatus"
+          }
+        },
+        "required": [
+          "status",
+          "paid_until",
+          "cancels_at",
+          "pending_seats",
+          "pending_until",
+          "grace_until"
+        ],
+        "title": "PaymentResponse",
+        "type": "object"
+      },
+      "PaymentStatus": {
+        "enum": [
+          "pending",
+          "active",
+          "past_due",
+          "ended",
+          "expired"
+        ],
+        "title": "PaymentStatus",
+        "type": "string"
       },
       "PetProjectItem": {
         "additionalProperties": false,
@@ -2247,6 +2593,64 @@
           "plan"
         ],
         "title": "PlanAssignmentRequest",
+        "type": "object"
+      },
+      "PlanCheckoutRequest": {
+        "properties": {
+          "plan": {
+            "enum": [
+              "pro",
+              "team"
+            ],
+            "title": "Plan",
+            "type": "string"
+          },
+          "seats": {
+            "anyOf": [
+              {
+                "maximum": 10000.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Required for team, empty for pro",
+            "title": "Seats"
+          }
+        },
+        "required": [
+          "plan"
+        ],
+        "title": "PlanCheckoutRequest",
+        "type": "object"
+      },
+      "PlanOfferResponse": {
+        "properties": {
+          "interviews_per_month": {
+            "title": "Interviews Per Month",
+            "type": "integer"
+          },
+          "is_per_seat": {
+            "title": "Is Per Seat",
+            "type": "boolean"
+          },
+          "plan": {
+            "$ref": "#/components/schemas/Plan"
+          },
+          "price": {
+            "$ref": "#/components/schemas/PriceResponse",
+            "description": "For a month, and for one seat when is_per_seat is true"
+          }
+        },
+        "required": [
+          "plan",
+          "price",
+          "interviews_per_month",
+          "is_per_seat"
+        ],
+        "title": "PlanOfferResponse",
         "type": "object"
       },
       "PlanRequestCreateRequest": {
@@ -2446,6 +2850,25 @@
         ],
         "title": "PlatformRole",
         "type": "string"
+      },
+      "PriceResponse": {
+        "properties": {
+          "amount": {
+            "description": "In the smallest unit of the currency, for example cents",
+            "title": "Amount",
+            "type": "integer"
+          },
+          "currency": {
+            "title": "Currency",
+            "type": "string"
+          }
+        },
+        "required": [
+          "amount",
+          "currency"
+        ],
+        "title": "PriceResponse",
+        "type": "object"
       },
       "Readiness": {
         "properties": {
@@ -2896,6 +3319,85 @@
         ],
         "title": "Result",
         "type": "string"
+      },
+      "SeatsChangeRequest": {
+        "properties": {
+          "seats": {
+            "maximum": 10000.0,
+            "minimum": 1.0,
+            "title": "Seats",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "seats"
+        ],
+        "title": "SeatsChangeRequest",
+        "type": "object"
+      },
+      "SeatsChangeResponse": {
+        "properties": {
+          "pay_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A page of the payment provider where the added seats can be paid",
+            "title": "Pay Url"
+          },
+          "pending_seats": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The number after the payment",
+            "title": "Pending Seats"
+          },
+          "pending_until": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The added seats are cancelled if they are not paid until then",
+            "title": "Pending Until"
+          },
+          "seats": {
+            "description": "The current number, which an accepted change shows in the entitlements a bit later",
+            "title": "Seats",
+            "type": "integer"
+          },
+          "status": {
+            "description": "Pending while the added seats wait for their payment",
+            "enum": [
+              "accepted",
+              "pending"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "seats",
+          "pending_seats",
+          "pending_until",
+          "pay_url"
+        ],
+        "title": "SeatsChangeResponse",
+        "type": "object"
       },
       "SeatsResponse": {
         "properties": {
@@ -5662,6 +6164,141 @@
         ]
       }
     },
+    "/api/v1/billing/admin/payment-issues": {
+      "get": {
+        "description": "Return what has to be checked by hand, from the oldest one. Without ``is_open``, everything is included.",
+        "operationId": "get_payment_issues_api_v1_billing_admin_payment_issues_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "is_open",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Is Open"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "minimum": 1,
+              "title": "Page",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 30,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaymentIssuesResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "description": "Only for the platform team"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Get Payment Issues",
+        "tags": [
+          "Billing administration"
+        ]
+      }
+    },
+    "/api/v1/billing/admin/payment-issues/{issue_id}/resolve": {
+      "post": {
+        "operationId": "resolve_api_v1_billing_admin_payment_issues__issue_id__resolve_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "issue_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Issue Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaymentIssueResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "description": "Only for the platform team"
+          },
+          "404": {
+            "description": "Not found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Resolve",
+        "tags": [
+          "Billing administration"
+        ]
+      }
+    },
     "/api/v1/billing/admin/plan-requests": {
       "get": {
         "description": "Return the requests from the oldest one. Without ``status``, the closed ones are included.",
@@ -5876,6 +6513,30 @@
         "summary": "Assign",
         "tags": [
           "Billing administration"
+        ]
+      }
+    },
+    "/api/v1/billing/webhook": {
+      "post": {
+        "description": "Only for the payment provider, which signs its messages. After an error it sends the message again.",
+        "operationId": "receive_event_api_v1_billing_webhook_post",
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "400": {
+            "description": "The signature is wrong or too old (WEBHOOK_INVALID)"
+          },
+          "502": {
+            "description": "The payment provider did not answer (PAYMENT_PROVIDER_ERROR)"
+          },
+          "503": {
+            "description": "This cannot be paid online (PAYMENTS_UNAVAILABLE), or try again (PAYMENT_BUSY)"
+          }
+        },
+        "summary": "Receive Event",
+        "tags": [
+          "Payments"
         ]
       }
     },
@@ -6991,6 +7652,202 @@
         ]
       }
     },
+    "/api/v1/workspaces/{workspace_id}/billing/cancellation": {
+      "delete": {
+        "description": "Take the cancellation back before the end of the paid month.",
+        "operationId": "resume_subscription_api_v1_workspaces__workspace_id__billing_cancellation_delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "workspace_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Workspace Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "description": "The role in the workspace does not allow this"
+          },
+          "404": {
+            "description": "Not found, or the workspace belongs to other people"
+          },
+          "409": {
+            "description": "The current plan or subscription does not allow it"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "502": {
+            "description": "The payment provider did not answer (PAYMENT_PROVIDER_ERROR)"
+          },
+          "503": {
+            "description": "This cannot be paid online (PAYMENTS_UNAVAILABLE), or try again (PAYMENT_BUSY)"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Resume Subscription",
+        "tags": [
+          "Payments"
+        ]
+      },
+      "put": {
+        "description": "Stop the renewal. The plan works until the end of the paid month.",
+        "operationId": "cancel_subscription_api_v1_workspaces__workspace_id__billing_cancellation_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "workspace_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Workspace Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "description": "The role in the workspace does not allow this"
+          },
+          "404": {
+            "description": "Not found, or the workspace belongs to other people"
+          },
+          "409": {
+            "description": "The current plan or subscription does not allow it"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "502": {
+            "description": "The payment provider did not answer (PAYMENT_PROVIDER_ERROR)"
+          },
+          "503": {
+            "description": "This cannot be paid online (PAYMENTS_UNAVAILABLE), or try again (PAYMENT_BUSY)"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Cancel Subscription",
+        "tags": [
+          "Payments"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspace_id}/billing/checkout": {
+      "post": {
+        "description": "Open a page to pay for a plan. The plan starts when the provider confirms the payment, not on the return.",
+        "operationId": "create_checkout_api_v1_workspaces__workspace_id__billing_checkout_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "workspace_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Workspace Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlanCheckoutRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaymentPageResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "description": "The role in the workspace does not allow this"
+          },
+          "404": {
+            "description": "Not found, or the workspace belongs to other people"
+          },
+          "409": {
+            "description": "The current plan or subscription does not allow it"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "502": {
+            "description": "The payment provider did not answer (PAYMENT_PROVIDER_ERROR)"
+          },
+          "503": {
+            "description": "This cannot be paid online (PAYMENTS_UNAVAILABLE), or try again (PAYMENT_BUSY)"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Create Checkout",
+        "tags": [
+          "Payments"
+        ]
+      }
+    },
     "/api/v1/workspaces/{workspace_id}/billing/entitlements": {
       "get": {
         "description": "Show the plan to the owner of the workspace and to the admins of an organization.",
@@ -7043,6 +7900,337 @@
         "summary": "Get Workspace Entitlements",
         "tags": [
           "Billing"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspace_id}/billing/offers": {
+      "get": {
+        "operationId": "get_workspace_offers_api_v1_workspaces__workspace_id__billing_offers_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "workspace_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Workspace Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OffersResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "description": "The role in the workspace does not allow this"
+          },
+          "404": {
+            "description": "Not found, or the workspace belongs to other people"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Get Workspace Offers",
+        "tags": [
+          "Payments"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspace_id}/billing/packs/checkout": {
+      "post": {
+        "description": "Open a page to pay for extra interviews. They appear when the provider confirms the payment.",
+        "operationId": "create_pack_checkout_api_v1_workspaces__workspace_id__billing_packs_checkout_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "workspace_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Workspace Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PackCheckoutRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaymentPageResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "description": "The role in the workspace does not allow this"
+          },
+          "404": {
+            "description": "Not found, or the workspace belongs to other people"
+          },
+          "409": {
+            "description": "The current plan or subscription does not allow it"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "502": {
+            "description": "The payment provider did not answer (PAYMENT_PROVIDER_ERROR)"
+          },
+          "503": {
+            "description": "This cannot be paid online (PAYMENTS_UNAVAILABLE), or try again (PAYMENT_BUSY)"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Create Pack Checkout",
+        "tags": [
+          "Payments"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspace_id}/billing/portal": {
+      "post": {
+        "description": "Open a page with the cards and the invoices.",
+        "operationId": "create_portal_api_v1_workspaces__workspace_id__billing_portal_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "workspace_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Workspace Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaymentPageResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "description": "The role in the workspace does not allow this"
+          },
+          "404": {
+            "description": "Not found, or the workspace belongs to other people"
+          },
+          "409": {
+            "description": "The current plan or subscription does not allow it"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "502": {
+            "description": "The payment provider did not answer (PAYMENT_PROVIDER_ERROR)"
+          },
+          "503": {
+            "description": "This cannot be paid online (PAYMENTS_UNAVAILABLE), or try again (PAYMENT_BUSY)"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Create Portal",
+        "tags": [
+          "Payments"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspace_id}/billing/seats": {
+      "put": {
+        "description": "Added seats are charged at once and appear after the payment. Removed ones are not refunded.\n\nA change replaces the previous one that still waits for its payment.",
+        "operationId": "change_paid_seats_api_v1_workspaces__workspace_id__billing_seats_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "workspace_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Workspace Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SeatsChangeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SeatsChangeResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "402": {
+            "description": "The payment failed, and the seats have not changed (SEATS_NOT_PAID)"
+          },
+          "403": {
+            "description": "The role in the workspace does not allow this"
+          },
+          "404": {
+            "description": "Not found, or the workspace belongs to other people"
+          },
+          "409": {
+            "description": "The current plan or subscription does not allow it"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "502": {
+            "description": "The payment provider did not answer (PAYMENT_PROVIDER_ERROR)"
+          },
+          "503": {
+            "description": "This cannot be paid online (PAYMENTS_UNAVAILABLE), or try again (PAYMENT_BUSY)"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Change Paid Seats",
+        "tags": [
+          "Payments"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspace_id}/billing/seats/pending": {
+      "delete": {
+        "description": "Give up the added seats that wait for their payment.",
+        "operationId": "cancel_pending_seats_api_v1_workspaces__workspace_id__billing_seats_pending_delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "workspace_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Workspace Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "description": "The role in the workspace does not allow this"
+          },
+          "404": {
+            "description": "Not found, or the workspace belongs to other people"
+          },
+          "409": {
+            "description": "The current plan or subscription does not allow it"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "502": {
+            "description": "The payment provider did not answer (PAYMENT_PROVIDER_ERROR)"
+          },
+          "503": {
+            "description": "This cannot be paid online (PAYMENTS_UNAVAILABLE), or try again (PAYMENT_BUSY)"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Cancel Pending Seats",
+        "tags": [
+          "Payments"
         ]
       }
     },

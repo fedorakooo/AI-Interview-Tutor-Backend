@@ -15,6 +15,7 @@ from platform_core.workspaces.entities import (
     WorkspaceAccess,
     WorkspaceKind,
     WorkspaceRole,
+    WorkspaceStatus,
 )
 from platform_core.workspaces.errors import WorkspaceAccessDeniedError, WorkspaceNotFoundError
 from platform_core.workspaces.policies import FORMER_MEMBER_TEXTS_LIFETIME, Permission, is_allowed
@@ -36,6 +37,7 @@ __all__ = [
     "WorkspaceKind",
     "WorkspaceNotFoundError",
     "WorkspaceRole",
+    "WorkspaceStatus",
     "count_seats",
     "find_former_members",
     "get_active_member_ids",

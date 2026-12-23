@@ -1,10 +1,13 @@
 from abc import ABC, abstractmethod
-from collections.abc import Collection
+from collections.abc import Callable, Collection
+from contextlib import AbstractAsyncContextManager
 from dataclasses import dataclass
 from datetime import datetime
 from uuid import UUID
 
+from platform_core.billing.application.payment_interfaces import IPaymentIssueRepository, IPaymentRepository
 from platform_core.billing.domain.credits import LedgerEntry, ModelPrice, ModelUsage
+from platform_core.billing.domain.packs import InterviewPack
 from platform_core.billing.domain.plan_request import PlanRequest, PlanRequestStatus
 from platform_core.billing.domain.plans import Plan
 from platform_core.billing.domain.reservation import Reservation, ReservationStatus
@@ -22,14 +25,15 @@ class EndingPlan:
 
 @dataclass(frozen=True)
 class UsageMismatch:
-    """A period whose counters differ from the ledger or from its reservations."""
+    """A period or a pack whose counters differ from the ledger or from its reservations."""
 
-    period_id: UUID
+    period_id: UUID | None
     used: int
     reserved: int
     used_in_ledger: int
     settled_reservations: int
     held_reservations: int
+    pack_id: UUID | None = None
 
 
 class ISubscriptionRepository(ABC):
@@ -96,6 +100,29 @@ class IUsagePeriodRepository(ABC):
 
     @abstractmethod
     async def save_threshold(self, period: UsagePeriod) -> None: ...
+
+
+class IPackRepository(ABC):
+    """The locks are taken in one order: the workspace, the period, the packs."""
+
+    @abstractmethod
+    async def find_active(self, workspace_id: UUID, now: datetime, *, for_update: bool = False) -> list[InterviewPack]:
+        """Return the packs that have not expired, from the nearest end."""
+
+    @abstractmethod
+    async def find_all_active(self, now: datetime) -> list[InterviewPack]: ...
+
+    @abstractmethod
+    async def get_by_payment(self, payment_id: str, *, for_update: bool = False) -> InterviewPack | None: ...
+
+    @abstractmethod
+    async def add(self, pack: InterviewPack) -> None: ...
+
+    @abstractmethod
+    async def save_refunded(self, pack: InterviewPack) -> None: ...
+
+    @abstractmethod
+    async def change(self, pack_id: UUID, change: UsageChange) -> None: ...
 
 
 class IReservationRepository(ABC):
@@ -211,6 +238,10 @@ class IBillingUnitOfWork(SqlAlchemyUnitOfWork):
 
     @property
     @abstractmethod
+    def packs(self) -> IPackRepository: ...
+
+    @property
+    @abstractmethod
     def reservations(self) -> IReservationRepository: ...
 
     @property
@@ -219,4 +250,25 @@ class IBillingUnitOfWork(SqlAlchemyUnitOfWork):
 
     @property
     @abstractmethod
+    def payments(self) -> IPaymentRepository: ...
+
+    @property
+    @abstractmethod
+    def payment_issues(self) -> IPaymentIssueRepository: ...
+
+    @property
+    @abstractmethod
     def audit(self) -> IAuditLog: ...
+
+
+class IPaymentLock(ABC):
+    """Lets the operations with the payments of one workspace run one after another, in all processes.
+
+    A call to the provider can take seconds, so it happens under this lock and outside a transaction. Otherwise the
+    row of the workspace would stay locked, and nobody could reserve an interview. The state that is read from the
+    provider under the lock is newer than everything that was stored before. The lock is taken before the rows.
+    """
+
+    @abstractmethod
+    def hold(self, workspace_id: UUID) -> AbstractAsyncContextManager[Callable[[], IBillingUnitOfWork]]:
+        """Return the unit of work for all transactions of the operation. Raises PaymentBusyError after a long wait."""

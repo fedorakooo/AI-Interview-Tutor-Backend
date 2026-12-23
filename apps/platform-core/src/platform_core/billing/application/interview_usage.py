@@ -13,6 +13,7 @@ from platform_core.billing.domain.errors import (
     TrialNotActivatedError,
     UsageLimitExceededError,
 )
+from platform_core.billing.domain.packs import choose_pack
 from platform_core.billing.domain.plans import Plan, PlanLimits
 from platform_core.billing.domain.reservation import Reservation
 from platform_core.billing.domain.usage_period import UsageChange, UsagePeriod
@@ -45,7 +46,7 @@ class InterviewUsage(IInterviewUsage):
 
     async def count_available(self, workspace_id: UUID, uow: SqlAlchemyUnitOfWork) -> int:
         try:
-            return max(0, await self._count_left(workspace_id, uow))
+            return await self._count_left(workspace_id, uow)
         except (PlanRequiredError, TrialNotActivatedError):
             return 0
 
@@ -62,13 +63,17 @@ class InterviewUsage(IInterviewUsage):
         # The same operation could finish while this one waited for the period.
         if found := await _find(own, workspace_id, operation_id):
             return found
-        if not await own.usage_periods.try_reserve(period.id, INTERVIEW):
-            raise UsageLimitExceededError()
         reservation = Reservation(operation_id, workspace_id, period.id, INTERVIEW, expires_at)
+        if not await own.usage_periods.try_reserve(period.id, INTERVIEW):
+            reservation.pack_id = await self._reserve_in_pack(workspace_id, own)
         if await own.reservations.add(reservation):
             return reservation
         # The same operation has just reserved in another period, for example on the boundary of two months.
-        await own.usage_periods.change(period.id, UsageChange(reserved=-INTERVIEW))
+        released = UsageChange(reserved=-INTERVIEW)
+        if reservation.pack_id:
+            await own.packs.change(reservation.pack_id, released)
+        else:
+            await own.usage_periods.change(period.id, released)
         found = await _find(own, workspace_id, operation_id)
         if found is None:
             raise OperationConflictError()
@@ -119,7 +124,18 @@ class InterviewUsage(IInterviewUsage):
         own = self._share(uow)
         current = await self._get_current_period(await get_open_workspace(workspace_id, uow), own)
         period = await own.usage_periods.find(current) or current
-        return period.interview_limit - period.used - period.reserved
+        packs = await own.packs.find_active(workspace_id, self._clock())
+        # A period can be overused by a late interview, and the packs do not pay for it.
+        return max(0, period.interview_limit - period.used - period.reserved) + sum(item.available for item in packs)
+
+    async def _reserve_in_pack(self, workspace_id: UUID, own: IBillingUnitOfWork) -> UUID:
+        """Take the interview from the pack that expires first. All packs are locked, so the choice stays right."""
+        packs = await own.packs.find_active(workspace_id, self._clock(), for_update=True)
+        pack = choose_pack(packs, INTERVIEW)
+        if pack is None:
+            raise UsageLimitExceededError()
+        await own.packs.change(pack.id, UsageChange(reserved=INTERVIEW))
+        return pack.id
 
     async def _get_current_period(self, workspace: Workspace, own: IBillingUnitOfWork) -> UsagePeriod:
         subscription = await own.subscriptions.get(workspace.id)
@@ -140,7 +156,6 @@ class InterviewUsage(IInterviewUsage):
         kind: LedgerEntryKind | None = None,
     ) -> None:
         await own.reservations.save_status(reservation)
-        period = await own.usage_periods.change(reservation.period_id, change)
         if kind is not None and change.used:
             await own.ledger.add(
                 LedgerEntry(
@@ -150,10 +165,15 @@ class InterviewUsage(IInterviewUsage):
                     workspace_id=reservation.workspace_id,
                     occurred_at=self._clock(),
                     period_id=reservation.period_id,
+                    pack_id=reservation.pack_id,
                     operation_id=reservation.operation_id,
                     interviews=change.used,
                 )
             )
+        if reservation.pack_id:
+            await own.packs.change(reservation.pack_id, change)
+            return
+        period = await own.usage_periods.change(reservation.period_id, change)
         # The period is locked, so only one of the parallel charges passes a threshold.
         if period.plan.is_for_organizations and change.used > 0 and (percent := period.take_threshold()):
             await own.usage_periods.save_threshold(period)
