@@ -60,7 +60,8 @@ class SMTPServer:
                 answer(self.answers[command])
             elif command == "EHLO":
                 offers = [item for item in self.offers if not (is_secure and item == "STARTTLS")]
-                answer("\r\n".join([*(f"250-{item}" for item in offers), "250 HELP"]))
+                # The client takes the first line as the greeting.
+                answer("\r\n".join(["250-test", *(f"250-{item}" for item in offers), "250 HELP"]))
             elif command == "STARTTLS":
                 answer("220 go ahead")
                 connection = create_contexts()[0].wrap_socket(connection, server_side=True)
