@@ -98,6 +98,8 @@ The migrations of this version delete the tables of the hiring flow, and with th
 bash scripts/ops/backup.sh ../before-update.dump --check
 ```
 
+With the Infra repository, set `COMPOSE_PROJECT_NAME` to the name of its stack for this script. The files of the CVs are in S3 and are not in the copy.
+
 1. The migration of Platform Core stops when an organization or a member of the hiring flow has no copy in the workspaces. Nothing is changed then.
 2. Remove the container of the old service with `docker compose down --remove-orphans`. This keeps all volumes.
 3. Administrators of the platform must log in again, because their role has a new name.
