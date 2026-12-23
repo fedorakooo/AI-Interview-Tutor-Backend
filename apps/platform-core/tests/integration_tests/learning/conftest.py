@@ -19,7 +19,13 @@ from platform_core.learning.unit_of_work import LearningUnitOfWork
 from platform_core.training.application.generated_draft import GeneratedDraft, GeneratedTopic
 from platform_core.training.application.interview_content import build_interview_content
 from platform_core.training.domain.interview_draft import InterviewDraft
-from tests.integration_tests.assessment.conftest import WEAK, Reports, completed, reports  # noqa: F401
+from tests.integration_tests.assessment.conftest import (  # noqa: F401
+    WEAK,
+    Reports,
+    completed,
+    draft_models,
+    reports,
+)
 from tests.integration_tests.identity.conftest import Session
 from tests.integration_tests.training.test_sessions import CHOICE
 

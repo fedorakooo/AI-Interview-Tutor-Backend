@@ -21,7 +21,13 @@ from platform_core.knowledge.interfaces import IKnowledgeUnitOfWork
 from platform_core.platform.clock import Clock
 from platform_core.platform.db.unit_of_work import SqlAlchemyUnitOfWork
 from platform_core.platform.messaging.consumer import EventHandler, Subscription
-from platform_core.training.public import SessionTemplate, get_catalogue_topic_names, get_session_template
+from platform_core.training.public import (
+    SessionTemplate,
+    TopicReasons,
+    get_catalogue_topic_names,
+    get_session_template,
+    get_topic_reasons,
+)
 
 MAX_TITLE_LENGTH = 400
 
@@ -59,21 +65,33 @@ class RecordReport:
             session.workspace_id,
             session.user_id,
             session_id,
-            self._to_evidence(session_id, session, report, names),
+            self._to_evidence(session_id, session, report, names, await get_topic_reasons(session_id, uow)),
             self._clock(),
         )
 
     def _to_evidence(
-        self, session_id: UUID, session: SessionTemplate, report: ScoredReport, names: Mapping[str, str]
+        self,
+        session_id: UUID,
+        session: SessionTemplate,
+        report: ScoredReport,
+        names: Mapping[str, str],
+        reasons: TopicReasons,
     ) -> list[SkillEvidence]:
         evidence = []
         for topic in report.topics:
             topic_key = session.topic_key(topic.topic_id)
+            if session.catalogue_key:
+                skill_key = topic_key
+            elif reason := reasons.get(topic.topic_id):
+                # An adaptive interview checks the same skill again, whatever the name of its topic is.
+                skill_key = reason["skill_key"]
+            else:
+                skill_key = self._dictionary.find_key(topic.title)
             evidence.append(
                 SkillEvidence(
                     session_id=session_id,
                     topic_id=topic.topic_id,
-                    skill_key=topic_key if session.catalogue_key else self._dictionary.find_key(topic.title),
+                    skill_key=skill_key,
                     title=names.get(topic_key, topic.title)[:MAX_TITLE_LENGTH],
                     result=Result(topic.verdict.value),
                     is_assisted=topic.is_assisted,

@@ -159,7 +159,7 @@ def build_container(
         session_factory, service_session_factory, assessment.interviews, candidate_profile.storage
     )
     learning = build_learning(settings, session_factory, service_session_factory, billing.interview_usage)
-    knowledge = build_knowledge(settings, session_factory)
+    knowledge = build_knowledge(settings, session_factory, training.interview_drafts)
     context = ExtensionContext(
         unit_of_work=lambda: SqlAlchemyUnitOfWork(session_factory),
         services={

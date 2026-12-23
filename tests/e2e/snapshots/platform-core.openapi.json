@@ -29,6 +29,77 @@
         "title": "AchievementItem",
         "type": "object"
       },
+      "AdaptiveInterviewDraftResponse": {
+        "properties": {
+          "draft": {
+            "$ref": "#/components/schemas/InterviewDraftResponse",
+            "description": "It starts an interview like a draft from a pasted text"
+          },
+          "reasons": {
+            "items": {
+              "$ref": "#/components/schemas/ChosenTopicReason"
+            },
+            "title": "Reasons",
+            "type": "array"
+          }
+        },
+        "required": [
+          "draft",
+          "reasons"
+        ],
+        "title": "AdaptiveInterviewDraftResponse",
+        "type": "object"
+      },
+      "AdaptiveInterviewRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "language": {
+            "$ref": "#/components/schemas/InterviewLanguage"
+          },
+          "level": {
+            "$ref": "#/components/schemas/InterviewLevel"
+          }
+        },
+        "required": [
+          "level",
+          "language"
+        ],
+        "title": "AdaptiveInterviewRequest",
+        "type": "object"
+      },
+      "AdaptiveInterviewResponse": {
+        "description": "Without ``topics`` the client offers a usual training, and ``refusal`` tells why.",
+        "properties": {
+          "is_available": {
+            "title": "Is Available",
+            "type": "boolean"
+          },
+          "refusal": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Refusal"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "topics": {
+            "items": {
+              "$ref": "#/components/schemas/TopicReason"
+            },
+            "title": "Topics",
+            "type": "array"
+          }
+        },
+        "required": [
+          "is_available",
+          "refusal",
+          "topics"
+        ],
+        "title": "AdaptiveInterviewResponse",
+        "type": "object"
+      },
       "AdminUserUpdateRequest": {
         "description": "Admin update payload; may block or unblock a user.",
         "properties": {
@@ -703,6 +774,62 @@
           "session_id"
         ],
         "title": "CheckoutSessionResponse",
+        "type": "object"
+      },
+      "ChosenTopicReason": {
+        "properties": {
+          "checked_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Checked At"
+          },
+          "level": {
+            "$ref": "#/components/schemas/Result"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "reason": {
+            "$ref": "#/components/schemas/Gap"
+          },
+          "score": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Score"
+          },
+          "skill_key": {
+            "title": "Skill Key",
+            "type": "string"
+          },
+          "topic_id": {
+            "title": "Topic Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "skill_key",
+          "name",
+          "reason",
+          "level",
+          "score",
+          "checked_at",
+          "topic_id"
+        ],
+        "title": "ChosenTopicReason",
         "type": "object"
       },
       "ConnectionTokenResponse": {
@@ -2868,6 +2995,14 @@
         "title": "Readiness",
         "type": "object"
       },
+      "Refusal": {
+        "enum": [
+          "not_enough_data",
+          "no_gaps"
+        ],
+        "title": "Refusal",
+        "type": "string"
+      },
       "ReportAnswerResponse": {
         "properties": {
           "answer_seq": {
@@ -4073,6 +4208,75 @@
           "results"
         ],
         "title": "TopicProgressResponse",
+        "type": "object"
+      },
+      "TopicReason": {
+        "description": "Why a topic is in an adaptive interview: the state of the skill at the moment of the choice.",
+        "properties": {
+          "checked_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Checked At"
+          },
+          "level": {
+            "$ref": "#/components/schemas/Result"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "reason": {
+            "$ref": "#/components/schemas/Gap"
+          },
+          "score": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Score"
+          },
+          "skill_key": {
+            "title": "Skill Key",
+            "type": "string"
+          }
+        },
+        "required": [
+          "skill_key",
+          "name",
+          "reason",
+          "level",
+          "score",
+          "checked_at"
+        ],
+        "title": "TopicReason",
+        "type": "object"
+      },
+      "TopicReasonsResponse": {
+        "properties": {
+          "reasons": {
+            "description": "Empty for an interview that is not adaptive",
+            "items": {
+              "$ref": "#/components/schemas/ChosenTopicReason"
+            },
+            "title": "Reasons",
+            "type": "array"
+          }
+        },
+        "required": [
+          "reasons"
+        ],
+        "title": "TopicReasonsResponse",
         "type": "object"
       },
       "TopicResultResponse": {
@@ -7785,6 +7989,133 @@
         ]
       }
     },
+    "/api/v1/workspaces/{workspace_id}/adaptive-interview": {
+      "get": {
+        "description": "Return the topics that the own profile in this workspace gives now, and the reasons. Calls no model.",
+        "operationId": "get_adaptive_interview_api_v1_workspaces__workspace_id__adaptive_interview_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "workspace_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Workspace Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdaptiveInterviewResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "description": "The role in the workspace does not allow this"
+          },
+          "404": {
+            "description": "Not found, or the workspace belongs to other people"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Get Adaptive Interview",
+        "tags": [
+          "Adaptive interview"
+        ]
+      },
+      "post": {
+        "description": "Prepare an interview about the gaps of the profile. It takes up to 50 seconds.\n\nA rule chooses the topics, and a model only writes what to ask about them. The draft uses no interview by\nitself. It counts in the same limit as the drafts from a pasted text.",
+        "operationId": "create_adaptive_interview_api_v1_workspaces__workspace_id__adaptive_interview_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "workspace_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Workspace Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdaptiveInterviewRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdaptiveInterviewDraftResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "description": "The organization has turned self-training off (SELF_TRAINING_DISABLED)"
+          },
+          "404": {
+            "description": "Workspace not found"
+          },
+          "409": {
+            "description": "Offer a usual training (ADAPTIVE_INTERVIEW_UNAVAILABLE): reason is not_enough_data or no_gaps. The interviews are used up (USAGE_LIMIT_EXCEEDED) or there is no plan (PLAN_REQUIRED)"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "description": "Too many drafts (DRAFT_LIMIT_REACHED). The next one is possible at available_at"
+          },
+          "503": {
+            "description": "The model gave no answer (TRAINING_TEMPLATE_DRAFT_UNAVAILABLE)"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Create Adaptive Interview",
+        "tags": [
+          "Adaptive interview"
+        ]
+      }
+    },
     "/api/v1/workspaces/{workspace_id}/billing/entitlements": {
       "get": {
         "description": "Show the plan to the owner of the workspace and to the admins of an organization.",
@@ -8884,6 +9215,71 @@
         "summary": "Get Report Sources",
         "tags": [
           "Learning sources"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspace_id}/interview-sessions/{session_id}/topic-reasons": {
+      "get": {
+        "description": "Return why the topics of the own adaptive interview were chosen, as it was at that moment.",
+        "operationId": "get_topic_reasons_api_v1_workspaces__workspace_id__interview_sessions__session_id__topic_reasons_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "workspace_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Workspace Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Session Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TopicReasonsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "description": "The role in the workspace does not allow this"
+          },
+          "404": {
+            "description": "Not found, or the workspace belongs to other people"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Get Topic Reasons",
+        "tags": [
+          "Adaptive interview"
         ]
       }
     },

@@ -1,7 +1,8 @@
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from enum import StrEnum
-from typing import Final, Literal
+from typing import Any, Final, Literal
 from uuid import UUID, uuid4
 
 from platform_core.training.domain.errors import SessionExpiredError, SessionFinishedError
@@ -41,7 +42,7 @@ class InterviewSession[ContextT]:
     """An interview as a business object. Its messages belong to Interview Runtime.
 
     ``context`` never changes. It and ``user_id`` become empty when the account is deleted. ``template_version_id`` is
-    empty when the questions do not come from a stored template.
+    empty when the questions do not come from a stored template. ``topic_reasons`` comes from the draft.
 
     The messages of Runtime come in any order and more than once. One session has one outcome, so every order gives
     the same final state.
@@ -54,6 +55,7 @@ class InterviewSession[ContextT]:
     template_version_id: UUID | None
     source: SessionSource | None = None
     context: ContextT | None = field(repr=False)
+    topic_reasons: Mapping[str, Mapping[str, Any]] | None = field(default=None, repr=False)
     idempotency_key: str
     request_hash: str
     created_at: datetime

@@ -20,10 +20,14 @@ from platform_core.training.adapters.session_template import (
     get_catalogue_topic_names,
     get_session_template,
 )
-from platform_core.training.api.schemas import IdempotencyKey, SessionResponse
+from platform_core.training.adapters.topic_reasons import TopicReasons, find_topic_reasons, get_topic_reasons
+from platform_core.training.api.schemas import IdempotencyKey, InterviewDraftResponse, SessionResponse
 from platform_core.training.application.events import InterviewSessionEnded, InterviewSessionEndedPayload
 from platform_core.training.application.interfaces import (
+    ChosenTopic,
+    ChosenTopics,
     CreatedSession,
+    IInterviewDrafts,
     IInterviewSessions,
     NewInterviewSession,
     PublishedTemplateVersion,
@@ -44,11 +48,15 @@ from platform_core.training.domain.session import SessionSource, SessionStatus
 
 __all__ = [
     "ActiveSessionError",
+    "ChosenTopic",
+    "ChosenTopics",
     "CreatedSession",
     "FinishedSession",
+    "IInterviewDrafts",
     "IInterviewSessions",
     "IdempotencyConflictError",
     "IdempotencyKey",
+    "InterviewDraftResponse",
     "InterviewSessionEnded",
     "InterviewSessionEndedPayload",
     "NewInterviewSession",
@@ -68,14 +76,17 @@ __all__ = [
     "TemplateChoiceFixedError",
     "TemplateChoiceRequiredError",
     "TemplateVersionNotFoundError",
+    "TopicReasons",
     "count_self_trainings",
     "find_own_finished_sessions",
     "find_own_sessions",
     "find_sessions_by_source",
+    "find_topic_reasons",
     "get_catalogue_topic_names",
     "get_own_session",
     "get_published_version",
     "get_session_details",
     "get_session_template",
+    "get_topic_reasons",
     "take_expired_texts",
 ]

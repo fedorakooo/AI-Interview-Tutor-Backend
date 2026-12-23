@@ -57,6 +57,7 @@ def create_app(settings: Settings | None = None, subscriptions: Sequence[Subscri
             container.candidate_profile.errors,
             container.training.errors,
             container.assessment.errors,
+            container.knowledge.errors,
             container.data_export.errors,
             *(item.errors for item in container.registrations),
         ),

@@ -342,17 +342,23 @@ def ids(rows: Sequence[Any]) -> list[UUID]:
     return [row.message_id for row in rows]
 
 
+@pytest.fixture
+def draft_models() -> FakeAiModels:
+    return FakeAiModels([JOB_DRAFT] * 2)
+
+
 @pytest_asyncio.fixture
 async def reports(
     settings: Settings,
     engine: AsyncEngine,
     session_factory: async_sessionmaker[AsyncSession],
+    draft_models: FakeAiModels,
     monkeypatch: pytest.MonkeyPatch,
 ) -> AsyncIterator[Reports]:
     """The routes of the application ask the same fake Runtime as the steps of the test."""
     settings.internal_service_token = SecretStr(TOKEN)
     runtime = FakeRuntime()
-    monkeypatch.setattr("platform_core.training.module.AiModels", lambda *_: FakeAiModels([JOB_DRAFT] * 2))
+    monkeypatch.setattr("platform_core.training.module.AiModels", lambda *_: draft_models)
     monkeypatch.setattr("platform_core.container.httpx", SimpleNamespace(AsyncClient=runtime.client))
     async with running_identity(settings, engine) as identity:
         reports = Reports(identity, settings, session_factory, runtime=runtime)

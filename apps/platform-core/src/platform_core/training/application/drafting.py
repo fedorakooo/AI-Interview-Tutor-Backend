@@ -1,6 +1,6 @@
 """What every draft from a text needs: a limit before the call of a model, and a record of its cost after it."""
 
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from datetime import timedelta
 from uuid import UUID, uuid4
@@ -55,10 +55,13 @@ class Drafting:
         await uow.draft_attempts.add(user_id, now)
 
     async def draft(self, workspace_id: UUID, request: DraftRequest) -> GeneratedDraft:
+        return await self.ask(workspace_id, lambda calls: self._drafter.draft(request, calls))
+
+    async def ask[T](self, workspace_id: UUID, question: Callable[[list[ModelCall]], Awaitable[T]]) -> T:
         """The model answers slowly, so no transaction may be open."""
         calls: list[ModelCall] = []
         try:
-            return await self._drafter.draft(request, calls)
+            return await question(calls)
         finally:
             if calls:
                 await self._record(workspace_id, calls)
