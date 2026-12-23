@@ -98,6 +98,13 @@ class User:
             self.is_blocked = is_blocked
             self.auth_version += 1
 
+    def make_administrator(self) -> bool:
+        if self.role == PlatformRole.PLATFORM_ADMIN:
+            return False
+        self.role = PlatformRole.PLATFORM_ADMIN
+        self.auth_version += 1
+        return True
+
     def set_mfa_secret(self, secret: str) -> None:
         self.mfa_secret = secret
         self.auth_version += 1

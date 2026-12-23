@@ -2,6 +2,8 @@ from typing import Any
 
 import pytest
 
+from platform_core.identity.errors import UserNotFoundError
+from platform_core.make_administrator import make_administrator
 from tests.integration_tests.identity.conftest import Identity
 
 
@@ -67,3 +69,18 @@ async def test_users_are_filtered_sorted_and_paged(identity: Identity) -> None:
 async def test_wrong_filter_is_rejected(identity: Identity, parameters: dict[str, Any]) -> None:
     admin = await identity.sign_up("admin", role="PLATFORM_ADMIN")
     assert (await admin.request("GET", "/users", params=parameters)).status_code == 422
+
+
+async def test_command_makes_the_first_administrator(identity: Identity) -> None:
+    robin = await identity.sign_up()
+    assert (await robin.request("GET", "/users")).status_code == 403
+    assert await make_administrator("robin")
+    # The old tokens end, because they carry the old role.
+    assert (await robin.request("GET", "/user/me/")).status_code == 401
+    await robin.log_in()
+    assert (await robin.request("GET", "/users")).status_code == 200
+    details = {"source": "server_command"}
+    assert await identity.audit() == [("user.made_administrator", robin.user_id, robin.user_id, details)]
+    assert not await make_administrator("robin")
+    with pytest.raises(UserNotFoundError):
+        await make_administrator("nobody")
