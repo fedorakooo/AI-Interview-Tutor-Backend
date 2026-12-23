@@ -15,7 +15,7 @@ from platform_core.billing.adapters.payment_providers.signatures import sign
 from platform_core.billing.adapters.payment_providers.stripe import API_URL, StripePaymentProvider, create_stripe_client
 from platform_core.billing.domain.errors import InvalidWebhookError, PaymentProviderError
 from platform_core.billing.domain.packs import PackOffer
-from platform_core.billing.domain.payments import PaymentStatus
+from platform_core.billing.domain.payments import DisputeStatus, PaymentDispute, PaymentStatus
 from platform_core.billing.domain.plans import Plan, PlanPrice
 from platform_core.config import PaymentSettings
 
@@ -249,14 +249,36 @@ async def test_the_state_of_a_pack_payment() -> None:
     first, second = refunds((90, "succeeded"), (400, "failed"), has_more=True), refunds(
         (10, "pending"), (5, "canceled")
     )
-    stripe = Stripe((200, payment()), first, second, (200, payment(status="processing")), refunds())
+    disputes = refunds((50, "won"), (90, "lost"), (180, "under_review"), (300, "warning_needs_response"))
+    stripe = Stripe(
+        (200, payment()), first, second, disputes, (200, payment(status="processing")), refunds(), refunds()
+    )
     found = await provider(stripe).get_pack_payment("pi_1")
     assert found is not None
     assert (found.workspace_id, found.interviews, found.valid_days, found.is_paid) == (WORKSPACE, 10, 90, True)
     assert (found.paid_at, found.amount, found.refunded_amount) == (datetime(2025, 12, 31, 12, tzinfo=UTC), 900, 100)
-    assert found.refunded_interviews == 2
+    assert (found.disputed_amount, found.refunded_interviews) == (270, 5)
     unpaid = await provider(stripe).get_pack_payment("pi_1")
     assert unpaid is not None and not unpaid.is_paid
+
+
+@pytest.mark.parametrize(
+    ("status", "expected"),
+    [
+        ("warning_needs_response", DisputeStatus.INQUIRY),
+        ("needs_response", DisputeStatus.OPEN),
+        ("appeal_under_review", DisputeStatus.OPEN),
+        ("lost", DisputeStatus.LOST),
+        ("won", DisputeStatus.CLOSED),
+        ("prevented", DisputeStatus.CLOSED),
+    ],
+)
+async def test_the_state_of_a_dispute(status: str, expected: DisputeStatus) -> None:
+    content = {"id": "du_1", "status": status, "amount": 900, "payment_intent": None, "charge": {"customer": "cus_1"}}
+    stripe = Stripe((200, content), (404, {}))
+    assert await provider(stripe).get_dispute("du_1") == PaymentDispute("du_1", None, "cus_1", expected, 900)
+    assert stripe.requests[0].url.params["expand[]"] == "charge"
+    assert await provider(stripe).get_dispute("du_1") is None
 
 
 async def test_payments_for_something_else_are_not_packs() -> None:
@@ -275,6 +297,8 @@ async def test_payments_for_something_else_are_not_packs() -> None:
         ("checkout.session.async_payment_succeeded", {"id": "cs_1", "subscription": None, "payment_intent": "pi_1"}),
         ("refund.created", {"id": "re_1", "payment_intent": "pi_1"}),
         ("refund.failed", {"id": "re_1", "payment_intent": "pi_1"}),
+        ("charge.dispute.created", {"id": "du_1", "payment_intent": "pi_1"}),
+        ("charge.dispute.closed", {"id": "du_1", "payment_intent": "pi_1"}),
         ("charge.refunded", {"id": "ch_1", "payment_intent": "pi_1"}),
     ],
 )
@@ -282,6 +306,7 @@ def test_a_signed_event_names_the_payment(event_type: str, content: dict[str, An
     body = json.dumps({"id": "evt_1", "type": event_type, "data": {"object": content}}).encode()
     event = read(body, sign(body, SECRET, NOW))
     assert (event.subscription_id, event.payment_id) == (None, "pi_1")
+    assert event.dispute_id == ("du_1" if "dispute" in event_type else None)
 
 
 async def test_a_failure_does_not_leak_the_answer(caplog: pytest.LogCaptureFixture) -> None:

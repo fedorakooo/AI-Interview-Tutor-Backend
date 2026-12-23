@@ -9,6 +9,7 @@ from platform_core.billing.domain.payments import (
     PaidSubscription,
     PaymentCheckout,
     PaymentCustomer,
+    PaymentDispute,
     PaymentEvent,
     PaymentIssue,
     PaymentIssueKind,
@@ -77,6 +78,9 @@ class IPaymentProvider(ABC):
         """Return the payments for packs that were made after this moment."""
 
     @abstractmethod
+    async def get_dispute(self, dispute_id: str) -> PaymentDispute | None: ...
+
+    @abstractmethod
     def read_event(self, body: bytes, headers: Mapping[str, str]) -> PaymentEvent:
         """Check the signature and read the message. Raises InvalidWebhookError."""
 
@@ -93,6 +97,10 @@ class IPaymentRepository(ABC):
 
     @abstractmethod
     async def get_customer(self, workspace_id: UUID) -> PaymentCustomer | None: ...
+
+    @abstractmethod
+    async def find_workspace(self, customer_id: str) -> UUID | None:
+        """Return the workspace of the customer, also when it was deleted after it had paid for a plan."""
 
     @abstractmethod
     async def save_customer(self, customer: PaymentCustomer) -> None: ...
@@ -137,6 +145,9 @@ class IPaymentIssueRepository(ABC):
     @abstractmethod
     async def get(self, issue_id: UUID) -> PaymentIssue | None:
         """Lock the issue."""
+
+    @abstractmethod
+    async def find_last(self, kind: PaymentIssueKind, external_id: str) -> PaymentIssue | None: ...
 
     @abstractmethod
     async def resolve(self, issue_id: UUID, user_id: UUID, now: datetime) -> None: ...

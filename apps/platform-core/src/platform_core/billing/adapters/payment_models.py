@@ -86,7 +86,7 @@ class PaymentIssueORM(Base):
         CheckConstraint(
             "kind IN ('subscription_mismatch', 'duplicate_subscription', 'unknown_plan', 'pack_mismatch',"
             " 'pack_refund_shortfall', 'pack_without_workspace', 'subscription_without_workspace',"
-            " 'manual_plan_conflict', 'wrong_plan')",
+            " 'manual_plan_conflict', 'wrong_plan', 'payment_dispute')",
             name="ck_payment_issues_kind",
         ),
         Index(

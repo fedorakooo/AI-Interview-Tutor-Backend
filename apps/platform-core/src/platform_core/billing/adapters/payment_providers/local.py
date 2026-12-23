@@ -14,7 +14,13 @@ from platform_core.billing.adapters.payment_providers.signatures import SIGNATUR
 from platform_core.billing.application.payment_interfaces import Checkout, IPaymentProvider
 from platform_core.billing.domain.errors import InvalidWebhookError, PaymentProviderError
 from platform_core.billing.domain.packs import PackOffer, PackPayment
-from platform_core.billing.domain.payments import PaymentEvent, PaymentStatus, ProviderSubscription
+from platform_core.billing.domain.payments import (
+    DisputeStatus,
+    PaymentDispute,
+    PaymentEvent,
+    PaymentStatus,
+    ProviderSubscription,
+)
 from platform_core.billing.domain.plans import Plan
 from platform_core.billing.domain.usage_period import month_around
 from platform_core.platform.clock import Clock
@@ -56,6 +62,7 @@ class LocalPaymentProvider(IPaymentProvider):
         self.pack_checkouts: dict[str, PackCheckout] = {}
         self.subscriptions: dict[str, ProviderSubscription] = {}
         self.pack_payments: dict[str, PackPayment] = {}
+        self.disputes: dict[str, PaymentDispute] = {}
         # Every change of the seats: the subscription, the new number and whether it was charged.
         self.seat_changes: list[tuple[str, int, bool]] = []
 
@@ -108,6 +115,9 @@ class LocalPaymentProvider(IPaymentProvider):
             if item.paid_at >= since:
                 yield item.id
 
+    async def get_dispute(self, dispute_id: str) -> PaymentDispute | None:
+        return self.disputes.get(dispute_id)
+
     def read_event(self, body: bytes, headers: Mapping[str, str]) -> PaymentEvent:
         check_signature(body, headers.get(SIGNATURE_HEADER), WEBHOOK_SECRET, self.clock())
         try:
@@ -157,6 +167,15 @@ class LocalPaymentProvider(IPaymentProvider):
         payment = self.pack_payments[payment_id]
         self.pack_payments[payment_id] = replace(payment, refunded_amount=payment.refunded_amount + amount)
         return self.report_pack(payment_id)
+
+    def dispute(self, payment_id: str, status: DisputeStatus, amount: int, customer_id: str | None = None) -> Webhook:
+        """Contest a payment, or change the status of its dispute. Without a pack, it is a payment for a plan."""
+        dispute = PaymentDispute(f"du_{payment_id}", payment_id, customer_id, status, amount)
+        self.disputes[dispute.id] = dispute
+        if payment_id in self.pack_payments:
+            disputed = amount if status.takes_money else 0
+            self.pack_payments[payment_id] = replace(self.pack_payments[payment_id], disputed_amount=disputed)
+        return self._sign({"type": "dispute.changed", "payment_id": payment_id, "dispute_id": dispute.id})
 
     def renew(self, subscription_id: str) -> Webhook:
         """Charge for the month that contains the current time. It also pays an overdue month."""

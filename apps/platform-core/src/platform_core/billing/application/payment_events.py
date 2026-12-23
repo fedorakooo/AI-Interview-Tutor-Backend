@@ -9,7 +9,9 @@ from platform_core.billing.application.packs import save_pack
 from platform_core.billing.application.payments import PaymentTools
 from platform_core.billing.application.plan_assignment import change_subscription, lock_workspace
 from platform_core.billing.domain.payments import (
+    DisputeStatus,
     PaidSubscription,
+    PaymentDispute,
     PaymentEvent,
     PaymentIssue,
     PaymentIssueKind,
@@ -52,6 +54,7 @@ class HandlePaymentEvent:
                     return
             subscription = await provider.get_subscription(event.subscription_id) if event.subscription_id else None
             pack_payment = await provider.get_pack_payment(event.payment_id) if event.payment_id else None
+            dispute = await provider.get_dispute(event.dispute_id) if event.dispute_id else None
             async with unit_of_work() as uow:
                 await uow.payments.add_event(event)
                 if subscription is not None:
@@ -61,6 +64,8 @@ class HandlePaymentEvent:
                     if event.checkout_id:
                         # The page has done its work, and it cannot be paid again.
                         await uow.payments.delete_checkout(event.checkout_id)
+                if dispute is not None:
+                    await self._save_dispute(dispute, workspace_id, uow, is_for_pack=pack_payment is not None)
 
     async def _find_workspace(self, event: PaymentEvent) -> UUID | None:
         """Return None for the objects that Core did not create."""
@@ -70,8 +75,33 @@ class HandlePaymentEvent:
             return subscription.workspace_id if subscription else None
         if event.payment_id:
             payment = await provider.get_pack_payment(event.payment_id)
-            return payment.workspace_id if payment else None
+            if payment:
+                return payment.workspace_id
+        if event.dispute_id:
+            dispute = await provider.get_dispute(event.dispute_id)
+            if dispute and dispute.customer_id:
+                async with self._tools.unit_of_work() as uow:
+                    return await uow.payments.find_workspace(dispute.customer_id)
         return None
+
+    async def _save_dispute(
+        self, dispute: PaymentDispute, workspace_id: UUID, uow: IBillingUnitOfWork, *, is_for_pack: bool
+    ) -> None:
+        """A plan stays during a dispute, and a pack loses the disputed part together with its payment."""
+        kind, now = PaymentIssueKind.PAYMENT_DISPUTE, self._tools.clock()
+        if dispute.status == DisputeStatus.CLOSED:
+            await uow.payment_issues.resolve_fixed(kind, [dispute.id], now)
+            return
+        details = {
+            "status": dispute.status,
+            "payment_id": dispute.payment_id,
+            "amount": dispute.amount,
+            "paid_for": "pack" if is_for_pack else "plan",
+        }
+        last = await uow.payment_issues.find_last(kind, dispute.id)
+        if last is None or last.details != details:
+            # The provider sends several messages about one state, and somebody may have resolved the issue already.
+            await _report(uow, PaymentIssue(kind, dispute.id, workspace_id, details, now))
 
 
 async def save_subscription(

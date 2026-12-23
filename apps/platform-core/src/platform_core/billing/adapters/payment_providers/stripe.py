@@ -13,7 +13,13 @@ from platform_core.billing.adapters.payment_providers.signatures import SIGNATUR
 from platform_core.billing.application.payment_interfaces import Checkout, IPaymentProvider
 from platform_core.billing.domain.errors import InvalidWebhookError, PaymentProviderError
 from platform_core.billing.domain.packs import PackOffer, PackPayment
-from platform_core.billing.domain.payments import PaymentEvent, PaymentStatus, ProviderSubscription
+from platform_core.billing.domain.payments import (
+    DisputeStatus,
+    PaymentDispute,
+    PaymentEvent,
+    PaymentStatus,
+    ProviderSubscription,
+)
 from platform_core.billing.domain.plans import Plan, PlanPrice
 from platform_core.platform.clock import Clock
 
@@ -35,7 +41,20 @@ STATUSES = {
     "incomplete_expired": PaymentStatus.EXPIRED,
 }
 
-PAYMENT_EVENTS = ("checkout.session.", "refund.", "charge.refund")
+DISPUTE_STATUSES = {
+    "warning_needs_response": DisputeStatus.INQUIRY,
+    "warning_under_review": DisputeStatus.INQUIRY,
+    "needs_response": DisputeStatus.OPEN,
+    "under_review": DisputeStatus.OPEN,
+    "appeal_needs_response": DisputeStatus.OPEN,
+    "appeal_under_review": DisputeStatus.OPEN,
+    "lost": DisputeStatus.LOST,
+    "won": DisputeStatus.CLOSED,
+    "warning_closed": DisputeStatus.CLOSED,
+    "prevented": DisputeStatus.CLOSED,
+}
+
+PAYMENT_EVENTS = ("charge.dispute.", "checkout.session.", "refund.", "charge.refund")
 
 type Form = dict[str, str]
 
@@ -144,11 +163,14 @@ class StripePaymentProvider(IPaymentProvider):
         found = await self._get(f"/payment_intents/{payment_id}")
         if found is None or not _is_for_pack(found):
             return None
-        metadata, refunded = found["metadata"], 0
+        metadata, refunded, disputed = found["metadata"], 0, 0
         # A payment has the refunds that are on their way, and a failed one returns the interviews.
         async for item in self._list("/refunds", {"payment_intent": payment_id}):
             if item["status"] not in ("failed", "canceled"):
                 refunded += item["amount"]
+        async for item in self._list("/disputes", {"payment_intent": payment_id}):
+            if DISPUTE_STATUSES[item["status"]].takes_money:
+                disputed += item["amount"]
         return PackPayment(
             id=found["id"],
             workspace_id=UUID(metadata["workspace_id"]),
@@ -158,6 +180,20 @@ class StripePaymentProvider(IPaymentProvider):
             paid_at=_to_time(found["created"]),
             amount=found["amount"],
             refunded_amount=refunded,
+            disputed_amount=disputed,
+        )
+
+    async def get_dispute(self, dispute_id: str) -> PaymentDispute | None:
+        # The dispute itself does not name the customer.
+        found = await self._get(f"/disputes/{dispute_id}", {"expand[]": "charge"})
+        if found is None:
+            return None
+        return PaymentDispute(
+            id=found["id"],
+            payment_id=found["payment_intent"],
+            customer_id=found["charge"]["customer"],
+            status=DISPUTE_STATUSES[found["status"]],
+            amount=found["amount"],
         )
 
     async def list_pack_payments(self, since: datetime) -> AsyncIterator[str]:
@@ -170,7 +206,7 @@ class StripePaymentProvider(IPaymentProvider):
         try:
             event = json.loads(body)
             event_id, event_type, content = str(event["id"]), str(event["type"]), event["data"]["object"]
-            subscription_id = payment_id = checkout_id = None
+            subscription_id = payment_id = checkout_id = dispute_id = None
             if event_type.startswith("customer.subscription."):
                 subscription_id = str(content["id"])
             elif event_type.startswith("checkout.session.") and content.get("subscription"):
@@ -179,9 +215,11 @@ class StripePaymentProvider(IPaymentProvider):
                 payment_id = str(content["payment_intent"])
             if event_type.startswith("checkout.session."):
                 checkout_id = str(content["id"])
+            elif event_type.startswith("charge.dispute."):
+                dispute_id = str(content["id"])
         except (ValueError, KeyError, TypeError, AttributeError):
             raise InvalidWebhookError() from None
-        return PaymentEvent(event_id, event_type, subscription_id, payment_id, checkout_id)
+        return PaymentEvent(event_id, event_type, subscription_id, payment_id, checkout_id, dispute_id)
 
     async def _open_checkout(self, form: Form) -> Checkout:
         separator = "&" if "?" in self._page_url else "?"

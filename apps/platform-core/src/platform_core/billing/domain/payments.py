@@ -146,6 +146,32 @@ class PaymentEvent:
     subscription_id: str | None = None
     payment_id: str | None = None
     checkout_id: str | None = None
+    dispute_id: str | None = None
+
+
+class DisputeStatus(StrEnum):
+    # The bank asks a question, and the money is still here.
+    INQUIRY = "inquiry"
+    # The money was taken back until the bank decides.
+    OPEN = "open"
+    LOST = "lost"
+    # It was won, withdrawn or prevented.
+    CLOSED = "closed"
+
+    @property
+    def takes_money(self) -> bool:
+        return self in (DisputeStatus.OPEN, DisputeStatus.LOST)
+
+
+@dataclass(frozen=True)
+class PaymentDispute:
+    """The bank of the customer contests a payment. Only a person can answer it, at the provider."""
+
+    id: str
+    payment_id: str | None
+    customer_id: str | None
+    status: DisputeStatus
+    amount: int
 
 
 @dataclass(frozen=True)
@@ -188,6 +214,8 @@ class PaymentIssueKind(StrEnum):
     PACK_REFUND_SHORTFALL = "pack_refund_shortfall"
     # A pack was paid after its workspace had been closed.
     PACK_WITHOUT_WORKSPACE = "pack_without_workspace"
+    # A payment for a plan or a pack is disputed, or the dispute was lost.
+    PAYMENT_DISPUTE = "payment_dispute"
 
 
 @dataclass

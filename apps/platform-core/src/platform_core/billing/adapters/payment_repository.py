@@ -50,6 +50,11 @@ class PaymentRepository(IPaymentRepository):
         row = await self._session.get(PaymentCustomerORM, workspace_id, populate_existing=True)
         return PaymentCustomer(row.workspace_id, row.customer_id) if row else None
 
+    async def find_workspace(self, customer_id: str) -> UUID | None:
+        customers = select(PaymentCustomerORM.workspace_id).where(PaymentCustomerORM.customer_id == customer_id)
+        paid = select(PaidSubscriptionORM.workspace_id).where(PaidSubscriptionORM.customer_id == customer_id)
+        return await self._session.scalar(customers.limit(1)) or await self._session.scalar(paid.limit(1))
+
     async def save_customer(self, customer: PaymentCustomer) -> None:
         await self._session.execute(
             insert(PaymentCustomerORM)
@@ -174,6 +179,16 @@ class PaymentIssueRepository(IPaymentIssueRepository):
             update(PaymentIssueORM).where(PaymentIssueORM.id == issue_id).values(resolved_at=now, resolved_by=user_id),
             execution_options={"synchronize_session": False},
         )
+
+    async def find_last(self, kind: PaymentIssueKind, external_id: str) -> PaymentIssue | None:
+        query = (
+            select(PaymentIssueORM)
+            .where(PaymentIssueORM.kind == kind, PaymentIssueORM.external_id == external_id)
+            .order_by(PaymentIssueORM.created_at.desc())
+            .limit(1)
+        )
+        row = await self._session.scalar(query)
+        return _to_issue(row) if row else None
 
     async def find_open_ids(self, kind: PaymentIssueKind) -> set[str]:
         query = select(PaymentIssueORM.external_id).where(

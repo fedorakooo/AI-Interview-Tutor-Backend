@@ -2,6 +2,7 @@ import asyncio
 from collections import Counter
 from collections.abc import Awaitable
 from datetime import UTC, datetime, timedelta
+from typing import Any
 from uuid import UUID, uuid4
 
 import pytest
@@ -10,6 +11,7 @@ from platform_core.billing.adapters.pack_repository import PackRepository
 from platform_core.billing.adapters.payment_providers.local import LocalPaymentProvider
 from platform_core.billing.adapters.usage_repository import ReservationRepository, UsagePeriodRepository
 from platform_core.billing.domain.errors import OperationConflictError, UsageLimitExceededError
+from platform_core.billing.domain.payments import DisputeStatus
 from platform_core.billing.domain.plans import Plan
 from platform_core.billing.domain.reservation import Reservation, ReservationStatus
 from tests.integration_tests.billing.conftest import Billing, answer
@@ -332,3 +334,65 @@ async def test_a_failure_of_the_provider_gives_no_pack(
     assert await payments.packs(personal, alice) == []
     await payments.send(paid)
     assert await payments.packs(personal, alice) == [(3, 0, 0, 3)]
+
+
+async def test_a_disputed_pack_cannot_be_used_until_the_dispute_is_won(billing: Billing, payments: Payments) -> None:
+    alice = await billing.person("alice")
+    personal, provider = await billing.personal(alice), payments.provider
+    payment_id = await payments.buy_pack(personal, alice)
+
+    def issue(status: str, *, is_open: bool) -> tuple[str, str, dict[str, Any], bool]:
+        details = {"status": status, "payment_id": payment_id, "amount": 300, "paid_for": "pack"}
+        return "payment_dispute", f"du_{payment_id}", details, is_open
+
+    # A question of the bank takes no money.
+    await payments.send(provider.dispute(payment_id, DisputeStatus.INQUIRY, 300))
+    assert (await payments.packs(personal, alice))[0][3] == 3
+    await payments.send(provider.dispute(payment_id, DisputeStatus.OPEN, 300))
+    assert await payments.packs(personal, alice) == [(0, 0, 0, 0)]
+    assert await payments.issues() == [issue("open", is_open=True)]
+    assert await payments.check.check_packs(provider) == {}
+
+    # A person has seen it, and the next message about the same state does not open it again.
+    await billing.identity.query("UPDATE payment_issues SET resolved_at = now()")
+    await payments.send(provider.dispute(payment_id, DisputeStatus.OPEN, 300))
+    assert await payments.issues() == [issue("open", is_open=False)]
+
+    payments.usage.now += timedelta(days=1)
+    await payments.send(provider.dispute(payment_id, DisputeStatus.LOST, 300))
+    assert await payments.packs(personal, alice) == [(0, 0, 0, 0)]
+    assert await payments.issues() == [issue("open", is_open=False), issue("lost", is_open=True)]
+    await payments.send(provider.dispute(payment_id, DisputeStatus.CLOSED, 300))
+    assert await payments.packs(personal, alice) == [(3, 0, 0, 3)]
+    assert not any(is_open for _, _, _, is_open in await payments.issues())
+
+
+async def test_a_dispute_about_used_interviews_is_a_shortfall(billing: Billing, payments: Payments) -> None:
+    alice = await billing.person("alice")
+    personal, provider = await billing.personal(alice), payments.provider
+    payment_id = await payments.buy_pack(personal, alice)
+    await billing.identity.query("UPDATE interview_packs SET used = 2")
+    await payments.send(provider.dispute(payment_id, DisputeStatus.OPEN, 300))
+    issues = {kind: details for kind, _, details, _ in await payments.issues()}
+    assert issues["pack_refund_shortfall"]["interviews"] == 2
+    assert issues["payment_dispute"]["status"] == "open"
+
+
+@pytest.mark.parametrize("is_deleted", [False, True])
+async def test_a_disputed_plan_is_only_recorded(billing: Billing, payments: Payments, is_deleted: bool) -> None:
+    alice = await billing.person("alice")
+    personal, provider = await billing.personal(alice), payments.provider
+    subscription_id = await payments.buy(personal, alice)
+    customer_id = provider.subscriptions[subscription_id].customer_id
+    if is_deleted:
+        assert (await alice.request("DELETE", "/user/me/")).status_code == 204
+    await payments.send(provider.dispute("pi_invoice", DisputeStatus.OPEN, 100, customer_id))
+    details = {"status": "open", "payment_id": "pi_invoice", "amount": 100, "paid_for": "plan"}
+    assert await payments.issues() == [("payment_dispute", "du_pi_invoice", details, True)]
+    [row] = await billing.identity.query("SELECT workspace_id FROM payment_issues")
+    assert str(row.workspace_id) == personal
+    if not is_deleted:
+        assert (await payments.plan(personal, alice))[1]
+    # Somebody else's payment on the same account of the provider.
+    await payments.send(provider.dispute("pi_other", DisputeStatus.OPEN, 100, "cus_other"))
+    assert len(await payments.issues()) == 1

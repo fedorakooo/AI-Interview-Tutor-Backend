@@ -33,13 +33,18 @@ class PackPayment:
     paid_at: datetime
     amount: int
     refunded_amount: int
+    disputed_amount: int = 0
 
     @property
     def refunded_interviews(self) -> int:
-        """A part of an interview that was refunded takes the whole interview."""
-        if self.refunded_amount >= self.amount:
+        """A part of an interview that was refunded takes the whole interview.
+
+        The money of an open or lost dispute is not here either, and it comes back when the dispute is won.
+        """
+        returned = self.refunded_amount + self.disputed_amount
+        if returned >= self.amount:
             return self.interviews
-        return -(-self.interviews * self.refunded_amount // self.amount)
+        return -(-self.interviews * returned // self.amount)
 
 
 @dataclass
