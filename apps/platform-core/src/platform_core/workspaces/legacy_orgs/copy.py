@@ -4,7 +4,8 @@ from dataclasses import dataclass
 from enum import StrEnum
 from uuid import UUID
 
-from sqlalchemy import select, text, update
+from sqlalchemy import delete, select, text, update
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from platform_core.platform.db.unit_of_work import SqlAlchemyUnitOfWork
@@ -63,6 +64,19 @@ class LegacyOrganizationCopy:
         """Every change of an organization ends with this call, in the same transaction."""
         await self._session.execute(COPY_ORGANIZATION, {"workspace_id": workspace_id})
         await self._session.execute(COPY_MEMBERS, {"workspace_id": workspace_id})
+
+    async def delete(self, workspace_id: UUID) -> bool:
+        """Return False when a candidate of the hiring flow still refers to the organization."""
+        try:
+            async with self._session.begin_nested():
+                await self._session.execute(
+                    delete(LegacyOrganizationORM)
+                    .where(LegacyOrganizationORM.id == workspace_id)
+                    .execution_options(synchronize_session=False)
+                )
+        except IntegrityError:
+            return False
+        return True
 
     async def set_role(self, workspace_id: UUID, user_id: UUID, role: LegacyRole) -> None:
         """The old roles of an ordinary member are more detailed than the new one."""

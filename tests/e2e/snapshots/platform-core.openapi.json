@@ -1077,6 +1077,58 @@
         "title": "CvStatus",
         "type": "string"
       },
+      "DataExportLinkResponse": {
+        "properties": {
+          "expires_at": {
+            "format": "date-time",
+            "title": "Expires At",
+            "type": "string"
+          },
+          "path": {
+            "description": "The address of the file on this server. It works without a sign-in",
+            "title": "Path",
+            "type": "string"
+          }
+        },
+        "required": [
+          "path",
+          "expires_at"
+        ],
+        "title": "DataExportLinkResponse",
+        "type": "object"
+      },
+      "DataExportResponse": {
+        "properties": {
+          "expires_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The copy is deleted at this time. Empty while it is being made",
+            "title": "Expires At"
+          },
+          "requested_at": {
+            "format": "date-time",
+            "title": "Requested At",
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/ExportStatus"
+          }
+        },
+        "required": [
+          "status",
+          "requested_at",
+          "expires_at"
+        ],
+        "title": "DataExportResponse",
+        "type": "object"
+      },
       "DraftResponse": {
         "properties": {
           "content": {
@@ -1338,6 +1390,15 @@
         },
         "title": "ExperienceItem",
         "type": "object"
+      },
+      "ExportStatus": {
+        "enum": [
+          "pending",
+          "ready",
+          "failed"
+        ],
+        "title": "ExportStatus",
+        "type": "string"
       },
       "FeedbackEntryResponse": {
         "properties": {
@@ -6439,6 +6500,50 @@
         ]
       }
     },
+    "/api/v1/user/data-export/{token}": {
+      "get": {
+        "operationId": "download_data_api_v1_user_data_export__token__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "token",
+            "required": true,
+            "schema": {
+              "title": "Token",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/zip": {}
+            },
+            "description": "A ZIP archive with data.json and the files of the CVs"
+          },
+          "404": {
+            "description": "The link is wrong or too old"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "description": "The file storage did not answer (DATA_EXPORT_UNAVAILABLE)"
+          }
+        },
+        "summary": "Download Data",
+        "tags": [
+          "Data export"
+        ]
+      }
+    },
     "/api/v1/user/me/": {
       "delete": {
         "operationId": "delete_me_api_v1_user_me__delete",
@@ -6743,6 +6848,93 @@
         "summary": "Get Status",
         "tags": [
           "CV"
+        ]
+      }
+    },
+    "/api/v1/user/me/data-export": {
+      "get": {
+        "operationId": "get_my_data_export_api_v1_user_me_data_export_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DataExportResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "Nothing was requested, or it has expired"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Get My Data Export",
+        "tags": [
+          "Data export"
+        ]
+      },
+      "post": {
+        "description": "Make a copy of the personal data. It replaces the previous one.",
+        "operationId": "request_my_data_api_v1_user_me_data_export_post",
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DataExportResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Request My Data",
+        "tags": [
+          "Data export"
+        ]
+      }
+    },
+    "/api/v1/user/me/data-export/link": {
+      "post": {
+        "description": "Return a link to the file for a few minutes. A new link replaces the previous one.",
+        "operationId": "create_my_data_link_api_v1_user_me_data_export_link_post",
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DataExportLinkResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "Nothing was requested, or it has expired"
+          },
+          "409": {
+            "description": "The copy is not ready (DATA_EXPORT_NOT_READY)"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Create My Data Link",
+        "tags": [
+          "Data export"
         ]
       }
     },
@@ -8056,6 +8248,65 @@
       }
     },
     "/api/v1/workspaces/{workspace_id}/interview-sessions/{session_id}": {
+      "delete": {
+        "description": "Delete an own interview of the personal workspace with its transcript and report. It still counts as used.",
+        "operationId": "delete_session_api_v1_workspaces__workspace_id__interview_sessions__session_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "workspace_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Workspace Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Session Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "403": {
+            "description": "An organization keeps the results of its members (INTERVIEW_KEPT_BY_ORGANIZATION)"
+          },
+          "404": {
+            "description": "Unknown workspace or interview"
+          },
+          "409": {
+            "description": "The interview has not ended (INTERVIEW_SESSION_NOT_FINISHED)"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Delete Session",
+        "tags": [
+          "Interview sessions"
+        ]
+      },
       "get": {
         "operationId": "get_one_interview_api_v1_workspaces__workspace_id__interview_sessions__session_id__get",
         "parameters": [

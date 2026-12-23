@@ -3,7 +3,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import column, delete, func, select, table, update
+from sqlalchemy import Delete, column, delete, func, select, table, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -110,6 +110,15 @@ class CvRepository(ICvRepository):
             statement = statement.where(CvDocumentORM.workspace_id == workspace_id)
         if cv_id is not None:
             statement = statement.where(CvDocumentORM.id == cv_id)
+        return await self._delete(statement)
+
+    async def delete_from_workspace(self, workspace_id: UUID, created_before: datetime | None = None) -> int:
+        statement = delete(CvDocumentORM).where(CvDocumentORM.workspace_id == workspace_id)
+        if created_before is not None:
+            statement = statement.where(CvDocumentORM.created_at < created_before)
+        return await self._delete(statement)
+
+    async def _delete(self, statement: Delete) -> int:
         result = await self._session.execute(
             statement.returning(CvDocumentORM.object_key, CvDocumentORM.correlation_id),
             execution_options={"synchronize_session": False},
@@ -132,6 +141,9 @@ class CvRepository(ICvRepository):
 class CvFileDeletionRepository(ICvFileDeletionRepository):
     def __init__(self, session: AsyncSession) -> None:
         self._session = session
+
+    async def add(self, object_key: str) -> None:
+        await self._session.execute(insert(CvFileDeletionORM).values(object_key=object_key).on_conflict_do_nothing())
 
     async def take(self, limit: int) -> list[str]:
         return list(
@@ -158,6 +170,14 @@ class CvFileDeletionRepository(ICvFileDeletionRepository):
             .where(CvFileDeletionORM.object_key == object_key)
             .values(attempts=attempts, next_attempt_at=datetime.now(UTC) + delay)
         )
+
+    async def has_any(self, prefix: str) -> bool:
+        found = await self._session.scalar(
+            select(CvFileDeletionORM.object_key)
+            .where(CvFileDeletionORM.object_key.startswith(prefix, autoescape=True))
+            .limit(1)
+        )
+        return found is not None
 
 
 class LegacyCvResultRepository(ILegacyCvResultRepository):

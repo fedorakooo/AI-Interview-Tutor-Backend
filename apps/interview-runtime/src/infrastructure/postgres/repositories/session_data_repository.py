@@ -1,7 +1,8 @@
 from uuid import UUID
 
-from sqlalchemy import delete, func
-from sqlalchemy.dialects.postgresql import Insert, insert
+from shared_models.interview import CvSnapshot
+from sqlalchemy import Text, cast, delete, func, literal, update
+from sqlalchemy.dialects.postgresql import ARRAY, JSONB, Insert, insert
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from src.domain.interfaces.repositories.session_data_repository import ISessionDataRepository
@@ -27,6 +28,21 @@ class SessionDataRepository(ISessionDataRepository):
                 kind: (await connection.execute(delete(table).where(table.c.session_id == session_id))).rowcount
                 for kind, table in ERASED_TABLES.items()
             }
+
+    async def erase_cv(self, session_id: UUID) -> int:
+        """The template can require a CV, so the context stays valid with an empty one and not without it."""
+        path = literal(["context", "cv"], ARRAY(Text))
+        empty_cv = cast(CvSnapshot().model_dump(mode="json"), JSONB)
+        async with self._engine.begin() as connection:
+            result = await connection.execute(
+                update(session_events)
+                .where(
+                    session_events.c.session_id == session_id,
+                    func.jsonb_typeof(session_events.c.payload["context"]["cv"]) == "object",
+                )
+                .values(payload=func.jsonb_set(session_events.c.payload, path, empty_cv))
+            )
+            return result.rowcount
 
     # The row stays without personal data: it refuses late writes and new connections of the erased session.
     @staticmethod

@@ -1308,6 +1308,65 @@
         ]
       }
     },
+    "/api/internal/erasure/{attempt_id}/cv": {
+      "post": {
+        "operationId": "erase_attempt_cv_api_internal_erasure__attempt_id__cv_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "attempt_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Attempt Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Internal-Service-Token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Internal-Service-Token"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErasureResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Erase Attempt Cv",
+        "tags": [
+          "Internal erasure"
+        ]
+      }
+    },
     "/api/internal/feedback/{attempt_id}": {
       "get": {
         "operationId": "get_feedback_api_internal_feedback__attempt_id__get",

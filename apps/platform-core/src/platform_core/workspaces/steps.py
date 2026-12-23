@@ -1,4 +1,5 @@
 from abc import ABC, abstractmethod
+from datetime import datetime
 from uuid import UUID
 
 from pydantic import SecretStr
@@ -36,6 +37,22 @@ class IWorkspaceStep(ABC):
 
     @abstractmethod
     async def member_left(self, workspace_id: UUID, user_id: UUID, uow: SqlAlchemyUnitOfWork) -> None: ...
+
+
+class IRetentionStep(ABC):
+    """What another module deletes when the time of the data of an organization is over.
+
+    A step works in the transaction of a background task that sees all workspaces, and it can run again at any time.
+    Files and other services are not part of the transaction, so a step only notes them for a later deletion.
+    """
+
+    @abstractmethod
+    async def delete_expired(self, workspace_id: UUID, before: datetime, uow: SqlAlchemyUnitOfWork) -> None:
+        """Delete what the organization stored or finished before this moment, also of the people who left."""
+
+    @abstractmethod
+    async def erase_workspace(self, workspace_id: UUID, uow: SqlAlchemyUnitOfWork) -> None:
+        """Runs 30 days after the organization was closed. Rows that refer to it with a cascade need no step."""
 
 
 class IInvitationSender(ABC):

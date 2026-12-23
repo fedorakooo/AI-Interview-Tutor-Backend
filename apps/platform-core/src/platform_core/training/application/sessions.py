@@ -15,7 +15,7 @@ from shared_models.interview import CvSnapshot, InterviewContext, TrainingTempla
 
 from platform_core.billing.public import IInterviewUsage, ReservationNotFoundError
 from platform_core.candidate_profile.public import get_cv_snapshot
-from platform_core.identity.public import IAccountDeletionStep, get_account
+from platform_core.identity.public import get_account
 from platform_core.platform.clock import Clock
 from platform_core.platform.db.unit_of_work import SqlAlchemyUnitOfWork
 from platform_core.training.application.interfaces import (
@@ -230,19 +230,6 @@ class ExpireSessions:
                 logger.error("Expired interview session has no reservation session_id=%s", session.id)
         logger.info("Interview session expired session_id=%s", session.id)
         return True
-
-
-class EraseSessionsOfAccount(IAccountDeletionStep):
-    """An organization keeps the fact of the interview, without the person and the copy of the CV.
-
-    It runs after the memberships have ended, because the workspaces are locked before the sessions.
-    """
-
-    def __init__(self, join: Callable[[SqlAlchemyUnitOfWork], ITrainingUnitOfWork]) -> None:
-        self._join = join
-
-    async def run(self, user_id: UUID, uow: SqlAlchemyUnitOfWork) -> None:
-        await self._join(uow).sessions.erase_person(user_id)
 
 
 def check_self_training(workspace: Workspace) -> None:

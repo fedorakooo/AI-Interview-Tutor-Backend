@@ -3,6 +3,7 @@ from datetime import UTC, datetime
 from uuid import UUID
 
 from platform_core.platform.db.unit_of_work import SqlAlchemyUnitOfWork
+from platform_core.platform.db.workspace_isolation import enter_workspace
 from platform_core.workspaces.entities import MemberStatus, Workspace, WorkspaceAccess, WorkspaceRole, WorkspaceStatus
 from platform_core.workspaces.errors import WorkspaceAccessDeniedError, WorkspaceNotFoundError
 from platform_core.workspaces.policies import Permission, is_allowed
@@ -19,6 +20,8 @@ async def require_access(
 ) -> WorkspaceAccess:
     """The only access check for the data of a workspace. It reads the database, so a lost right acts at once.
 
+    It also opens the protected rows of this workspace to the transaction. Without it the database shows none.
+
     ``for_update`` locks the workspace until the end of the transaction. Every change of the members, the invitations
     and the seats takes this lock, so the changes run one after another and each one checks the current state.
     """
@@ -28,6 +31,7 @@ async def require_access(
         raise WorkspaceNotFoundError()
     if not is_allowed(workspace.kind, member.role, permission):
         raise WorkspaceAccessDeniedError()
+    await enter_workspace(workspace_id, uow.session)
     return WorkspaceAccess(workspace, member.role)
 
 
@@ -57,9 +61,11 @@ async def get_workspaces(workspace_ids: Iterable[UUID], uow: SqlAlchemyUnitOfWor
 
 
 async def get_personal_workspace(user_id: UUID, uow: SqlAlchemyUnitOfWork) -> Workspace:
+    """Like ``require_access``, it opens the protected rows of the workspace, because the person owns it."""
     workspace = await WorkspaceRepository(uow.session).get_personal(user_id)
     if workspace is None:
         raise WorkspaceNotFoundError()
+    await enter_workspace(workspace.id, uow.session)
     return workspace
 
 

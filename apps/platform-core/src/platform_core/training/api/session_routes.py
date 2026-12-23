@@ -12,6 +12,7 @@ from platform_core.training.api.schemas import (
     SessionRequest,
     SessionResponse,
 )
+from platform_core.training.application.erasure import DeleteInterview
 from platform_core.training.application.interfaces import NewInterviewSession
 from platform_core.training.application.sessions import GetSessionContext, IssueConnectionToken, StartSession
 from platform_core.workspaces.public import ACCESS_RESPONSES
@@ -34,9 +35,16 @@ TOKEN_RESPONSES: dict[int | str, dict[str, Any]] = {
     **ACCESS_RESPONSES,
     409: {"description": "INTERVIEW_SESSION_EXPIRED or INTERVIEW_SESSION_FINISHED"},
 }
+DELETE_RESPONSES: dict[int | str, dict[str, Any]] = {
+    403: {"description": "An organization keeps the results of its members (INTERVIEW_KEPT_BY_ORGANIZATION)"},
+    404: {"description": "Unknown workspace or interview"},
+    409: {"description": "The interview has not ended (INTERVIEW_SESSION_NOT_FINISHED)"},
+}
 
 
-def create_sessions_router(start_session: StartSession, issue_token: IssueConnectionToken) -> APIRouter:
+def create_sessions_router(
+    start_session: StartSession, issue_token: IssueConnectionToken, delete_interview: DeleteInterview
+) -> APIRouter:
     router = APIRouter(prefix="/workspaces/{workspace_id}/interview-sessions", tags=["Interview sessions"])
 
     @router.post("", status_code=201, responses=CREATE_RESPONSES)
@@ -67,6 +75,11 @@ def create_sessions_router(start_session: StartSession, issue_token: IssueConnec
         issued = await issue_token(workspace_id, user.user_id, session_id)
         response.headers["Cache-Control"] = "no-store"
         return ConnectionTokenResponse(token=issued.token, expires_at=issued.expires_at)
+
+    @router.delete("/{session_id}", status_code=204, responses=DELETE_RESPONSES)
+    async def delete_session(workspace_id: UUID, session_id: UUID, user: CurrentUser) -> None:
+        """Delete an own interview of the personal workspace with its transcript and report. It still counts as used."""
+        await delete_interview(workspace_id, user.user_id, session_id)
 
     return router
 

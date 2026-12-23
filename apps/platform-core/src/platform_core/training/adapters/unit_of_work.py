@@ -8,11 +8,13 @@ from platform_core.platform.messaging.outbox import SqlAlchemyOutbox
 from platform_core.training.adapters.draft_repository import DraftAttemptRepository, InterviewDraftRepository
 from platform_core.training.adapters.published_versions import get_published_version
 from platform_core.training.adapters.repository import CatalogueRepository, TemplateRepository
+from platform_core.training.adapters.runtime_erasure import RuntimeErasureRepository
 from platform_core.training.adapters.session_repository import SessionRepository
 from platform_core.training.application.interfaces import (
     ICatalogueRepository,
     IDraftAttemptRepository,
     IInterviewDraftRepository,
+    IRuntimeErasureRepository,
     ISessionRepository,
     ITemplateRepository,
     ITrainingUnitOfWork,
@@ -32,6 +34,10 @@ class TrainingUnitOfWork(ITrainingUnitOfWork):
     @property
     def sessions(self) -> ISessionRepository:
         return SessionRepository(self.session)
+
+    @property
+    def runtime_erasures(self) -> IRuntimeErasureRepository:
+        return RuntimeErasureRepository(self.session)
 
     @property
     def interview_drafts(self) -> IInterviewDraftRepository:

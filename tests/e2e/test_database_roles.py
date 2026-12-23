@@ -8,10 +8,23 @@ import asyncpg
 import pytest
 from api_client import INTERVIEW_URL, ApiClient
 
-APP_SCHEMAS = {"core_app": "public", "interview_app": "interview", "notification_app": "notification"}
-FOREIGN_SCHEMAS = [
-    (role, schema) for role in APP_SCHEMAS for schema in APP_SCHEMAS.values() if schema != APP_SCHEMAS[role]
-]
+APP_SCHEMAS = {
+    "core_app": "public",
+    "core_service": "public",
+    "interview_app": "interview",
+    "notification_app": "notification",
+}
+SCHEMAS = sorted(set(APP_SCHEMAS.values()))
+FOREIGN_SCHEMAS = [(role, schema) for role in APP_SCHEMAS for schema in SCHEMAS if schema != APP_SCHEMAS[role]]
+ISOLATED_TABLES = {
+    "assessment_details",
+    "assessment_feedback",
+    "assessment_topics",
+    "assessments",
+    "cv_documents",
+    "interview_drafts",
+    "interview_sessions",
+}
 
 
 def run(role: str, *statements: str) -> list[Any]:
@@ -46,10 +59,10 @@ def new_table() -> Iterator[str]:
     name = f"probe_{uuid4().hex}"
     run(
         "migrator",
-        *(f"CREATE TABLE {schema}.{name} (id serial PRIMARY KEY, note text)" for schema in APP_SCHEMAS.values()),
+        *(f"CREATE TABLE {schema}.{name} (id serial PRIMARY KEY, note text)" for schema in SCHEMAS),
     )
     yield name
-    run("migrator", *(f"DROP TABLE {schema}.{name}" for schema in APP_SCHEMAS.values()))
+    run("migrator", *(f"DROP TABLE {schema}.{name}" for schema in SCHEMAS))
 
 
 def test_migrator_owns_every_migrated_table() -> None:
@@ -77,7 +90,7 @@ def test_applications_connect_with_their_own_roles(api: ApiClient) -> None:
     )
     roles = {connection["usename"] for connection in connections}
     # The worker connects for its first email.
-    assert {"core_app", "interview_app"} <= roles <= {"core_app", "interview_app", "notification_app"}
+    assert {"core_app", "core_service", "interview_app"} <= roles <= set(APP_SCHEMAS)
 
 
 @pytest.mark.parametrize("role", ["interview_app", "notification_app"])
@@ -103,14 +116,22 @@ def test_application_uses_tables_created_later_by_the_migrator(new_table: str, r
     assert [tuple(row) for row in rows] == [(1, "changed")]
 
 
-def test_core_only_reads_and_adds_to_the_credit_ledger() -> None:
-    run("core_app", "SELECT * FROM public.credit_ledger LIMIT 1")
+@pytest.mark.parametrize("role", ["core_app", "core_service"])
+def test_core_only_reads_and_adds_to_the_credit_ledger(role: str) -> None:
+    run(role, "SELECT * FROM public.credit_ledger LIMIT 1")
     for statement in (
         "UPDATE public.credit_ledger SET interviews = 0",
         "DELETE FROM public.credit_ledger",
         "TRUNCATE public.credit_ledger",
     ):
-        denied("core_app", statement)
+        denied(role, statement)
+
+
+def test_every_protected_table_has_row_level_security() -> None:
+    rows = run(
+        "core_app", "SELECT relname FROM pg_class WHERE relrowsecurity AND relnamespace = 'public'::regnamespace"
+    )
+    assert {row["relname"] for row in rows} == ISOLATED_TABLES
 
 
 @pytest.mark.parametrize(("role", "schema"), APP_SCHEMAS.items())

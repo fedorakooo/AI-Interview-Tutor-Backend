@@ -305,3 +305,12 @@ class InMemorySessionDataRepository(ISessionDataRepository):
         self._assessments.reviews = reviews
         self._feedback.versions = versions
         return deleted
+
+    async def erase_cv(self, session_id: UUID) -> int:
+        events = self._events.events.get(session_id, [])
+        changed = 0
+        for index, event in enumerate(events):
+            if isinstance(event, SessionStarted) and event.context is not None and event.context.cv is not None:
+                events[index] = replace(event, context=replace(event.context, cv=CandidateCv()))
+                changed += 1
+        return changed

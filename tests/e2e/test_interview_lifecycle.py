@@ -9,7 +9,7 @@ import pytest
 from api_client import PLATFORM_CORE_URL, ApiClient, wait_until
 from interview_client import InterviewClient
 from scenario import HINT, RUSSIAN_QUESTION, RUSSIAN_SUMMARY, TURNS
-from test_database_roles import run
+from test_database_roles import ISOLATED_TABLES, run
 
 INTRO_ANSWER = "Пишу на Python три года."
 # The evaluator finds no evidence in this answer, so the skip gives the only one.
@@ -33,7 +33,7 @@ class Interview:
         return row["used"], row["reserved"]
 
     def status(self) -> str:
-        [row] = run("core_app", f"SELECT status FROM interview_sessions WHERE id = '{self.session_id}'")
+        [row] = run("core_service", f"SELECT status FROM interview_sessions WHERE id = '{self.session_id}'")
         return row["status"]
 
     def tokens(self) -> tuple[int, int]:
@@ -48,7 +48,7 @@ class Interview:
     def report(self) -> dict[str, Any]:
         """Return the report, or an empty one while Core has none."""
         rows = run(
-            "core_app",
+            "core_service",
             "SELECT a.status, a.overall_score, a.is_partial, a.algorithm_version, d.summary, d.prompt_version, d.model"
             " FROM assessments a LEFT JOIN assessment_details d ON d.assessment_id = a.id"
             f" WHERE a.session_id = '{self.session_id}'",
@@ -220,3 +220,17 @@ def test_interview_goes_on_without_core_and_the_events_come_later(api: ApiClient
         timeout=DELIVERY_TIMEOUT_SECONDS,
     )
     api.assert_llm_requests_expected()
+
+
+def test_core_sees_the_rows_of_the_workspace_that_the_transaction_entered(api: ApiClient) -> None:
+    interviews = [start_interview(api) for _ in range(2)]
+    count = "SELECT count(*) AS seen FROM interview_sessions"
+    for table in ISOLATED_TABLES:
+        assert run("core_app", f"SELECT * FROM {table}") == []
+    for interview in interviews:
+        enter = f"SELECT set_config('app.workspace_id', '{interview.workspace_id}', true)"
+        [row] = run("core_app", "BEGIN", enter, "SELECT workspace_id::text FROM interview_sessions")
+        assert row["workspace_id"] == interview.workspace_id
+        # The setting does not stay in a connection that goes back to the pool.
+        assert run("core_app", "BEGIN", enter, "COMMIT", count)[0]["seen"] == 0
+    assert run("core_service", count)[0]["seen"] >= len(interviews)

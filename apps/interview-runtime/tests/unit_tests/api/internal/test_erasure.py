@@ -10,8 +10,10 @@ from src.api.internal.router import router as internal_router
 from src.config import settings
 from src.domain.entities.feedback_entry import FeedbackEntry
 from src.domain.entities.review_entry import ReviewEntry
+from src.domain.events.session_started import SessionStarted
+from src.domain.value_objects.candidate_cv import CandidateCv
 
-from tests.fakes.builders import build_assessment, build_events
+from tests.fakes.builders import build_assessment, build_context, build_events
 from tests.fakes.stack import FIXED_NOW, FakeStack
 
 TOKEN = "internal-secret"
@@ -69,6 +71,26 @@ def test_internal_api_erases_under_the_session_lock_and_requires_the_token() -> 
     assert stack.lock.held == set()
     client.headers.pop("X-Internal-Service-Token")
     assert client.post(f"/api/internal/erasure/{attempt_id}").status_code == 401
+
+
+def test_internal_api_erases_only_the_cv_and_keeps_the_interview() -> None:
+    attempt_id, stack = uuid4(), FakeStack()
+    context = build_context(kind="personal", cv=CandidateCv(specialization="Backend", skills=("Python",)))
+    started, question = build_events()[:2]
+    assert isinstance(started, SessionStarted)
+    stack.event_repository.events[attempt_id] = [replace(started, context=context), question]
+    client = api(stack)
+
+    responses = [client.post(f"/api/internal/erasure/{attempt_id}/cv") for _ in range(2)]
+
+    assert [response.status_code for response in responses] == [200, 200]
+    assert responses[0].json() == {"attempt_id": str(attempt_id), "deleted": {"cvs": 1}}
+    stored = stack.event_repository.events[attempt_id]
+    assert stored == [replace(started, context=replace(context, cv=CandidateCv())), question]
+    stack.lock.held.add(attempt_id)
+    assert client.post(f"/api/internal/erasure/{attempt_id}/cv").status_code == 409
+    client.headers.pop("X-Internal-Service-Token")
+    assert client.post(f"/api/internal/erasure/{attempt_id}/cv").status_code == 401
 
 
 def test_a_running_interview_is_not_erased() -> None:

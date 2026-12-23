@@ -98,6 +98,10 @@ class IAssessmentRepository(ABC):
     async def erase_person(self, user_id: UUID, now: datetime) -> None:
         """Keep the scores without the person and delete everything else. A report in work ends."""
 
+    @abstractmethod
+    async def erase_texts(self, session_ids: Sequence[UUID], now: datetime) -> None:
+        """Keep the scores and the person and delete the quotes, the texts and the complaints. A report in work ends."""
+
 
 class IFeedbackRepository(ABC):
     @abstractmethod

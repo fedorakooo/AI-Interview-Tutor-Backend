@@ -40,17 +40,27 @@ from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 from platform_core.assessment.adapters.interview_results import RuntimeInterviewResults
 from platform_core.assessment.adapters.unit_of_work import AssessmentUnitOfWork
 from platform_core.assessment.application.collection import CollectResults, FinishedInterviews, TextRequests
+from platform_core.assessment.application.erasure import EraseExpiredTexts
 from platform_core.assessment.application.texts import FinishOverdueTexts, FinishReport, TextResults
+from platform_core.candidate_profile.deletion.steps import DeleteCvsOfAccount, DeleteOldCvs
 from platform_core.config import Settings
+from platform_core.identity.profile.deletion import FinishAccountDeletions
+from platform_core.identity.unit_of_work import IdentityUnitOfWork
 from platform_core.notifications.reports import ReportEmails
 from platform_core.training.adapters.catalogue_files import read_catalogue
+from platform_core.training.adapters.runtime_erasure import RuntimeData
+from platform_core.training.adapters.unit_of_work import TrainingUnitOfWork
 from platform_core.training.application.catalogue import LoadCatalogue
+from platform_core.training.application.erasure import DeleteOldSessions, EraseRuntimeData, EraseSessionsOfAccount
 from platform_core.training.domain.session import SessionStatus
+from platform_core.workspaces.retention import ApplyRetention
+from platform_core.workspaces.unit_of_work import WorkspacesUnitOfWork
 from tests.integration_tests.identity.conftest import Session, running_identity
 from tests.integration_tests.training.conftest import TOKEN, Interviews
 from tests.integration_tests.training.test_sessions import CHOICE
 
 STRONG, ADEQUATE, WEAK = EvidenceLevel.STRONG, EvidenceLevel.ADEQUATE, EvidenceLevel.WEAK
+ERASURE = "/api/internal/erasure/"
 SKIPPED_TEXT = "Не знаю, дальше"
 # The answer of the model to every pasted text. The system template about Python has a topic with the same name.
 JOB_DRAFT: dict[str, Any] = {
@@ -67,6 +77,8 @@ class FakeRuntime:
         self.requests: list[httpx.Request] = []
         self.status: int | None = None
         self.is_down = False
+        self.running: set[str] = set()
+        self.erased: list[tuple[str, str]] = []
         self.on_request: Any = None
 
     async def handle(self, request: httpx.Request) -> httpx.Response:
@@ -77,10 +89,20 @@ class FakeRuntime:
             raise httpx.ConnectError("refused", request=request)
         if self.status is not None:
             return httpx.Response(self.status)
+        if request.url.path.startswith(ERASURE):
+            return self._erase(*request.url.path.removeprefix(ERASURE).split("/"))
         result = self.results.get(request.url.path.rsplit("/", 1)[1])
         if result is None:
             return httpx.Response(404)
         return httpx.Response(200, content=result.model_dump_json())
+
+    def _erase(self, session_id: str, part: str = "all") -> httpx.Response:
+        if session_id in self.running:
+            return httpx.Response(409)
+        self.erased.append((session_id, part))
+        if part == "all":
+            self.results.pop(session_id, None)
+        return httpx.Response(200, json={"deleted": {}})
 
     def client(self, **options: Any) -> httpx.AsyncClient:
         return httpx.AsyncClient(**options, transport=httpx.MockTransport(self.handle))
@@ -95,7 +117,8 @@ class Reports(Interviews):
     def __post_init__(self) -> None:
         super().__post_init__()
         queues = self.settings.rabbitmq
-        interviews = RuntimeInterviewResults(self.runtime.client(base_url="http://runtime"))
+        client = self.runtime.client(base_url="http://runtime")
+        interviews = RuntimeInterviewResults(client)
         requests = TextRequests(queues.report_writer_queue_name)
         emails = ReportEmails(queues.send_email_queue_name, self.settings.frontend.interview_report_url)
         finish = FinishReport(emails, self.clock)
@@ -105,6 +128,17 @@ class Reports(Interviews):
             TextResults(AssessmentUnitOfWork.sharing, finish).subscription(queues.report_results_queue_name),
         )
         self.collect = CollectResults(self.reports_unit_of_work, interviews, requests, self.clock)
+        self.erase_runtime = EraseRuntimeData(self.unit_of_work, RuntimeData(client), self.clock)
+        steps = [DeleteCvsOfAccount(), EraseSessionsOfAccount(TrainingUnitOfWork.sharing, self.clock)]
+        self.finish_deletions = FinishAccountDeletions(
+            lambda: IdentityUnitOfWork(self.session_factory), steps, self.clock
+        )
+        self.erase_expired_texts = EraseExpiredTexts(self.reports_unit_of_work, self.clock)
+        self.apply_retention = ApplyRetention(
+            lambda: WorkspacesUnitOfWork(self.session_factory),
+            [DeleteOldCvs(), DeleteOldSessions(TrainingUnitOfWork.sharing, self.clock)],
+            self.clock,
+        )
         self.finish_overdue = FinishOverdueTexts(self.reports_unit_of_work, requests, finish, self.clock)
 
     def reports_unit_of_work(self) -> AssessmentUnitOfWork:
@@ -186,6 +220,25 @@ class Reports(Interviews):
         await self.conduct(session_id, **result)
         await self.deliver(completed(session_id))
         assert await self.collect()
+
+    async def erase_in_runtime(self) -> list[tuple[str, str]]:
+        """Run the task until nothing is due and return what Runtime has erased since the last call."""
+        while await self.erase_runtime():
+            pass
+        erased, self.runtime.erased = self.runtime.erased, []
+        return erased
+
+    async def delete_account(self, person: Session) -> None:
+        """The application has the real clock, which is a little ahead of the clock of the test."""
+        response = await person.request("DELETE", "/user/me/")
+        assert response.status_code == 204, response.text
+        self.wait(minutes=1)
+
+    async def deletion_status(self, person: Session) -> str:
+        """Run the task that finishes the deletions of accounts first."""
+        await self.finish_deletions()
+        [row] = await self.query("SELECT status FROM account_deletions WHERE user_id = :id", id=person.user_id)
+        return str(row.status)
 
     async def deliver_end(self, session_id: str) -> None:
         """Let Training know too, so the person can start another interview."""

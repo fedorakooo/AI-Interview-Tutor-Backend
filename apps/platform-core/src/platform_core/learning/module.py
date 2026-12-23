@@ -32,11 +32,15 @@ class LearningModule:
 def build_learning(
     settings: Settings,
     session_factory: async_sessionmaker[AsyncSession],
+    service_session_factory: async_sessionmaker[AsyncSession],
     usage: IInterviewUsage,
     clock: Clock = utc_now,
 ) -> LearningModule:
     def unit_of_work() -> LearningUnitOfWork:
         return LearningUnitOfWork(session_factory)
+
+    def service_unit_of_work() -> LearningUnitOfWork:
+        return LearningUnitOfWork(service_session_factory)
 
     # A missing key does not stop Core. The reports then show only the sources of their exact topics.
     models = AiModels(settings.learning.match_models, AiProviderSettings())
@@ -51,7 +55,9 @@ def build_learning(
             BackgroundTask(
                 "source catalogue", LoadSources(unit_of_work, read_source_catalogue, clock), interval_seconds=3600
             ),
-            BackgroundTask("source matches", MatchTopics(unit_of_work, matcher, usage, clock), interval_seconds=5),
+            BackgroundTask(
+                "source matches", MatchTopics(service_unit_of_work, matcher, usage, clock), interval_seconds=5
+            ),
             BackgroundTask("source links", CheckLinks(unit_of_work, HttpLinkProbe(), clock), interval_seconds=60),
         ),
         subscription=RequestMatches(LearningUnitOfWork.sharing, clock).subscription(

@@ -41,8 +41,15 @@ class ICvRepository(ABC):
     async def delete(self, *, user_id: UUID, workspace_id: UUID | None = None, cv_id: UUID | None = None) -> int:
         """Delete the matching CVs with their data and remember their files for the deletion from the storage."""
 
+    @abstractmethod
+    async def delete_from_workspace(self, workspace_id: UUID, created_before: datetime | None = None) -> int:
+        """Like ``delete``, but for the CVs of all people in the workspace."""
+
 
 class ICvFileDeletionRepository(ABC):
+    @abstractmethod
+    async def add(self, object_key: str) -> None: ...
+
     @abstractmethod
     async def take(self, limit: int) -> list[str]:
         """Lock the files whose turn has come and skip those that another process has locked."""
@@ -52,6 +59,9 @@ class ICvFileDeletionRepository(ABC):
 
     @abstractmethod
     async def postpone(self, object_key: str) -> None: ...
+
+    @abstractmethod
+    async def has_any(self, prefix: str) -> bool: ...
 
 
 class ILegacyCvResultRepository(ABC):
@@ -74,7 +84,11 @@ class ICvStorage(ABC):
     """Every method raises ``CvStorageError`` when the storage does not do what it is asked for."""
 
     @abstractmethod
-    async def put(self, key: str, content: bytes) -> None: ...
+    async def put(self, key: str, content: bytes, content_type: str = "application/pdf") -> None: ...
+
+    @abstractmethod
+    async def get(self, key: str) -> bytes | None:
+        """Return None when there is no such file."""
 
     @abstractmethod
     async def delete(self, key: str) -> None:

@@ -7,6 +7,9 @@ from platform_core.workspaces.entities import WorkspaceKind, WorkspaceRole
 
 INVITATION_LIFETIME = timedelta(days=7)
 DEFAULT_RETENTION_DAYS = 365
+# The transcripts and the texts of the reports of a person who left. A return before it keeps them.
+FORMER_MEMBER_TEXTS_LIFETIME = timedelta(days=30)
+CLOSED_ORGANIZATION_LIFETIME = timedelta(days=30)
 PERSONAL_WORKSPACE_NAME = "Personal"
 
 

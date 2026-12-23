@@ -1,5 +1,6 @@
 """What Core does with the messages of Interview Runtime. They come in any order and more than once."""
 
+import contextlib
 import logging
 from collections.abc import Awaitable, Callable
 from uuid import UUID
@@ -61,7 +62,10 @@ class SessionEvents:
             await get_account(found.user_id, uow, for_update=True)
         session = await training.sessions.get(session_id, for_update=True)
         if session is None:
+            # The person may have deleted an interview that Core took for expired. It still counts as used.
             _log_unknown(event.event_type, session_id)
+            with contextlib.suppress(ReservationNotFoundError):
+                await self._usage.settle(session_id, uow, started_at=event.occurred_at)
             return
         active_id = None
         if session.user_id is not None:
