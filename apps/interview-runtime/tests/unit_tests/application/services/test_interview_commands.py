@@ -14,7 +14,7 @@ from src.domain.services.localized_text import FALLBACK_HINTS, SKIP_TEXTS
 from tests.fakes.builders import build_context
 from tests.fakes.harness import TEST_CV, Harness
 
-KINDS = ["personal", "corporate", "legacy"]
+KINDS = ["personal", "corporate"]
 
 
 @pytest.mark.parametrize("kind", KINDS)

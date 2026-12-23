@@ -27,9 +27,9 @@ def internal_token(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(settings, "internal_service_token", TOKEN)
 
 
-def core_journal(kind: str = "personal") -> tuple[UUID, list[SessionEvent]]:
-    """The journal of a whole interview that was started through Platform Core."""
-    context = build_context(CvPolicy.REQUIRED, kind)
+def core_journal() -> tuple[UUID, list[SessionEvent]]:
+    """The journal of a whole interview."""
+    context = build_context(CvPolicy.REQUIRED)
     events = [replace(event, session_id=context.session_id) for event in build_events()]
     first = events[0]
     assert isinstance(first, SessionStarted)
@@ -110,9 +110,9 @@ def test_a_session_that_runs_or_has_failed_has_no_result() -> None:
         assert response.status_code == 409, response.text
 
 
-def test_foreign_unknown_and_erased_sessions_are_not_found() -> None:
-    session_id, events = core_journal("legacy")
-    client = api(session_id, events)
+def test_unknown_and_erased_sessions_are_not_found() -> None:
+    session_id, _ = core_journal()
+    client = api(session_id, [])
 
     assert client.get(f"/api/internal/session-results/{session_id}").status_code == 404
     assert client.get(f"/api/internal/session-results/{uuid4()}").status_code == 404

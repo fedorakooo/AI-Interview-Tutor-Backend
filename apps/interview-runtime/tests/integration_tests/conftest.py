@@ -16,7 +16,6 @@ from src.infrastructure.postgres.tables import metadata
 from tests.fakes.storage import in_memory_storage
 
 ALEMBIC_INI = Path(__file__).resolve().parents[2] / "alembic.ini"
-COMPLETED_QUEUE = "assessment-completed"
 # Nothing listens on this port.
 CLOSED_PORT = 1
 
@@ -56,7 +55,7 @@ async def engine(migrated_database: None) -> AsyncIterator[AsyncEngine]:
 
 @pytest_asyncio.fixture
 async def postgres(engine: AsyncEngine) -> Storage:
-    return postgres_storage(engine, COMPLETED_QUEUE)
+    return postgres_storage(engine)
 
 
 @pytest.fixture
@@ -66,9 +65,7 @@ def fake() -> Storage:
 
 @pytest_asyncio.fixture
 async def unavailable_postgres() -> AsyncIterator[Storage]:
-    storage = postgres_storage(
-        create_engine(PostgresSettings(host="localhost", port=CLOSED_PORT, timeout_seconds=2)), COMPLETED_QUEUE
-    )
+    storage = postgres_storage(create_engine(PostgresSettings(host="localhost", port=CLOSED_PORT, timeout_seconds=2)))
     yield storage
     await storage.close()
 

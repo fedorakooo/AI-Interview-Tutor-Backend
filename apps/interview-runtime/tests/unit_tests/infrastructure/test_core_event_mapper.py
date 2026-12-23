@@ -43,7 +43,7 @@ USAGE: dict[str, Any] = {
 def test_event_is_stored_as_the_message_that_core_reads(
     event: CoreEvent, envelope: type[EventEnvelope[Any]], payload: dict
 ) -> None:
-    row = OutboxMessageRowMapper("assessment-completed").to_row(event)
+    row = OutboxMessageRowMapper.to_row(event)
 
     message = envelope.model_validate(row["body"])
     assert row["message_id"] == message.event_id == event.event_id

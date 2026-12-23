@@ -22,6 +22,7 @@ from src.domain.exceptions.session_errors import (
     SessionBusyError,
     SessionCompletedError,
 )
+from src.domain.value_objects.candidate_cv import CandidateCv
 from src.domain.value_objects.evaluation_result import EvaluationResult
 from src.domain.value_objects.evidence_draft import EvidenceDraft
 from src.domain.value_objects.model_operation import ModelOperation
@@ -33,7 +34,7 @@ from tests.fakes.stack import FIXED_NOW
 HarnessFactory = Callable[..., Harness]
 
 
-@pytest.fixture(params=["personal", "corporate", "legacy"])
+@pytest.fixture(params=["personal", "corporate"])
 def new_harness(request: pytest.FixtureRequest) -> HarnessFactory:
     """The same engine tests run for every kind of session."""
     return lambda policy=CvPolicy.REQUIRED, **options: Harness(policy, kind=request.param, **options)
@@ -333,7 +334,7 @@ async def test_start_stores_the_whole_context_in_the_journal(new_harness: Harnes
 
     [started, *_] = harness.journal.events[harness.session_id]
     assert isinstance(started, SessionStarted)
-    assert started.context == replace(harness.context, cv=TEST_CV, cv_reference=None)
+    assert started.context == replace(harness.context, cv=TEST_CV)
 
 
 async def test_template_change_after_the_start_does_not_reach_the_running_session(new_harness: HarnessFactory) -> None:
@@ -342,11 +343,10 @@ async def test_template_change_after_the_start_does_not_reach_the_running_sessio
     template = harness.context.template
     changed = replace(
         template,
-        brief="Another brief",
         custom_questions=(),
         criteria=tuple(replace(focus, guidance="Another rubric") for focus in template.criteria),
     )
-    changed_context = replace(harness.context, template=changed, template_version=99, cv=None, cv_reference=uuid4())
+    changed_context = replace(harness.context, template=changed, template_version=99, cv=CandidateCv())
     harness.connection = replace(harness.connection, context=changed_context)
 
     await harness.answer("first answer")

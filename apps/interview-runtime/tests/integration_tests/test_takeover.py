@@ -21,7 +21,6 @@ from src.infrastructure.redis.session_lock import SessionLock
 from tests.fakes.ai import ScriptedEvaluator
 from tests.fakes.builders import build_context
 from tests.fakes.stack import FakeStack
-from tests.integration_tests.conftest import COMPLETED_QUEUE
 
 TIMEOUT_SECONDS = 10
 
@@ -60,7 +59,7 @@ async def redis() -> AsyncIterator[Redis]:
 @pytest_asyncio.fixture
 async def instances(postgres: Storage, redis: Redis) -> AsyncIterator[tuple[Instance, Instance]]:
     context = build_context()
-    second_storage = postgres_storage(create_engine(PostgresSettings()), COMPLETED_QUEUE)
+    second_storage = postgres_storage(create_engine(PostgresSettings()))
     await redis.delete(lock_key(context))
     yield Instance(context, postgres, redis), Instance(context, second_storage, redis)
     await redis.delete(lock_key(context))

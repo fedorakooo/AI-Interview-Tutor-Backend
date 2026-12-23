@@ -10,7 +10,6 @@ from src.application.interfaces.interview_session_service import IInterviewSessi
 from src.application.mappers.session_output_mapper import SessionOutputMapper
 from src.application.services.candidate_turn import CandidateTurn
 from src.application.services.context_loader import ContextLoader
-from src.application.services.cv_loader import CvLoader
 from src.application.services.evidence_recorder import EvidenceRecorder
 from src.application.services.interviewer_turn import InterviewerTurn
 from src.domain.entities.interview_connection import InterviewConnection
@@ -34,7 +33,6 @@ class InterviewSessionService(IInterviewSessionService):
         context_loader: ContextLoader,
         lock: ISessionLock,
         event_repository: IInterviewEventRepository,
-        cv_loader: CvLoader,
         evidence_recorder: EvidenceRecorder,
         interviewer_turn: InterviewerTurn,
         candidate_turn: CandidateTurn,
@@ -43,7 +41,6 @@ class InterviewSessionService(IInterviewSessionService):
         self._context_loader = context_loader
         self._lock = lock
         self._event_repository = event_repository
-        self._cv_loader = cv_loader
         self._evidence_recorder = evidence_recorder
         self._interviewer_turn = interviewer_turn
         self._candidate_turn = candidate_turn
@@ -124,15 +121,14 @@ class InterviewSessionService(IInterviewSessionService):
             return
 
     async def _start(self, connection: InterviewConnection) -> SessionStarted:
-        cv = await self._cv_loader.load(connection.context)
         started = SessionStarted(
             event_id=uuid4(),
             session_id=connection.session_id,
             seq=1,
             occurred_at=self._clock(),
             template_version=connection.context.template_version,
-            cv_attached=cv is not None,
-            context=replace(connection.context, cv=cv, cv_reference=None),
+            cv_attached=connection.context.cv is not None,
+            context=connection.context,
         )
         await self._event_repository.append_many(connection.session_id, connection.epoch, [started])
         return started

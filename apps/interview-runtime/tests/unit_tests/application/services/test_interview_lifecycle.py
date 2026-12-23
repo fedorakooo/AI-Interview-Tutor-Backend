@@ -140,15 +140,6 @@ async def test_finished_interview_reports_its_completion_once() -> None:
     assert harness.core_events == ["InterviewStarted", "InterviewCompleted"]
     completed = harness.event_outbox.events[-1]
     assert isinstance(completed, InterviewCompleted) and completed.has_answers
-    assert harness.outbox.events == {}
-
-
-async def test_old_path_reports_nothing_to_core() -> None:
-    harness = Harness(kind="legacy")
-    await harness.run_to_completion()
-
-    assert harness.event_outbox.events == []
-    assert len(harness.publisher.events) == 1
 
 
 async def test_person_ends_the_interview_without_a_model_call() -> None:
@@ -245,15 +236,6 @@ async def test_failed_evaluation_never_fails_the_session() -> None:
     assert (await harness.state()).status == SessionStatus.IN_PROGRESS
 
 
-async def test_old_path_never_fails_a_session() -> None:
-    harness = Harness(kind="legacy")
-    await harness.open()
-
-    await fail_replies(harness, MAX_FAILED_REPLIES * 2, MIN_FAILURE_PERIOD)
-
-    assert (await harness.state()).status == SessionStatus.IN_PROGRESS
-
-
 async def test_session_without_activity_is_abandoned() -> None:
     harness = await started_harness()
     await harness.pause()
@@ -313,12 +295,9 @@ async def test_person_who_left_after_our_failure_gets_the_interview_back() -> No
     assert harness.core_events == ["InterviewStarted", "InterviewFailed"]
 
 
-@pytest.mark.parametrize("kind", ["personal", "legacy"])
-async def test_session_without_an_answer_or_of_the_old_path_is_not_closed_here(kind: str) -> None:
-    harness = Harness(kind=kind)
+async def test_session_without_an_answer_is_not_closed_here() -> None:
+    harness = Harness()
     await harness.open()
-    if kind == "legacy":
-        await harness.answer()
     harness.now += INACTIVITY_LIMIT * 2
 
     assert await closer(harness).close_once() == 0

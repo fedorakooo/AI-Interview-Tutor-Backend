@@ -169,4 +169,4 @@ def test_engine_does_not_know_who_ordered_the_interview() -> None:
         for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), start=1)
         if any(word in line.lower() for word in words)
     ]
-    assert not found, "Keep the words of the old path in infrastructure:\n" + "\n".join(found)
+    assert not found, "The engine must not know these words:\n" + "\n".join(found)

@@ -5,20 +5,12 @@ from fastapi import status
 
 from src.api.v1.schemas.interview_protocol import SESSION_REPLACED_CLOSE_CODE, ErrorCode
 from src.domain.exceptions.dependency_errors import DependencyUnavailableError
-from src.domain.exceptions.feedback_errors import FeedbackDisabledError, FeedbackLeakError
 from src.domain.exceptions.interview_context_errors import (
     InterviewContextNotFoundError,
     InterviewContextUnavailableError,
     InterviewNotReadyError,
 )
 from src.domain.exceptions.invalid_value_errors import InvalidDomainValueError
-from src.domain.exceptions.report_errors import (
-    FocusNotFoundError,
-    InconsistentReportError,
-    ReportNotReadyError,
-    SessionNotCompletedError,
-    SessionResultNotFoundError,
-)
 from src.domain.exceptions.session_errors import (
     EmptyInterviewerMessageError,
     EventSeqConflictError,
@@ -34,8 +26,8 @@ from src.domain.exceptions.session_errors import (
     SessionReplacedError,
     TurnConflictError,
 )
+from src.domain.exceptions.session_result_errors import SessionNotCompletedError, SessionResultNotFoundError
 from src.domain.exceptions.session_token_error import InvalidSessionTokenError
-from src.domain.exceptions.spec_errors import EmptySpecDraftError, SpecDraftGenerationError
 
 logger = logging.getLogger(__name__)
 
@@ -75,14 +67,8 @@ ERROR_MAPPING: dict[type[BaseException], ErrorSpec] = {
         ErrorCode.ASSESSMENT_UNAVAILABLE,
         status.WS_1011_INTERNAL_ERROR,
     ),
-    ReportNotReadyError: ErrorSpec(status.HTTP_409_CONFLICT, "Report is not ready"),
-    SessionNotCompletedError: ErrorSpec(status.HTTP_409_CONFLICT, "Report is not ready"),
+    SessionNotCompletedError: ErrorSpec(status.HTTP_409_CONFLICT, "Interview is not completed"),
     SessionResultNotFoundError: ErrorSpec(status.HTTP_404_NOT_FOUND, "Session result not found"),
-    FocusNotFoundError: ErrorSpec(status.HTTP_404_NOT_FOUND, "Focus area not found"),
-    FeedbackDisabledError: ErrorSpec(status.HTTP_404_NOT_FOUND, "Candidate feedback is disabled"),
-    FeedbackLeakError: ErrorSpec(status.HTTP_422_UNPROCESSABLE_ENTITY, "Text contains internal details"),
-    EmptySpecDraftError: ErrorSpec(status.HTTP_422_UNPROCESSABLE_ENTITY, "No usable draft produced"),
-    SpecDraftGenerationError: ErrorSpec(status.HTTP_502_BAD_GATEWAY, "Draft generation failed"),
     SessionBusyError: ErrorSpec(
         status.HTTP_409_CONFLICT, "Interview is in progress", ErrorCode.SESSION_BUSY, retryable=True
     ),
@@ -132,7 +118,6 @@ ERROR_MAPPING: dict[type[BaseException], ErrorSpec] = {
     InconsistentJournalError: ErrorSpec(
         status.HTTP_500_INTERNAL_SERVER_ERROR, "Interview journal is inconsistent", ErrorCode.INTERNAL_ERROR
     ),
-    InconsistentReportError: ErrorSpec(status.HTTP_500_INTERNAL_SERVER_ERROR, "Report is inconsistent"),
     InvalidDomainValueError: ErrorSpec(
         status.HTTP_500_INTERNAL_SERVER_ERROR, "Stored data is invalid", ErrorCode.INTERNAL_ERROR
     ),

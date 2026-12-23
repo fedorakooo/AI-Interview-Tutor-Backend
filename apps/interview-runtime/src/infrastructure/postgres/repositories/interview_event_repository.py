@@ -7,8 +7,8 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
 from src.domain.events.candidate_message import CandidateMessage
+from src.domain.events.core_event import CoreEvent
 from src.domain.events.interviewer_message import InterviewerMessage
-from src.domain.events.outbound_event import OutboundEvent
 from src.domain.events.session_abandoned import SessionAbandoned
 from src.domain.events.session_completed import SessionCompleted
 from src.domain.events.session_event import SessionEvent
@@ -21,7 +21,6 @@ from src.domain.exceptions.session_errors import (
     SessionReplacedError,
 )
 from src.domain.interfaces.repositories.interview_event_repository import IInterviewEventRepository
-from src.infrastructure.mappers.outbox_message_row_mapper import OutboxMessageRowMapper
 from src.infrastructure.mappers.session_event_row_mapper import SessionEventRowMapper
 from src.infrastructure.postgres.errors import is_unique_violation, storage_errors
 from src.infrastructure.postgres.json_document import storable
@@ -30,9 +29,8 @@ from src.infrastructure.postgres.tables import session_events, sessions
 
 
 class InterviewEventRepository(IInterviewEventRepository):
-    def __init__(self, engine: AsyncEngine, message_mapper: OutboxMessageRowMapper) -> None:
+    def __init__(self, engine: AsyncEngine) -> None:
         self._engine = engine
-        self._message_mapper = message_mapper
 
     async def claim_epoch(self, session_id: UUID) -> int:
         with storage_errors():
@@ -50,7 +48,7 @@ class InterviewEventRepository(IInterviewEventRepository):
             raise refusal
 
     async def append_many(
-        self, session_id: UUID, epoch: int, events: Sequence[SessionEvent], messages: Sequence[OutboundEvent] = ()
+        self, session_id: UUID, epoch: int, events: Sequence[SessionEvent], messages: Sequence[CoreEvent] = ()
     ) -> None:
         with storage_errors():
             try:
@@ -61,7 +59,7 @@ class InterviewEventRepository(IInterviewEventRepository):
                     if events:
                         await connection.execute(self.insert_events(events))
                     if messages:
-                        await connection.execute(insert_messages(self._message_mapper, messages))
+                        await connection.execute(insert_messages(messages))
             except IntegrityError as exc:
                 if is_unique_violation(exc):
                     raise EventSeqConflictError() from exc

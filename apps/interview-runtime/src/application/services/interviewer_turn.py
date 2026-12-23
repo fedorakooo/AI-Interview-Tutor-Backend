@@ -7,7 +7,6 @@ from uuid import UUID, uuid4
 from src.application.dtos.message_delta import MessageDelta
 from src.application.dtos.session_output import SessionOutput
 from src.application.mappers.session_output_mapper import SessionOutputMapper
-from src.application.services.cv_loader import CvLoader
 from src.application.services.reply_failure_handler import ReplyFailureHandler
 from src.application.services.session_closer import SessionCloser
 from src.domain.entities.interview_connection import InterviewConnection
@@ -36,14 +35,12 @@ class InterviewerTurn:
         self,
         event_repository: IInterviewEventRepository,
         interviewer: IInterviewerAgent,
-        cv_loader: CvLoader,
         session_closer: SessionCloser,
         reply_failure_handler: ReplyFailureHandler,
         clock: Callable[[], datetime],
     ) -> None:
         self._event_repository = event_repository
         self._interviewer = interviewer
-        self._cv_loader = cv_loader
         self._session_closer = session_closer
         self._reply_failure_handler = reply_failure_handler
         self._clock = clock
@@ -54,7 +51,7 @@ class InterviewerTurn:
         template = connection.context.template
         state = JournalFolder.fold(events)
         action = InterviewPlanner(template).next_action(state, state.active_elapsed(self._clock()))
-        cv = await self._cv_loader.load(connection.context) if state.cv_attached else None
+        cv = connection.context.cv if state.cv_attached else None
         request = self._request(connection, state, action, cv, turn_id)
 
         message_id = uuid4()

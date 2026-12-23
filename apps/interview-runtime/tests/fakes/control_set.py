@@ -1,7 +1,8 @@
 from dataclasses import dataclass
 
-from shared_models.assessment import mocks
-from shared_models.assessment.contracts import CvPolicy
+from shared_models.assessment import CvPolicy
+
+from tests.fakes.template import mock_template, mock_topic
 
 
 @dataclass(frozen=True)
@@ -14,11 +15,11 @@ class ControlQuestion:
     reference_answer: str
 
 
-_TEMPLATE = mocks.mock_template(CvPolicy.REQUIRED)
+_TEMPLATE = mock_template(CvPolicy.REQUIRED)
 
 CONTROL_SET = (
     *(
-        ControlQuestion("en", _TEMPLATE.focus_by_id(item.focus_id).skill, item.text, item.reference_answer)
+        ControlQuestion("en", mock_topic(_TEMPLATE, item.focus_id).skill, item.text, item.reference_answer)
         for item in _TEMPLATE.custom_questions
         if item.reference_answer
     ),

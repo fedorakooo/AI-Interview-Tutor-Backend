@@ -1,35 +1,7 @@
 from dataclasses import dataclass
 from datetime import timedelta
 
-from shared_models.assessment.contracts import CvPolicy
-from shared_models.assessment.evidence import EvidenceLevel, Verdict
-from shared_models.assessment.mocks import (
-    BLOCKING_MYTH_SIGNAL,
-    ERROR_MODEL_SIGNAL,
-    EVENT_LOOP_SIGNAL,
-    GENERATOR_SIGNAL,
-    GIL_SIGNAL,
-    IDEMPOTENCY_SIGNAL,
-    INDEX_SIGNAL,
-    ISOLATION_SIGNAL,
-    MOCK_GENERATOR_VERSION,
-    MOCK_SECONDS_PER_EVENT,
-    MOCK_STARTED_AT,
-    MOCK_TEMPLATE_VERSION,
-    ORM_SIGNAL,
-    RED_FLAG_TESTING,
-    TEST_AVOIDANCE_SIGNAL,
-    mock_attempt_id,
-    mock_session_id,
-    mock_template,
-    mock_uid,
-)
-from src.infrastructure.documents.assessment_document import (
-    AssessmentCoverageDocument,
-    AssessmentDocument,
-    FocusAssessmentDocument,
-    RedFlagFindingDocument,
-)
+from shared_models.assessment import CvPolicy, EvidenceLevel
 from src.infrastructure.documents.evidence_document import EvidenceDocument, QuoteDocument
 from src.infrastructure.documents.session_event_document import (
     CandidateMessageDocument,
@@ -42,6 +14,26 @@ from src.infrastructure.documents.session_event_document import (
     SessionCompletedDocument,
     SessionEventDocument,
     SessionStartedDocument,
+)
+
+from tests.fakes.template import (
+    BLOCKING_MYTH_SIGNAL,
+    ERROR_MODEL_SIGNAL,
+    EVENT_LOOP_SIGNAL,
+    GENERATOR_SIGNAL,
+    GIL_SIGNAL,
+    IDEMPOTENCY_SIGNAL,
+    INDEX_SIGNAL,
+    ISOLATION_SIGNAL,
+    MOCK_SECONDS_PER_EVENT,
+    MOCK_STARTED_AT,
+    MOCK_TEMPLATE_VERSION,
+    ORM_SIGNAL,
+    TEST_AVOIDANCE_SIGNAL,
+    mock_session_id,
+    mock_template,
+    mock_topic,
+    mock_uid,
 )
 
 
@@ -183,47 +175,6 @@ _TURNS: tuple[_Turn, ...] = (
     ),
 )
 
-_FOCUS_TEXTS: dict[str, tuple[str, str, str | None]] = {
-    "python_core": (
-        "Solid grasp of the GIL and idiomatic generator use; type hints were not discussed.",
-        "Both answers show practical understanding. The GIL answer separates CPU- and I/O-bound work and proposes "
-        "multiprocessing; the generator example is concrete. Type hints remain unassessed within the budget.",
-        None,
-    ),
-    "databases": (
-        "Strong query investigation; weaker on ORM awareness and N+1 queries.",
-        "The slow-query answer is plan-driven with a safe index rollout. Transaction choices are sound, but the "
-        "candidate rarely inspects ORM SQL and N+1 queries were not covered.",
-        "Matches the reference on plan-first investigation and indexing; does not mention BUFFERS output.",
-    ),
-    "api_design": (
-        "Designs idempotent endpoints, knows keyset pagination and centralises error handling.",
-        "Idempotency was answered completely, including the unique-constraint race. Pagination and error mapping "
-        "were covered at a practical level.",
-        None,
-    ),
-    "async_io": (
-        "Believes blocking calls only slow one request; limited asyncio understanding.",
-        "The time.sleep answer misses that the event loop is blocked, and the follow-up relies on framework "
-        "defaults. Blocking calls and task cancellation were not covered.",
-        "Diverges from the reference: the answer misses that a blocking call stalls the whole event loop.",
-    ),
-    "testing": (
-        "Only one answer collected; below the required evidence for this focus area.",
-        "The single answer suggests testing is delegated to QA, but one data point is not enough for a verdict.",
-        None,
-    ),
-}
-
-
-_FOCUS_VERDICTS: dict[str, tuple[Verdict, float]] = {
-    "python_core": (Verdict.STRONG, 0.75),
-    "databases": (Verdict.ADEQUATE, 0.75),
-    "api_design": (Verdict.STRONG, 0.75),
-    "async_io": (Verdict.WEAK, 0.75),
-    "testing": (Verdict.NOT_ASSESSED, 0.2),
-}
-
 
 def mock_session_events(cv_policy: CvPolicy = CvPolicy.REQUIRED) -> list[SessionEventDocument]:
     """Build a completed session journal, with an intro turn when no CV is attached."""
@@ -256,7 +207,6 @@ def mock_session_events(cv_policy: CvPolicy = CvPolicy.REQUIRED) -> list[Session
 
     emit(
         SessionStartedDocument,
-        attempt_id=mock_attempt_id(cv_policy),
         template_version=MOCK_TEMPLATE_VERSION,
         cv_attached=cv_attached,
     )
@@ -288,7 +238,7 @@ def mock_session_events(cv_policy: CvPolicy = CvPolicy.REQUIRED) -> list[Session
         )
         evidence_counts[turn.focus_id] = evidence_counts.get(turn.focus_id, 0) + 1
         covered.setdefault(turn.focus_id, []).extend(turn.covered)
-        focus = template.focus_by_id(turn.focus_id)
+        focus = mock_topic(template, turn.focus_id)
         enough = evidence_counts[turn.focus_id] >= focus.min_evidence
         emit(
             FocusCoverageChangedDocument,
@@ -306,74 +256,6 @@ def mock_session_events(cv_policy: CvPolicy = CvPolicy.REQUIRED) -> list[Session
     )
     emit(SessionCompletedDocument, reason=CompletionReason.QUESTION_BUDGET)
     return events
-
-
-def mock_assessment(cv_policy: CvPolicy = CvPolicy.REQUIRED) -> AssessmentDocument:
-    """Build a report consistent with the mock template and journal."""
-    template = mock_template(cv_policy)
-    events = mock_session_events(cv_policy)
-    all_evidence = [event.evidence for event in events if isinstance(event, EvidenceRecordedDocument)]
-    coverage = {event.focus_id: event for event in events if isinstance(event, FocusCoverageChangedDocument)}
-    questions_asked = len(
-        [
-            event
-            for event in events
-            if isinstance(event, InterviewerMessageDocument)
-            and event.kind in (MessageKind.QUESTION, MessageKind.FOLLOW_UP)
-        ]
-    )
-
-    focus_assessments: list[FocusAssessmentDocument] = []
-    for focus in template.criteria:
-        summary, rationale, comparison = _FOCUS_TEXTS[focus.id]
-        evidence = [item for item in all_evidence if item.focus_id == focus.id]
-        verdict, confidence = _FOCUS_VERDICTS[focus.id]
-        covered = coverage[focus.id].covered_must_cover
-        focus_assessments.append(
-            FocusAssessmentDocument(
-                focus_id=focus.id,
-                verdict=verdict,
-                confidence=confidence,
-                summary_short=summary,
-                rationale=rationale,
-                evidence=evidence,
-                covered_must_cover=list(covered),
-                missed_must_cover=[topic for topic in focus.must_cover if topic not in covered],
-                reference_comparison=comparison,
-            )
-        )
-
-    testing_turn = _TURNS[-1]
-    testing_answer_seq = next(item.answer_seq for item in all_evidence if item.focus_id == "testing")
-    assessed = [item for item in focus_assessments if item.verdict != Verdict.NOT_ASSESSED]
-    required_ids = {focus.id for focus in template.criteria if focus.required}
-    return AssessmentDocument(
-        assessment_id=mock_uid("assessment", cv_policy.value),
-        attempt_id=mock_attempt_id(cv_policy),
-        session_id=mock_session_id(cv_policy),
-        template_version=MOCK_TEMPLATE_VERSION,
-        generator_version=MOCK_GENERATOR_VERSION,
-        generated_at=MOCK_STARTED_AT + timedelta(hours=1),
-        coverage=AssessmentCoverageDocument(
-            focus_total=len(template.criteria),
-            focus_assessed=len(assessed),
-            required_total=len(required_ids),
-            required_assessed=len([item for item in assessed if item.focus_id in required_ids]),
-            questions_asked=questions_asked,
-        ),
-        overall_summary=(
-            "Strong on Python fundamentals and API design, adequate on databases. Async knowledge is weak, and "
-            "testing could not be assessed within the question budget."
-        ),
-        focus=focus_assessments,
-        red_flags=[
-            RedFlagFindingDocument(
-                flag=RED_FLAG_TESTING,
-                quotes=[_quote(testing_answer_seq, testing_turn.answer, testing_turn.quotes[0])],
-                reasoning="The candidate attributes testing to QA and writes unit tests only occasionally.",
-            )
-        ],
-    )
 
 
 def _quote(event_seq: int, message: str, text: str) -> QuoteDocument:

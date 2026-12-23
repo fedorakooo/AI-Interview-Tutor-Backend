@@ -5,8 +5,8 @@ from src.domain.events.session_event import SessionEvent
 from src.infrastructure.mappers.session_event_mapper import SessionEventMapper
 
 SCHEMA_VERSION = 1
-# These fields of the document have their own columns, and attempt_id repeats the session id.
-COLUMN_FIELDS = frozenset({"session_id", "attempt_id", "seq", "event_id", "type", "occurred_at"})
+# These fields of the document have their own columns.
+COLUMN_FIELDS = frozenset({"session_id", "seq", "event_id", "type", "occurred_at"})
 
 
 class SessionEventRowMapper:
@@ -29,7 +29,6 @@ class SessionEventRowMapper:
             {
                 **row["payload"],
                 "session_id": str(row["session_id"]),
-                "attempt_id": row["session_id"],
                 "seq": row["seq"],
                 "event_id": row["event_id"],
                 "type": row["event_type"],

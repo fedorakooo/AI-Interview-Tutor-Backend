@@ -1,0 +1,131 @@
+from datetime import UTC, datetime
+from uuid import UUID, uuid5
+
+from shared_models.assessment import AssessmentMode, CustomQuestion, CvPolicy, FocusMethod
+from shared_models.interview import InterviewLanguage, InterviewLevel, TrainingTemplateSnapshot, TrainingTopic
+
+_NAMESPACE = UUID("6f1c2a4e-0b7d-4c1a-9a55-3d2f8e6b7c10")
+MOCK_STARTED_AT = datetime(2026, 11, 2, 10, 0, tzinfo=UTC)
+MOCK_SECONDS_PER_EVENT = 20
+MOCK_TEMPLATE_VERSION = 2
+
+GIL_SIGNAL = "Explains GIL impact on CPU-bound vs I/O-bound work"
+GENERATOR_SIGNAL = "Uses generators and context managers idiomatically"
+WEAK_REFERENCES_SIGNAL = "Cannot explain how the code they wrote works"
+INDEX_SIGNAL = "Chooses indexes based on query plans"
+ISOLATION_SIGNAL = "Understands transaction isolation trade-offs"
+ORM_SIGNAL = "Relies on the ORM without reading generated SQL"
+IDEMPOTENCY_SIGNAL = "Designs idempotent write endpoints"
+ERROR_MODEL_SIGNAL = "Defines a consistent error model"
+BLOCKING_SIGNAL = "Distinguishes awaiting from blocking calls"
+EVENT_LOOP_SIGNAL = "Cannot explain the event loop beyond framework usage"
+BLOCKING_MYTH_SIGNAL = "Believes blocking calls do not affect other requests"
+TEST_SIGNAL = "Isolates external services with test doubles"
+TEST_AVOIDANCE_SIGNAL = "Treats testing as someone else's job"
+
+
+def mock_uid(*parts: object) -> UUID:
+    return uuid5(_NAMESPACE, "/".join(str(part) for part in parts))
+
+
+def mock_session_id(cv_policy: CvPolicy) -> str:
+    return str(mock_uid("attempt", cv_policy.value))
+
+
+def mock_template(cv_policy: CvPolicy = CvPolicy.REQUIRED) -> TrainingTemplateSnapshot:
+    return TrainingTemplateSnapshot(
+        level=InterviewLevel.MIDDLE,
+        mode=AssessmentMode.TECHNICAL,
+        question_count=9,
+        duration_minutes=45,
+        skip=["Frontend frameworks", "Cloud vendor certifications"],
+        custom_questions=[
+            CustomQuestion(
+                focus_id="databases",
+                text="A report query on a 50M-row orders table became slow after a release. How do you investigate?",
+                reference_answer=(
+                    "Read the plan with EXPLAIN (ANALYZE, BUFFERS), look for sequential scans or bad join order, "
+                    "check statistics and recent migrations, then add or fix an index matching filter and sort columns."
+                ),
+                required=True,
+            ),
+            CustomQuestion(
+                focus_id="async_io",
+                text="What happens if you call time.sleep() inside an async endpoint, and how would you fix it?",
+                reference_answer=(
+                    "It blocks the whole event loop, stalling every request on that worker; "
+                    "use asyncio.sleep or move blocking work to a thread or process pool."
+                ),
+            ),
+        ],
+        language=InterviewLanguage.EN,
+        cv_policy=cv_policy,
+        topics=[
+            TrainingTopic(
+                id="python_core",
+                skill="Python fundamentals",
+                required=True,
+                weight=25,
+                what_to_learn="Whether the candidate knows the runtime well enough to write idiomatic, safe code.",
+                method=FocusMethod.QUESTIONS,
+                strong_signals=[GIL_SIGNAL, GENERATOR_SIGNAL],
+                weak_signals=[WEAK_REFERENCES_SIGNAL],
+                must_cover=["GIL", "generators", "type hints"],
+                min_evidence=2,
+                max_questions=3,
+            ),
+            TrainingTopic(
+                id="databases",
+                skill="SQL and PostgreSQL",
+                required=True,
+                weight=25,
+                what_to_learn="Query tuning, transactions and awareness of what the ORM generates.",
+                strong_signals=[INDEX_SIGNAL, ISOLATION_SIGNAL],
+                weak_signals=[ORM_SIGNAL],
+                must_cover=["indexes", "transactions", "N+1 queries"],
+                min_evidence=2,
+                max_questions=3,
+            ),
+            TrainingTopic(
+                id="api_design",
+                skill="REST API design with FastAPI",
+                required=True,
+                weight=20,
+                what_to_learn="Safe write endpoints, pagination and error handling.",
+                strong_signals=[IDEMPOTENCY_SIGNAL, ERROR_MODEL_SIGNAL],
+                weak_signals=["Returns 200 with error bodies"],
+                must_cover=["idempotency", "pagination", "error handling"],
+                min_evidence=2,
+                max_questions=3,
+            ),
+            TrainingTopic(
+                id="async_io",
+                skill="Async and concurrency",
+                required=False,
+                weight=15,
+                what_to_learn="Understanding of the event loop and blocking calls.",
+                strong_signals=[BLOCKING_SIGNAL],
+                weak_signals=[EVENT_LOOP_SIGNAL, BLOCKING_MYTH_SIGNAL],
+                must_cover=["event loop", "blocking calls", "task cancellation"],
+                min_evidence=2,
+                max_questions=3,
+            ),
+            TrainingTopic(
+                id="testing",
+                skill="Testing and code quality",
+                required=False,
+                weight=15,
+                what_to_learn="How the candidate tests code that talks to external systems.",
+                method=FocusMethod.PROBE,
+                strong_signals=[TEST_SIGNAL],
+                weak_signals=[TEST_AVOIDANCE_SIGNAL],
+                must_cover=["unit vs integration tests", "test doubles"],
+                min_evidence=2,
+                max_questions=2,
+            ),
+        ],
+    )
+
+
+def mock_topic(template: TrainingTemplateSnapshot, focus_id: str) -> TrainingTopic:
+    return next(topic for topic in template.topics if topic.id == focus_id)
