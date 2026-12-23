@@ -5,8 +5,8 @@ from datetime import datetime
 from typing import Any, Final, Self
 from uuid import UUID
 
-from pydantic import BaseModel
 from contracts.interview import InterviewLanguage, InterviewLevel
+from pydantic import BaseModel
 
 from platform_core.knowledge.adaptive import Proposal, Refusal, propose_skills
 from platform_core.knowledge.entities import Gap, Result, Skill

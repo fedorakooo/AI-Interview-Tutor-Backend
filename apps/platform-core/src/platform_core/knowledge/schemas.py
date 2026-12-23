@@ -3,8 +3,8 @@ from datetime import datetime
 from typing import Self
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field
 from contracts.interview import InterviewLevel
+from pydantic import BaseModel, ConfigDict, Field
 
 from platform_core.knowledge.entities import Change, EvidenceSource, Gap, Result, Skill
 

@@ -1,9 +1,9 @@
 from typing import Any, Self
 from uuid import UUID
 
+from contracts.interview import InterviewLanguage, InterviewLevel
 from fastapi import APIRouter, Response
 from pydantic import BaseModel, ConfigDict, Field
-from contracts.interview import InterviewLanguage, InterviewLevel
 
 from platform_core.identity.public import CurrentUser
 from platform_core.knowledge.adaptive import Proposal, Refusal
