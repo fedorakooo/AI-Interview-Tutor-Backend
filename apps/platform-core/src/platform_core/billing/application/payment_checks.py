@@ -8,7 +8,7 @@ from uuid import UUID
 from platform_core.billing.application.interfaces import IBillingUnitOfWork
 from platform_core.billing.application.payment_interfaces import IPaymentProvider
 from platform_core.billing.application.payments import PaymentTools
-from platform_core.billing.domain.errors import PaymentIssueNotFoundError
+from platform_core.billing.domain.errors import PaymentIssueNotFoundError, PaymentProviderError
 from platform_core.billing.domain.payments import (
     PaidSubscription,
     PaymentIssue,
@@ -40,11 +40,17 @@ class EndOrphanSubscriptions:
             running = await uow.payments.find_not_ended()
             open_ids = await _find_open({item.workspace_id for item in running}, uow)
         for item in running:
-            if item.workspace_id not in open_ids:
+            if item.workspace_id in open_ids:
+                continue
+            try:
                 ended = await provider.end_now(item.id)
-                async with self._tools.unit_of_work() as uow:
-                    copy = PaidSubscription.copy(ended, item.workspace_id, item.plan, item, self._tools.clock())
-                    await uow.payments.save(copy)
+            except PaymentProviderError:
+                # The others must not wait for this one. The next run tries it again.
+                logger.error("Could not stop the payments of a closed workspace subscription_id=%s", item.id)
+                continue
+            async with self._tools.unit_of_work() as uow:
+                copy = PaidSubscription.copy(ended, item.workspace_id, item.plan, item, self._tools.clock())
+                await uow.payments.save(copy)
         return False
 
 

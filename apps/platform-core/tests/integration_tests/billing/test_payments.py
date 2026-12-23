@@ -458,6 +458,11 @@ async def test_a_deleted_workspace_stops_paying(billing: Billing, payments: Paym
     assert (await owner.request("DELETE", f"/workspaces/{acme}")).status_code == 204
     assert (await leaver.request("DELETE", "/user/me/")).status_code == 204
     assert [item.fields for item in await payments.check.check(payments.provider)] == [("workspace_closed",)] * 2
+    # One that the provider refuses does not stop the others.
+    refused = payments.provider.subscriptions.pop(team)
+    await payments.end_orphans()
+    assert payments.provider.subscriptions[pro].status == PaymentStatus.ENDED
+    payments.provider.subscriptions[team] = refused
     await payments.end_orphans()
     states = {key: item.status for key, item in payments.provider.subscriptions.items()}
     assert states == {kept: PaymentStatus.ACTIVE, team: PaymentStatus.ENDED, pro: PaymentStatus.ENDED}
