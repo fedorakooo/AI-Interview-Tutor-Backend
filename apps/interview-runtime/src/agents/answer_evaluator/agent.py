@@ -1,6 +1,6 @@
 from dataclasses import dataclass
 
-from ai_providers import AiAgent, AiModels
+from ai_providers import AiAgent, AiModels, OutputMode
 
 from src.agents.answer_evaluator.mapper import EvaluationMapper
 from src.agents.answer_evaluator.prompts import EVALUATOR_INSTRUCTIONS, render_evaluator_context
@@ -27,6 +27,7 @@ class AnswerEvaluator(IAnswerEvaluator):
             context=lambda deps: render_evaluator_context(deps.template, deps.target),
             output_type=EvaluationResultSchema,
             temperature=0.2,
+            output_mode=OutputMode.JSON_SCHEMA,
         )
 
     async def evaluate(self, request: EvaluationRequest) -> EvaluationResult:
