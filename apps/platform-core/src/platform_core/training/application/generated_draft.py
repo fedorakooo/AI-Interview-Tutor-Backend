@@ -35,6 +35,17 @@ class GeneratedTopic(BaseModel):
     max_questions: int = 3
 
 
+class GeneratedTexts(BaseModel):
+    """What a model writes about a topic that is chosen already. ``topic_number`` starts with 1."""
+
+    topic_number: int
+    what_to_learn: str = ""
+    guidance: str = ""
+    strong_signals: list[str] = Field(default_factory=list)
+    weak_signals: list[str] = Field(default_factory=list)
+    must_cover: list[str] = Field(default_factory=list)
+
+
 class GeneratedQuestion(BaseModel):
     topic_skill: str
     text: str

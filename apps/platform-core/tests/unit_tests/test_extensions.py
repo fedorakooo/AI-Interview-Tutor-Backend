@@ -114,6 +114,7 @@ def test_extension_subscribes_next_to_core(settings: Settings) -> None:
         "platform-core.finished-interviews",
         "platform-core.report-results",
         "platform-core.source-matches",
+        "platform-core.knowledge-profiles",
         "core.queue",
         "paid.queue",
     ]

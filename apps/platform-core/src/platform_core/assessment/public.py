@@ -5,6 +5,7 @@ from platform_core.assessment.adapters.report_narratives import (
     TopicNarrative,
     find_report_narratives,
 )
+from platform_core.assessment.adapters.scored_report import ScoredReport, ScoredTopic, get_scored_report
 from platform_core.assessment.adapters.session_scores import SessionScores, TopicVerdict, find_session_scores
 from platform_core.assessment.adapters.weak_topics import WeakTopic, get_weak_topics
 from platform_core.assessment.api.personal_data import ExportedInterview, export_interviews
@@ -27,6 +28,8 @@ __all__ = [
     "Message",
     "ReportNarrative",
     "RuntimeUnavailableError",
+    "ScoredReport",
+    "ScoredTopic",
     "SessionResult",
     "SessionResultNotFoundError",
     "SessionScores",
@@ -37,5 +40,6 @@ __all__ = [
     "export_interviews",
     "find_report_narratives",
     "find_session_scores",
+    "get_scored_report",
     "get_weak_topics",
 ]

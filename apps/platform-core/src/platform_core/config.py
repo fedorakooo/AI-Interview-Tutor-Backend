@@ -72,6 +72,7 @@ class RabbitMQSettings(BaseSettings):
     finished_interviews_queue_name: str = "platform-core.finished-interviews"
     report_results_queue_name: str = "platform-core.report-results"
     source_matches_queue_name: str = "platform-core.source-matches"
+    knowledge_profiles_queue_name: str = "platform-core.knowledge-profiles"
 
     model_config = SettingsConfigDict(env_prefix="RABBITMQ_", env_file=".env", extra="ignore")
 

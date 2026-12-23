@@ -157,6 +157,9 @@ async def test_copy_has_everything_personal_and_nothing_of_the_organization(expo
     [interview] = data["interviews"]
     assert (interview["id"], interview["status"]) == (own, "completed")
     assert (interview["report"]["summary"], interview["report"]["overall_score"]) == ("A clear summary.", 100)
+    skills = data["knowledge_profile"]["skills"]
+    assert {item["level"] for item in skills} == {"strong"}
+    assert {result["session_id"] for item in skills for result in item["evidence"]} == {own}
     assert interview["complaint"]["comment"] == "Private complaint"
     assert interview["transcript"] == [item.model_dump() for item in reports.runtime.results[own].messages]
     text = json.dumps(data)

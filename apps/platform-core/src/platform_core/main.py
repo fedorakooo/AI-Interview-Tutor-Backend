@@ -44,6 +44,7 @@ def create_app(settings: Settings | None = None, subscriptions: Sequence[Subscri
     app.include_router(container.training.router)
     app.include_router(container.assessment.router)
     app.include_router(container.learning.router)
+    app.include_router(container.knowledge.router)
     app.include_router(container.text_tasks_router())
     app.include_router(container.data_export.router)
     # A module adds its own error table here together with its router.
@@ -56,6 +57,7 @@ def create_app(settings: Settings | None = None, subscriptions: Sequence[Subscri
             container.candidate_profile.errors,
             container.training.errors,
             container.assessment.errors,
+            container.knowledge.errors,
             container.data_export.errors,
             *(item.errors for item in container.registrations),
         ),
