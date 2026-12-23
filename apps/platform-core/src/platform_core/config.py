@@ -16,16 +16,30 @@ class PostgresSettings(BaseSettings):
 
     @property
     def url(self) -> URL:
+        return self.url_for(self.user, self.password)
+
+    def url_for(self, user: str, password: SecretStr) -> URL:
         return URL.create(
             "postgresql+asyncpg",
-            username=self.user,
-            password=self.password.get_secret_value(),
+            username=user,
+            password=password.get_secret_value(),
             host=self.host,
             port=self.port,
             database=self.name,
         )
 
     model_config = SettingsConfigDict(env_prefix="POSTGRES_", env_file=".env", extra="ignore")
+
+
+class PostgresServiceSettings(BaseSettings):
+    """The role of the background work of all workspaces. It has no default, or that work would silently see no rows."""
+
+    user: str
+    password: SecretStr
+    pool_size: int = 5
+    max_overflow: int = 5
+
+    model_config = SettingsConfigDict(env_prefix="POSTGRES_SERVICE_", env_file=".env", extra="ignore")
 
 
 class RedisSettings(BaseSettings):
@@ -51,12 +65,14 @@ class RabbitMQSettings(BaseSettings):
     send_email_queue_name: str = "send-email-requested"
     cv_analyzer_queue_name: str = "cv-analyze-stream"
     report_writer_queue_name: str = "report-texts-requested"
+    text_writer_queue_name: str = "text-requested"
     # Core reads these queues.
     cv_results_queue_name: str = "platform-core.cv-results"
     notifications_queue_name: str = "platform-core.notifications"
     interview_events_queue_name: str = "platform-core.interview-events"
     finished_interviews_queue_name: str = "platform-core.finished-interviews"
     report_results_queue_name: str = "platform-core.report-results"
+    source_matches_queue_name: str = "platform-core.source-matches"
 
     model_config = SettingsConfigDict(env_prefix="RABBITMQ_", env_file=".env", extra="ignore")
 
@@ -90,6 +106,7 @@ class FrontendSettings(BaseSettings):
     workspace_invitation_url: str = "http://localhost:3000/workspace-invitation"
     workspace_plan_url: str = "http://localhost:3000/workspace-plan"
     interview_report_url: str = "http://localhost:3000/interview-report"
+    sign_in_url: str = "http://localhost:3000/login"
     oauth_callback_url: str = "http://localhost:3000/oauth/callback"
 
     model_config = SettingsConfigDict(env_prefix="FRONTEND_", env_file=".env", extra="ignore")
@@ -134,6 +151,15 @@ class TrainingSettings(BaseSettings):
     model_config = SettingsConfigDict(env_prefix="TRAINING_", env_file=".env", extra="ignore", env_ignore_empty=True)
 
 
+class LearningSettings(BaseSettings):
+    """The model that finds a close topic of the source catalogue. It works in the background, never in a request."""
+
+    match_models: str = "openai:gpt-4o-mini"
+    match_timeout_seconds: float = Field(default=60, gt=0)
+
+    model_config = SettingsConfigDict(env_prefix="LEARNING_", env_file=".env", extra="ignore", env_ignore_empty=True)
+
+
 class InterviewRuntimeSettings(BaseSettings):
     """The internal API of Interview Runtime. It takes the common token of the internal services."""
 
@@ -162,6 +188,7 @@ class Settings(ExtensionSettings):
     internal_service_token: SecretStr = SecretStr("")
 
     postgres: PostgresSettings = Field(default_factory=PostgresSettings)
+    postgres_service: PostgresServiceSettings = Field(default_factory=PostgresServiceSettings)
     redis: RedisSettings = Field(default_factory=RedisSettings)
     rabbitmq: RabbitMQSettings = Field(default_factory=RabbitMQSettings)
     s3: S3Settings = Field(default_factory=S3Settings)
@@ -170,6 +197,7 @@ class Settings(ExtensionSettings):
     oauth: OAuthSettings = Field(default_factory=OAuthSettings)
     billing: BillingSettings = Field(default_factory=BillingSettings)
     training: TrainingSettings = Field(default_factory=TrainingSettings)
+    learning: LearningSettings = Field(default_factory=LearningSettings)
     interview_runtime: InterviewRuntimeSettings = Field(default_factory=InterviewRuntimeSettings)
 
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")

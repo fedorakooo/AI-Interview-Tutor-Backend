@@ -1,7 +1,17 @@
+from sqlalchemy import Column, String, Table, Uuid
 from src.api.dependencies.database import get_async_engine
 from src.config import settings
 from src.infrastructure.postgres import schemas as _schemas  # noqa: F401
 from src.infrastructure.postgres.database import Base
+
+# The data export finds the personal workspace here. Platform Core owns the table.
+Table(
+    "workspaces",
+    Base.metadata,
+    Column("id", Uuid, primary_key=True),
+    Column("owner_user_id", Uuid),
+    Column("kind", String(16)),
+)
 
 engine = get_async_engine()
 

@@ -54,6 +54,8 @@ RUSSIAN_SUMMARY = "Вы начали интервью и пропустили о
 # The instructions of the hint writer contain this phrase.
 HINT_REQUEST = "asks for a hint"
 HINT = "Вспомните, где вы уже встречали такую задачу."
+# The text that an extension orders through the text tasks.
+WRITTEN_TEXT = "Уверенно работает с конкурентностью. Стоит повторить планы запросов."
 CLOSING = "Thank you for your time. The interview is finished."
 
 TEMPLATE = {

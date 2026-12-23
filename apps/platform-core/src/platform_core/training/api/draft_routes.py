@@ -5,12 +5,13 @@ from fastapi import APIRouter, Response
 
 from platform_core.identity.public import CurrentUser
 from platform_core.training.api.schemas import (
+    IdempotencyKey,
     InterviewDraftRequest,
     InterviewDraftResponse,
     SessionFromDraftRequest,
     SessionResponse,
 )
-from platform_core.training.api.session_routes import CREATE_RESPONSES, IdempotencyKey
+from platform_core.training.api.session_routes import CREATE_RESPONSES
 from platform_core.training.application.interfaces import DraftChoice, NewInterviewSession
 from platform_core.training.application.interview_drafts import DraftInterview
 from platform_core.training.application.sessions import StartSession

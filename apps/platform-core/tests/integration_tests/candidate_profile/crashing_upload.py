@@ -21,8 +21,8 @@ CRASH_EXIT_CODE = 9
 class LastStepStorage(S3CvStorage):
     """The only transaction after the file is stored is the one that creates the record and the task."""
 
-    async def put(self, key: str, content: bytes) -> None:
-        await super().put(key, content)
+    async def put(self, key: str, content: bytes, content_type: str = "application/pdf") -> None:
+        await super().put(key, content, content_type)
         event.listen(Session, "after_commit", lambda session: os._exit(CRASH_EXIT_CODE))
 
 

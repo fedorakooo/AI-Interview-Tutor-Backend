@@ -16,6 +16,7 @@ from shared_models.messaging.report_events import (
 )
 
 from platform_core.assessment.application.collection import TextRequests
+from platform_core.assessment.application.events import InterviewReportReady, InterviewReportReadyPayload
 from platform_core.assessment.application.interfaces import IAssessmentUnitOfWork, IReportNotifier
 from platform_core.assessment.application.template_topics import get_reference_answers
 from platform_core.assessment.domain.assessment import Assessment, AssessmentStatus
@@ -44,6 +45,8 @@ class FinishReport:
         assessment.finish(status, self._clock())
         await uow.assessments.save(assessment)
         if is_first:
+            payload = InterviewReportReadyPayload(assessment_id=assessment.id, session_id=assessment.session_id)
+            await uow.outbox.add_event(InterviewReportReady(workspace_id=assessment.workspace_id, payload=payload))
             await self._notifier.report_ready(assessment, uow)
         logger.info("Report finished assessment_id=%s status=%s", assessment.id, status)
 

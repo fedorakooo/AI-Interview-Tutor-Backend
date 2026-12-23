@@ -16,3 +16,8 @@ router = APIRouter(
 @router.post("/{attempt_id}", response_model=ErasureResult)
 async def erase_attempt_data(attempt_id: UUID, container: ContainerDep) -> ErasureResult:
     return await container.data_erasure_service.erase(attempt_id)
+
+
+@router.post("/{attempt_id}/cv", response_model=ErasureResult)
+async def erase_attempt_cv(attempt_id: UUID, container: ContainerDep) -> ErasureResult:
+    return await container.data_erasure_service.erase_cv(attempt_id)

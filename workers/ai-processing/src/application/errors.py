@@ -3,12 +3,12 @@ from collections.abc import Sequence
 from ai_providers import ModelCall
 
 
-class ReportGoneError(Exception):
-    """The report is deleted, or it needs no texts any more."""
+class TaskGoneError(Exception):
+    """The report or the text is deleted, or nobody needs it any more."""
 
 
-class ReportTextsError(Exception):
-    """The texts were not written. The message has no text of a person.
+class WritingError(Exception):
+    """Nothing was written. The message has no text of a person.
 
     ``calls`` are the model calls of this attempt, because they cost money too.
     """

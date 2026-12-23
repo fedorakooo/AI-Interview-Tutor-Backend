@@ -179,7 +179,7 @@ class Interviews(Training):
             workspace_id=UUID(workspace_id),
             user_id=owner.user_id,
             correlation_id=uuid4(),
-            object_key=f"cvs/{cv_id}.pdf",
+            object_key=f"cvs/{owner.user_id}/{cv_id}.pdf",
             status=status,
             error_code="INVALID_PDF" if status == "failed" else None,
             data=json.dumps(CV) if is_completed else None,

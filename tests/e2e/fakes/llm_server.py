@@ -26,6 +26,7 @@ from scenario import (
     RUSSIAN_SUMMARY,
     TEMPLATE_DRAFT,
     TURNS,
+    WRITTEN_TEXT,
 )
 
 from fakes.http import FakeHandler, serve
@@ -83,6 +84,11 @@ def structured_output(fields: set[str], prompt: str) -> dict:
         if CV_PHRASE not in prompt:
             raise UnexpectedRequestError("CV request without the text of the test PDF")
         return CV_DATA
+    if fields == {"matches"}:
+        # No topic of the scenario has an equal one in the catalogue.
+        return {"matches": []}
+    if fields == {"text"}:
+        return {"text": WRITTEN_TEXT}
     raise UnexpectedRequestError(f"unknown output schema with fields {sorted(fields)}")
 
 

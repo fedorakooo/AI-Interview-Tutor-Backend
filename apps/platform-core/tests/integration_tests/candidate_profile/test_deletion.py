@@ -5,8 +5,13 @@ import pytest
 
 from platform_core.candidate_profile.deletion import files
 from platform_core.candidate_profile.deletion.files import DeleteCvFiles, DeleteOrphanCvFiles
+from platform_core.candidate_profile.deletion.steps import DeleteCvsOfAccount
 from platform_core.candidate_profile.storage import S3CvStorage
 from platform_core.config import Settings
+from platform_core.identity.profile.deletion import FinishAccountDeletions
+from platform_core.identity.unit_of_work import IdentityUnitOfWork
+from platform_core.platform.clock import utc_now
+from platform_core.platform.db.engine import create_session_factory
 from tests.integration_tests.candidate_profile.conftest import Cvs, completed
 from tests.integration_tests.tcp_proxy import TcpProxy
 
@@ -82,6 +87,31 @@ async def test_deleted_account_takes_its_cvs_from_every_workspace(cvs: Cvs) -> N
     assert await cvs.bucket.keys() == {f"cvs/{owner.user_id}/{kept['correlation_id']}.pdf"}
 
 
+async def test_account_deletion_waits_for_the_storage(settings: Settings, cvs: Cvs) -> None:
+    robin = await cvs.consenting("robin")
+    await cvs.add(await cvs.personal(robin), robin)
+    finish = FinishAccountDeletions(
+        lambda: IdentityUnitOfWork(create_session_factory(cvs.identity.engine)), [DeleteCvsOfAccount()], utc_now
+    )
+    status = "SELECT status FROM account_deletions"
+    url = httpx.URL(settings.s3.endpoint_url)
+    async with TcpProxy(url.host, url.port or 80) as proxy:
+        settings.s3.endpoint_url = f"http://127.0.0.1:{proxy.port}"
+        await proxy.stop()
+        assert (await robin.request("DELETE", "/user/me/")).status_code == 204
+        await delete_files(cvs)
+        await finish()
+        assert await cvs.query(status) == [("erasing",)]
+        assert len(await cvs.bucket.keys()) == 1
+
+        await proxy.start()
+        await cvs.query("UPDATE cv_file_deletions SET next_attempt_at = now()")
+        await delete_files(cvs)
+        await finish()
+    assert await cvs.query(status) == [("completed",)]
+    assert await cvs.bucket.keys() == set()
+
+
 async def test_refused_account_deletion_keeps_the_cvs(cvs: Cvs) -> None:
     owner = await cvs.consenting("alice")
     acme = await cvs.organization(owner)
@@ -105,6 +135,13 @@ async def test_former_member_loses_only_the_cvs_of_the_organization(cvs: Cvs) ->
     assert {row.id for row in rows} == {others["id"], own["id"]}
     await delete_files(cvs)
     assert len(await cvs.bucket.keys()) == 2
+
+
+async def test_storage_returns_a_file_and_tells_that_it_is_missing(cvs: Cvs) -> None:
+    storage = S3CvStorage(cvs.settings.s3)
+    await storage.put("cvs/robin/exports/copy.zip", b"archive", "application/zip")
+    assert await storage.get("cvs/robin/exports/copy.zip") == b"archive"
+    assert await storage.get("cvs/robin/exports/missing.zip") is None
 
 
 async def test_files_without_a_record_are_deleted_after_a_day(cvs: Cvs, monkeypatch: pytest.MonkeyPatch) -> None:

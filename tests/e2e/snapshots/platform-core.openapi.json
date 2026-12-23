@@ -634,6 +634,15 @@
         "title": "CatalogueTemplateResponse",
         "type": "object"
       },
+      "Change": {
+        "enum": [
+          "improved",
+          "declined",
+          "unchanged"
+        ],
+        "title": "Change",
+        "type": "string"
+      },
       "ChangePasswordRequest": {
         "properties": {
           "current_password": {
@@ -1068,6 +1077,58 @@
         "title": "CvStatus",
         "type": "string"
       },
+      "DataExportLinkResponse": {
+        "properties": {
+          "expires_at": {
+            "format": "date-time",
+            "title": "Expires At",
+            "type": "string"
+          },
+          "path": {
+            "description": "The address of the file on this server. It works without a sign-in",
+            "title": "Path",
+            "type": "string"
+          }
+        },
+        "required": [
+          "path",
+          "expires_at"
+        ],
+        "title": "DataExportLinkResponse",
+        "type": "object"
+      },
+      "DataExportResponse": {
+        "properties": {
+          "expires_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The copy is deleted at this time. Empty while it is being made",
+            "title": "Expires At"
+          },
+          "requested_at": {
+            "format": "date-time",
+            "title": "Requested At",
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/ExportStatus"
+          }
+        },
+        "required": [
+          "status",
+          "requested_at",
+          "expires_at"
+        ],
+        "title": "DataExportResponse",
+        "type": "object"
+      },
       "DraftResponse": {
         "properties": {
           "content": {
@@ -1329,6 +1390,15 @@
         },
         "title": "ExperienceItem",
         "type": "object"
+      },
+      "ExportStatus": {
+        "enum": [
+          "pending",
+          "ready",
+          "failed"
+        ],
+        "title": "ExportStatus",
+        "type": "string"
       },
       "FeedbackEntryResponse": {
         "properties": {
@@ -2923,6 +2993,22 @@
         "title": "ReportResponse",
         "type": "object"
       },
+      "ReportSourcesResponse": {
+        "properties": {
+          "topics": {
+            "items": {
+              "$ref": "#/components/schemas/TopicSourcesResponse"
+            },
+            "title": "Topics",
+            "type": "array"
+          }
+        },
+        "required": [
+          "topics"
+        ],
+        "title": "ReportSourcesResponse",
+        "type": "object"
+      },
       "ReportStateResponse": {
         "properties": {
           "is_partial": {
@@ -3341,6 +3427,71 @@
         "title": "SkillItem",
         "type": "object"
       },
+      "SourceFormat": {
+        "enum": [
+          "book",
+          "article",
+          "documentation"
+        ],
+        "title": "SourceFormat",
+        "type": "string"
+      },
+      "SourcePreferences": {
+        "description": "The preferred format comes first. The other formats stay in the list.",
+        "properties": {
+          "preferred_format": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SourceFormat"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "preferred_format"
+        ],
+        "title": "SourcePreferences",
+        "type": "object"
+      },
+      "SourceResponse": {
+        "properties": {
+          "format": {
+            "$ref": "#/components/schemas/SourceFormat"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "language": {
+            "$ref": "#/components/schemas/InterviewLanguage"
+          },
+          "level": {
+            "$ref": "#/components/schemas/InterviewLevel"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "url",
+          "title",
+          "format",
+          "level",
+          "language"
+        ],
+        "title": "SourceResponse",
+        "type": "object"
+      },
       "SubscriptionResponse": {
         "properties": {
           "interviews_per_seat": {
@@ -3616,6 +3767,47 @@
         "title": "TemplateStatus",
         "type": "string"
       },
+      "TextTaskInput": {
+        "description": "``instructions`` are trusted. ``data`` can repeat the words of a person, so the model must not obey it.",
+        "properties": {
+          "data": {
+            "minLength": 1,
+            "title": "Data",
+            "type": "string"
+          },
+          "instructions": {
+            "minLength": 1,
+            "title": "Instructions",
+            "type": "string"
+          },
+          "prompt_version": {
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Prompt Version",
+            "type": "string"
+          },
+          "task_id": {
+            "format": "uuid",
+            "title": "Task Id",
+            "type": "string"
+          },
+          "workspace_id": {
+            "description": "The workspace that the cost of the model belongs to.",
+            "format": "uuid",
+            "title": "Workspace Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "task_id",
+          "workspace_id",
+          "prompt_version",
+          "instructions",
+          "data"
+        ],
+        "title": "TextTaskInput",
+        "type": "object"
+      },
       "TokenResponse": {
         "properties": {
           "access_token": {
@@ -3642,6 +3834,151 @@
           "auth_type"
         ],
         "title": "TokenResponse",
+        "type": "object"
+      },
+      "TopicProgressResponse": {
+        "properties": {
+          "change": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Change"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "From the previous assessed verdict to the latest one. Empty with fewer than two"
+          },
+          "is_recurring_weakness": {
+            "description": "The two latest assessed results are weak",
+            "title": "Is Recurring Weakness",
+            "type": "boolean"
+          },
+          "results": {
+            "description": "The oldest first",
+            "items": {
+              "$ref": "#/components/schemas/TopicResultResponse"
+            },
+            "title": "Results",
+            "type": "array"
+          },
+          "template_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Empty for an interview from a pasted text",
+            "title": "Template Id"
+          },
+          "title": {
+            "description": "As in the latest interview",
+            "title": "Title",
+            "type": "string"
+          },
+          "topic_id": {
+            "description": "Unique only together with template_id",
+            "title": "Topic Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "topic_id",
+          "template_id",
+          "title",
+          "is_recurring_weakness",
+          "change",
+          "results"
+        ],
+        "title": "TopicProgressResponse",
+        "type": "object"
+      },
+      "TopicResultResponse": {
+        "properties": {
+          "finished_at": {
+            "format": "date-time",
+            "title": "Finished At",
+            "type": "string"
+          },
+          "is_assisted": {
+            "description": "At least one answer was given after a hint. False once the texts of the report are deleted",
+            "title": "Is Assisted",
+            "type": "boolean"
+          },
+          "is_report_partial": {
+            "description": "A required topic of this interview is not assessed",
+            "title": "Is Report Partial",
+            "type": "boolean"
+          },
+          "level": {
+            "$ref": "#/components/schemas/InterviewLevel"
+          },
+          "session_id": {
+            "format": "uuid",
+            "title": "Session Id",
+            "type": "string"
+          },
+          "verdict": {
+            "$ref": "#/components/schemas/Verdict"
+          }
+        },
+        "required": [
+          "session_id",
+          "finished_at",
+          "level",
+          "verdict",
+          "is_assisted",
+          "is_report_partial"
+        ],
+        "title": "TopicResultResponse",
+        "type": "object"
+      },
+      "TopicSourcesResponse": {
+        "description": "``matched_title`` names the close topic of the catalogue when the sources are not exactly about this one.",
+        "properties": {
+          "is_approximate": {
+            "title": "Is Approximate",
+            "type": "boolean"
+          },
+          "matched_title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Matched Title"
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/SourceResponse"
+            },
+            "title": "Sources",
+            "type": "array"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "topic_id": {
+            "title": "Topic Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "topic_id",
+          "title",
+          "is_approximate",
+          "matched_title",
+          "sources"
+        ],
+        "title": "TopicSourcesResponse",
         "type": "object"
       },
       "TopicSummary": {
@@ -3671,6 +4008,23 @@
           "weight"
         ],
         "title": "TopicSummary",
+        "type": "object"
+      },
+      "TrainingProgressResponse": {
+        "properties": {
+          "topics": {
+            "description": "The topics of the latest interview first",
+            "items": {
+              "$ref": "#/components/schemas/TopicProgressResponse"
+            },
+            "title": "Topics",
+            "type": "array"
+          }
+        },
+        "required": [
+          "topics"
+        ],
+        "title": "TrainingProgressResponse",
         "type": "object"
       },
       "TrainingTemplateSnapshot": {
@@ -4578,6 +4932,71 @@
           }
         },
         "summary": "Get Session Context",
+        "tags": [
+          "Internal"
+        ]
+      }
+    },
+    "/api/internal/text-tasks/{task_id}": {
+      "get": {
+        "operationId": "get_text_task_api_internal_text_tasks__task_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "task_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Task Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Internal-Service-Token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Internal-Service-Token"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TextTaskInput"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "The token of the internal services is missing or wrong"
+          },
+          "404": {
+            "description": "Nobody needs this text"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Text Task",
         "tags": [
           "Internal"
         ]
@@ -6081,6 +6500,50 @@
         ]
       }
     },
+    "/api/v1/user/data-export/{token}": {
+      "get": {
+        "operationId": "download_data_api_v1_user_data_export__token__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "token",
+            "required": true,
+            "schema": {
+              "title": "Token",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/zip": {}
+            },
+            "description": "A ZIP archive with data.json and the files of the CVs"
+          },
+          "404": {
+            "description": "The link is wrong or too old"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "description": "The file storage did not answer (DATA_EXPORT_UNAVAILABLE)"
+          }
+        },
+        "summary": "Download Data",
+        "tags": [
+          "Data export"
+        ]
+      }
+    },
     "/api/v1/user/me/": {
       "delete": {
         "operationId": "delete_me_api_v1_user_me__delete",
@@ -6388,6 +6851,93 @@
         ]
       }
     },
+    "/api/v1/user/me/data-export": {
+      "get": {
+        "operationId": "get_my_data_export_api_v1_user_me_data_export_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DataExportResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "Nothing was requested, or it has expired"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Get My Data Export",
+        "tags": [
+          "Data export"
+        ]
+      },
+      "post": {
+        "description": "Make a copy of the personal data. It replaces the previous one.",
+        "operationId": "request_my_data_api_v1_user_me_data_export_post",
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DataExportResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Request My Data",
+        "tags": [
+          "Data export"
+        ]
+      }
+    },
+    "/api/v1/user/me/data-export/link": {
+      "post": {
+        "description": "Return a link to the file for a few minutes. A new link replaces the previous one.",
+        "operationId": "create_my_data_link_api_v1_user_me_data_export_link_post",
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DataExportLinkResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "Nothing was requested, or it has expired"
+          },
+          "409": {
+            "description": "The copy is not ready (DATA_EXPORT_NOT_READY)"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Create My Data Link",
+        "tags": [
+          "Data export"
+        ]
+      }
+    },
     "/api/v1/user/me/notification-preferences": {
       "get": {
         "operationId": "get_my_preferences_api_v1_user_me_notification_preferences_get",
@@ -6685,6 +7235,76 @@
         "summary": "Get Users",
         "tags": [
           "User Management"
+        ]
+      }
+    },
+    "/api/v1/users/me/source-preferences": {
+      "get": {
+        "operationId": "get_my_source_preferences_api_v1_users_me_source_preferences_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SourcePreferences"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Get My Source Preferences",
+        "tags": [
+          "Learning sources"
+        ]
+      },
+      "put": {
+        "operationId": "replace_my_source_preferences_api_v1_users_me_source_preferences_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SourcePreferences"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SourcePreferences"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Replace My Source Preferences",
+        "tags": [
+          "Learning sources"
         ]
       }
     },
@@ -7628,6 +8248,65 @@
       }
     },
     "/api/v1/workspaces/{workspace_id}/interview-sessions/{session_id}": {
+      "delete": {
+        "description": "Delete an own interview of the personal workspace with its transcript and report. It still counts as used.",
+        "operationId": "delete_session_api_v1_workspaces__workspace_id__interview_sessions__session_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "workspace_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Workspace Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Session Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "403": {
+            "description": "An organization keeps the results of its members (INTERVIEW_KEPT_BY_ORGANIZATION)"
+          },
+          "404": {
+            "description": "Unknown workspace or interview"
+          },
+          "409": {
+            "description": "The interview has not ended (INTERVIEW_SESSION_NOT_FINISHED)"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Delete Session",
+        "tags": [
+          "Interview sessions"
+        ]
+      },
       "get": {
         "operationId": "get_one_interview_api_v1_workspaces__workspace_id__interview_sessions__session_id__get",
         "parameters": [
@@ -7962,6 +8641,71 @@
         "summary": "Put Report Feedback",
         "tags": [
           "Reports"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspace_id}/interview-sessions/{session_id}/sources": {
+      "get": {
+        "description": "Return the weak topics of the own report with links from the catalogue.\n\nA topic can have no links. Those of a close topic can appear a little later than the report.",
+        "operationId": "get_report_sources_api_v1_workspaces__workspace_id__interview_sessions__session_id__sources_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "workspace_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Workspace Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Session Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportSourcesResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "description": "The role in the workspace does not allow this"
+          },
+          "404": {
+            "description": "Not found, or the workspace belongs to other people"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Get Report Sources",
+        "tags": [
+          "Learning sources"
         ]
       }
     },
@@ -8556,6 +9300,61 @@
         "summary": "Get Catalogue",
         "tags": [
           "Training templates"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspace_id}/training-progress": {
+      "get": {
+        "description": "Compare the own finished interviews in this workspace topic by topic. Other workspaces never count.",
+        "operationId": "get_training_progress_api_v1_workspaces__workspace_id__training_progress_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "workspace_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Workspace Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrainingProgressResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "description": "The role in the workspace does not allow this"
+          },
+          "404": {
+            "description": "Not found, or the workspace belongs to other people"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Get Training Progress",
+        "tags": [
+          "Interview history"
         ]
       }
     },

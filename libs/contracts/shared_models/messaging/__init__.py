@@ -37,6 +37,14 @@ from shared_models.messaging.retry_policy import (
     get_retry_count,
 )
 from shared_models.messaging.send_email import EmailCategory, EmailTemplate, SendEmailRequested
+from shared_models.messaging.text_events import (
+    TextCompleted,
+    TextCompletedPayload,
+    TextFailed,
+    TextFailedPayload,
+    TextRequested,
+    TextTaskInput,
+)
 
 __all__ = [
     "AnalysisStatus",
@@ -75,5 +83,11 @@ __all__ = [
     "ReportTextsFailedPayload",
     "ReportTextsRequested",
     "SendEmailRequested",
+    "TextCompleted",
+    "TextCompletedPayload",
+    "TextFailed",
+    "TextFailedPayload",
+    "TextRequested",
+    "TextTaskInput",
     "get_retry_count",
 ]

@@ -10,9 +10,11 @@ from platform_core.assessment.adapters import models as assessment_models  # noq
 from platform_core.billing.adapters import models as billing_models  # noqa: F401
 from platform_core.candidate_profile import models as candidate_profile_models  # noqa: F401
 from platform_core.config import ExtensionSettings, PostgresSettings
+from platform_core.data_export import models as data_export_models  # noqa: F401
 
 # Importing the ORM modules registers their tables in Base.metadata.
 from platform_core.identity import models as identity_models  # noqa: F401
+from platform_core.learning import models as learning_models  # noqa: F401
 from platform_core.migrate import check_extension_migrations
 from platform_core.notifications import models as notifications_models  # noqa: F401
 from platform_core.platform.audit import models as audit_models  # noqa: F401

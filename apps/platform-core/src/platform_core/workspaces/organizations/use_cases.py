@@ -87,7 +87,7 @@ class UpdateWorkspace:
 
 
 class CloseOrganization:
-    """Nobody can open the organization any more. Step 5.10 deletes its data 30 days after ``closed_at``."""
+    """Nobody can open the organization any more. ``ApplyRetention`` erases its data 30 days later."""
 
     def __init__(self, unit_of_work: Callable[[], WorkspacesUnitOfWork], steps: Sequence[IWorkspaceStep]) -> None:
         self._unit_of_work = unit_of_work

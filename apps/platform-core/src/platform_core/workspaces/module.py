@@ -8,7 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from platform_core.identity.public import IAccountDeletionStep, IRegistrationStep
 from platform_core.platform.http.errors import ErrorTable
-from platform_core.workspaces.account_steps import CreatePersonalWorkspace, LeaveWorkspaces
+from platform_core.workspaces.account_steps import CreatePersonalWorkspace, DeletePersonalWorkspace, LeaveWorkspaces
 from platform_core.workspaces.errors import WORKSPACE_ERRORS
 from platform_core.workspaces.invitations.routes import create_invitations_router
 from platform_core.workspaces.invitations.use_cases import (
@@ -44,6 +44,7 @@ class WorkspacesModule:
     errors: ErrorTable
     registration_step: IRegistrationStep
     deletion_step: IAccountDeletionStep
+    last_deletion_step: IAccountDeletionStep
 
 
 def build_workspaces(
@@ -84,4 +85,10 @@ def build_workspaces(
         ),
     ):
         router.include_router(item)
-    return WorkspacesModule(router, WORKSPACE_ERRORS, CreatePersonalWorkspace(steps), LeaveWorkspaces(steps))
+    return WorkspacesModule(
+        router=router,
+        errors=WORKSPACE_ERRORS,
+        registration_step=CreatePersonalWorkspace(steps),
+        deletion_step=LeaveWorkspaces(steps),
+        last_deletion_step=DeletePersonalWorkspace(),
+    )

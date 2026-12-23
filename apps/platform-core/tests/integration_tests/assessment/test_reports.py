@@ -283,6 +283,9 @@ async def test_failed_worker_leaves_the_scores_and_the_evidence(reports: Reports
     await reports.deliver(await reports.texts(session_id))
     assert (await reports.assessment(session_id)).status == "ready"
     assert len(await reports.report_emails()) == 1
+    # Other modules hear about the report once too.
+    events = await reports.query("SELECT body FROM outbox_messages WHERE routing_key = 'interview_report.ready'")
+    assert [row.body["payload"] for row in events] == [{"assessment_id": str(assessment.id), "session_id": session_id}]
 
 
 async def test_silent_worker_gets_the_task_once_more_and_then_the_report_is_finished(reports: Reports) -> None:
