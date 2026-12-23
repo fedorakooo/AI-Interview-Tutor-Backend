@@ -105,6 +105,7 @@ class FrontendSettings(BaseSettings):
     workspace_invitation_url: str = "http://localhost:3000/workspace-invitation"
     workspace_plan_url: str = "http://localhost:3000/workspace-plan"
     interview_report_url: str = "http://localhost:3000/interview-report"
+    sign_in_url: str = "http://localhost:3000/login"
     oauth_callback_url: str = "http://localhost:3000/oauth/callback"
 
     model_config = SettingsConfigDict(env_prefix="FRONTEND_", env_file=".env", extra="ignore")

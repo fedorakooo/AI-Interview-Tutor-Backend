@@ -37,6 +37,17 @@ class IUserRepository(ABC):
         """TEMP(step-5.12): ``save`` leaves the tier alone, because the subscription belongs to Billing."""
 
     @abstractmethod
+    async def record_activity(self, user_id: UUID, now: datetime) -> None:
+        """Take the notice about the deletion back too."""
+
+    @abstractmethod
+    async def find_inactive(self, last_active_before: datetime, *, after: UUID | None, limit: int) -> list[UUID]:
+        """Return the ids in their order, without the blocked accounts."""
+
+    @abstractmethod
+    async def set_inactivity_notice(self, user_id: UUID, now: datetime) -> None: ...
+
+    @abstractmethod
     async def delete(self, user_id: UUID) -> bool: ...
 
 

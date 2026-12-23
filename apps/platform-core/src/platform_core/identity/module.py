@@ -26,6 +26,7 @@ from platform_core.identity.oauth.use_cases import CompleteOAuth, StartOAuth
 from platform_core.identity.passwords.routes import create_passwords_router
 from platform_core.identity.passwords.use_cases import ChangePassword, RequestPasswordReset, ResetPassword
 from platform_core.identity.profile.deletion import DeleteAccount, FinishAccountDeletions
+from platform_core.identity.profile.inactivity import DeleteInactiveAccounts, RecordActivity
 from platform_core.identity.profile.routes import create_profile_router
 from platform_core.identity.profile.steps import IAccountDeletionStep
 from platform_core.identity.profile.use_cases import GetProfile, UpdateProfile
@@ -76,14 +77,15 @@ def build_identity(
     oauth_states = RedisOAuthStateStore(redis)
     oauth_providers = create_providers(settings.oauth, settings.frontend.oauth_callback_url)
 
+    record_activity = RecordActivity(unit_of_work, clock)
     delete_account = DeleteAccount(service_unit_of_work, deletion_steps, clock)
 
     router = APIRouter(prefix="/api/v1")
     for item in (
         create_registration_router(RegisterUser(unit_of_work, emails, registration_steps)),
         create_sessions_router(
-            LogIn(unit_of_work, tokens),
-            RefreshSession(unit_of_work, tokens, refresh_tokens),
+            LogIn(unit_of_work, tokens, record_activity),
+            RefreshSession(unit_of_work, tokens, refresh_tokens, record_activity),
             LogOut(tokens, refresh_tokens),
         ),
         create_passwords_router(
@@ -97,7 +99,7 @@ def build_identity(
         create_mfa_router(SetUpMfa(unit_of_work), VerifyMfa(unit_of_work)),
         create_oauth_router(
             StartOAuth(oauth_providers, oauth_states),
-            CompleteOAuth(unit_of_work, oauth_providers, oauth_states, tokens, registration_steps),
+            CompleteOAuth(unit_of_work, oauth_providers, oauth_states, tokens, record_activity, registration_steps),
         ),
         # The profile comes first: "/user/me/" must not be read as "/user/{user_id}".
         create_profile_router(
@@ -118,6 +120,11 @@ def build_identity(
                 "account deletions",
                 FinishAccountDeletions(service_unit_of_work, deletion_steps, clock),
                 interval_seconds=30,
+            ),
+            BackgroundTask(
+                "inactive accounts",
+                DeleteInactiveAccounts(service_unit_of_work, delete_account, emails, clock),
+                interval_seconds=3600,
             ),
         ),
     )

@@ -1,7 +1,14 @@
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import datetime, timedelta
 from enum import StrEnum
+from typing import Final
 from uuid import UUID, uuid4
+
+# 24 months with a leap day.
+INACTIVE_ACCOUNT_LIFETIME: Final = timedelta(days=731)
+INACTIVITY_NOTICE_PERIOD: Final = timedelta(days=30)
+# The activity is stored at most this often, so an active person causes no write on every sign-in.
+ACTIVITY_PRECISION: Final = timedelta(days=1)
 
 
 class PlatformRole(StrEnum):
@@ -70,6 +77,12 @@ class User:
     auth_version: int
     created_at: datetime
     modified_at: datetime
+    last_active_at: datetime
+    inactivity_notice_at: datetime | None
+
+    def deletes_at(self, notice_at: datetime) -> datetime:
+        """Return when the account ends if nobody signs in. A late notice moves the end too."""
+        return max(self.last_active_at + INACTIVE_ACCOUNT_LIFETIME, notice_at + INACTIVITY_NOTICE_PERIOD)
 
     def set_password(self, hashed_password: str) -> None:
         self.hashed_password = hashed_password

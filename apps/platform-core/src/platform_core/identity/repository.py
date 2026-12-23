@@ -101,6 +101,24 @@ class UserRepository(IUserRepository):
     async def copy_subscription_tier(self, user_id: UUID, tier: str) -> None:
         await self._session.execute(update(UserORM).where(UserORM.id == user_id).values(subscription_tier=tier))
 
+    async def record_activity(self, user_id: UUID, now: datetime) -> None:
+        await self._set_activity(user_id, last_active_at=now, inactivity_notice_at=None)
+
+    async def find_inactive(self, last_active_before: datetime, *, after: UUID | None, limit: int) -> list[UUID]:
+        query = select(UserORM.id).where(UserORM.last_active_at <= last_active_before, UserORM.is_blocked.is_(False))
+        if after is not None:
+            query = query.where(UserORM.id > after)
+        return list(await self._session.scalars(query.order_by(UserORM.id).limit(limit)))
+
+    async def set_inactivity_notice(self, user_id: UUID, now: datetime) -> None:
+        await self._set_activity(user_id, inactivity_notice_at=now)
+
+    async def _set_activity(self, user_id: UUID, **values: datetime | None) -> None:
+        # The person has not changed the profile, so its time stays.
+        await self._session.execute(
+            update(UserORM).where(UserORM.id == user_id).values(modified_at=UserORM.modified_at, **values)
+        )
+
     async def delete(self, user_id: UUID) -> bool:
         try:
             deleted = await self._session.scalar(delete(UserORM).where(UserORM.id == user_id).returning(UserORM.id))
@@ -130,6 +148,8 @@ def _to_user(row: UserORM) -> User:
         created_at=row.created_at,
         modified_at=row.modified_at,
         subscription_tier=row.subscription_tier,
+        last_active_at=row.last_active_at,
+        inactivity_notice_at=row.inactivity_notice_at,
         **{name: getattr(row, name) for name in EDITABLE_FIELDS},
     )
 
