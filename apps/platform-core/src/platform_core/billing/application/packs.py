@@ -5,11 +5,11 @@ from typing import Any
 from uuid import UUID
 
 from platform_core.billing.application.interfaces import IBillingUnitOfWork
-from platform_core.billing.application.payments import PaymentTools, get_customer
+from platform_core.billing.application.payments import PaymentTools, check_payer, save_checkout
 from platform_core.billing.application.plan_assignment import lock_workspace
 from platform_core.billing.domain.errors import PaymentsUnavailableError, PlanRequiredError
 from platform_core.billing.domain.packs import InterviewPack, PackPayment
-from platform_core.billing.domain.payments import PaymentIssue, PaymentIssueKind
+from platform_core.billing.domain.payments import PaymentCustomer, PaymentIssue, PaymentIssueKind
 from platform_core.workspaces.public import Permission, WorkspaceNotFoundError, require_access
 
 logger = logging.getLogger(__name__)
@@ -22,33 +22,33 @@ class StartPackCheckout:
         self._tools = tools
 
     async def __call__(self, workspace_id: UUID, user_id: UUID, code: str) -> str:
-        async with self._tools.unit_of_work() as uow:
-            await require_access(workspace_id, user_id, Permission.MANAGE_PAYMENTS, uow, for_update=True)
-            provider = self._tools.get_provider()
-            offer = self._tools.packs.get(code)
-            if offer is None:
-                raise PaymentsUnavailableError()
-            if not (await uow.subscriptions.get(workspace_id)).is_in_force(self._tools.clock()):
-                raise PlanRequiredError()
-            customer = await get_customer(workspace_id, provider, uow)
-            await uow.payments.save_customer(customer)
+        await check_payer(workspace_id, user_id, self._tools)
+        provider = self._tools.get_provider()
+        offer = self._tools.packs.get(code)
+        if offer is None:
+            raise PaymentsUnavailableError()
+        async with self._tools.lock.hold(workspace_id) as unit_of_work:
+            async with unit_of_work() as uow:
+                await require_access(workspace_id, user_id, Permission.MANAGE_PAYMENTS, uow)
+                if not (await uow.subscriptions.get(workspace_id)).is_in_force(self._tools.clock()):
+                    raise PlanRequiredError()
+                customer = await uow.payments.get_customer(workspace_id)
+            if customer is None:
+                customer = PaymentCustomer(workspace_id, await provider.create_customer(workspace_id))
             checkout = await provider.open_pack_checkout(customer.customer_id, workspace_id, offer)
+            await save_checkout(customer, checkout, user_id, provider, unit_of_work)
         return checkout.url
 
 
-async def refresh_pack(payment_id: str, tools: PaymentTools, uow: IBillingUnitOfWork) -> None:
-    """Bring the pack to the current state of its payment. The order and the number of the calls do not matter.
+async def save_pack(payment: PackPayment, tools: PaymentTools, uow: IBillingUnitOfWork) -> None:
+    """Bring the pack to this state of its payment, which was read under the lock of the payments.
 
     A pack appears once for a payment, already without the interviews that were refunded.
     """
-    provider = tools.get_provider()
-    payment = await provider.get_pack_payment(payment_id)
-    if payment is None or not payment.is_paid:
+    if not payment.is_paid:
         return
     is_open = await _lock_if_open(payment.workspace_id, uow)
-    # A refund could be made during the wait for the lock.
-    payment = await provider.get_pack_payment(payment_id) or payment
-    pack = await uow.packs.get_by_payment(payment_id, for_update=True)
+    pack = await uow.packs.get_by_payment(payment.id, for_update=True)
     if pack is None:
         if is_open:
             pack = InterviewPack.buy(payment)

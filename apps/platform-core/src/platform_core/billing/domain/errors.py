@@ -50,6 +50,10 @@ class PaymentProviderError(Exception):
     """The provider did not answer or refused the request."""
 
 
+class PaymentBusyError(Exception):
+    """Another operation with the payments of this workspace has not finished in time."""
+
+
 class InvalidWebhookError(Exception):
     """The message is not from the provider, or it is too old."""
 

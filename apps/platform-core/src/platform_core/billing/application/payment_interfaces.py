@@ -88,6 +88,9 @@ class IPaymentRepository(ABC):
         """Return False if the event was processed before. A parallel transaction with the same event is awaited."""
 
     @abstractmethod
+    async def is_processed(self, event_id: str) -> bool: ...
+
+    @abstractmethod
     async def get_customer(self, workspace_id: UUID) -> PaymentCustomer | None: ...
 
     @abstractmethod

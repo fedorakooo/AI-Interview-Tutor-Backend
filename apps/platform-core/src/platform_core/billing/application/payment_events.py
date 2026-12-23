@@ -5,11 +5,12 @@ from collections.abc import Mapping
 from uuid import UUID
 
 from platform_core.billing.application.interfaces import IBillingUnitOfWork
-from platform_core.billing.application.packs import refresh_pack
+from platform_core.billing.application.packs import save_pack
 from platform_core.billing.application.payments import PaymentTools
 from platform_core.billing.application.plan_assignment import change_subscription, lock_workspace
 from platform_core.billing.domain.payments import (
     PaidSubscription,
+    PaymentEvent,
     PaymentIssue,
     PaymentIssueKind,
     ProviderSubscription,
@@ -24,38 +25,55 @@ logger = logging.getLogger(__name__)
 class HandlePaymentEvent:
     """Processes a verified message of the provider once.
 
-    A message only tells which object has changed. The state is read from the provider under the lock of the
-    workspace, so messages that are late, repeated or reversed all end in the current state. When something fails,
-    the event is not marked as processed, and the provider sends it again.
+    A message only tells which object has changed. The state is read from the provider under the lock of the payments
+    of the workspace, so messages that are late, repeated or reversed all end in the current state. When something
+    fails, the event is not marked as processed, and the provider sends it again.
     """
 
     def __init__(self, tools: PaymentTools) -> None:
         self._tools = tools
 
     async def __call__(self, body: bytes, headers: Mapping[str, str]) -> None:
-        event = self._tools.get_provider().read_event(body, headers)
-        async with self._tools.unit_of_work() as uow:
-            if not await uow.payments.add_event(event):
-                return
-            if event.subscription_id:
-                await self._refresh_subscription(event.subscription_id, uow)
-            if event.payment_id:
-                await refresh_pack(event.payment_id, self._tools, uow)
-
-    async def _refresh_subscription(self, subscription_id: str, uow: IBillingUnitOfWork) -> None:
         provider = self._tools.get_provider()
-        known = await uow.payments.get(subscription_id)
-        workspace_id = known.workspace_id if known else None
+        event = provider.read_event(body, headers)
+        async with self._tools.unit_of_work() as uow:
+            if await uow.payments.is_processed(event.id):
+                return
+            known = await uow.payments.get(event.subscription_id) if event.subscription_id else None
+        workspace_id = known.workspace_id if known else await self._find_workspace(event)
         if workspace_id is None:
-            found = await provider.get_subscription(subscription_id)
-            workspace_id = found.workspace_id if found else None
-        if workspace_id is None:
-            logger.info("Ignored a subscription that Core did not create")
+            async with self._tools.unit_of_work() as uow:
+                await uow.payments.add_event(event)
             return
+
+        async with self._tools.lock.hold(workspace_id) as unit_of_work:
+            async with unit_of_work() as uow:
+                if await uow.payments.is_processed(event.id):
+                    return
+            subscription = await provider.get_subscription(event.subscription_id) if event.subscription_id else None
+            pack_payment = await provider.get_pack_payment(event.payment_id) if event.payment_id else None
+            async with unit_of_work() as uow:
+                await uow.payments.add_event(event)
+                if subscription is not None:
+                    await self._save_subscription(subscription, workspace_id, uow)
+                if pack_payment is not None:
+                    await save_pack(pack_payment, self._tools, uow)
+
+    async def _find_workspace(self, event: PaymentEvent) -> UUID | None:
+        """Return None for the objects that Core did not create."""
+        provider = self._tools.get_provider()
+        if event.subscription_id:
+            subscription = await provider.get_subscription(event.subscription_id)
+            return subscription.workspace_id if subscription else None
+        if event.payment_id:
+            payment = await provider.get_pack_payment(event.payment_id)
+            return payment.workspace_id if payment else None
+        return None
+
+    async def _save_subscription(
+        self, found: ProviderSubscription, workspace_id: UUID, uow: IBillingUnitOfWork
+    ) -> None:
         workspace = await _lock_if_open(workspace_id, uow)
-        found = await provider.get_subscription(subscription_id)
-        if found is None:
-            return
         paid = await self._save_copy(found, workspace_id, uow)
         if paid is not None and workspace is not None:
             await self._change_plan(workspace, uow)

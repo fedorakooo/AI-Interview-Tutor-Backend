@@ -1,5 +1,6 @@
 from abc import ABC, abstractmethod
-from collections.abc import Collection
+from collections.abc import Callable, Collection
+from contextlib import AbstractAsyncContextManager
 from dataclasses import dataclass
 from datetime import datetime
 from uuid import UUID
@@ -270,3 +271,16 @@ class IBillingUnitOfWork(SqlAlchemyUnitOfWork):
     @property
     @abstractmethod
     def legacy_plans(self) -> ILegacyPlanCopy: ...
+
+
+class IPaymentLock(ABC):
+    """Lets the operations with the payments of one workspace run one after another, in all processes.
+
+    A call to the provider can take seconds, so it happens under this lock and outside a transaction. Otherwise the
+    row of the workspace would stay locked, and nobody could reserve an interview. The state that is read from the
+    provider under the lock is newer than everything that was stored before. The lock is taken before the rows.
+    """
+
+    @abstractmethod
+    def hold(self, workspace_id: UUID) -> AbstractAsyncContextManager[Callable[[], IBillingUnitOfWork]]:
+        """Return the unit of work for all transactions of the operation. Raises PaymentBusyError after a long wait."""

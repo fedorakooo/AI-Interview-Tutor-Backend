@@ -4,8 +4,8 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from uuid import UUID
 
-from platform_core.billing.application.interfaces import IBillingUnitOfWork
-from platform_core.billing.application.payment_interfaces import IPaymentProvider
+from platform_core.billing.application.interfaces import IBillingUnitOfWork, IPaymentLock
+from platform_core.billing.application.payment_interfaces import Checkout, IPaymentProvider
 from platform_core.billing.domain.errors import (
     NoPaidSubscriptionError,
     PaidOnlineError,
@@ -43,6 +43,7 @@ class PaymentTools:
     """What every use case about payments needs. Without ``provider`` the online payments are off."""
 
     unit_of_work: Callable[[], IBillingUnitOfWork]
+    lock: IPaymentLock
     provider: IPaymentProvider | None
     prices: Mapping[Plan, PlanPrice]
     packs: Mapping[str, PackOffer]
@@ -76,37 +77,41 @@ class GetOffers:
 
 
 class StartPlanCheckout:
-    """Opens the payment page of a plan.
-
-    The workspace stays locked during the calls to the provider, so two parallel requests cannot open two pages.
-    """
+    """Opens the payment page of a plan and closes the previous one."""
 
     def __init__(self, tools: PaymentTools) -> None:
         self._tools = tools
 
     async def __call__(self, workspace_id: UUID, user_id: UUID, plan: Plan, seats: int | None) -> str:
-        async with self._tools.unit_of_work() as uow:
-            access = await require_access(workspace_id, user_id, Permission.MANAGE_PAYMENTS, uow, for_update=True)
-            provider = self._tools.get_provider()
-            check_plan_is_available(plan, is_organization=access.workspace.kind == WorkspaceKind.ORGANIZATION)
-            if plan not in self._tools.prices:
-                raise PaymentsUnavailableError()
-            if any(item.is_live for item in await uow.payments.find_by_workspace(workspace_id)):
-                raise PaidOnlineError()
-            self._check_current_plan(await uow.subscriptions.get(workspace_id))
-            seats = _check_seats(plan, seats, await count_seats(workspace_id, uow))
-            customer = await get_customer(workspace_id, provider, uow)
+        await check_payer(workspace_id, user_id, self._tools)
+        provider = self._tools.get_provider()
+        async with self._tools.lock.hold(workspace_id) as unit_of_work:
+            async with unit_of_work() as uow:
+                seats = await self._check(workspace_id, user_id, plan, seats, uow)
+                customer = await uow.payments.get_customer(workspace_id)
+            if customer is None:
+                customer = PaymentCustomer(workspace_id, await provider.create_customer(workspace_id))
             if customer.open_checkout_id:
-                await _close_checkout(customer.open_checkout_id, provider, uow)
+                await _close_checkout(customer.open_checkout_id, provider, unit_of_work)
             checkout = await provider.open_plan_checkout(customer.customer_id, workspace_id, plan, seats)
             customer.open_checkout_id = checkout.id
-            await uow.payments.save_customer(customer)
+            await save_checkout(customer, checkout, user_id, provider, unit_of_work)
         return checkout.url
 
-    def _check_current_plan(self, subscription: Subscription) -> None:
+    async def _check(
+        self, workspace_id: UUID, user_id: UUID, plan: Plan, seats: int | None, uow: IBillingUnitOfWork
+    ) -> int:
+        access = await require_access(workspace_id, user_id, Permission.MANAGE_PAYMENTS, uow)
+        check_plan_is_available(plan, is_organization=access.workspace.kind == WorkspaceKind.ORGANIZATION)
+        if plan not in self._tools.prices:
+            raise PaymentsUnavailableError()
+        if any(item.is_live for item in await uow.payments.find_by_workspace(workspace_id)):
+            raise PaidOnlineError()
+        subscription = await uow.subscriptions.get(workspace_id)
         given = subscription.plan in (Plan.PRO, Plan.TEAM) and subscription.paid_subscription_id is None
         if given and subscription.is_in_force(self._tools.clock()):
             raise PlanAlreadyActiveError()
+        return _check_seats(plan, seats, await count_seats(workspace_id, uow))
 
 
 class OpenPaymentPortal:
@@ -134,21 +139,24 @@ class ChangePaidSeats:
         self._tools = tools
 
     async def __call__(self, workspace_id: UUID, user_id: UUID, seats: int) -> None:
-        async with self._tools.unit_of_work() as uow:
-            await require_access(workspace_id, user_id, Permission.MANAGE_PAYMENTS, uow, for_update=True)
-            provider = self._tools.get_provider()
-            subscription = await uow.subscriptions.get(workspace_id)
-            paid = await _get_live(workspace_id, subscription, uow)
-            if paid.plan != Plan.TEAM:
-                raise NoPaidSubscriptionError()
-            if paid.status == PaymentStatus.PAST_DUE:
-                raise PaymentOverdueError()
-            if seats < await count_seats(workspace_id, uow):
-                raise SeatsTakenError()
+        await check_payer(workspace_id, user_id, self._tools)
+        provider = self._tools.get_provider()
+        async with self._tools.lock.hold(workspace_id) as unit_of_work:
+            async with unit_of_work() as uow:
+                await require_access(workspace_id, user_id, Permission.MANAGE_PAYMENTS, uow)
+                subscription = await uow.subscriptions.get(workspace_id)
+                paid = await _get_live(subscription, uow)
+                if paid.plan != Plan.TEAM:
+                    raise NoPaidSubscriptionError()
+                if paid.status == PaymentStatus.PAST_DUE:
+                    raise PaymentOverdueError()
+                if seats < await count_seats(workspace_id, uow):
+                    raise SeatsTakenError()
+                covered = await self._count_covered_seats(subscription, uow)
             # The copy is older than the provider while an event is on its way.
             found = await provider.get_subscription(paid.id)
             current = found.seats if found else paid.seats
-            covered = max(current, await self._count_covered_seats(subscription, uow))
+            covered = max(current, covered)
             if current < covered < seats:
                 await provider.change_seats(paid.id, covered, charge=False)
             if seats != current:
@@ -170,28 +178,51 @@ class SetRenewal:
         self._tools = tools
 
     async def __call__(self, workspace_id: UUID, user_id: UUID, *, renews: bool) -> None:
-        async with self._tools.unit_of_work() as uow:
-            await require_access(workspace_id, user_id, Permission.MANAGE_PAYMENTS, uow, for_update=True)
-            provider = self._tools.get_provider()
-            paid = await _get_live(workspace_id, await uow.subscriptions.get(workspace_id), uow)
+        await check_payer(workspace_id, user_id, self._tools)
+        provider = self._tools.get_provider()
+        async with self._tools.lock.hold(workspace_id) as unit_of_work:
+            async with unit_of_work() as uow:
+                await require_access(workspace_id, user_id, Permission.MANAGE_PAYMENTS, uow)
+                paid = await _get_live(await uow.subscriptions.get(workspace_id), uow)
             await provider.set_renewal(paid.id, renews=renews)
 
 
-async def get_customer(workspace_id: UUID, provider: IPaymentProvider, uow: IBillingUnitOfWork) -> PaymentCustomer:
-    found = await uow.payments.get_customer(workspace_id)
-    return found or PaymentCustomer(workspace_id, await provider.create_customer(workspace_id))
+async def check_payer(workspace_id: UUID, user_id: UUID, tools: PaymentTools) -> None:
+    """A stranger must neither learn whether the payments are on nor wait for the lock."""
+    async with tools.unit_of_work() as uow:
+        await require_access(workspace_id, user_id, Permission.MANAGE_PAYMENTS, uow)
 
 
-async def _close_checkout(checkout_id: str, provider: IPaymentProvider, uow: IBillingUnitOfWork) -> None:
+async def save_checkout(
+    customer: PaymentCustomer,
+    checkout: Checkout,
+    user_id: UUID,
+    provider: IPaymentProvider,
+    unit_of_work: Callable[[], IBillingUnitOfWork],
+) -> None:
+    """Nobody has the address of the page yet, so it is closed if the workspace was closed in the meantime."""
+    try:
+        async with unit_of_work() as uow:
+            await require_access(customer.workspace_id, user_id, Permission.MANAGE_PAYMENTS, uow, for_update=True)
+            await uow.payments.save_customer(customer)
+    except Exception:
+        await provider.close_checkout(checkout.id)
+        raise
+
+
+async def _close_checkout(
+    checkout_id: str, provider: IPaymentProvider, unit_of_work: Callable[[], IBillingUnitOfWork]
+) -> None:
     bought_id = await provider.close_checkout(checkout_id)
     if bought_id is None:
         return
-    bought = await uow.payments.get(bought_id)
+    async with unit_of_work() as uow:
+        bought = await uow.payments.get(bought_id)
     if bought is None or not bought.is_final:
         raise PaymentInProgressError()
 
 
-async def _get_live(workspace_id: UUID, subscription: Subscription, uow: IBillingUnitOfWork) -> PaidSubscription:
+async def _get_live(subscription: Subscription, uow: IBillingUnitOfWork) -> PaidSubscription:
     found = await uow.payments.get(subscription.paid_subscription_id) if subscription.paid_subscription_id else None
     if found is None or not found.is_live:
         raise NoPaidSubscriptionError()

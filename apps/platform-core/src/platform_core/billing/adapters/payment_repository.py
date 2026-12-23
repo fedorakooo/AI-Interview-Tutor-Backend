@@ -40,6 +40,9 @@ class PaymentRepository(IPaymentRepository):
         )
         return added is not None
 
+    async def is_processed(self, event_id: str) -> bool:
+        return await self._session.get(PaymentEventORM, event_id) is not None
+
     async def get_customer(self, workspace_id: UUID) -> PaymentCustomer | None:
         row = await self._session.get(PaymentCustomerORM, workspace_id, populate_existing=True)
         return PaymentCustomer(row.workspace_id, row.customer_id, row.open_checkout_id) if row else None

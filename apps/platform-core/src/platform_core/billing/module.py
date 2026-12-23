@@ -49,7 +49,7 @@ def build_billing(
         return BillingUnitOfWork(session_factory)
 
     limits = PlanLimits(**settings.billing.model_dump())
-    payments = build_payments(settings, unit_of_work, limits, clock)
+    payments = build_payments(settings, session_factory, limits, clock)
     get_entitlements = GetEntitlements(unit_of_work, limits, clock)
 
     router = APIRouter(prefix="/api/v1")

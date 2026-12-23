@@ -9,6 +9,7 @@ import httpx
 import pytest
 import pytest_asyncio
 
+from platform_core.billing.adapters.payment_lock import PaymentLock
 from platform_core.billing.adapters.payment_providers.local import LocalPaymentProvider, Webhook
 from platform_core.billing.application.payment_checks import CheckPayments, EndOrphanSubscriptions
 from platform_core.billing.application.payment_events import HandlePaymentEvent
@@ -30,7 +31,10 @@ class Payments:
 
     def __post_init__(self) -> None:
         self.provider.clock = self.usage.clock
-        self.tools = PaymentTools(self.usage.unit_of_work, self.provider, {}, {}, self.usage.limits, self.usage.clock)
+        self.lock = PaymentLock(self.usage.session_factory)
+        self.tools = PaymentTools(
+            self.usage.unit_of_work, self.lock, self.provider, {}, {}, self.usage.limits, self.usage.clock
+        )
         self.check = CheckPayments(self.tools)
         self.end_orphans = EndOrphanSubscriptions(self.tools)
 

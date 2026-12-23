@@ -5,15 +5,17 @@ from dataclasses import dataclass
 
 import httpx
 from fastapi import APIRouter
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from platform_core.billing.adapters.payment_lock import PaymentLock
 from platform_core.billing.adapters.payment_providers.local import LocalPaymentProvider
 from platform_core.billing.adapters.payment_providers.stripe import StripePaymentProvider, create_stripe_client
+from platform_core.billing.adapters.unit_of_work import BillingUnitOfWork
 from platform_core.billing.api.payment_routes import (
     create_payment_admin_router,
     create_payment_router,
     create_payment_webhook_router,
 )
-from platform_core.billing.application.interfaces import IBillingUnitOfWork
 from platform_core.billing.application.packs import StartPackCheckout
 from platform_core.billing.application.payment_checks import (
     CheckPayments,
@@ -47,8 +49,11 @@ class Payments:
 
 
 def build_payments(
-    settings: Settings, unit_of_work: Callable[[], IBillingUnitOfWork], limits: PlanLimits, clock: Clock
+    settings: Settings, session_factory: async_sessionmaker[AsyncSession], limits: PlanLimits, clock: Clock
 ) -> Payments:
+    def unit_of_work() -> BillingUnitOfWork:
+        return BillingUnitOfWork(session_factory)
+
     prices = _read_prices(settings.payments)
     client: httpx.AsyncClient | None = None
     provider: IPaymentProvider | None = None
@@ -66,7 +71,9 @@ def build_payments(
         if client is not None:
             await client.aclose()
 
-    tools = PaymentTools(unit_of_work, provider, prices, _read_packs(settings.payments), limits, clock)
+    tools = PaymentTools(
+        unit_of_work, PaymentLock(session_factory), provider, prices, _read_packs(settings.payments), limits, clock
+    )
     return Payments(
         tools=tools,
         routers=(
