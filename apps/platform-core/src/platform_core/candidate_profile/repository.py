@@ -159,6 +159,14 @@ class CvFileDeletionRepository(ICvFileDeletionRepository):
             .values(attempts=attempts, next_attempt_at=datetime.now(UTC) + delay)
         )
 
+    async def has_any(self, prefix: str) -> bool:
+        found = await self._session.scalar(
+            select(CvFileDeletionORM.object_key)
+            .where(CvFileDeletionORM.object_key.startswith(prefix, autoescape=True))
+            .limit(1)
+        )
+        return found is not None
+
 
 class LegacyCvResultRepository(ILegacyCvResultRepository):
     def __init__(self, session: AsyncSession) -> None:

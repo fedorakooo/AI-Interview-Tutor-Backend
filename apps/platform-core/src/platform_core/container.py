@@ -83,6 +83,7 @@ class Container:
             BackgroundTask("outbox dispatcher", dispatcher.dispatch, interval_seconds=1),
             BackgroundTask("outbox cleanup", cleanup.delete_old, interval_seconds=3600),
             BackgroundTask("outbox secrets", cleanup.delete_expired_secrets, interval_seconds=60),
+            *self.identity.background_tasks,
             *self.billing.background_tasks,
             *self.candidate_profile.background_tasks,
             *self.training.background_tasks,
@@ -118,11 +119,13 @@ def build_container(
     candidate_profile = build_candidate_profile(settings, session_factory, service_session_factory)
     notifications = build_notifications(settings, session_factory)
     billing = build_billing(settings.billing, session_factory, notifications.plan_notifier)
-    training = build_training(settings, session_factory, service_session_factory, billing.interview_usage)
     interview_runtime = httpx.AsyncClient(
         base_url=settings.interview_runtime.url,
         headers={"X-Internal-Service-Token": settings.internal_service_token.get_secret_value()},
         timeout=settings.interview_runtime.timeout_seconds,
+    )
+    training = build_training(
+        settings, session_factory, service_session_factory, billing.interview_usage, interview_runtime
     )
     assessment = build_assessment(
         settings, session_factory, service_session_factory, interview_runtime, notifications.report_notifier
@@ -168,6 +171,7 @@ def build_container(
         identity=build_identity(
             settings,
             session_factory,
+            service_session_factory,
             redis,
             [workspaces.registration_step],
             [
@@ -175,6 +179,7 @@ def build_container(
                 workspaces.deletion_step,
                 training.deletion_step,
                 assessment.deletion_step,
+                workspaces.last_deletion_step,
             ],
         ),
         workspaces=workspaces,

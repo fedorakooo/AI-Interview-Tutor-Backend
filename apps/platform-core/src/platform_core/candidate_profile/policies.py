@@ -26,8 +26,13 @@ OBJECT_PREFIX = "cvs/"
 ORPHAN_AGE = timedelta(days=1)
 
 
+def user_prefix(user_id: UUID) -> str:
+    """All files of a person lie under it."""
+    return f"{OBJECT_PREFIX}{user_id}/"
+
+
 def object_key(user_id: UUID, correlation_id: UUID) -> str:
-    return f"{OBJECT_PREFIX}{user_id}/{correlation_id}.pdf"
+    return f"{user_prefix(user_id)}{correlation_id}.pdf"
 
 
 def check_file(file: CvFile) -> None:

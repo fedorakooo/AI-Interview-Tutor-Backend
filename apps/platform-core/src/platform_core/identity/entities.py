@@ -24,6 +24,21 @@ class Consent:
     accepted_at: datetime
 
 
+class DeletionReason(StrEnum):
+    REQUESTED = "requested"
+    INACTIVE = "inactive"
+
+
+@dataclass(frozen=True)
+class AccountDeletion:
+    """A deleted account whose files and interviews are still being erased outside the database."""
+
+    id: UUID
+    user_id: UUID
+    reason: DeletionReason
+    requested_at: datetime
+
+
 @dataclass(frozen=True)
 class NewUser:
     first_name: str

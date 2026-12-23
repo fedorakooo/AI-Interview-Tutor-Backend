@@ -1,4 +1,5 @@
 from collections.abc import Iterable
+from datetime import datetime
 from uuid import UUID
 
 from sqlalchemy import asc, delete, desc, func, or_, select, update
@@ -6,15 +7,25 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from platform_core.identity.entities import Consent, ConsentKind, NewUser, OrderField, User, UserFilter
+from platform_core.identity.entities import (
+    AccountDeletion,
+    Consent,
+    ConsentKind,
+    DeletionReason,
+    NewUser,
+    OrderField,
+    User,
+    UserFilter,
+)
 from platform_core.identity.errors import UserAlreadyExistsError, UserDeletionConflictError
-from platform_core.identity.interfaces import IConsentRepository, IUserRepository
+from platform_core.identity.interfaces import IAccountDeletionRepository, IConsentRepository, IUserRepository
 from platform_core.identity.legacy_roles import UserRole, to_legacy_role, to_platform_role
-from platform_core.identity.models import ConsentORM, UserORM
+from platform_core.identity.models import AccountDeletionORM, ConsentORM, UserORM
 
 UNIQUE_VIOLATION = "23505"
 # foreign_key_violation, and restrict_violation, which PostgreSQL 18 reports for ON DELETE RESTRICT.
 REFERENCED_ROW_SQLSTATES = frozenset({"23503", "23001"})
+ERASING, COMPLETED = "erasing", "completed"
 
 EDITABLE_FIELDS = (
     "first_name",
@@ -143,3 +154,37 @@ class ConsentRepository(IConsentRepository):
             .on_conflict_do_nothing()
         )
         return await self.get(consent.user_id, consent.kind, consent.document_version) or consent
+
+
+class AccountDeletionRepository(IAccountDeletionRepository):
+    def __init__(self, session: AsyncSession) -> None:
+        self._session = session
+
+    async def add(self, deletion: AccountDeletion) -> None:
+        self._session.add(
+            AccountDeletionORM(
+                id=deletion.id,
+                user_id=deletion.user_id,
+                reason=deletion.reason,
+                status=ERASING,
+                requested_at=deletion.requested_at,
+            )
+        )
+        await self._session.flush()
+
+    async def find_unfinished(self, limit: int) -> list[AccountDeletion]:
+        rows = await self._session.scalars(
+            select(AccountDeletionORM)
+            .where(AccountDeletionORM.status == ERASING)
+            .order_by(AccountDeletionORM.requested_at)
+            .limit(limit)
+            .with_for_update(skip_locked=True)
+        )
+        return [AccountDeletion(row.id, row.user_id, DeletionReason(row.reason), row.requested_at) for row in rows]
+
+    async def complete(self, deletion_id: UUID, now: datetime) -> None:
+        await self._session.execute(
+            update(AccountDeletionORM)
+            .where(AccountDeletionORM.id == deletion_id)
+            .values(status=COMPLETED, completed_at=now)
+        )

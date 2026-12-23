@@ -3,7 +3,8 @@ from typing import Any
 from fastapi import APIRouter
 
 from platform_core.identity.access import CurrentUser
-from platform_core.identity.profile.use_cases import DeleteAccount, GetProfile, UpdateProfile
+from platform_core.identity.profile.deletion import DeleteAccount
+from platform_core.identity.profile.use_cases import GetProfile, UpdateProfile
 from platform_core.identity.schemas import UserResponse, UserUpdateRequest
 
 RESPONSES: dict[int | str, dict[str, Any]] = {

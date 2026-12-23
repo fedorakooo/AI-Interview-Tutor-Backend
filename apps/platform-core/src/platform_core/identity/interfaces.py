@@ -1,8 +1,9 @@
 from abc import ABC, abstractmethod
 from collections.abc import Iterable
+from datetime import datetime
 from uuid import UUID
 
-from platform_core.identity.entities import Consent, ConsentKind, NewUser, User, UserFilter
+from platform_core.identity.entities import AccountDeletion, Consent, ConsentKind, NewUser, User, UserFilter
 from platform_core.platform.audit.log import IAuditLog
 from platform_core.platform.db.interfaces import IUnitOfWork
 from platform_core.platform.messaging.interfaces import IOutbox
@@ -48,6 +49,18 @@ class IConsentRepository(ABC):
         """Return the stored consent, which is the older one if the version was accepted before."""
 
 
+class IAccountDeletionRepository(ABC):
+    @abstractmethod
+    async def add(self, deletion: AccountDeletion) -> None: ...
+
+    @abstractmethod
+    async def find_unfinished(self, limit: int) -> list[AccountDeletion]:
+        """Lock the oldest ones and skip those that another process has locked."""
+
+    @abstractmethod
+    async def complete(self, deletion_id: UUID, now: datetime) -> None: ...
+
+
 class IIdentityUnitOfWork(IUnitOfWork):
     @property
     @abstractmethod
@@ -56,6 +69,10 @@ class IIdentityUnitOfWork(IUnitOfWork):
     @property
     @abstractmethod
     def consents(self) -> IConsentRepository: ...
+
+    @property
+    @abstractmethod
+    def deletions(self) -> IAccountDeletionRepository: ...
 
     @property
     @abstractmethod

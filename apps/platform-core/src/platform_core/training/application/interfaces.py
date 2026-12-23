@@ -1,4 +1,5 @@
 from abc import ABC, abstractmethod
+from collections.abc import Collection
 from dataclasses import dataclass, field
 from datetime import datetime
 from uuid import UUID
@@ -191,8 +192,48 @@ class ISessionRepository(ABC):
         """Store the status and the times. Nothing else of a session changes."""
 
     @abstractmethod
-    async def erase_person(self, user_id: UUID) -> None:
-        """Remove the link to the person and the context with the copy of the CV."""
+    async def erase_person(self, user_id: UUID, now: datetime) -> list[UUID]:
+        """Remove the link to the person and the context with the copy of the CV. Return the changed sessions."""
+
+
+@dataclass(frozen=True)
+class RuntimeErasure:
+    """A request to erase one session in Interview Runtime, or only its copy of the CV."""
+
+    session_id: UUID
+    only_cv: bool
+    attempts: int
+
+
+class IRuntimeErasureRepository(ABC):
+    """The sessions whose data must disappear from Interview Runtime."""
+
+    @abstractmethod
+    async def add(
+        self, session_ids: Collection[UUID], now: datetime, *, user_id: UUID | None = None, only_cv: bool = False
+    ) -> None:
+        """A full erasure replaces a waiting one of the CV and never the other way round."""
+
+    @abstractmethod
+    async def take(self, now: datetime) -> RuntimeErasure | None:
+        """Plan the next attempt of the longest waiting one and return it."""
+
+    @abstractmethod
+    async def finish(self, erasure: RuntimeErasure) -> None:
+        """Do nothing when a full erasure was requested since the attempt."""
+
+    @abstractmethod
+    async def has_any(self, user_id: UUID) -> bool: ...
+
+
+class RuntimeErasureError(Exception):
+    """Interview Runtime has not confirmed the erasure."""
+
+
+class IRuntimeData(ABC):
+    @abstractmethod
+    async def erase(self, session_id: UUID, *, only_cv: bool) -> None:
+        """Ask Interview Runtime over HTTP, so no transaction may be open. Raises RuntimeErasureError."""
 
 
 class IInterviewDraftRepository(ABC):
@@ -238,6 +279,10 @@ class ITrainingUnitOfWork(SqlAlchemyUnitOfWork):
     @property
     @abstractmethod
     def sessions(self) -> ISessionRepository: ...
+
+    @property
+    @abstractmethod
+    def runtime_erasures(self) -> IRuntimeErasureRepository: ...
 
     @property
     @abstractmethod

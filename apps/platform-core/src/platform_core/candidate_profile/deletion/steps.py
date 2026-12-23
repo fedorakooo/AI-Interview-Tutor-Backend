@@ -1,5 +1,6 @@
 from uuid import UUID
 
+from platform_core.candidate_profile.policies import user_prefix
 from platform_core.candidate_profile.unit_of_work import CandidateProfileUnitOfWork
 from platform_core.identity.public import IAccountDeletionStep
 from platform_core.platform.db.unit_of_work import SqlAlchemyUnitOfWork
@@ -11,6 +12,9 @@ class DeleteCvsOfAccount(IAccountDeletionStep):
 
     async def run(self, user_id: UUID, uow: SqlAlchemyUnitOfWork) -> None:
         await CandidateProfileUnitOfWork.sharing(uow).cvs.delete(user_id=user_id)
+
+    async def is_finished(self, user_id: UUID, uow: SqlAlchemyUnitOfWork) -> bool:
+        return not await CandidateProfileUnitOfWork.sharing(uow).file_deletions.has_any(user_prefix(user_id))
 
 
 class DeleteCvsOfFormerMember(IWorkspaceStep):

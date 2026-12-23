@@ -53,6 +53,9 @@ class ICvFileDeletionRepository(ABC):
     @abstractmethod
     async def postpone(self, object_key: str) -> None: ...
 
+    @abstractmethod
+    async def has_any(self, prefix: str) -> bool: ...
+
 
 class ILegacyCvResultRepository(ABC):
     """TEMP(step-5.12): the results of the hiring flow. A CV that user-management-service does not know is ignored."""
