@@ -30,6 +30,18 @@ class IInterviewResults(ABC):
         """
 
 
+class IPersonalWords(ABC):
+    """Compares a text about people with what they have said, so that the answers never leave Assessment."""
+
+    @abstractmethod
+    async def are_in(self, text: str, session_ids: Sequence[UUID]) -> bool:
+        """Whether the text repeats a fragment of an answer from these interviews or names an employer from a CV.
+
+        It asks Interview Runtime over HTTP, so no transaction may be open. It checks no access. It raises
+        RuntimeUnavailableError when it cannot read every answer, and then the text must not be shown.
+        """
+
+
 class IReportNotifier(ABC):
     @abstractmethod
     async def report_ready(self, assessment: Assessment, uow: SqlAlchemyUnitOfWork) -> None:
@@ -75,6 +87,9 @@ class IAssessmentRepository(ABC):
 
     @abstractmethod
     async def get_details(self, assessment_id: UUID) -> ReportDetails | None: ...
+
+    @abstractmethod
+    async def find_details(self, assessment_ids: Sequence[UUID]) -> dict[UUID, ReportDetails]: ...
 
     @abstractmethod
     async def save_details(self, assessment_id: UUID, details: ReportDetails) -> None: ...

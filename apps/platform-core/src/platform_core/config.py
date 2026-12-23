@@ -51,6 +51,7 @@ class RabbitMQSettings(BaseSettings):
     send_email_queue_name: str = "send-email-requested"
     cv_analyzer_queue_name: str = "cv-analyze-stream"
     report_writer_queue_name: str = "report-texts-requested"
+    text_writer_queue_name: str = "text-requested"
     # Core reads these queues.
     cv_results_queue_name: str = "platform-core.cv-results"
     notifications_queue_name: str = "platform-core.notifications"

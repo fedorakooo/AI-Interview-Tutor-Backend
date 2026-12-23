@@ -44,6 +44,7 @@ def create_app(settings: Settings | None = None, subscriptions: Sequence[Subscri
     app.include_router(container.training.router)
     app.include_router(container.assessment.router)
     app.include_router(container.learning.router)
+    app.include_router(container.text_tasks_router())
     # A module adds its own error table here together with its router.
     install_error_handlers(
         app,

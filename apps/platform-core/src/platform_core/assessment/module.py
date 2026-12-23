@@ -25,7 +25,8 @@ from platform_core.assessment.application.history import (
     GetReport,
     ListInterviews,
 )
-from platform_core.assessment.application.interfaces import IReportNotifier
+from platform_core.assessment.application.interfaces import IPersonalWords, IReportNotifier
+from platform_core.assessment.application.personal_words import PersonalWords
 from platform_core.assessment.application.progress import GetTrainingProgress
 from platform_core.assessment.application.texts import FinishOverdueTexts, FinishReport, GetTextsInput, TextResults
 from platform_core.config import Settings
@@ -44,6 +45,7 @@ class AssessmentModule:
     background_tasks: Sequence[BackgroundTask]
     subscriptions: Sequence[Subscription]
     deletion_step: IAccountDeletionStep
+    personal_words: IPersonalWords
 
 
 def build_assessment(
@@ -101,4 +103,5 @@ def build_assessment(
             TextResults(AssessmentUnitOfWork.sharing, finish).subscription(settings.rabbitmq.report_results_queue_name),
         ),
         deletion_step=EraseReportsOfAccount(AssessmentUnitOfWork.sharing, clock),
+        personal_words=PersonalWords(unit_of_work, interviews),
     )

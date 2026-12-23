@@ -11,6 +11,7 @@ from alembic.config import Config
 from fastapi import APIRouter
 
 from platform_core import container as container_module
+from platform_core.assessment.public import IPersonalWords
 from platform_core.billing.public import IInterviewUsage
 from platform_core.config import Settings
 from platform_core.container import build_container
@@ -22,6 +23,7 @@ from platform_core.platform.extensions import ExtensionError
 from platform_core.platform.http.errors import ErrorResponse
 from platform_core.platform.messaging.consumer import Subscription
 from platform_core.public import BackgroundTask, Extension, ExtensionContext, Registration, SqlAlchemyUnitOfWork
+from platform_core.text_tasks.public import ITextTasks
 from platform_core.training.public import IInterviewSessions
 
 ALEMBIC_INI = Path(__file__).resolve().parents[2] / "alembic.ini"
@@ -111,6 +113,7 @@ def test_extension_subscribes_next_to_core(settings: Settings) -> None:
         "platform-core.interview-events",
         "platform-core.finished-interviews",
         "platform-core.report-results",
+        "platform-core.source-matches",
         "core.queue",
         "paid.queue",
     ]
@@ -132,6 +135,9 @@ def test_extension_gets_the_services_of_core(settings: Settings) -> None:
     assert usage is container.billing.interview_usage
     emails = contexts[0].service(IWorkspaceEmails)  # type: ignore[type-abstract]
     assert emails is container.notifications.workspace_emails
+    words = contexts[0].service(IPersonalWords)  # type: ignore[type-abstract]
+    assert words is container.assessment.personal_words
+    assert contexts[0].service(ITextTasks)  # type: ignore[type-abstract]
     with pytest.raises(ExtensionError, match="Core has no service IGreeting"):
         contexts[0].service(IGreeting)  # type: ignore[type-abstract]
 
