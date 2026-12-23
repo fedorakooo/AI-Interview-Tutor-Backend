@@ -355,5 +355,5 @@ class ITemplateDrafter(ABC):
 
         Every call that may cost money is added to ``calls``, also when this method raises.
 
-        Raises DraftUnavailableError, or EmptyDraftError when the provider refuses the text.
+        Raises DraftUnavailableError for every failure. A text without topics gives a draft without topics.
         """

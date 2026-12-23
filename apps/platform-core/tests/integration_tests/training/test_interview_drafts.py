@@ -164,7 +164,7 @@ async def test_wrong_text_is_refused_before_the_model(
     ("replies", "expected"),
     [
         ([{"title": "Pancakes", "topics": []}], (422, "TRAINING_TEMPLATE_TEXT_UNSUITABLE")),
-        ([AiRequestRejectedError()], (422, "TRAINING_TEMPLATE_TEXT_UNSUITABLE")),
+        ([AiRequestRejectedError()], (503, "TRAINING_TEMPLATE_DRAFT_UNAVAILABLE")),
         ([AiUnavailableError()], (503, "TRAINING_TEMPLATE_DRAFT_UNAVAILABLE")),
     ],
 )
