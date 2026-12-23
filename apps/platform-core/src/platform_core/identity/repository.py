@@ -158,6 +158,12 @@ class ConsentRepository(IConsentRepository):
     def __init__(self, session: AsyncSession) -> None:
         self._session = session
 
+    async def find(self, user_id: UUID) -> list[Consent]:
+        rows = await self._session.scalars(
+            select(ConsentORM).where(ConsentORM.user_id == user_id).order_by(ConsentORM.accepted_at)
+        )
+        return [Consent(row.user_id, ConsentKind(row.kind), row.document_version, row.accepted_at) for row in rows]
+
     async def get(self, user_id: UUID, kind: ConsentKind, document_version: str) -> Consent | None:
         row = await self._session.get(ConsentORM, (user_id, kind, document_version))
         return Consent(row.user_id, ConsentKind(row.kind), row.document_version, row.accepted_at) if row else None

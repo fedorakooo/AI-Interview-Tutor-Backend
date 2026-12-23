@@ -11,6 +11,7 @@ from platform_core.assessment.module import AssessmentModule, build_assessment
 from platform_core.billing.module import BillingModule, build_billing
 from platform_core.candidate_profile.module import CandidateProfileModule, build_candidate_profile
 from platform_core.config import Settings
+from platform_core.data_export.module import DataExportModule, build_data_export
 from platform_core.identity.module import IdentityModule, build_identity
 from platform_core.learning.module import LearningModule, build_learning
 from platform_core.notifications.module import NotificationsModule, build_notifications
@@ -55,6 +56,7 @@ class Container:
     training: TrainingModule
     assessment: AssessmentModule
     learning: LearningModule
+    data_export: DataExportModule
     subscriptions: Sequence[Subscription]
     retention_tasks: Sequence[BackgroundTask] = ()
     registrations: Sequence[Registration] = ()
@@ -91,6 +93,7 @@ class Container:
             *self.training.background_tasks,
             *self.assessment.background_tasks,
             *self.learning.background_tasks,
+            *self.data_export.background_tasks,
             *self.retention_tasks,
         ]
 
@@ -132,6 +135,9 @@ def build_container(
     )
     assessment = build_assessment(
         settings, session_factory, service_session_factory, interview_runtime, notifications.report_notifier
+    )
+    data_export = build_data_export(
+        session_factory, service_session_factory, assessment.interviews, candidate_profile.storage
     )
     retention_tasks = create_retention_tasks(
         service_session_factory, [candidate_profile.retention_step, training.retention_step]
@@ -181,6 +187,7 @@ def build_container(
             redis,
             [workspaces.registration_step],
             [
+                data_export.deletion_step,
                 candidate_profile.deletion_step,
                 workspaces.deletion_step,
                 training.deletion_step,
@@ -195,6 +202,7 @@ def build_container(
         training=training,
         assessment=assessment,
         learning=learning,
+        data_export=data_export,
         subscriptions=subscriptions,
         retention_tasks=retention_tasks,
         registrations=registrations,

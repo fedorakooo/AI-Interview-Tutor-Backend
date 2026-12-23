@@ -53,6 +53,10 @@ class IUserRepository(ABC):
 
 class IConsentRepository(ABC):
     @abstractmethod
+    async def find(self, user_id: UUID) -> list[Consent]:
+        """Return every accepted version, the oldest first."""
+
+    @abstractmethod
     async def get(self, user_id: UUID, kind: ConsentKind, document_version: str) -> Consent | None: ...
 
     @abstractmethod

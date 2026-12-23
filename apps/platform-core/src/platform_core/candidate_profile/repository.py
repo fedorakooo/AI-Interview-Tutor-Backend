@@ -142,6 +142,9 @@ class CvFileDeletionRepository(ICvFileDeletionRepository):
     def __init__(self, session: AsyncSession) -> None:
         self._session = session
 
+    async def add(self, object_key: str) -> None:
+        await self._session.execute(insert(CvFileDeletionORM).values(object_key=object_key).on_conflict_do_nothing())
+
     async def take(self, limit: int) -> list[str]:
         return list(
             await self._session.scalars(

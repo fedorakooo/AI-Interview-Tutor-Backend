@@ -137,6 +137,13 @@ async def test_former_member_loses_only_the_cvs_of_the_organization(cvs: Cvs) ->
     assert len(await cvs.bucket.keys()) == 2
 
 
+async def test_storage_returns_a_file_and_tells_that_it_is_missing(cvs: Cvs) -> None:
+    storage = S3CvStorage(cvs.settings.s3)
+    await storage.put("cvs/robin/exports/copy.zip", b"archive", "application/zip")
+    assert await storage.get("cvs/robin/exports/copy.zip") == b"archive"
+    assert await storage.get("cvs/robin/exports/missing.zip") is None
+
+
 async def test_files_without_a_record_are_deleted_after_a_day(cvs: Cvs, monkeypatch: pytest.MonkeyPatch) -> None:
     robin = await cvs.person("robin")
     correlation_id = await cvs.add_old(robin)

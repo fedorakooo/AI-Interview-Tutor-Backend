@@ -15,6 +15,7 @@ from platform_core.candidate_profile.documents.legacy_routes import create_legac
 from platform_core.candidate_profile.documents.routes import create_cvs_router
 from platform_core.candidate_profile.documents.use_cases import AnalysisRequests, DeleteCv, GetCv, ListCvs, UploadCv
 from platform_core.candidate_profile.errors import CV_ERRORS
+from platform_core.candidate_profile.interfaces import ICvStorage
 from platform_core.candidate_profile.storage import S3CvStorage
 from platform_core.candidate_profile.unit_of_work import CandidateProfileUnitOfWork
 from platform_core.config import Settings
@@ -35,6 +36,7 @@ class CandidateProfileModule:
     workspace_step: IWorkspaceStep
     deletion_step: IAccountDeletionStep
     retention_step: IRetentionStep
+    storage: ICvStorage
 
 
 def build_candidate_profile(
@@ -79,4 +81,5 @@ def build_candidate_profile(
         workspace_step=DeleteCvsOfFormerMember(),
         deletion_step=DeleteCvsOfAccount(),
         retention_step=DeleteOldCvs(),
+        storage=storage,
     )
