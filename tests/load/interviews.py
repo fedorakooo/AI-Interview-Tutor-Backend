@@ -51,7 +51,7 @@ def create_interviews(api: ApiClient, config: LoadConfig) -> list[Interview]:
 
 def _create_interview(api: ApiClient, admin_token: str, config: LoadConfig, number: int) -> Interview:
     """Only an organization has own templates, and a system template asks too few questions for a long run."""
-    _, token = api.sign_up_verified()
+    user, token = api.sign_up_verified()
     workspace_id = create_organization(api, token, f"Load {number}")
     give_team_plan(api, admin_token, workspace_id, seats=1)
     workspace = f"/api/v1/workspaces/{workspace_id}"
@@ -70,7 +70,9 @@ def _create_interview(api: ApiClient, admin_token: str, config: LoadConfig, numb
     )
 
     def issue_token() -> str:
+        # The access token of the account ends before a long interview does.
+        access_token = api.log_in(user["username"])["access_token"]
         url = f"{workspace}/interview-sessions/{session['id']}/connection-token"
-        return api.call("POST", url, token=token)["token"]
+        return api.call("POST", url, token=access_token)["token"]
 
     return Interview(session["id"], issue_token)
