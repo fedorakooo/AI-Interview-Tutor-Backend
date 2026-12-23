@@ -3,7 +3,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import column, delete, func, select, table, update
+from sqlalchemy import Delete, column, delete, func, select, table, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -110,6 +110,15 @@ class CvRepository(ICvRepository):
             statement = statement.where(CvDocumentORM.workspace_id == workspace_id)
         if cv_id is not None:
             statement = statement.where(CvDocumentORM.id == cv_id)
+        return await self._delete(statement)
+
+    async def delete_from_workspace(self, workspace_id: UUID, created_before: datetime | None = None) -> int:
+        statement = delete(CvDocumentORM).where(CvDocumentORM.workspace_id == workspace_id)
+        if created_before is not None:
+            statement = statement.where(CvDocumentORM.created_at < created_before)
+        return await self._delete(statement)
+
+    async def _delete(self, statement: Delete) -> int:
         result = await self._session.execute(
             statement.returning(CvDocumentORM.object_key, CvDocumentORM.correlation_id),
             execution_options={"synchronize_session": False},

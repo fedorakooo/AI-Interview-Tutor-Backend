@@ -4,7 +4,7 @@ from typing import Any
 from uuid import UUID
 
 from pydantic import TypeAdapter
-from sqlalchemy import case, cast, delete, func, select, update
+from sqlalchemy import ColumnElement, case, cast, delete, func, select, update
 from sqlalchemy.dialects.postgresql import JSONB, JSONPATH, insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -146,12 +146,20 @@ class AssessmentRepository(IAssessmentRepository):
         await self._session.flush()
 
     async def erase_person(self, user_id: UUID, now: datetime) -> None:
-        own = select(AssessmentORM.id).where(AssessmentORM.user_id == user_id)
+        await self._erase(AssessmentORM.user_id == user_id, now, "ACCOUNT_DELETED", {"user_id": None})
+
+    async def erase_texts(self, session_ids: Sequence[UUID], now: datetime) -> None:
+        await self._erase(AssessmentORM.session_id.in_(session_ids), now, "TEXTS_ERASED", {})
+
+    async def _erase(
+        self, condition: ColumnElement[bool], now: datetime, failure_code: str, changes: dict[str, Any]
+    ) -> None:
+        own = select(AssessmentORM.id).where(condition)
         options: dict[str, Any] = {"synchronize_session": False}
         # The lock comes first, so a result that is being stored now is deleted too.
         await self._session.execute(own.with_for_update())
         await self._session.execute(
-            delete(AssessmentFeedbackORM).where(AssessmentFeedbackORM.user_id == user_id), execution_options=options
+            delete(AssessmentFeedbackORM).where(AssessmentFeedbackORM.assessment_id.in_(own)), execution_options=options
         )
         await self._session.execute(
             delete(AssessmentDetailsORM).where(AssessmentDetailsORM.assessment_id.in_(own)), execution_options=options
@@ -160,15 +168,15 @@ class AssessmentRepository(IAssessmentRepository):
         is_generating = AssessmentORM.status == AssessmentStatus.GENERATING
         await self._session.execute(
             update(AssessmentORM)
-            .where(AssessmentORM.user_id == user_id)
+            .where(condition)
             .values(
-                user_id=None,
+                **changes,
                 status=case(
                     (is_collecting, AssessmentStatus.FAILED.value),
                     (is_generating, AssessmentStatus.READY_WITHOUT_NARRATIVE.value),
                     else_=AssessmentORM.status,
                 ),
-                failure_code=case((is_collecting, "ACCOUNT_DELETED"), else_=AssessmentORM.failure_code),
+                failure_code=case((is_collecting, failure_code), else_=AssessmentORM.failure_code),
                 due_at=None,
                 finished_at=func.coalesce(AssessmentORM.finished_at, now),
             ),

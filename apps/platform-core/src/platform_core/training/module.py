@@ -29,7 +29,12 @@ from platform_core.training.api.routes import create_catalogue_router, create_te
 from platform_core.training.api.session_routes import create_internal_sessions_router, create_sessions_router
 from platform_core.training.application.catalogue import ListCatalogue, LoadCatalogue
 from platform_core.training.application.drafting import Drafting, DraftLimit
-from platform_core.training.application.erasure import EraseRuntimeData, EraseSessionsOfAccount
+from platform_core.training.application.erasure import (
+    DeleteOldSessions,
+    EraseRuntimeData,
+    EraseSessionsOfAccount,
+    LimitSessionsOfFormerMember,
+)
 from platform_core.training.application.interfaces import IInterviewSessions
 from platform_core.training.application.interview_drafts import DeleteOldDrafts, DraftInterview
 from platform_core.training.application.session_events import SessionEvents
@@ -51,6 +56,7 @@ from platform_core.training.application.templates import (
     PublishTemplate,
     SaveDraft,
 )
+from platform_core.workspaces.public import IRetentionStep, IWorkspaceStep
 
 
 @dataclass(frozen=True)
@@ -61,6 +67,8 @@ class TrainingModule:
     subscription: Subscription
     sessions: IInterviewSessions
     deletion_step: IAccountDeletionStep
+    workspace_step: IWorkspaceStep
+    retention_step: IRetentionStep
 
 
 def build_training(
@@ -141,4 +149,6 @@ def build_training(
         ),
         sessions=sessions,
         deletion_step=EraseSessionsOfAccount(TrainingUnitOfWork.sharing, clock),
+        workspace_step=LimitSessionsOfFormerMember(TrainingUnitOfWork.sharing, clock),
+        retention_step=DeleteOldSessions(TrainingUnitOfWork.sharing, clock),
     )

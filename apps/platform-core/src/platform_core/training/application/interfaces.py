@@ -195,6 +195,25 @@ class ISessionRepository(ABC):
     async def erase_person(self, user_id: UUID, now: datetime) -> list[UUID]:
         """Remove the link to the person and the context with the copy of the CV. Return the changed sessions."""
 
+    @abstractmethod
+    async def limit_texts(self, workspace_id: UUID, user_id: UUID, expire_at: datetime) -> list[UUID]:
+        """Empty the copy of the CV and set the end of the texts. Return the sessions that had a CV."""
+
+    @abstractmethod
+    async def keep_texts(self, workspace_id: UUID, user_id: UUID, now: datetime) -> None:
+        """Cancel the end of the texts that has not come yet."""
+
+    @abstractmethod
+    async def take_expired_texts(self, now: datetime, limit: int) -> list[UUID]:
+        """Mark the texts of these sessions as erased. The caller erases them in the same transaction."""
+
+    @abstractmethod
+    async def delete_finished(self, workspace_id: UUID, finished_before: datetime) -> list[UUID]:
+        """Delete the sessions with their reports. One that never started counts from its deadline."""
+
+    @abstractmethod
+    async def delete_all(self, workspace_id: UUID) -> list[UUID]: ...
+
 
 @dataclass(frozen=True)
 class RuntimeErasure:

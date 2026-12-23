@@ -32,6 +32,7 @@ from platform_core.platform.messaging.dispatcher import OutboxDispatcher
 from platform_core.training.module import TrainingModule, build_training
 from platform_core.training.public import IInterviewSessions
 from platform_core.workspaces.module import WorkspacesModule, build_workspaces
+from platform_core.workspaces.retention import create_retention_tasks
 
 
 @dataclass(frozen=True)
@@ -55,6 +56,7 @@ class Container:
     assessment: AssessmentModule
     learning: LearningModule
     subscriptions: Sequence[Subscription]
+    retention_tasks: Sequence[BackgroundTask] = ()
     registrations: Sequence[Registration] = ()
     extension_dependencies: Mapping[type[Any], object] = field(default_factory=dict)
 
@@ -89,6 +91,7 @@ class Container:
             *self.training.background_tasks,
             *self.assessment.background_tasks,
             *self.learning.background_tasks,
+            *self.retention_tasks,
         ]
 
     async def close(self) -> None:
@@ -130,6 +133,9 @@ def build_container(
     assessment = build_assessment(
         settings, session_factory, service_session_factory, interview_runtime, notifications.report_notifier
     )
+    retention_tasks = create_retention_tasks(
+        service_session_factory, [candidate_profile.retention_step, training.retention_step]
+    )
     learning = build_learning(settings, session_factory, service_session_factory, billing.interview_usage)
     context = ExtensionContext(
         unit_of_work=lambda: SqlAlchemyUnitOfWork(session_factory),
@@ -157,7 +163,7 @@ def build_container(
     workspaces = build_workspaces(
         session_factory,
         notifications.invitation_sender,
-        [billing.workspace_step, candidate_profile.workspace_step],
+        [billing.workspace_step, candidate_profile.workspace_step, training.workspace_step],
     )
     return Container(
         settings=settings,
@@ -190,6 +196,7 @@ def build_container(
         assessment=assessment,
         learning=learning,
         subscriptions=subscriptions,
+        retention_tasks=retention_tasks,
         registrations=registrations,
         extension_dependencies=merge_dependencies(registrations),
     )

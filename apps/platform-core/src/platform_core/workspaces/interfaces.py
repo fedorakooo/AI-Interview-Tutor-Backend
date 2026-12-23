@@ -35,8 +35,18 @@ class IWorkspaceRepository(ABC):
     async def delete_personal(self, user_id: UUID) -> None: ...
 
     @abstractmethod
+    async def find_organization_ids(self) -> list[UUID]:
+        """Return the closed ones too."""
+
+    @abstractmethod
     async def owns_organization(self, user_id: UUID) -> bool:
         """Tell also about a closed one."""
+
+    @abstractmethod
+    async def delete(self, workspace_id: UUID) -> None: ...
+
+    @abstractmethod
+    async def find_former_members(self, workspace_id: UUID, left_before: datetime) -> list[UUID]: ...
 
     @abstractmethod
     async def get_member(self, workspace_id: UUID, user_id: UUID) -> Member | None:

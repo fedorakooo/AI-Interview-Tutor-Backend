@@ -10,7 +10,7 @@ from platform_core.candidate_profile.analysis.internal_routes import create_inte
 from platform_core.candidate_profile.analysis.overdue import RepeatOverdueAnalyses
 from platform_core.candidate_profile.analysis.results import create_results_subscription
 from platform_core.candidate_profile.deletion.files import DeleteCvFiles, DeleteOrphanCvFiles
-from platform_core.candidate_profile.deletion.steps import DeleteCvsOfAccount, DeleteCvsOfFormerMember
+from platform_core.candidate_profile.deletion.steps import DeleteCvsOfAccount, DeleteCvsOfFormerMember, DeleteOldCvs
 from platform_core.candidate_profile.documents.legacy_routes import create_legacy_cv_router
 from platform_core.candidate_profile.documents.routes import create_cvs_router
 from platform_core.candidate_profile.documents.use_cases import AnalysisRequests, DeleteCv, GetCv, ListCvs, UploadCv
@@ -23,7 +23,7 @@ from platform_core.platform.background import BackgroundTask
 from platform_core.platform.http.errors import ErrorTable
 from platform_core.platform.http.internal import InternalServiceGuard
 from platform_core.platform.messaging.consumer import Subscription
-from platform_core.workspaces.public import IWorkspaceStep
+from platform_core.workspaces.public import IRetentionStep, IWorkspaceStep
 
 
 @dataclass(frozen=True)
@@ -34,6 +34,7 @@ class CandidateProfileModule:
     background_tasks: Sequence[BackgroundTask]
     workspace_step: IWorkspaceStep
     deletion_step: IAccountDeletionStep
+    retention_step: IRetentionStep
 
 
 def build_candidate_profile(
@@ -77,4 +78,5 @@ def build_candidate_profile(
         ),
         workspace_step=DeleteCvsOfFormerMember(),
         deletion_step=DeleteCvsOfAccount(),
+        retention_step=DeleteOldCvs(),
     )

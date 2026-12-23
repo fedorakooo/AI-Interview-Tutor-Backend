@@ -1,5 +1,6 @@
 """What the other modules may use from Training."""
 
+from platform_core.training.adapters.expired_texts import take_expired_texts
 from platform_core.training.adapters.published_versions import get_published_version
 from platform_core.training.adapters.session_details import SessionDetails, get_session_details
 from platform_core.training.adapters.session_history import (
@@ -62,4 +63,5 @@ __all__ = [
     "get_published_version",
     "get_session_details",
     "get_session_template",
+    "take_expired_texts",
 ]

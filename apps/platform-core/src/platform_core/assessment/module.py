@@ -15,8 +15,8 @@ from platform_core.assessment.api.history_routes import create_history_router
 from platform_core.assessment.api.internal_routes import create_internal_reports_router
 from platform_core.assessment.api.progress_routes import create_progress_router
 from platform_core.assessment.api.routes import create_feedback_router
-from platform_core.assessment.application.account_deletion import EraseReportsOfAccount
 from platform_core.assessment.application.collection import CollectResults, FinishedInterviews, TextRequests
+from platform_core.assessment.application.erasure import EraseExpiredTexts, EraseReportsOfAccount
 from platform_core.assessment.application.feedback import LeaveFeedback, ListFeedback, OpenTranscript
 from platform_core.assessment.application.history import (
     GetInterview,
@@ -106,6 +106,9 @@ def build_assessment(
                 "overdue report texts",
                 FinishOverdueTexts(service_unit_of_work, requests, finish, clock),
                 interval_seconds=30,
+            ),
+            BackgroundTask(
+                "texts of former members", EraseExpiredTexts(service_unit_of_work, clock), interval_seconds=600
             ),
         ),
         subscriptions=(

@@ -41,6 +41,10 @@ class ICvRepository(ABC):
     async def delete(self, *, user_id: UUID, workspace_id: UUID | None = None, cv_id: UUID | None = None) -> int:
         """Delete the matching CVs with their data and remember their files for the deletion from the storage."""
 
+    @abstractmethod
+    async def delete_from_workspace(self, workspace_id: UUID, created_before: datetime | None = None) -> int:
+        """Like ``delete``, but for the CVs of all people in the workspace."""
+
 
 class ICvFileDeletionRepository(ABC):
     @abstractmethod

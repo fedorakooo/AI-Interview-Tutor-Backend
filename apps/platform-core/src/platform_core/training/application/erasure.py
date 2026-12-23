@@ -6,12 +6,20 @@ so an outage of Runtime delays the erasure and never loses it.
 
 import logging
 from collections.abc import Callable
+from datetime import datetime
 from uuid import UUID
 
 from platform_core.identity.public import IAccountDeletionStep
 from platform_core.platform.clock import Clock
 from platform_core.platform.db.unit_of_work import SqlAlchemyUnitOfWork
 from platform_core.training.application.interfaces import IRuntimeData, ITrainingUnitOfWork, RuntimeErasureError
+from platform_core.workspaces.public import (
+    FORMER_MEMBER_TEXTS_LIFETIME,
+    Invitation,
+    IRetentionStep,
+    IWorkspaceStep,
+    Workspace,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -63,3 +71,47 @@ class EraseSessionsOfAccount(IAccountDeletionStep):
 
     async def is_finished(self, user_id: UUID, uow: SqlAlchemyUnitOfWork) -> bool:
         return not await self._join(uow).runtime_erasures.has_any(user_id)
+
+
+class LimitSessionsOfFormerMember(IWorkspaceStep):
+    """The copy of the CV goes at once. The transcript and the texts of the report wait for a return of the person."""
+
+    def __init__(self, join: JoinTraining, clock: Clock) -> None:
+        self._join = join
+        self._clock = clock
+
+    async def workspace_created(self, workspace: Workspace, uow: SqlAlchemyUnitOfWork) -> None: ...
+
+    async def workspace_closed(self, workspace_id: UUID, user_id: UUID, uow: SqlAlchemyUnitOfWork) -> None: ...
+
+    async def invitation_created(self, invitation: Invitation, uow: SqlAlchemyUnitOfWork) -> None: ...
+
+    async def member_joined(self, workspace_id: UUID, user_id: UUID, uow: SqlAlchemyUnitOfWork) -> None:
+        """Texts whose time is over are lost, even if the task has not erased them yet."""
+        await self._join(uow).sessions.keep_texts(workspace_id, user_id, self._clock())
+
+    async def member_added(self, workspace_id: UUID, user_id: UUID, uow: SqlAlchemyUnitOfWork) -> None: ...
+
+    async def member_left(self, workspace_id: UUID, user_id: UUID, uow: SqlAlchemyUnitOfWork) -> None:
+        training, now = self._join(uow), self._clock()
+        with_cv = await training.sessions.limit_texts(workspace_id, user_id, now + FORMER_MEMBER_TEXTS_LIFETIME)
+        await training.runtime_erasures.add(with_cv, now, user_id=user_id, only_cv=True)
+
+
+class DeleteOldSessions(IRetentionStep):
+    """The report of a session goes with it."""
+
+    def __init__(self, join: JoinTraining, clock: Clock) -> None:
+        self._join = join
+        self._clock = clock
+
+    async def delete_expired(self, workspace_id: UUID, before: datetime, uow: SqlAlchemyUnitOfWork) -> None:
+        training = self._join(uow)
+        deleted = await training.sessions.delete_finished(workspace_id, before)
+        await training.runtime_erasures.add(deleted, self._clock())
+        if deleted:
+            logger.info("Old interview sessions deleted workspace_id=%s count=%s", workspace_id, len(deleted))
+
+    async def erase_workspace(self, workspace_id: UUID, uow: SqlAlchemyUnitOfWork) -> None:
+        training = self._join(uow)
+        await training.runtime_erasures.add(await training.sessions.delete_all(workspace_id), self._clock())

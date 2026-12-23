@@ -20,6 +20,7 @@ LAST_USER_MANAGEMENT_REVISION = "6df8a9b0c1d2"
 BEFORE_WORKSPACES, WORKSPACES, SUBSCRIPTIONS = "a1c2e3f4a5b6", "b4d6f8a0c2e4", "c5e7a9b1d3f6"
 BEFORE_CV_DOCUMENTS = SUBSCRIPTIONS
 BEFORE_OUTBOX_EXPIRY = "e1a3c5d7f9b2"
+BEFORE_RETENTION = "a4c6e8f0b2d5"
 BEFORE_USAGE, USAGE = "a7c9e1b3d5f8", "b8d0f2a4c6e9"
 HISTORY = [
     "0167f6ba46f8",
@@ -361,6 +362,48 @@ def test_usage_changes_no_subscription_and_can_be_rolled_back(clean_database: No
     command.downgrade(alembic_config, BEFORE_USAGE)
     assert (query(subscriptions), query(tables)) == (stored, before)
     assert query("SELECT count(*) FROM pg_proc WHERE proname = 'refuse_credit_ledger_change'") == [(0,)]
+
+
+def test_former_members_get_the_terms_of_the_deletion(clean_database: None, alembic_config: Config) -> None:
+    command.upgrade(alembic_config, BEFORE_WORKSPACES)
+    asyncio.run(execute(insert_user(ALICE, "alice"), insert_user(BORIS, "boris")))
+    command.upgrade(alembic_config, BEFORE_RETENTION)
+    context = '{"cv": {"specialization": "Backend", "skills": ["Python"], "experience": []}, "level": "middle"}'
+    asyncio.run(
+        execute(
+            "INSERT INTO workspace_members (workspace_id, user_id, role, status, left_at)"
+            f" SELECT id, '{BORIS}', 'member', 'inactive', '2026-12-01 12:00+00' FROM workspaces"
+            f" WHERE owner_user_id = '{ALICE}'",
+            *(
+                "INSERT INTO interview_sessions (id, workspace_id, user_id, title, status, context, idempotency_key,"
+                f" request_hash, created_at, start_deadline) SELECT gen_random_uuid(), id, {user}, '{title}',"
+                f" 'completed', {value}, '{title}', '', now(), now() FROM workspaces WHERE owner_user_id = '{ALICE}'"
+                for title, user, value in (
+                    ("active", f"'{ALICE}'", f"'{context}'"),
+                    ("deleted", "NULL", "NULL"),
+                    ("former", f"'{BORIS}'", f"'{context}'"),
+                )
+            ),
+        )
+    )
+    command.upgrade(alembic_config, "head")
+    assert query(
+        "SELECT title, texts_expire_at = '2026-12-31 12:00+00', context -> 'cv' -> 'skills', context ->> 'level'"
+        " FROM interview_sessions ORDER BY title"
+    ) == [
+        ("active", None, ["Python"], "middle"),
+        ("deleted", None, None, None),
+        ("former", True, [], "middle"),
+    ]
+    assert query(
+        "SELECT title, only_cv FROM runtime_erasures JOIN interview_sessions ON id = session_id ORDER BY 1"
+    ) == [
+        ("deleted", False),
+        ("former", True),
+    ]
+    # Nobody looks inactive on the first day.
+    assert query("SELECT count(*) FROM users WHERE last_active_at > now() - interval '1 hour'") == [(2,)]
+    command.downgrade(alembic_config, BEFORE_RETENTION)
 
 
 def test_repeated_upgrade_changes_nothing(clean_database: None, alembic_config: Config) -> None:

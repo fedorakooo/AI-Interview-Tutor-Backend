@@ -40,8 +40,9 @@ from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 from platform_core.assessment.adapters.interview_results import RuntimeInterviewResults
 from platform_core.assessment.adapters.unit_of_work import AssessmentUnitOfWork
 from platform_core.assessment.application.collection import CollectResults, FinishedInterviews, TextRequests
+from platform_core.assessment.application.erasure import EraseExpiredTexts
 from platform_core.assessment.application.texts import FinishOverdueTexts, FinishReport, TextResults
-from platform_core.candidate_profile.deletion.steps import DeleteCvsOfAccount
+from platform_core.candidate_profile.deletion.steps import DeleteCvsOfAccount, DeleteOldCvs
 from platform_core.config import Settings
 from platform_core.identity.profile.deletion import FinishAccountDeletions
 from platform_core.identity.unit_of_work import IdentityUnitOfWork
@@ -50,8 +51,10 @@ from platform_core.training.adapters.catalogue_files import read_catalogue
 from platform_core.training.adapters.runtime_erasure import RuntimeData
 from platform_core.training.adapters.unit_of_work import TrainingUnitOfWork
 from platform_core.training.application.catalogue import LoadCatalogue
-from platform_core.training.application.erasure import EraseRuntimeData, EraseSessionsOfAccount
+from platform_core.training.application.erasure import DeleteOldSessions, EraseRuntimeData, EraseSessionsOfAccount
 from platform_core.training.domain.session import SessionStatus
+from platform_core.workspaces.retention import ApplyRetention
+from platform_core.workspaces.unit_of_work import WorkspacesUnitOfWork
 from tests.integration_tests.identity.conftest import Session, running_identity
 from tests.integration_tests.training.conftest import TOKEN, Interviews
 from tests.integration_tests.training.test_sessions import CHOICE
@@ -129,6 +132,12 @@ class Reports(Interviews):
         steps = [DeleteCvsOfAccount(), EraseSessionsOfAccount(TrainingUnitOfWork.sharing, self.clock)]
         self.finish_deletions = FinishAccountDeletions(
             lambda: IdentityUnitOfWork(self.session_factory), steps, self.clock
+        )
+        self.erase_expired_texts = EraseExpiredTexts(self.reports_unit_of_work, self.clock)
+        self.apply_retention = ApplyRetention(
+            lambda: WorkspacesUnitOfWork(self.session_factory),
+            [DeleteOldCvs(), DeleteOldSessions(TrainingUnitOfWork.sharing, self.clock)],
+            self.clock,
         )
         self.finish_overdue = FinishOverdueTexts(self.reports_unit_of_work, requests, finish, self.clock)
 
