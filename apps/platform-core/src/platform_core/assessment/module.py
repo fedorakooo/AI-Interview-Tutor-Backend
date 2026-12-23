@@ -11,11 +11,19 @@ from platform_core.assessment.adapters.interview_results import RuntimeInterview
 from platform_core.assessment.adapters.unit_of_work import AssessmentUnitOfWork
 from platform_core.assessment.api.admin_routes import create_feedback_admin_router
 from platform_core.assessment.api.errors import ASSESSMENT_ERRORS
+from platform_core.assessment.api.history_routes import create_history_router
 from platform_core.assessment.api.internal_routes import create_internal_reports_router
 from platform_core.assessment.api.routes import create_feedback_router
 from platform_core.assessment.application.account_deletion import EraseReportsOfAccount
 from platform_core.assessment.application.collection import CollectResults, FinishedInterviews, TextRequests
 from platform_core.assessment.application.feedback import LeaveFeedback, ListFeedback, OpenTranscript
+from platform_core.assessment.application.history import (
+    GetInterview,
+    GetOwnFeedback,
+    GetOwnTranscript,
+    GetReport,
+    ListInterviews,
+)
 from platform_core.assessment.application.interfaces import IReportNotifier
 from platform_core.assessment.application.texts import FinishOverdueTexts, FinishReport, GetTextsInput, TextResults
 from platform_core.config import Settings
@@ -53,7 +61,15 @@ def build_assessment(
     finish = FinishReport(notifier, clock)
 
     public = APIRouter(prefix="/api/v1")
-    public.include_router(create_feedback_router(LeaveFeedback(unit_of_work, clock)))
+    public.include_router(create_feedback_router(LeaveFeedback(unit_of_work, clock), GetOwnFeedback(unit_of_work)))
+    public.include_router(
+        create_history_router(
+            ListInterviews(unit_of_work),
+            GetInterview(unit_of_work),
+            GetReport(unit_of_work),
+            GetOwnTranscript(unit_of_work, interviews),
+        )
+    )
     public.include_router(
         create_feedback_admin_router(ListFeedback(unit_of_work), OpenTranscript(unit_of_work, interviews))
     )

@@ -25,6 +25,7 @@ class Interview:
     session_id: str
     token: str
     email: str
+    access_token: str
 
     def counters(self) -> tuple[int, int]:
         """Return the used and the reserved interviews."""
@@ -83,7 +84,22 @@ def start_interview(api: ApiClient) -> Interview:
         json={"template_version_id": template["version_id"], "level": "junior", "language": "ru"},
     )
     issued = api.call("POST", f"{path}/interview-sessions/{session['id']}/connection-token", token=token)
-    return Interview(workspace_id, session["id"], issued["token"], user["email"])
+    return Interview(workspace_id, session["id"], issued["token"], user["email"], token)
+
+
+def check_history(api: ApiClient, interview: Interview) -> None:
+    """The person reads the interview with the skipped question back."""
+    sessions = f"/api/v1/workspaces/{interview.workspace_id}/interview-sessions"
+    [entry] = api.call("GET", sessions, token=interview.access_token)["interviews"]
+    assert (entry["id"], entry["status"], entry["report"]["status"]) == (interview.session_id, "completed", "ready")
+
+    path = f"{sessions}/{interview.session_id}"
+    report = api.call("GET", f"{path}/report", token=interview.access_token)
+    assert (report["overall_score"], report["is_partial"], report["summary"]) == (None, True, RUSSIAN_SUMMARY)
+    [skipped] = [item for topic in report["topics"] for item in topic["answers"]]
+    messages = api.call("GET", f"{path}/transcript", token=interview.access_token)["messages"]
+    assert INTRO_ANSWER in [item["text"] for item in messages]
+    assert [item["seq"] for item in messages if item["is_skipped"]] == [skipped["answer_seq"]]
 
 
 def used_tokens(api: ApiClient, before: tuple[int, int]) -> tuple[int, int]:
@@ -148,6 +164,7 @@ def test_first_answer_hint_skip_and_end_of_an_interview(api: ApiClient) -> None:
         "model": "openai:gpt-4o-mini",
     }
     assert f"session_id={interview.session_id}" in api.wait_for_email(interview.email, REPORT_SUBJECT)
+    check_history(api, interview)
     expected = used_tokens(api, before)
     wait_until(
         lambda: interview.tokens() == expected,

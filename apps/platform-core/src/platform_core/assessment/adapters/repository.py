@@ -37,6 +37,10 @@ class AssessmentRepository(IAssessmentRepository):
         row = await self._session.scalar(select(AssessmentORM).where(AssessmentORM.session_id == session_id))
         return _to_assessment(row) if row else None
 
+    async def find_by_sessions(self, session_ids: Sequence[UUID]) -> dict[UUID, Assessment]:
+        rows = await self._session.scalars(select(AssessmentORM).where(AssessmentORM.session_id.in_(session_ids)))
+        return {row.session_id: _to_assessment(row) for row in rows}
+
     async def take_due(self, status: AssessmentStatus, now: datetime) -> Assessment | None:
         row = await self._session.scalar(
             select(AssessmentORM)
@@ -174,6 +178,12 @@ class FeedbackRepository(IFeedbackRepository):
         )
         row = found.one_or_none()
         return FeedbackEntry(_to_feedback(row[0]), _to_assessment(row[1])) if row else None
+
+    async def get_by_assessment(self, assessment_id: UUID) -> Feedback | None:
+        row = await self._session.scalar(
+            select(AssessmentFeedbackORM).where(AssessmentFeedbackORM.assessment_id == assessment_id)
+        )
+        return _to_feedback(row) if row else None
 
     async def find(self, *, limit: int, offset: int) -> tuple[list[FeedbackEntry], int]:
         total = await self._session.scalar(select(func.count()).select_from(AssessmentFeedbackORM))

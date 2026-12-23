@@ -44,6 +44,10 @@ class IAssessmentRepository(ABC):
     async def get_by_session(self, session_id: UUID) -> Assessment | None: ...
 
     @abstractmethod
+    async def find_by_sessions(self, session_ids: Sequence[UUID]) -> dict[UUID, Assessment]:
+        """Return the found ones by the id of their session. Check no owner."""
+
+    @abstractmethod
     async def take_due(self, status: AssessmentStatus, now: datetime) -> Assessment | None:
         """Lock the longest waiting one. One that another transaction holds is skipped."""
 
@@ -79,6 +83,9 @@ class IFeedbackRepository(ABC):
 
     @abstractmethod
     async def get(self, feedback_id: UUID) -> FeedbackEntry | None: ...
+
+    @abstractmethod
+    async def get_by_assessment(self, assessment_id: UUID) -> Feedback | None: ...
 
     @abstractmethod
     async def find(self, *, limit: int, offset: int) -> tuple[list[FeedbackEntry], int]:

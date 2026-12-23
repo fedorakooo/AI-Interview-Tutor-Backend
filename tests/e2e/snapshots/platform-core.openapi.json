@@ -111,6 +111,19 @@
         "title": "AssessmentMode",
         "type": "string"
       },
+      "AssessmentStatus": {
+        "description": "``collecting`` and ``generating`` are in work. A report can be read from ``generating`` on, with its scores.",
+        "enum": [
+          "collecting",
+          "generating",
+          "ready",
+          "ready_without_narrative",
+          "not_assessed",
+          "failed"
+        ],
+        "title": "AssessmentStatus",
+        "type": "string"
+      },
       "AssessmentTemplateSnapshot": {
         "description": "Interview specification that upcasts version 1 payloads on validation.",
         "properties": {
@@ -1833,6 +1846,130 @@
         "title": "InterviewLimitResponse",
         "type": "object"
       },
+      "InterviewListResponse": {
+        "properties": {
+          "interviews": {
+            "items": {
+              "$ref": "#/components/schemas/InterviewResponse"
+            },
+            "title": "Interviews",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Send it as cursor for the next page. Empty on the last page",
+            "title": "Next Cursor"
+          }
+        },
+        "required": [
+          "interviews",
+          "next_cursor"
+        ],
+        "title": "InterviewListResponse",
+        "type": "object"
+      },
+      "InterviewResponse": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "language": {
+            "$ref": "#/components/schemas/InterviewLanguage"
+          },
+          "level": {
+            "$ref": "#/components/schemas/InterviewLevel"
+          },
+          "report": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReportStateResponse"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Empty before the end of the interview and without a result"
+          },
+          "start_deadline": {
+            "format": "date-time",
+            "title": "Start Deadline",
+            "type": "string"
+          },
+          "started_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Started At"
+          },
+          "status": {
+            "$ref": "#/components/schemas/SessionStatus"
+          },
+          "template_version_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Empty for an interview from a pasted text",
+            "title": "Template Version Id"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "status",
+          "level",
+          "language",
+          "template_version_id",
+          "created_at",
+          "start_deadline",
+          "started_at",
+          "finished_at",
+          "report"
+        ],
+        "title": "InterviewResponse",
+        "type": "object"
+      },
       "InvitationCreateRequest": {
         "properties": {
           "email": {
@@ -2627,6 +2764,44 @@
         "title": "Readiness",
         "type": "object"
       },
+      "ReportAnswerResponse": {
+        "properties": {
+          "answer_seq": {
+            "description": "The place of the answer in the transcript",
+            "title": "Answer Seq",
+            "type": "integer"
+          },
+          "is_assisted": {
+            "description": "The person took a hint. It does not lower the score",
+            "title": "Is Assisted",
+            "type": "boolean"
+          },
+          "is_skipped": {
+            "title": "Is Skipped",
+            "type": "boolean"
+          },
+          "level": {
+            "$ref": "#/components/schemas/EvidenceLevel"
+          },
+          "quotes": {
+            "description": "Exact words of the person. Empty for a skipped question",
+            "items": {
+              "type": "string"
+            },
+            "title": "Quotes",
+            "type": "array"
+          }
+        },
+        "required": [
+          "answer_seq",
+          "level",
+          "quotes",
+          "is_assisted",
+          "is_skipped"
+        ],
+        "title": "ReportAnswerResponse",
+        "type": "object"
+      },
       "ReportEvidenceInput": {
         "description": "A skipped question has no quotes, because the person said nothing of their own.",
         "properties": {
@@ -2661,6 +2836,129 @@
           "is_skipped"
         ],
         "title": "ReportEvidenceInput",
+        "type": "object"
+      },
+      "ReportResponse": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At"
+          },
+          "is_partial": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "True when a required topic is not assessed. Empty before the scores",
+            "title": "Is Partial"
+          },
+          "overall_score": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Empty in a partial report and before the scores",
+            "title": "Overall Score"
+          },
+          "session_id": {
+            "format": "uuid",
+            "title": "Session Id",
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/AssessmentStatus"
+          },
+          "summary": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Empty before the scores",
+            "title": "Summary"
+          },
+          "topics": {
+            "description": "In the order of the template. Empty before the scores",
+            "items": {
+              "$ref": "#/components/schemas/ReportTopicResponse"
+            },
+            "title": "Topics",
+            "type": "array"
+          }
+        },
+        "required": [
+          "status",
+          "overall_score",
+          "is_partial",
+          "session_id",
+          "summary",
+          "topics",
+          "created_at",
+          "finished_at"
+        ],
+        "title": "ReportResponse",
+        "type": "object"
+      },
+      "ReportStateResponse": {
+        "properties": {
+          "is_partial": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "True when a required topic is not assessed. Empty before the scores",
+            "title": "Is Partial"
+          },
+          "overall_score": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Empty in a partial report and before the scores",
+            "title": "Overall Score"
+          },
+          "status": {
+            "$ref": "#/components/schemas/AssessmentStatus"
+          }
+        },
+        "required": [
+          "status",
+          "overall_score",
+          "is_partial"
+        ],
+        "title": "ReportStateResponse",
         "type": "object"
       },
       "ReportTextsInput": {
@@ -2748,6 +3046,94 @@
           "evidence"
         ],
         "title": "ReportTopicInput",
+        "type": "object"
+      },
+      "ReportTopicResponse": {
+        "properties": {
+          "answers": {
+            "items": {
+              "$ref": "#/components/schemas/ReportAnswerResponse"
+            },
+            "title": "Answers",
+            "type": "array"
+          },
+          "covered": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Covered",
+            "type": "array"
+          },
+          "explanation": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Empty until the texts are ready, and without them",
+            "title": "Explanation"
+          },
+          "improvement": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What to prepare further. Empty like explanation",
+            "title": "Improvement"
+          },
+          "is_assisted": {
+            "description": "At least one answer was given after a hint",
+            "title": "Is Assisted",
+            "type": "boolean"
+          },
+          "missed": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Missed",
+            "type": "array"
+          },
+          "required": {
+            "title": "Required",
+            "type": "boolean"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "topic_id": {
+            "title": "Topic Id",
+            "type": "string"
+          },
+          "verdict": {
+            "$ref": "#/components/schemas/Verdict"
+          },
+          "weight": {
+            "title": "Weight",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "topic_id",
+          "title",
+          "required",
+          "weight",
+          "verdict",
+          "is_assisted",
+          "explanation",
+          "improvement",
+          "covered",
+          "missed",
+          "answers"
+        ],
+        "title": "ReportTopicResponse",
         "type": "object"
       },
       "ResetPasswordRequest": {
@@ -3474,12 +3860,18 @@
             "title": "Role",
             "type": "string"
           },
+          "seq": {
+            "description": "The answers of a report refer to it in answer_seq",
+            "title": "Seq",
+            "type": "integer"
+          },
           "text": {
             "title": "Text",
             "type": "string"
           }
         },
         "required": [
+          "seq",
           "role",
           "text",
           "is_skipped"
@@ -7068,6 +7460,83 @@
       }
     },
     "/api/v1/workspaces/{workspace_id}/interview-sessions": {
+      "get": {
+        "description": "Return the own interviews in this workspace, the newest first. Nobody sees the ones of other people.",
+        "operationId": "get_interviews_api_v1_workspaces__workspace_id__interview_sessions_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "workspace_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Workspace Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "next_cursor of the previous page",
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "next_cursor of the previous page",
+              "title": "Cursor"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InterviewListResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "description": "The role in the workspace does not allow this"
+          },
+          "404": {
+            "description": "Not found, or the workspace belongs to other people"
+          },
+          "422": {
+            "description": "The cursor is not from a previous answer (CURSOR_INVALID)"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Get Interviews",
+        "tags": [
+          "Interview history"
+        ]
+      },
       "post": {
         "description": "Prepare an interview. It must start before ``start_deadline``, or it returns to the limit.",
         "operationId": "create_session_api_v1_workspaces__workspace_id__interview_sessions_post",
@@ -7158,6 +7627,70 @@
         ]
       }
     },
+    "/api/v1/workspaces/{workspace_id}/interview-sessions/{session_id}": {
+      "get": {
+        "operationId": "get_one_interview_api_v1_workspaces__workspace_id__interview_sessions__session_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "workspace_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Workspace Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Session Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InterviewResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "description": "The role in the workspace does not allow this"
+          },
+          "404": {
+            "description": "Not found, or the workspace belongs to other people"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Get One Interview",
+        "tags": [
+          "Interview history"
+        ]
+      }
+    },
     "/api/v1/workspaces/{workspace_id}/interview-sessions/{session_id}/connection-token": {
       "post": {
         "description": "Return a token for the first message of the interview WebSocket. Never put it into an address.",
@@ -7226,7 +7759,135 @@
         ]
       }
     },
+    "/api/v1/workspaces/{workspace_id}/interview-sessions/{session_id}/report": {
+      "get": {
+        "description": "Return the own report. The scores can be read from the status ``generating`` on.",
+        "operationId": "get_own_report_api_v1_workspaces__workspace_id__interview_sessions__session_id__report_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "workspace_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Workspace Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Session Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "description": "The role in the workspace does not allow this"
+          },
+          "404": {
+            "description": "Not found, or the workspace belongs to other people"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Get Own Report",
+        "tags": [
+          "Interview history"
+        ]
+      }
+    },
     "/api/v1/workspaces/{workspace_id}/interview-sessions/{session_id}/report-feedback": {
+      "get": {
+        "description": "Return the own complaint, with the permission to read the transcript as it is now.",
+        "operationId": "get_report_feedback_api_v1_workspaces__workspace_id__interview_sessions__session_id__report_feedback_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "workspace_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Workspace Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Session Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FeedbackResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "description": "The role in the workspace does not allow this"
+          },
+          "404": {
+            "description": "Not found, or the workspace belongs to other people"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Get Report Feedback",
+        "tags": [
+          "Reports"
+        ]
+      },
       "put": {
         "description": "Tell the platform team that the own report is wrong. The scores stay as they are.\n\nAnother request replaces the comment and the permission.",
         "operationId": "put_report_feedback_api_v1_workspaces__workspace_id__interview_sessions__session_id__report_feedback_put",
@@ -7301,6 +7962,76 @@
         "summary": "Put Report Feedback",
         "tags": [
           "Reports"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspace_id}/interview-sessions/{session_id}/transcript": {
+      "get": {
+        "operationId": "get_own_transcript_api_v1_workspaces__workspace_id__interview_sessions__session_id__transcript_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "workspace_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Workspace Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Session Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TranscriptResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "description": "The role in the workspace does not allow this"
+          },
+          "404": {
+            "description": "Not found, or the workspace belongs to other people"
+          },
+          "409": {
+            "description": "The interview has not ended, or it ended without a result (TRANSCRIPT_NOT_READY)"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "description": "Interview Runtime does not answer (TRANSCRIPT_UNAVAILABLE)"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Get Own Transcript",
+        "tags": [
+          "Interview history"
         ]
       }
     },
