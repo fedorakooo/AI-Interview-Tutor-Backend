@@ -60,6 +60,17 @@ def chat_reply(content: str) -> Reply:
     )
 
 
+def tool_reply(name: str, arguments: str) -> Reply:
+    reply = chat_reply("")
+    assert isinstance(reply.body, dict)
+    choice = reply.body["choices"][0]
+    choice["finish_reason"] = choice["native_finish_reason"] = "tool_calls"
+    choice["message"]["tool_calls"] = [
+        {"id": "call", "type": "function", "function": {"name": name, "arguments": arguments}}
+    ]
+    return reply
+
+
 def gemini_reply(content: str) -> Reply:
     return Reply(
         {

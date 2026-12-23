@@ -2,7 +2,7 @@ import asyncio
 import logging
 from secrets import token_hex
 
-from ai_providers import AiAgent, AiError, AiModels, AiRequestRejectedError, ModelCall
+from ai_providers import AiAgent, AiError, AiModels, ModelCall
 from pydantic import BaseModel, Field
 
 from platform_core.training.application.generated_draft import GeneratedDraft, GeneratedTexts
@@ -12,7 +12,7 @@ from platform_core.training.application.interfaces import (
     ITemplateDrafter,
     ITopicWriter,
 )
-from platform_core.training.domain.errors import DraftUnavailableError, EmptyDraftError
+from platform_core.training.domain.errors import DraftUnavailableError
 
 logger = logging.getLogger(__name__)
 
@@ -65,8 +65,6 @@ class AiTemplateDrafter(ITemplateDrafter):
         try:
             async with asyncio.timeout(self._timeout_seconds):
                 return (await self._agent.run(render_request(request), calls=calls)).output
-        except AiRequestRejectedError as error:
-            raise EmptyDraftError() from error
         except AiError as error:
             logger.warning("Drafting a training template failed: code=%s %s", error.code, error)
             raise DraftUnavailableError() from error

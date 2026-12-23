@@ -1,7 +1,7 @@
 """Deterministic replacement for the OpenAI API.
 
 It implements only what the services call: chat completions with a JSON schema (analyze-service), and responses
-with an output tool or streamed text (interview-service, ai-processing-service).
+with an output tool, a JSON schema or streamed text (platform-core, interview-service, ai-processing-service).
 A reply depends only on the request and on scenario.py.
 A request that does not match the scenario gets HTTP 400 and is listed at GET /unexpected.
 GET /calls lists the usage of every reply that was sent to the end.
@@ -117,6 +117,12 @@ def text_output(text: str) -> dict:
     return {"type": "message", "id": "msg_e2e", "role": "assistant", "status": "completed", "content": [part]}
 
 
+def output_schema(body: dict) -> dict | None:
+    """Return the JSON schema that the text of a response must follow."""
+    text_format = body.get("text", {}).get("format", {})
+    return text_format["schema"] if text_format.get("type") == "json_schema" else None
+
+
 def record_call(model: str) -> None:
     CALLS.append({"model": model, "input_tokens": USAGE["input_tokens"], "output_tokens": USAGE["output_tokens"]})
 
@@ -180,6 +186,10 @@ class LlmHandler(FakeHandler):
             }
             record_call(body["model"])
             self.send_json(response_object(body, [call]))
+        elif not tools and not body.get("stream") and (schema := output_schema(body)):
+            reply = json.dumps(structured_output(set(schema["properties"]), prompt))
+            record_call(body["model"])
+            self.send_json(response_object(body, [text_output(reply)]))
         elif not tools and not body.get("stream"):
             # JSON may escape the text, but this phrase has only ASCII characters.
             if HINT_REQUEST not in prompt:

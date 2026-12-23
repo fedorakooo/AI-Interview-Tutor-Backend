@@ -33,6 +33,7 @@ from tests.conftest import (
     error_reply,
     gemini_reply,
     stream_reply,
+    tool_reply,
 )
 
 SECRET = "the candidate wrote this"
@@ -105,6 +106,54 @@ async def test_other_providers_return_structured_output(
 
     assert result.output == Answer(text="yes")
     assert (result.calls[0].input_tokens, result.calls[0].output_tokens) == tokens
+
+
+@pytest.mark.parametrize("model", ["anthropic/claude-haiku-5.5", "openai/gpt-4o-mini"])
+async def test_tool_mode_never_sends_a_schema_that_the_provider_compiles(
+    provider: StubProvider, settings: AiProviderSettings, model: str
+) -> None:
+    provider.add(CHAT, tool_reply("final_result", '{"text": "yes"}'))
+    models = AiModels(f"openrouter:{model}", settings, FakeUsageRecorder())
+    agent: AiAgent[None, Answer] = AiAgent(
+        models, name="tester", instructions="Answer.", output_type=Answer, temperature=0.2
+    )
+
+    assert (await agent.run("Question")).output == Answer(text="yes")
+
+    [(_, body)] = provider.requests
+    assert "response_format" not in body
+    [tool] = body["tools"]
+    assert not tool["function"].get("strict")
+
+
+@pytest.mark.parametrize("is_zdr", [False, True])
+@pytest.mark.parametrize(
+    "specs", ["openrouter:openai/gpt-4o-mini", "openai-chat:gpt-4o-mini,openrouter:openai/gpt-4o-mini"]
+)
+async def test_openrouter_is_told_how_to_treat_the_data(
+    provider: StubProvider, settings: AiProviderSettings, specs: str, is_zdr: bool
+) -> None:
+    if "," in specs:
+        provider.add(CHAT, error_reply(503))
+    provider.add(CHAT, chat_reply('{"text": "yes"}'))
+    agent, _ = build_agent(specs, settings.model_copy(update={"openrouter_zdr": is_zdr}))
+
+    await agent.run("Question")
+
+    *others, (_, body) = provider.requests
+    assert body["provider"] == ({"data_collection": "deny", "zdr": True} if is_zdr else {"data_collection": "deny"})
+    assert all("provider" not in other for _, other in others)
+
+
+async def test_a_streamed_text_is_routed_in_the_same_way(provider: StubProvider, settings: AiProviderSettings) -> None:
+    provider.add(CHAT, error_reply(400))
+    agent, _ = build_text_agent("openrouter:openai/gpt-4o-mini", settings)
+
+    with pytest.raises(AiRequestRejectedError):
+        async with agent.stream_text("Question") as deltas:
+            assert [delta async for delta in deltas] == []
+
+    assert provider.requests[0][1]["provider"] == {"data_collection": "deny"}
 
 
 async def test_the_fallback_answers_and_both_calls_are_recorded(

@@ -2,7 +2,7 @@ import pytest
 from contracts.interview import InterviewLanguage, InterviewLevel, TrainingDuration
 from pydantic import ValidationError
 
-from platform_core.training.application.content import TemplateContent
+from platform_core.training.application.content import TemplateContent, check_evidence_fits
 from platform_core.training.application.generated_draft import GeneratedDraft, build_content, closest_duration
 from platform_core.training.domain.errors import EmptyDraftError
 
@@ -78,3 +78,13 @@ def test_nul_character_is_removed_from_a_draft_and_refused_from_a_person() -> No
         TemplateContent.model_validate({**values, "description": "a\x00b"})
     # The same characters as ordinary text are harmless.
     assert TemplateContent.model_validate({**values, "description": r"\u0000"}).description == r"\u0000"
+
+
+def test_generated_template_has_enough_questions_for_its_evidence() -> None:
+    topics = [{"skill": f"Topic {number}", "required": True, "min_evidence": 5, "max_questions": 5} for number in "abc"]
+    template = build(question_count=4, topics=topics).template
+    assert ([topic.min_evidence for topic in template.topics], template.question_count) == ([3, 3, 3], 9)
+    check_evidence_fits(template)
+
+    many = [{**topics[0], "skill": f"Topic {number}"} for number in range(10)]
+    check_evidence_fits(build(question_count=4, topics=many).template)
