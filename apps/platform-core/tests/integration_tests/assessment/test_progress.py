@@ -3,8 +3,7 @@ from typing import Any
 from uuid import UUID, uuid4
 
 import httpx
-from sqlalchemy import event
-from sqlalchemy.ext.asyncio import AsyncEngine
+from sqlalchemy import Engine, event
 
 from platform_core.assessment.public import AssessmentStatus, SessionScores, find_session_scores
 from platform_core.training.adapters.catalogue_files import read_catalogue
@@ -215,7 +214,7 @@ async def test_verdicts_outlive_the_texts_of_the_report(reports: Reports) -> Non
     assert (result["verdict"], result["is_assisted"]) == ("weak", False)
 
 
-async def test_number_of_queries_does_not_depend_on_the_interviews(reports: Reports, engine: AsyncEngine) -> None:
+async def test_number_of_queries_does_not_depend_on_the_interviews(reports: Reports) -> None:
     robin = await reports.person("robin")
     personal = await reports.personal(robin)
     statements: list[str] = []
@@ -227,11 +226,12 @@ async def test_number_of_queries_does_not_depend_on_the_interviews(reports: Repo
     for number in range(1, 4):
         await train(reports, robin)
         statements.clear()
-        event.listen(engine.sync_engine, "before_cursor_execute", record)
+        # The application has an engine of its own, so the listener covers every engine.
+        event.listen(Engine, "before_cursor_execute", record)
         try:
             assert len((await topic(personal, robin))["results"]) == number
         finally:
-            event.remove(engine.sync_engine, "before_cursor_execute", record)
+            event.remove(Engine, "before_cursor_execute", record)
         counts.append(len(statements))
 
     assert counts[0] == counts[1] == counts[2] > 0

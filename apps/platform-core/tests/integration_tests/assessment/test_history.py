@@ -3,8 +3,7 @@ from typing import Any
 from uuid import UUID, uuid4
 
 import httpx
-from sqlalchemy import event
-from sqlalchemy.ext.asyncio import AsyncEngine
+from sqlalchemy import Engine, event
 
 from platform_core.training.domain.session import SessionStatus
 from tests.integration_tests.assessment.conftest import ADEQUATE, WEAK, Reports, completed
@@ -90,7 +89,7 @@ async def test_wrong_cursor_is_refused(reports: Reports) -> None:
     assert answer(await read(await reports.personal(robin), robin, cursor="wrong")) == (422, "CURSOR_INVALID")
 
 
-async def test_number_of_queries_does_not_depend_on_the_page(reports: Reports, engine: AsyncEngine) -> None:
+async def test_number_of_queries_does_not_depend_on_the_page(reports: Reports) -> None:
     robin = await reports.person("robin")
     personal = await reports.personal(robin)
     await allow_many_interviews(reports, personal)
@@ -101,14 +100,15 @@ async def test_number_of_queries_does_not_depend_on_the_page(reports: Reports, e
         statements.append(statement)
 
     counts = []
-    event.listen(engine.sync_engine, "before_cursor_execute", record)
+    # The application has an engine of its own, so the listener covers every engine.
+    event.listen(Engine, "before_cursor_execute", record)
     try:
         for limit in (1, 4):
             statements.clear()
             assert len((await body(personal, robin, limit=limit))["interviews"]) == limit
             counts.append(len(statements))
     finally:
-        event.remove(engine.sync_engine, "before_cursor_execute", record)
+        event.remove(Engine, "before_cursor_execute", record)
 
     assert counts[0] == counts[1] > 0
 

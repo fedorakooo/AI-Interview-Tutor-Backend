@@ -14,6 +14,11 @@ from platform_core.training.adapters.session_sources import (
     count_self_trainings,
     find_sessions_by_source,
 )
+from platform_core.training.adapters.session_template import (
+    SessionTemplate,
+    get_catalogue_topic_names,
+    get_session_template,
+)
 from platform_core.training.api.schemas import IdempotencyKey, SessionResponse
 from platform_core.training.application.events import InterviewSessionEnded, InterviewSessionEndedPayload
 from platform_core.training.application.interfaces import (
@@ -56,6 +61,7 @@ __all__ = [
     "SessionSource",
     "SessionStatus",
     "SessionSummary",
+    "SessionTemplate",
     "SourcedSession",
     "TemplateArchivedError",
     "TemplateChoiceFixedError",
@@ -65,7 +71,9 @@ __all__ = [
     "find_own_finished_sessions",
     "find_own_sessions",
     "find_sessions_by_source",
+    "get_catalogue_topic_names",
     "get_own_session",
     "get_published_version",
     "get_session_details",
+    "get_session_template",
 ]
