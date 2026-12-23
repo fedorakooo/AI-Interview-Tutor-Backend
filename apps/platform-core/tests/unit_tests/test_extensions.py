@@ -25,6 +25,7 @@ from platform_core.platform.messaging.consumer import Subscription
 from platform_core.public import BackgroundTask, Extension, ExtensionContext, Registration, SqlAlchemyUnitOfWork
 from platform_core.text_tasks.public import ITextTasks
 from platform_core.training.public import IInterviewSessions
+from platform_core.workspaces.account_steps import DeletePersonalWorkspace
 
 ALEMBIC_INI = Path(__file__).resolve().parents[2] / "alembic.ini"
 
@@ -157,8 +158,9 @@ def test_extension_adds_a_step_after_those_of_core(settings: Settings, monkeypat
     monkeypatch.setattr(container_module, "build_identity", build_identity)
     step = ForgetNotes()
     build_container(settings, extensions=[Extension("paid", lambda context: Registration(steps=[step]))])
-    assert given[-1] is step
-    assert len(given) > 1
+    # The personal workspace goes last, when no step needs it any more.
+    assert given[-2] is step
+    assert isinstance(given[-1], DeletePersonalWorkspace)
 
 
 def test_extension_adds_a_background_task(settings: Settings) -> None:
