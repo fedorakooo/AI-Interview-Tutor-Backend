@@ -42,7 +42,7 @@ class InterviewFailedPayload(BaseModel):
 class ModelUsageRecordedPayload(BaseModel):
     model_config = ConfigDict(frozen=True)
 
-    session_id: UUID
+    session_id: UUID | None = Field(default=None, description="Empty for a call outside an interview.")
     agent: str = Field(min_length=1, max_length=64)
     provider: str = Field(min_length=1, max_length=64)
     model: str = Field(min_length=1, max_length=128)

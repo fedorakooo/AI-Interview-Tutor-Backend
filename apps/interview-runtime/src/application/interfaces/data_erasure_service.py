@@ -10,3 +10,7 @@ class IDataErasureService(ABC):
     @abstractmethod
     async def erase(self, session_id: UUID) -> ErasureResult:
         """Delete every record of a session in this service and report the deleted counts."""
+
+    @abstractmethod
+    async def erase_cv(self, session_id: UUID) -> ErasureResult:
+        """Delete only the copy of the CV. The interview and its results stay readable."""

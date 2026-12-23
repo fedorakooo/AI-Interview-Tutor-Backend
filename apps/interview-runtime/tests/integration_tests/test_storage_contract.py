@@ -12,6 +12,7 @@ from src.domain.events.session_started import SessionStarted
 from src.domain.exceptions.dependency_errors import DependencyUnavailableError
 from src.domain.exceptions.session_errors import EventSeqConflictError, SessionErasedError, SessionReplacedError
 from src.domain.services.core_event_builder import CoreEventBuilder
+from src.domain.value_objects.candidate_cv import CandidateCv
 from src.domain.value_objects.inactive_session import InactiveSession
 from src.domain.value_objects.reply_failures import ReplyFailures
 
@@ -312,6 +313,20 @@ async def test_erasure_removes_only_the_data_of_one_session(storage: Storage) ->
     assert len(await storage.events.list_events(other_id)) == 3
     assert await storage.assessments.get(other_id) is not None
     assert set((await storage.session_data.erase(session_id)).values()) == {0}
+
+
+async def test_erasure_of_the_cv_keeps_the_interview(storage: Storage) -> None:
+    cv = CandidateCv(specialization="Backend", skills=("Python",))
+    context = replace(build_context(kind="personal", cv=cv), session_id=uuid4())
+    started, question = journal(context.session_id)[:2]
+    assert isinstance(started, SessionStarted)
+    await write(storage, replace(started, context=context), question)
+
+    assert await storage.session_data.erase_cv(context.session_id) == 1
+
+    events = await storage.events.list_events(context.session_id)
+    assert events == [replace(started, context=replace(context, cv=CandidateCv())), question]
+    assert await storage.session_data.erase_cv(uuid4()) == 0
 
 
 async def start_core_session(storage: Storage, *, with_answer: bool = True) -> tuple[UUID, int]:

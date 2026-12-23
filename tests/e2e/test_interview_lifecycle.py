@@ -9,7 +9,7 @@ import pytest
 from api_client import PLATFORM_CORE_URL, ApiClient, wait_until
 from interview_client import InterviewClient
 from scenario import HINT, RUSSIAN_QUESTION, RUSSIAN_SUMMARY, TURNS
-from test_database_roles import run
+from test_database_roles import ISOLATED_TABLES, run
 
 INTRO_ANSWER = "Пишу на Python три года."
 # The evaluator finds no evidence in this answer, so the skip gives the only one.
@@ -25,6 +25,7 @@ class Interview:
     session_id: str
     token: str
     email: str
+    access_token: str
 
     def counters(self) -> tuple[int, int]:
         """Return the used and the reserved interviews."""
@@ -32,7 +33,7 @@ class Interview:
         return row["used"], row["reserved"]
 
     def status(self) -> str:
-        [row] = run("core_app", f"SELECT status FROM interview_sessions WHERE id = '{self.session_id}'")
+        [row] = run("core_service", f"SELECT status FROM interview_sessions WHERE id = '{self.session_id}'")
         return row["status"]
 
     def tokens(self) -> tuple[int, int]:
@@ -47,7 +48,7 @@ class Interview:
     def report(self) -> dict[str, Any]:
         """Return the report, or an empty one while Core has none."""
         rows = run(
-            "core_app",
+            "core_service",
             "SELECT a.status, a.overall_score, a.is_partial, a.algorithm_version, d.summary, d.prompt_version, d.model"
             " FROM assessments a LEFT JOIN assessment_details d ON d.assessment_id = a.id"
             f" WHERE a.session_id = '{self.session_id}'",
@@ -83,7 +84,26 @@ def start_interview(api: ApiClient) -> Interview:
         json={"template_version_id": template["version_id"], "level": "junior", "language": "ru"},
     )
     issued = api.call("POST", f"{path}/interview-sessions/{session['id']}/connection-token", token=token)
-    return Interview(workspace_id, session["id"], issued["token"], user["email"])
+    return Interview(workspace_id, session["id"], issued["token"], user["email"], token)
+
+
+def check_history(api: ApiClient, interview: Interview) -> None:
+    """The person reads the interview with the skipped question back."""
+    sessions = f"/api/v1/workspaces/{interview.workspace_id}/interview-sessions"
+    [entry] = api.call("GET", sessions, token=interview.access_token)["interviews"]
+    assert (entry["id"], entry["status"], entry["report"]["status"]) == (interview.session_id, "completed", "ready")
+
+    path = f"{sessions}/{interview.session_id}"
+    report = api.call("GET", f"{path}/report", token=interview.access_token)
+    assert (report["overall_score"], report["is_partial"], report["summary"]) == (None, True, RUSSIAN_SUMMARY)
+    [skipped] = [item for topic in report["topics"] for item in topic["answers"]]
+    messages = api.call("GET", f"{path}/transcript", token=interview.access_token)["messages"]
+    assert INTRO_ANSWER in [item["text"] for item in messages]
+    assert [item["seq"] for item in messages if item["is_skipped"]] == [skipped["answer_seq"]]
+    # The catalogue covers every topic of this template, so no model is asked for a close one.
+    [weak] = api.call("GET", f"{path}/sources", token=interview.access_token)["topics"]
+    assert (weak["is_approximate"], weak["matched_title"]) == (False, None)
+    assert weak["sources"] and {item["language"] for item in weak["sources"]} == {"ru"}
 
 
 def used_tokens(api: ApiClient, before: tuple[int, int]) -> tuple[int, int]:
@@ -148,6 +168,7 @@ def test_first_answer_hint_skip_and_end_of_an_interview(api: ApiClient) -> None:
         "model": "openai:gpt-4o-mini",
     }
     assert f"session_id={interview.session_id}" in api.wait_for_email(interview.email, REPORT_SUBJECT)
+    check_history(api, interview)
     expected = used_tokens(api, before)
     wait_until(
         lambda: interview.tokens() == expected,
@@ -199,3 +220,17 @@ def test_interview_goes_on_without_core_and_the_events_come_later(api: ApiClient
         timeout=DELIVERY_TIMEOUT_SECONDS,
     )
     api.assert_llm_requests_expected()
+
+
+def test_core_sees_the_rows_of_the_workspace_that_the_transaction_entered(api: ApiClient) -> None:
+    interviews = [start_interview(api) for _ in range(2)]
+    count = "SELECT count(*) AS seen FROM interview_sessions"
+    for table in ISOLATED_TABLES:
+        assert run("core_app", f"SELECT * FROM {table}") == []
+    for interview in interviews:
+        enter = f"SELECT set_config('app.workspace_id', '{interview.workspace_id}', true)"
+        [row] = run("core_app", "BEGIN", enter, "SELECT workspace_id::text FROM interview_sessions")
+        assert row["workspace_id"] == interview.workspace_id
+        # The setting does not stay in a connection that goes back to the pool.
+        assert run("core_app", "BEGIN", enter, "COMMIT", count)[0]["seen"] == 0
+    assert run("core_service", count)[0]["seen"] >= len(interviews)

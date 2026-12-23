@@ -35,6 +35,20 @@ class IWorkspaceRepository(ABC):
     async def delete_personal(self, user_id: UUID) -> None: ...
 
     @abstractmethod
+    async def find_organization_ids(self) -> list[UUID]:
+        """Return the closed ones too."""
+
+    @abstractmethod
+    async def owns_organization(self, user_id: UUID) -> bool:
+        """Tell also about a closed one."""
+
+    @abstractmethod
+    async def delete(self, workspace_id: UUID) -> None: ...
+
+    @abstractmethod
+    async def find_former_members(self, workspace_id: UUID, left_before: datetime) -> list[UUID]: ...
+
+    @abstractmethod
     async def get_member(self, workspace_id: UUID, user_id: UUID) -> Member | None:
         """Return the membership, also an inactive one."""
 
@@ -51,6 +65,10 @@ class IWorkspaceRepository(ABC):
 
 
 class IInvitationRepository(ABC):
+    @abstractmethod
+    async def delete_by_email(self, email: str) -> None:
+        """Delete the invitations of all workspaces to this address, whatever their status is."""
+
     @abstractmethod
     async def get(self, workspace_id: UUID, invitation_id: UUID) -> Invitation | None: ...
 

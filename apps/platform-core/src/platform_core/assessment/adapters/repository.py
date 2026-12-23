@@ -4,8 +4,8 @@ from typing import Any
 from uuid import UUID
 
 from pydantic import TypeAdapter
-from sqlalchemy import case, delete, func, select, update
-from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy import ColumnElement, case, cast, delete, func, select, update
+from sqlalchemy.dialects.postgresql import JSONB, JSONPATH, insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from platform_core.assessment.adapters.models import (
@@ -20,6 +20,7 @@ from platform_core.assessment.domain.report import ReportDetails, TopicDetails
 from platform_core.assessment.domain.scoring import TopicScore, Verdict
 
 TOPICS: TypeAdapter[tuple[TopicDetails, ...]] = TypeAdapter(tuple[TopicDetails, ...])
+ASSISTED_TOPICS = "$[*] ? (@.evidence[*].is_assisted == true).topic_id"
 
 
 class AssessmentRepository(IAssessmentRepository):
@@ -36,6 +37,10 @@ class AssessmentRepository(IAssessmentRepository):
     async def get_by_session(self, session_id: UUID) -> Assessment | None:
         row = await self._session.scalar(select(AssessmentORM).where(AssessmentORM.session_id == session_id))
         return _to_assessment(row) if row else None
+
+    async def find_by_sessions(self, session_ids: Sequence[UUID]) -> dict[UUID, Assessment]:
+        rows = await self._session.scalars(select(AssessmentORM).where(AssessmentORM.session_id.in_(session_ids)))
+        return {row.session_id: _to_assessment(row) for row in rows}
 
     async def take_due(self, status: AssessmentStatus, now: datetime) -> Assessment | None:
         row = await self._session.scalar(
@@ -92,18 +97,42 @@ class AssessmentRepository(IAssessmentRepository):
             .where(AssessmentTopicORM.assessment_id == assessment_id)
             .order_by(AssessmentTopicORM.position)
         )
-        return [TopicScore(row.topic_id, row.title, row.required, row.weight, Verdict(row.verdict)) for row in rows]
+        return [_to_score(row) for row in rows]
+
+    async def find_scores(self, assessment_ids: Sequence[UUID]) -> dict[UUID, list[TopicScore]]:
+        rows = await self._session.scalars(
+            select(AssessmentTopicORM)
+            .where(AssessmentTopicORM.assessment_id.in_(assessment_ids))
+            .order_by(AssessmentTopicORM.assessment_id, AssessmentTopicORM.position)
+        )
+        scores: dict[UUID, list[TopicScore]] = {}
+        for row in rows:
+            scores.setdefault(row.assessment_id, []).append(_to_score(row))
+        return scores
+
+    async def find_assisted_topics(self, assessment_ids: Sequence[UUID]) -> dict[UUID, frozenset[str]]:
+        # The quotes and the texts lie in the same column, so the database takes out only the ids.
+        topic_ids = func.jsonb_path_query_array(
+            AssessmentDetailsORM.topics, cast(ASSISTED_TOPICS, JSONPATH), type_=JSONB
+        )
+        rows = await self._session.execute(
+            select(AssessmentDetailsORM.assessment_id, topic_ids).where(
+                AssessmentDetailsORM.assessment_id.in_(assessment_ids)
+            )
+        )
+        return {assessment_id: frozenset(found) for assessment_id, found in rows}
 
     async def get_details(self, assessment_id: UUID) -> ReportDetails | None:
         row = await self._session.get(AssessmentDetailsORM, assessment_id, populate_existing=True)
         if row is None:
             return None
-        return ReportDetails(
-            summary=row.summary,
-            topics=TOPICS.validate_python(row.topics),
-            prompt_version=row.prompt_version,
-            model=row.model,
+        return _to_details(row)
+
+    async def find_details(self, assessment_ids: Sequence[UUID]) -> dict[UUID, ReportDetails]:
+        rows = await self._session.scalars(
+            select(AssessmentDetailsORM).where(AssessmentDetailsORM.assessment_id.in_(assessment_ids))
         )
+        return {row.assessment_id: _to_details(row) for row in rows}
 
     async def save_details(self, assessment_id: UUID, details: ReportDetails) -> None:
         await self._session.merge(
@@ -118,12 +147,20 @@ class AssessmentRepository(IAssessmentRepository):
         await self._session.flush()
 
     async def erase_person(self, user_id: UUID, now: datetime) -> None:
-        own = select(AssessmentORM.id).where(AssessmentORM.user_id == user_id)
+        await self._erase(AssessmentORM.user_id == user_id, now, "ACCOUNT_DELETED", {"user_id": None})
+
+    async def erase_texts(self, session_ids: Sequence[UUID], now: datetime) -> None:
+        await self._erase(AssessmentORM.session_id.in_(session_ids), now, "TEXTS_ERASED", {})
+
+    async def _erase(
+        self, condition: ColumnElement[bool], now: datetime, failure_code: str, changes: dict[str, Any]
+    ) -> None:
+        own = select(AssessmentORM.id).where(condition)
         options: dict[str, Any] = {"synchronize_session": False}
         # The lock comes first, so a result that is being stored now is deleted too.
         await self._session.execute(own.with_for_update())
         await self._session.execute(
-            delete(AssessmentFeedbackORM).where(AssessmentFeedbackORM.user_id == user_id), execution_options=options
+            delete(AssessmentFeedbackORM).where(AssessmentFeedbackORM.assessment_id.in_(own)), execution_options=options
         )
         await self._session.execute(
             delete(AssessmentDetailsORM).where(AssessmentDetailsORM.assessment_id.in_(own)), execution_options=options
@@ -132,15 +169,15 @@ class AssessmentRepository(IAssessmentRepository):
         is_generating = AssessmentORM.status == AssessmentStatus.GENERATING
         await self._session.execute(
             update(AssessmentORM)
-            .where(AssessmentORM.user_id == user_id)
+            .where(condition)
             .values(
-                user_id=None,
+                **changes,
                 status=case(
                     (is_collecting, AssessmentStatus.FAILED.value),
                     (is_generating, AssessmentStatus.READY_WITHOUT_NARRATIVE.value),
                     else_=AssessmentORM.status,
                 ),
-                failure_code=case((is_collecting, "ACCOUNT_DELETED"), else_=AssessmentORM.failure_code),
+                failure_code=case((is_collecting, failure_code), else_=AssessmentORM.failure_code),
                 due_at=None,
                 finished_at=func.coalesce(AssessmentORM.finished_at, now),
             ),
@@ -175,6 +212,12 @@ class FeedbackRepository(IFeedbackRepository):
         row = found.one_or_none()
         return FeedbackEntry(_to_feedback(row[0]), _to_assessment(row[1])) if row else None
 
+    async def get_by_assessment(self, assessment_id: UUID) -> Feedback | None:
+        row = await self._session.scalar(
+            select(AssessmentFeedbackORM).where(AssessmentFeedbackORM.assessment_id == assessment_id)
+        )
+        return _to_feedback(row) if row else None
+
     async def find(self, *, limit: int, offset: int) -> tuple[list[FeedbackEntry], int]:
         total = await self._session.scalar(select(func.count()).select_from(AssessmentFeedbackORM))
         rows = await self._session.execute(
@@ -204,6 +247,19 @@ def _to_assessment(row: AssessmentORM) -> Assessment:
         failure_code=row.failure_code,
         finished_at=row.finished_at,
     )
+
+
+def _to_details(row: AssessmentDetailsORM) -> ReportDetails:
+    return ReportDetails(
+        summary=row.summary,
+        topics=TOPICS.validate_python(row.topics),
+        prompt_version=row.prompt_version,
+        model=row.model,
+    )
+
+
+def _to_score(row: AssessmentTopicORM) -> TopicScore:
+    return TopicScore(row.topic_id, row.title, row.required, row.weight, Verdict(row.verdict))
 
 
 def _to_feedback(row: AssessmentFeedbackORM) -> Feedback:

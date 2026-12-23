@@ -1,0 +1,12 @@
+{
+  "event_id": "00000000-0000-4000-8000-000000000033",
+  "event_type": "text_task.failed",
+  "schema_version": 1,
+  "occurred_at": "2026-12-23T10:01:00Z",
+  "correlation_id": "00000000-0000-4000-8000-000000000031",
+  "workspace_id": "00000000-0000-4000-8000-000000000003",
+  "payload": {
+    "task_id": "00000000-0000-4000-8000-000000000031",
+    "error_code": "AI_TIMEOUT"
+  }
+}

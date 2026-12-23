@@ -22,6 +22,7 @@ from shared_models.messaging import (
     interview_events,
     report_events,
     send_email,
+    text_events,
 )
 from shared_models.messaging.cv_analysis import CVAnalysisJobMessage
 from shared_models.messaging.envelope import EventEnvelope
@@ -36,6 +37,7 @@ MODULES = (
     interview_events,
     report_events,
     send_email,
+    text_events,
 )
 
 

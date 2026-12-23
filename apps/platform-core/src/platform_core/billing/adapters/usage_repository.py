@@ -1,3 +1,4 @@
+from collections.abc import Collection
 from datetime import datetime
 from uuid import UUID
 
@@ -117,6 +118,14 @@ class ReservationRepository(IReservationRepository):
             expires_at=row.expires_at,
             status=ReservationStatus(row.status),
         )
+
+    async def get_statuses(self, operation_ids: Collection[UUID]) -> dict[UUID, ReservationStatus]:
+        rows = await self._session.execute(
+            select(UsageReservationORM.operation_id, UsageReservationORM.status).where(
+                UsageReservationORM.operation_id.in_(operation_ids)
+            )
+        )
+        return {row.operation_id: ReservationStatus(row.status) for row in rows}
 
     async def add(self, reservation: Reservation) -> bool:
         added = await self._session.scalar(

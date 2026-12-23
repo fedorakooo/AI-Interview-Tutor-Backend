@@ -1,0 +1,14 @@
+{
+  "event_id": "00000000-0000-4000-8000-000000000032",
+  "event_type": "text_task.completed",
+  "schema_version": 1,
+  "occurred_at": "2026-12-23T10:01:00Z",
+  "correlation_id": "00000000-0000-4000-8000-000000000031",
+  "workspace_id": "00000000-0000-4000-8000-000000000003",
+  "payload": {
+    "task_id": "00000000-0000-4000-8000-000000000031",
+    "text": "Databases are a strong side.",
+    "prompt_version": "text-1",
+    "model": "openai:gpt-4o-mini"
+  }
+}

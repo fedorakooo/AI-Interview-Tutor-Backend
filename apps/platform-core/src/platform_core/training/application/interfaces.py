@@ -1,4 +1,5 @@
 from abc import ABC, abstractmethod
+from collections.abc import Awaitable, Callable, Collection
 from dataclasses import dataclass, field
 from datetime import datetime
 from uuid import UUID
@@ -14,6 +15,7 @@ from shared_models.interview import (
 
 from platform_core.platform.audit.log import IAuditLog
 from platform_core.platform.db.unit_of_work import SqlAlchemyUnitOfWork
+from platform_core.platform.messaging.interfaces import IOutbox
 from platform_core.training.application.content import CatalogueTemplate, TemplateContent
 from platform_core.training.application.generated_draft import GeneratedDraft
 from platform_core.training.domain.interview_draft import InterviewDraft
@@ -75,6 +77,7 @@ class NewInterviewSession:
     """The interview follows either ``template_version_id`` or ``draft``, which already has a level and a language.
 
     ``idempotency_key`` belongs to the person and the workspace. ``source`` is empty when the person starts alone.
+    ``accept_archived`` lets a source keep its promise after the template went to the archive.
     """
 
     workspace_id: UUID
@@ -86,6 +89,7 @@ class NewInterviewSession:
     language: InterviewLanguage | None = None
     cv_id: UUID | None = None
     source: SessionSource | None = None
+    accept_archived: bool = False
 
     def __post_init__(self) -> None:
         if (self.template_version_id is None) == (self.draft is None):
@@ -113,7 +117,13 @@ class ConnectionToken:
 
 class IInterviewSessions(ABC):
     @abstractmethod
-    async def create(self, request: NewInterviewSession, uow: SqlAlchemyUnitOfWork) -> CreatedSession:
+    async def create(
+        self,
+        request: NewInterviewSession,
+        uow: SqlAlchemyUnitOfWork,
+        *,
+        check_new: Callable[[], Awaitable[None]] | None = None,
+    ) -> CreatedSession:
         """Create a session and reserve its interview in the transaction of the caller.
 
         It checks everything itself: the access, the active session, the template, the CV and the limit. After any
@@ -121,6 +131,9 @@ class IInterviewSessions(ABC):
 
         It locks the account and then the workspace. A caller with rows of its own takes the same locks before them:
         ``get_account(..., for_update=True)``, ``hold_open_workspace``, its rows, and then this method.
+
+        ``check_new`` raises when the caller has a reason of its own against another interview. It runs only for a new
+        key and without an active session, so a repeated request still gets the session of the first one.
         """
 
 
@@ -191,8 +204,71 @@ class ISessionRepository(ABC):
         """Store the status and the times. Nothing else of a session changes."""
 
     @abstractmethod
-    async def erase_person(self, user_id: UUID) -> None:
-        """Remove the link to the person and the context with the copy of the CV."""
+    async def erase_person(self, user_id: UUID, now: datetime) -> list[UUID]:
+        """Remove the link to the person and the context with the copy of the CV. Return the changed sessions."""
+
+    @abstractmethod
+    async def limit_texts(self, workspace_id: UUID, user_id: UUID, expire_at: datetime) -> list[UUID]:
+        """Empty the copy of the CV and set the end of the texts. Return the sessions that had a CV."""
+
+    @abstractmethod
+    async def keep_texts(self, workspace_id: UUID, user_id: UUID, now: datetime) -> None:
+        """Cancel the end of the texts that has not come yet."""
+
+    @abstractmethod
+    async def take_expired_texts(self, now: datetime, limit: int) -> list[UUID]:
+        """Mark the texts of these sessions as erased. The caller erases them in the same transaction."""
+
+    @abstractmethod
+    async def delete_finished(self, workspace_id: UUID, finished_before: datetime) -> list[UUID]:
+        """Delete the sessions with their reports. One that never started counts from its deadline."""
+
+    @abstractmethod
+    async def delete(self, session_id: UUID) -> None:
+        """Delete the session with its report."""
+
+    @abstractmethod
+    async def delete_all(self, workspace_id: UUID) -> list[UUID]: ...
+
+
+@dataclass(frozen=True)
+class RuntimeErasure:
+    """A request to erase one session in Interview Runtime, or only its copy of the CV."""
+
+    session_id: UUID
+    only_cv: bool
+    attempts: int
+
+
+class IRuntimeErasureRepository(ABC):
+    """The sessions whose data must disappear from Interview Runtime."""
+
+    @abstractmethod
+    async def add(
+        self, session_ids: Collection[UUID], now: datetime, *, user_id: UUID | None = None, only_cv: bool = False
+    ) -> None:
+        """A full erasure replaces a waiting one of the CV and never the other way round."""
+
+    @abstractmethod
+    async def take(self, now: datetime) -> RuntimeErasure | None:
+        """Plan the next attempt of the longest waiting one and return it."""
+
+    @abstractmethod
+    async def finish(self, erasure: RuntimeErasure) -> None:
+        """Do nothing when a full erasure was requested since the attempt."""
+
+    @abstractmethod
+    async def has_any(self, user_id: UUID) -> bool: ...
+
+
+class RuntimeErasureError(Exception):
+    """Interview Runtime has not confirmed the erasure."""
+
+
+class IRuntimeData(ABC):
+    @abstractmethod
+    async def erase(self, session_id: UUID, *, only_cv: bool) -> None:
+        """Ask Interview Runtime over HTTP, so no transaction may be open. Raises RuntimeErasureError."""
 
 
 class IInterviewDraftRepository(ABC):
@@ -241,6 +317,10 @@ class ITrainingUnitOfWork(SqlAlchemyUnitOfWork):
 
     @property
     @abstractmethod
+    def runtime_erasures(self) -> IRuntimeErasureRepository: ...
+
+    @property
+    @abstractmethod
     def interview_drafts(self) -> IInterviewDraftRepository: ...
 
     @property
@@ -251,9 +331,19 @@ class ITrainingUnitOfWork(SqlAlchemyUnitOfWork):
     @abstractmethod
     def audit(self) -> IAuditLog: ...
 
+    @property
+    @abstractmethod
+    def outbox(self) -> IOutbox: ...
+
     @abstractmethod
     async def get_published_version(
-        self, version_id: UUID, workspace_id: UUID, *, level: InterviewLevel | None, language: InterviewLanguage | None
+        self,
+        version_id: UUID,
+        workspace_id: UUID,
+        *,
+        level: InterviewLevel | None,
+        language: InterviewLanguage | None,
+        accept_archived: bool = False,
     ) -> PublishedTemplateVersion:
         """Read a version of any template that the workspace may use for a new interview."""
 
