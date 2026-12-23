@@ -65,7 +65,7 @@ class CheckPayments:
     """Compares the subscriptions of the provider with the copies and the plans. It reports and repairs nothing.
 
     An event can arrive between the reads, so every difference is checked once more before it is reported. An issue is
-    closed by itself when the next check finds no difference.
+    closed by itself only when a later check compares the same object and finds no difference.
     """
 
     def __init__(self, tools: PaymentTools) -> None:
@@ -80,9 +80,11 @@ class CheckPayments:
     async def check(self, provider: IPaymentProvider) -> list[SubscriptionMismatch]:
         remote = {item.id: item async for item in provider.list_subscriptions()}
         async with self._tools.unit_of_work() as uow:
-            copies = {item.id: item for item in await uow.payments.find_all()}
+            copies = {item.id for item in await uow.payments.find_all()}
+            reported = await uow.payment_issues.find_open_ids(PaymentIssueKind.SUBSCRIPTION_MISMATCH)
+        compared = remote.keys() | copies | reported
         found = []
-        for subscription_id in sorted(remote.keys() | copies.keys()):
+        for subscription_id in sorted(compared):
             if await self._compare(subscription_id, remote.get(subscription_id)) is None:
                 continue
             fresh = await provider.get_subscription(subscription_id)
@@ -101,16 +103,18 @@ class CheckPayments:
                     now,
                 )
                 await uow.payment_issues.report(issue)
-            ids = [item.subscription_id for item in found]
-            await uow.payment_issues.resolve_missing(PaymentIssueKind.SUBSCRIPTION_MISMATCH, ids, now)
+            fixed = compared - {item.subscription_id for item in found}
+            await uow.payment_issues.resolve_fixed(PaymentIssueKind.SUBSCRIPTION_MISMATCH, fixed, now)
         return found
 
     async def check_packs(self, provider: IPaymentProvider) -> dict[str, list[str]]:
-        """Compare the recent payments and the packs that have not expired. Return the differences of every payment."""
+        """Return the differences of every payment that is recent, has a pack in use or was reported before."""
         now = self._tools.clock()
         payment_ids = {item async for item in provider.list_pack_payments(now - PACK_CHECK_PERIOD)}
         async with self._tools.unit_of_work() as uow:
             payment_ids.update(item.payment_id for item in await uow.packs.find_all_active(now))
+            # An old payment must not close its issue only because it is no longer recent.
+            payment_ids |= await uow.payment_issues.find_open_ids(PaymentIssueKind.PACK_MISMATCH)
         found = {}
         for payment_id in sorted(payment_ids):
             if await self._compare_pack(payment_id, provider) and (
@@ -124,7 +128,7 @@ class CheckPayments:
                 details = {"fields": fields}
                 issue = PaymentIssue(PaymentIssueKind.PACK_MISMATCH, payment_id, None, details, now)
                 await uow.payment_issues.report(issue)
-            await uow.payment_issues.resolve_missing(PaymentIssueKind.PACK_MISMATCH, found.keys(), now)
+            await uow.payment_issues.resolve_fixed(PaymentIssueKind.PACK_MISMATCH, payment_ids - found.keys(), now)
         return found
 
     async def _compare_pack(self, payment_id: str, provider: IPaymentProvider) -> list[str]:

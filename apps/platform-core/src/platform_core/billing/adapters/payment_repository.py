@@ -144,13 +144,19 @@ class PaymentIssueRepository(IPaymentIssueRepository):
             execution_options={"synchronize_session": False},
         )
 
-    async def resolve_missing(self, kind: PaymentIssueKind, external_ids: Collection[str], now: datetime) -> None:
+    async def find_open_ids(self, kind: PaymentIssueKind) -> set[str]:
+        query = select(PaymentIssueORM.external_id).where(
+            PaymentIssueORM.kind == kind, PaymentIssueORM.resolved_at.is_(None)
+        )
+        return set(await self._session.scalars(query))
+
+    async def resolve_fixed(self, kind: PaymentIssueKind, external_ids: Collection[str], now: datetime) -> None:
         await self._session.execute(
             update(PaymentIssueORM)
             .where(
                 PaymentIssueORM.kind == kind,
                 PaymentIssueORM.resolved_at.is_(None),
-                PaymentIssueORM.external_id.not_in(external_ids),
+                PaymentIssueORM.external_id.in_(external_ids),
             )
             .values(resolved_at=now),
             execution_options={"synchronize_session": False},

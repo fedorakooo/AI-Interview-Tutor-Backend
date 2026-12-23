@@ -297,6 +297,19 @@ async def test_the_daily_check_compares_the_packs(billing: Billing, payments: Pa
     assert [item[1] for item in await payments.issues() if item[3]] == [second]
 
 
+async def test_an_old_difference_stays_open_until_it_is_fixed(billing: Billing, payments: Payments) -> None:
+    alice = await billing.person("alice")
+    personal, provider = await billing.personal(alice), payments.provider
+    lost = provider.pay_pack(await payments.pack_checkout(personal, alice))
+    for days in (0, 31, 100):
+        payments.usage.now += timedelta(days=days)
+        await payments.check()
+        assert await payments.issues() == [("pack_mismatch", lost, {"fields": ["missing_in_core"]}, True)]
+    await payments.send(provider.report_pack(lost))
+    await payments.check()
+    assert [item[3] for item in await payments.issues()] == [False]
+
+
 async def test_a_failure_of_the_provider_gives_no_pack(
     billing: Billing, payments: Payments, monkeypatch: pytest.MonkeyPatch
 ) -> None:

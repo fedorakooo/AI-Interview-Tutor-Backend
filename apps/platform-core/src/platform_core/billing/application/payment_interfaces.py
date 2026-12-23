@@ -129,5 +129,9 @@ class IPaymentIssueRepository(ABC):
     async def resolve(self, issue_id: UUID, user_id: UUID, now: datetime) -> None: ...
 
     @abstractmethod
-    async def resolve_missing(self, kind: PaymentIssueKind, external_ids: Collection[str], now: datetime) -> None:
-        """Close the open issues of this kind about all other objects."""
+    async def find_open_ids(self, kind: PaymentIssueKind) -> set[str]:
+        """Return the objects of the provider that have an open issue of this kind."""
+
+    @abstractmethod
+    async def resolve_fixed(self, kind: PaymentIssueKind, external_ids: Collection[str], now: datetime) -> None:
+        """Close the open issues of this kind about these objects, because the problem has disappeared."""
