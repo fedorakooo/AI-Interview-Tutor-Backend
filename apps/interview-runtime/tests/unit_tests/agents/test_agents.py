@@ -1,13 +1,16 @@
+from dataclasses import replace
+
 import pytest
 from ai_providers import AiRateLimitError, AiTimeoutError
 from ai_providers.testing import FakeAiModels
 from shared_models.cv import CVData
 from src.agents.answer_evaluator.agent import AnswerEvaluator
-from src.agents.answer_evaluator.prompts import render_evaluator_context
+from src.agents.answer_evaluator.prompts import EVALUATOR_INSTRUCTIONS, render_evaluator_context
 from src.agents.interviewer.agent import InterviewerAgent
-from src.agents.interviewer.prompts import render_cv_summary, render_interviewer_context
+from src.agents.interviewer.prompts import INTERVIEWER_INSTRUCTIONS, render_cv_summary, render_interviewer_context
 from src.domain.enums.completion_reason import CompletionReason
 from src.domain.enums.cv_policy import CvPolicy
+from src.domain.enums.evidence_level import EvidenceLevel
 from src.domain.enums.message_kind import MessageKind
 from src.domain.value_objects.ask_focus import AskFocus
 from src.domain.value_objects.ask_intro import AskIntro
@@ -181,3 +184,35 @@ def test_interviewer_context_has_no_name_from_the_cv() -> None:
 
     assert "Backend" in context
     assert "Alex" not in context
+
+
+def test_evaluator_defines_every_level_and_lists_the_subtopics_of_all_topics() -> None:
+    for level in EvidenceLevel:
+        assert f"- {level}: " in EVALUATOR_INSTRUCTIONS
+    assert "never lower the level" in EVALUATOR_INSTRUCTIONS
+
+    context = render_evaluator_context(TEMPLATE, DATABASES)
+
+    for focus in TEMPLATE.criteria:
+        assert all(subtopic in context for subtopic in focus.must_cover)
+
+
+def test_interviewer_knows_the_level_and_the_guidance_as_a_private_note() -> None:
+    focus = replace(DATABASES, expected_level="junior", guidance="Expect a simple join.")
+
+    context = render_interviewer_context(
+        replace(interviewer_request(AskFocus("databases", MessageKind.QUESTION)), focus=focus)
+    )
+
+    assert "Expected level: junior" in context
+    assert "Private note" in context and "Expect a simple join." in context
+    assert "Private note" not in render_interviewer_context(interviewer_request(Complete(CompletionReason.ALL_COVERED)))
+
+
+def test_interviewer_promises_nothing_and_does_not_judge() -> None:
+    assert "never promise a contact, a decision or next steps" in INTERVIEWER_INSTRUCTIONS
+    assert "no praise, no criticism, no correction" in INTERVIEWER_INSTRUCTIONS
+    assert "write only the words that you say to the candidate" in INTERVIEWER_INSTRUCTIONS
+    # The model said its opinion of a wrong answer aloud when the context ended with the task.
+    context = render_interviewer_context(interviewer_request(AskFocus("databases", MessageKind.FOLLOW_UP)))
+    assert context.endswith("exactly as the candidate hears them:")

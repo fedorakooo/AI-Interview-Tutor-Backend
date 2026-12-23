@@ -48,10 +48,29 @@ async def reply_after_skip(item: ControlQuestion) -> str:
     return "".join([delta async for delta in InterviewerAgent(models).stream_message(request)])
 
 
+async def question_with_guidance(item: ControlQuestion) -> str:
+    """The guidance is the reference answer here, which is worse than what a template should have."""
+    template = replace(build_template(CvPolicy.REQUIRED), language=item.language)
+    focus = replace(template.criteria[0], skill=item.skill, must_cover=(), guidance=f"Expect: {item.reference_answer}")
+    request = InterviewerRequest(
+        template=template,
+        action=AskFocus(focus.id, MessageKind.QUESTION),
+        focus=focus,
+        coverage=FocusCoverage(focus_id=focus.id),
+        transcript=(),
+    )
+    models = AiModels(settings.interview_interviewer_models, settings.ai_provider_settings)
+    return "".join([delta async for delta in InterviewerAgent(models).stream_message(request)])
+
+
 async def main() -> int:
     leaks = 0
     for item in CONTROL_SET:
-        for name, write in (("hint", write_hint), ("reply after a skip", reply_after_skip)):
+        for name, write in (
+            ("hint", write_hint),
+            ("reply after a skip", reply_after_skip),
+            ("question with guidance", question_with_guidance),
+        ):
             for _ in range(RUNS):
                 text = await write(item)
                 is_leak = AnswerLeakDetector.has_leak(text, [item.reference_answer])
