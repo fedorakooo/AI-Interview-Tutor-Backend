@@ -16,16 +16,30 @@ class PostgresSettings(BaseSettings):
 
     @property
     def url(self) -> URL:
+        return self.url_for(self.user, self.password)
+
+    def url_for(self, user: str, password: SecretStr) -> URL:
         return URL.create(
             "postgresql+asyncpg",
-            username=self.user,
-            password=self.password.get_secret_value(),
+            username=user,
+            password=password.get_secret_value(),
             host=self.host,
             port=self.port,
             database=self.name,
         )
 
     model_config = SettingsConfigDict(env_prefix="POSTGRES_", env_file=".env", extra="ignore")
+
+
+class PostgresServiceSettings(BaseSettings):
+    """The role of the background work of all workspaces. It has no default, or that work would silently see no rows."""
+
+    user: str
+    password: SecretStr
+    pool_size: int = 5
+    max_overflow: int = 5
+
+    model_config = SettingsConfigDict(env_prefix="POSTGRES_SERVICE_", env_file=".env", extra="ignore")
 
 
 class RedisSettings(BaseSettings):
@@ -172,6 +186,7 @@ class Settings(ExtensionSettings):
     internal_service_token: SecretStr = SecretStr("")
 
     postgres: PostgresSettings = Field(default_factory=PostgresSettings)
+    postgres_service: PostgresServiceSettings = Field(default_factory=PostgresServiceSettings)
     redis: RedisSettings = Field(default_factory=RedisSettings)
     rabbitmq: RabbitMQSettings = Field(default_factory=RabbitMQSettings)
     s3: S3Settings = Field(default_factory=S3Settings)

@@ -15,7 +15,7 @@ from platform_core.identity.module import IdentityModule, build_identity
 from platform_core.learning.module import LearningModule, build_learning
 from platform_core.notifications.module import NotificationsModule, build_notifications
 from platform_core.platform.background import BackgroundTask
-from platform_core.platform.db.engine import create_engine, create_session_factory
+from platform_core.platform.db.engine import create_engine, create_service_engine, create_session_factory
 from platform_core.platform.db.unit_of_work import SqlAlchemyUnitOfWork
 from platform_core.platform.extensions import (
     Extension,
@@ -41,6 +41,8 @@ class Container:
     settings: Settings
     engine: AsyncEngine
     session_factory: async_sessionmaker[AsyncSession]
+    service_engine: AsyncEngine
+    service_session_factory: async_sessionmaker[AsyncSession]
     redis: Redis
     broker: BrokerConnection
     interview_runtime: httpx.AsyncClient
@@ -65,11 +67,15 @@ class Container:
     def unit_of_work(self) -> SqlAlchemyUnitOfWork:
         return SqlAlchemyUnitOfWork(self.session_factory)
 
+    def service_unit_of_work(self) -> SqlAlchemyUnitOfWork:
+        """Sees the rows of all workspaces. A message carries no access, so the consumers work with it."""
+        return SqlAlchemyUnitOfWork(self.service_session_factory)
+
     def readiness_checks(self) -> dict[str, ReadinessCheck]:
         return {"postgres": self._check_postgres, "redis": self._check_redis, "rabbitmq": self.broker.check}
 
     def background_tasks(self) -> list[BackgroundTask]:
-        consumers = [EventConsumer(item, self.broker, self.unit_of_work) for item in self.subscriptions]
+        consumers = [EventConsumer(item, self.broker, self.service_unit_of_work) for item in self.subscriptions]
         dispatcher = OutboxDispatcher(self.session_factory, self.broker, consumers)
         cleanup = OutboxCleanup(self.session_factory)
         return [
@@ -89,10 +95,12 @@ class Container:
         await self.interview_runtime.aclose()
         await self.redis.aclose()
         await self.engine.dispose()
+        await self.service_engine.dispose()
 
     async def _check_postgres(self) -> None:
-        async with self.engine.connect() as connection:
-            await connection.execute(text("SELECT 1"))
+        for engine in (self.engine, self.service_engine):
+            async with engine.connect() as connection:
+                await connection.execute(text("SELECT 1"))
 
     async def _check_redis(self) -> None:
         await self.redis.ping()
@@ -105,19 +113,25 @@ def build_container(
 ) -> Container:
     engine = create_engine(settings.postgres)
     session_factory = create_session_factory(engine)
-    candidate_profile = build_candidate_profile(settings, session_factory)
+    service_engine = create_service_engine(settings.postgres, settings.postgres_service)
+    service_session_factory = create_session_factory(service_engine)
+    candidate_profile = build_candidate_profile(settings, session_factory, service_session_factory)
     notifications = build_notifications(settings, session_factory)
     billing = build_billing(settings.billing, session_factory, notifications.plan_notifier)
-    training = build_training(settings, session_factory, billing.interview_usage)
+    training = build_training(settings, session_factory, service_session_factory, billing.interview_usage)
     interview_runtime = httpx.AsyncClient(
         base_url=settings.interview_runtime.url,
         headers={"X-Internal-Service-Token": settings.internal_service_token.get_secret_value()},
         timeout=settings.interview_runtime.timeout_seconds,
     )
-    assessment = build_assessment(settings, session_factory, interview_runtime, notifications.report_notifier)
-    learning = build_learning(settings, session_factory, billing.interview_usage)
+    assessment = build_assessment(
+        settings, session_factory, service_session_factory, interview_runtime, notifications.report_notifier
+    )
+    learning = build_learning(settings, session_factory, service_session_factory, billing.interview_usage)
     context = ExtensionContext(
-        unit_of_work=lambda: SqlAlchemyUnitOfWork(session_factory), services={IInterviewSessions: training.sessions}
+        unit_of_work=lambda: SqlAlchemyUnitOfWork(session_factory),
+        services={IInterviewSessions: training.sessions},
+        service_unit_of_work=lambda: SqlAlchemyUnitOfWork(service_session_factory),
     )
     registrations = [item.register(context) for item in extensions]
     subscriptions = [
@@ -146,6 +160,8 @@ def build_container(
         settings=settings,
         engine=engine,
         session_factory=session_factory,
+        service_engine=service_engine,
+        service_session_factory=service_session_factory,
         redis=redis,
         broker=BrokerConnection(settings.rabbitmq),
         interview_runtime=interview_runtime,

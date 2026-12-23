@@ -59,6 +59,7 @@ services:
       POSTGRES_DB: ${POSTGRES_NAME:-user_management}
       POSTGRES_MIGRATOR_PASSWORD: ${POSTGRES_MIGRATOR_PASSWORD:?set it in .env, see .env.example}
       POSTGRES_CORE_APP_PASSWORD: ${POSTGRES_CORE_APP_PASSWORD:?set it in .env, see .env.example}
+      POSTGRES_CORE_SERVICE_PASSWORD: ${POSTGRES_CORE_SERVICE_PASSWORD:?set it in .env, see .env.example}
       POSTGRES_INTERVIEW_APP_PASSWORD: ${POSTGRES_INTERVIEW_APP_PASSWORD:?set it in .env, see .env.example}
       POSTGRES_NOTIFICATION_APP_PASSWORD: ${POSTGRES_NOTIFICATION_APP_PASSWORD:?set it in .env, see .env.example}
     ports:
@@ -186,6 +187,8 @@ services:
     logging: *default-logging
     environment:
       <<: [*http-env, *core-app-env, *redis-env, *rabbitmq-env, *s3-env]
+      POSTGRES_SERVICE_USER: core_service
+      POSTGRES_SERVICE_PASSWORD: ${POSTGRES_CORE_SERVICE_PASSWORD}
       EXTENSIONS: "${EXTENSIONS:-[]}"
       LOG_LEVEL:
       RABBITMQ_SEND_EMAIL_QUEUE_NAME:

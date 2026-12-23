@@ -16,15 +16,24 @@ class ExtensionError(Exception):
     """An extension from the configuration cannot be used, so Core does not start."""
 
 
+def _no_service_access() -> SqlAlchemyUnitOfWork:
+    raise ExtensionError("Core has given no access to the rows of all workspaces")
+
+
 @dataclass(frozen=True)
 class ExtensionContext:
     """What Core gives to an extension. Everything else comes from the public.py files of the modules.
 
     ``services`` maps an interface from such a file to the implementation that Core has wired.
+
+    ``unit_of_work`` is for the requests: a protected table looks empty until ``require_access`` or
+    ``enter_workspace``. ``service_unit_of_work`` sees all workspaces and is only for background work. The handlers of
+    the subscriptions get such a unit of work already.
     """
 
     unit_of_work: Callable[[], SqlAlchemyUnitOfWork]
     services: Mapping[type[Any], object] = field(default_factory=dict)
+    service_unit_of_work: Callable[[], SqlAlchemyUnitOfWork] = _no_service_access
 
     def service[T](self, interface: type[T]) -> T:
         implementation = self.services.get(interface)

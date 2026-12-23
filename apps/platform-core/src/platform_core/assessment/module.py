@@ -49,14 +49,22 @@ class AssessmentModule:
 def build_assessment(
     settings: Settings,
     session_factory: async_sessionmaker[AsyncSession],
+    service_session_factory: async_sessionmaker[AsyncSession],
     runtime: httpx.AsyncClient,
     notifier: IReportNotifier,
     clock: Clock = utc_now,
 ) -> AssessmentModule:
-    """``runtime`` is a client of the internal API of Interview Runtime. The caller closes it."""
+    """``runtime`` is a client of the internal API of Interview Runtime. The caller closes it.
+
+    A report is protected by its workspace, so the background work, the internal API and the platform team use
+    ``service_session_factory``.
+    """
 
     def unit_of_work() -> AssessmentUnitOfWork:
         return AssessmentUnitOfWork(session_factory)
+
+    def service_unit_of_work() -> AssessmentUnitOfWork:
+        return AssessmentUnitOfWork(service_session_factory)
 
     interviews = RuntimeInterviewResults(runtime)
     requests = TextRequests(settings.rabbitmq.report_writer_queue_name)
@@ -74,13 +82,15 @@ def build_assessment(
     )
     public.include_router(create_progress_router(GetTrainingProgress(unit_of_work)))
     public.include_router(
-        create_feedback_admin_router(ListFeedback(unit_of_work), OpenTranscript(unit_of_work, interviews))
+        create_feedback_admin_router(
+            ListFeedback(service_unit_of_work), OpenTranscript(service_unit_of_work, interviews)
+        )
     )
     router = APIRouter()
     router.include_router(public)
     router.include_router(
         create_internal_reports_router(
-            GetTextsInput(unit_of_work), InternalServiceGuard(settings.internal_service_token)
+            GetTextsInput(service_unit_of_work), InternalServiceGuard(settings.internal_service_token)
         )
     )
     return AssessmentModule(
@@ -88,10 +98,14 @@ def build_assessment(
         errors=ASSESSMENT_ERRORS,
         background_tasks=(
             BackgroundTask(
-                "interview results", CollectResults(unit_of_work, interviews, requests, clock), interval_seconds=1
+                "interview results",
+                CollectResults(service_unit_of_work, interviews, requests, clock),
+                interval_seconds=1,
             ),
             BackgroundTask(
-                "overdue report texts", FinishOverdueTexts(unit_of_work, requests, finish, clock), interval_seconds=30
+                "overdue report texts",
+                FinishOverdueTexts(service_unit_of_work, requests, finish, clock),
+                interval_seconds=30,
             ),
         ),
         subscriptions=(

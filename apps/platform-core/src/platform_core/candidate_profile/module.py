@@ -37,10 +37,17 @@ class CandidateProfileModule:
 
 
 def build_candidate_profile(
-    settings: Settings, session_factory: async_sessionmaker[AsyncSession]
+    settings: Settings,
+    session_factory: async_sessionmaker[AsyncSession],
+    service_session_factory: async_sessionmaker[AsyncSession],
 ) -> CandidateProfileModule:
+    """A CV is protected by its workspace, so the work without one uses ``service_session_factory``."""
+
     def unit_of_work() -> CandidateProfileUnitOfWork:
         return CandidateProfileUnitOfWork(session_factory)
+
+    def service_unit_of_work() -> CandidateProfileUnitOfWork:
+        return CandidateProfileUnitOfWork(service_session_factory)
 
     storage = S3CvStorage(settings.s3)
     requests = AnalysisRequests(settings.rabbitmq.cv_analyzer_queue_name)
@@ -53,16 +60,20 @@ def build_candidate_profile(
     router = APIRouter()
     router.include_router(public)
     router.include_router(
-        create_internal_cv_router(unit_of_work, InternalServiceGuard(settings.internal_service_token))
+        create_internal_cv_router(service_unit_of_work, InternalServiceGuard(settings.internal_service_token))
     )
     return CandidateProfileModule(
         router=router,
         errors=CV_ERRORS,
         subscription=create_results_subscription(settings.rabbitmq.cv_results_queue_name),
         background_tasks=(
-            BackgroundTask("overdue CV analyses", RepeatOverdueAnalyses(unit_of_work, requests), interval_seconds=60),
-            BackgroundTask("CV file deletion", DeleteCvFiles(unit_of_work, storage), interval_seconds=5),
-            BackgroundTask("CV file cleanup", DeleteOrphanCvFiles(unit_of_work, storage), interval_seconds=3600),
+            BackgroundTask(
+                "overdue CV analyses", RepeatOverdueAnalyses(service_unit_of_work, requests), interval_seconds=60
+            ),
+            BackgroundTask("CV file deletion", DeleteCvFiles(service_unit_of_work, storage), interval_seconds=5),
+            BackgroundTask(
+                "CV file cleanup", DeleteOrphanCvFiles(service_unit_of_work, storage), interval_seconds=3600
+            ),
         ),
         workspace_step=DeleteCvsOfFormerMember(),
         deletion_step=DeleteCvsOfAccount(),

@@ -2,7 +2,7 @@ from datetime import datetime
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import CheckConstraint, DateTime, ForeignKey, Index, String, UniqueConstraint, text
+from sqlalchemy import CheckConstraint, DateTime, ForeignKey, Index, String, UniqueConstraint, func, text
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -85,7 +85,10 @@ class InterviewSessionORM(Base):
     """The session keeps its context, so later changes of the template or the CV do not reach it.
 
     A deleted workspace takes its sessions and its templates with it. Otherwise a version with sessions stays. The
-    two partial indexes serve the rule of one active session and the search for the overdue ones.
+    partial indexes serve the rule of one active session and the searches for the overdue rows.
+
+    ``texts_expire_at`` is set when the person leaves the organization, and a return before it clears it. After it the
+    transcript and the texts of the report are erased, and ``texts_erased_at`` is set.
     """
 
     __tablename__ = "interview_sessions"
@@ -108,6 +111,11 @@ class InterviewSessionORM(Base):
         ),
         Index("ix_interview_sessions_start_deadline", "start_deadline", postgresql_where=text("status = 'created'")),
         Index("ix_interview_sessions_user_id", "user_id"),
+        Index(
+            "ix_interview_sessions_texts_expire_at",
+            "texts_expire_at",
+            postgresql_where=text("texts_expire_at IS NOT NULL"),
+        ),
         Index("ix_interview_sessions_template_version_id", "template_version_id"),
     )
 
@@ -128,3 +136,22 @@ class InterviewSessionORM(Base):
     start_deadline: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    texts_expire_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    texts_erased_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class RuntimeErasureORM(Base):
+    """A session whose data must disappear from Interview Runtime. The row outlives the session."""
+
+    __tablename__ = "runtime_erasures"
+    __table_args__ = (
+        Index("ix_runtime_erasures_next_attempt_at", "next_attempt_at"),
+        Index("ix_runtime_erasures_user_id", "user_id"),
+    )
+
+    session_id: Mapped[UUID] = mapped_column(primary_key=True)
+    user_id: Mapped[UUID | None]
+    only_cv: Mapped[bool] = mapped_column(server_default=text("false"))
+    attempts: Mapped[int] = mapped_column(server_default=text("0"))
+    next_attempt_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    requested_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

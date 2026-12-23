@@ -6,13 +6,14 @@ from alembic.config import Config
 from alembic.script import ScriptDirectory
 from sqlalchemy import Row, inspect, text
 from sqlalchemy.engine import Connection
+from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import create_async_engine
 
 from platform_core.config import PostgresSettings, Settings
 from platform_core.main import create_app
 from platform_core.platform.db.base import Base
 from platform_core.platform.db.legacy_tables import LEGACY_TABLES
-from tests.integration_tests.conftest import empty_database, execute
+from tests.integration_tests.conftest import SERVICE_ROLE, empty_database, execute
 
 # The last revision that user-management-service applied itself.
 LAST_USER_MANAGEMENT_REVISION = "6df8a9b0c1d2"
@@ -82,6 +83,16 @@ def test_history_is_complete_and_has_one_head(alembic_config: Config) -> None:
     revisions = [revision.revision for revision in script.walk_revisions()][::-1]
     assert revisions[: len(HISTORY)] == HISTORY
     assert script.get_heads() == [revisions[-1]]
+
+
+def test_migration_needs_the_service_role(clean_database: None, alembic_config: Config) -> None:
+    command.upgrade(alembic_config, "a4c6e8f0b2d5")
+    asyncio.run(execute(f"ALTER ROLE {SERVICE_ROLE} RENAME TO {SERVICE_ROLE}_hidden"))
+    try:
+        with pytest.raises(DBAPIError, match="add-core-service-role.sh"):
+            command.upgrade(alembic_config, "c8e0a2b4d6f7")
+    finally:
+        asyncio.run(execute(f"ALTER ROLE {SERVICE_ROLE}_hidden RENAME TO {SERVICE_ROLE}"))
 
 
 def test_core_starts_on_an_empty_database(clean_database: None, alembic_config: Config) -> None:

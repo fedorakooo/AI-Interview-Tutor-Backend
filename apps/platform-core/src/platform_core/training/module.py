@@ -64,11 +64,17 @@ class TrainingModule:
 def build_training(
     settings: Settings,
     session_factory: async_sessionmaker[AsyncSession],
+    service_session_factory: async_sessionmaker[AsyncSession],
     usage: IInterviewUsage,
     clock: Clock = utc_now,
 ) -> TrainingModule:
+    """A session is protected by its workspace, so the work without one uses ``service_session_factory``."""
+
     def unit_of_work() -> TrainingUnitOfWork:
         return TrainingUnitOfWork(session_factory)
+
+    def service_unit_of_work() -> TrainingUnitOfWork:
+        return TrainingUnitOfWork(service_session_factory)
 
     # A missing key does not stop Core. It only switches off the drafts from text.
     models = AiModels(settings.training.draft_models, AiProviderSettings())
@@ -103,7 +109,7 @@ def build_training(
     router.include_router(public)
     router.include_router(
         create_internal_sessions_router(
-            GetSessionContext(unit_of_work), InternalServiceGuard(settings.internal_service_token)
+            GetSessionContext(service_unit_of_work), InternalServiceGuard(settings.internal_service_token)
         )
     )
     load_catalogue = LoadCatalogue(unit_of_work, read_catalogue)
@@ -113,10 +119,10 @@ def build_training(
         background_tasks=(
             BackgroundTask("training catalogue", load_catalogue, interval_seconds=3600),
             BackgroundTask(
-                "overdue interview sessions", ExpireSessions(unit_of_work, usage, clock), interval_seconds=30
+                "overdue interview sessions", ExpireSessions(service_unit_of_work, usage, clock), interval_seconds=30
             ),
             BackgroundTask(
-                "old interview drafts", DeleteOldDrafts(unit_of_work, limit.period, clock), interval_seconds=600
+                "old interview drafts", DeleteOldDrafts(service_unit_of_work, limit.period, clock), interval_seconds=600
             ),
         ),
         subscription=SessionEvents(TrainingUnitOfWork.sharing, usage).subscription(
