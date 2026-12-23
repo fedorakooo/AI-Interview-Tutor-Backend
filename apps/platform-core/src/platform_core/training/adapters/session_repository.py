@@ -146,6 +146,11 @@ class SessionRepository(ISessionRepository):
             .returning(InterviewSessionORM.id)
         )
 
+    async def delete(self, session_id: UUID) -> None:
+        await self._change(
+            delete(InterviewSessionORM).where(InterviewSessionORM.id == session_id).returning(InterviewSessionORM.id)
+        )
+
     async def delete_all(self, workspace_id: UUID) -> list[UUID]:
         return await self._change(
             delete(InterviewSessionORM)

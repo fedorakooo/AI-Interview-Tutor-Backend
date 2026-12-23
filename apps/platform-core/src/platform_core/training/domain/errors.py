@@ -42,6 +42,14 @@ class SessionFinishedError(Exception):
     """The interview has ended, so nobody can connect to it again."""
 
 
+class SessionNotFinishedError(Exception):
+    """The interview can still start or go on, so it cannot be deleted yet."""
+
+
+class SessionKeptByOrganizationError(Exception):
+    """An organization keeps the results of its members until the end of their term."""
+
+
 class SelfTrainingDisabledError(Exception):
     """The organization does not let its members start interviews on their own."""
 

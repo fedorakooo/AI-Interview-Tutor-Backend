@@ -30,6 +30,7 @@ from platform_core.training.api.session_routes import create_internal_sessions_r
 from platform_core.training.application.catalogue import ListCatalogue, LoadCatalogue
 from platform_core.training.application.drafting import Drafting, DraftLimit
 from platform_core.training.application.erasure import (
+    DeleteInterview,
     DeleteOldSessions,
     EraseRuntimeData,
     EraseSessionsOfAccount,
@@ -116,7 +117,13 @@ def build_training(
         )
     )
     start_session = StartSession(unit_of_work, sessions)
-    public.include_router(create_sessions_router(start_session, IssueConnectionToken(unit_of_work, issuer, clock)))
+    public.include_router(
+        create_sessions_router(
+            start_session,
+            IssueConnectionToken(unit_of_work, issuer, clock),
+            DeleteInterview(unit_of_work, clock),
+        )
+    )
     draft_interview = DraftInterview(unit_of_work, drafting, usage, draft_lifetime, clock)
     public.include_router(create_interview_drafts_router(draft_interview, start_session))
     router = APIRouter()

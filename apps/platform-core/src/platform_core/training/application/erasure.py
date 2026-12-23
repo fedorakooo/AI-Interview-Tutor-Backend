@@ -13,12 +13,20 @@ from platform_core.identity.public import IAccountDeletionStep
 from platform_core.platform.clock import Clock
 from platform_core.platform.db.unit_of_work import SqlAlchemyUnitOfWork
 from platform_core.training.application.interfaces import IRuntimeData, ITrainingUnitOfWork, RuntimeErasureError
+from platform_core.training.domain.errors import (
+    SessionKeptByOrganizationError,
+    SessionNotFinishedError,
+    SessionNotFoundError,
+)
 from platform_core.workspaces.public import (
     FORMER_MEMBER_TEXTS_LIFETIME,
     Invitation,
     IRetentionStep,
     IWorkspaceStep,
+    Permission,
     Workspace,
+    WorkspaceKind,
+    require_access,
 )
 
 logger = logging.getLogger(__name__)
@@ -52,6 +60,34 @@ class EraseRuntimeData:
         async with self._unit_of_work() as uow:
             await uow.runtime_erasures.finish(erasure)
         return True
+
+
+class DeleteInterview:
+    """A person deletes one interview of the personal workspace. It still counts as used."""
+
+    def __init__(self, unit_of_work: Callable[[], ITrainingUnitOfWork], clock: Clock) -> None:
+        self._unit_of_work = unit_of_work
+        self._clock = clock
+
+    async def __call__(self, workspace_id: UUID, user_id: UUID, session_id: UUID) -> None:
+        async with self._unit_of_work() as uow:
+            access = await require_access(workspace_id, user_id, Permission.VIEW, uow)
+            if access.workspace.kind != WorkspaceKind.PERSONAL:
+                raise SessionKeptByOrganizationError()
+            session = await uow.sessions.get(session_id, for_update=True)
+            if session is None or (session.workspace_id, session.user_id) != (workspace_id, user_id):
+                raise SessionNotFoundError()
+            if session.is_open:
+                raise SessionNotFinishedError()
+            await uow.sessions.delete(session_id)
+            await uow.runtime_erasures.add([session_id], self._clock(), user_id=user_id)
+            uow.audit.record(
+                "training.session_deleted",
+                actor_user_id=user_id,
+                target_type="interview_session",
+                target_id=session_id,
+                workspace_id=workspace_id,
+            )
 
 
 class EraseSessionsOfAccount(IAccountDeletionStep):

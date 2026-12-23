@@ -7950,6 +7950,65 @@
       }
     },
     "/api/v1/workspaces/{workspace_id}/interview-sessions/{session_id}": {
+      "delete": {
+        "description": "Delete an own interview of the personal workspace with its transcript and report. It still counts as used.",
+        "operationId": "delete_session_api_v1_workspaces__workspace_id__interview_sessions__session_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "workspace_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Workspace Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Session Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "403": {
+            "description": "An organization keeps the results of its members (INTERVIEW_KEPT_BY_ORGANIZATION)"
+          },
+          "404": {
+            "description": "Unknown workspace or interview"
+          },
+          "409": {
+            "description": "The interview has not ended (INTERVIEW_SESSION_NOT_FINISHED)"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Delete Session",
+        "tags": [
+          "Interview sessions"
+        ]
+      },
       "get": {
         "operationId": "get_one_interview_api_v1_workspaces__workspace_id__interview_sessions__session_id__get",
         "parameters": [

@@ -212,6 +212,10 @@ class ISessionRepository(ABC):
         """Delete the sessions with their reports. One that never started counts from its deadline."""
 
     @abstractmethod
+    async def delete(self, session_id: UUID) -> None:
+        """Delete the session with its report."""
+
+    @abstractmethod
     async def delete_all(self, workspace_id: UUID) -> list[UUID]: ...
 
 
