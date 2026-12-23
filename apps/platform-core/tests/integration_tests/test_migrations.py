@@ -606,7 +606,7 @@ def test_removal_accepts_the_copy_of_an_erased_organization(clean_database: None
             f" VALUES ('workspace.erased', '{ALICE}', 'workspace', '{CLOSED}')",
         )
     )
-    command.upgrade(alembic_config, "head")
+    command.upgrade(alembic_config, REMOVAL)
     assert query("SELECT version_num FROM alembic_version") == [(REMOVAL,)]
     assert query(f"SELECT 1 FROM workspaces WHERE id = '{CLOSED}'") == []
 
