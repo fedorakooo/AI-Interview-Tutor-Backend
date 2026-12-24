@@ -39,6 +39,7 @@ def build_interview_content(
     draft: GeneratedDraft, draft_id: UUID, *, level: InterviewLevel, language: InterviewLanguage
 ) -> TemplateContent:
     safe = GeneratedDraft(
+        is_technical=draft.is_technical,
         title=clean_phrase(draft.title, 200),
         topics=[_clean_topic(topic) for topic in draft.topics],
         question_count=QUESTION_COUNT,
@@ -67,7 +68,10 @@ def build_chosen_content(
         topics.append(GeneratedTopic(skill=topic.name, weight=1, **words.model_dump(exclude={"topic_number"})))
         reasons.setdefault(clean_topic_name(topic.name).casefold(), topic.reason)
     content = build_interview_content(
-        GeneratedDraft(title=request.title, topics=topics), draft_id, level=request.level, language=request.language
+        GeneratedDraft(is_technical=True, title=request.title, topics=topics),
+        draft_id,
+        level=request.level,
+        language=request.language,
     )
     return content, {topic.id: reasons[topic.skill.casefold()] for topic in content.template.topics}
 

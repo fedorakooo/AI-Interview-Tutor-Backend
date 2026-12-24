@@ -28,6 +28,7 @@ from tests.integration_tests.training.test_sessions import answer, get_context
 SECRET = "Call Robin Vale about the zebra project"
 TEXT = f"Backend developer. SQL, REST and Docker. {SECRET}"
 DRAFT = {
+    "is_technical": True,
     "title": "Backend developer",
     "description": "Hidden description",
     "topics": [
@@ -163,7 +164,8 @@ async def test_wrong_text_is_refused_before_the_model(
 @pytest.mark.parametrize(
     ("replies", "expected"),
     [
-        ([{"title": "Pancakes", "topics": []}], (422, "TRAINING_TEMPLATE_TEXT_UNSUITABLE")),
+        ([{**DRAFT, "topics": []}], (422, "TRAINING_TEMPLATE_TEXT_UNSUITABLE")),
+        ([{**DRAFT, "is_technical": False}], (422, "TRAINING_TEMPLATE_TEXT_UNSUITABLE")),
         ([AiRequestRejectedError()], (503, "TRAINING_TEMPLATE_DRAFT_UNAVAILABLE")),
         ([AiUnavailableError()], (503, "TRAINING_TEMPLATE_DRAFT_UNAVAILABLE")),
     ],

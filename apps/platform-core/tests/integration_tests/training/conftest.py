@@ -37,6 +37,7 @@ from tests.integration_tests.identity.conftest import Session, running_identity
 from tests.integration_tests.workspaces.conftest import Workspaces
 
 GENERATED = {
+    "is_technical": True,
     "title": "Databases",
     "duration_minutes": 20,
     "topics": [{"skill": "SQL", "weight": 2, "must_cover": ["joins"]}, {"skill": "Indexes", "weight": 1}],

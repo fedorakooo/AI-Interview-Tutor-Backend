@@ -99,6 +99,7 @@ REPORT_SUMMARY = "Strong on concurrency, adequate on databases."
 
 JOB_TEXT = "Backend developer who tunes SQL and builds REST services"
 JOB_DRAFT = {
+    "is_technical": True,
     "title": "Backend developer",
     "topics": [
         {"skill": "SQL", "required": True, "weight": 2},

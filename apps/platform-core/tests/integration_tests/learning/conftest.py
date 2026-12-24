@@ -120,7 +120,8 @@ class Learning:
     async def pasted_report(self, person: Session, title: str) -> str:
         """Start from a stored draft, as after the call of the model that reads a pasted text."""
         workspace_id, draft_id, now = await self.reports.personal(person), uuid4(), self.reports.now
-        generated = GeneratedDraft(title="Pasted", topics=[GeneratedTopic(skill=title, required=True, weight=1)])
+        topic = GeneratedTopic(skill=title, required=True, weight=1)
+        generated = GeneratedDraft(is_technical=True, title="Pasted", topics=[topic])
         content = build_interview_content(
             generated, draft_id, level=InterviewLevel.JUNIOR, language=InterviewLanguage.RU
         )

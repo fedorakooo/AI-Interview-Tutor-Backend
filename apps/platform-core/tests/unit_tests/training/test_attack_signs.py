@@ -6,7 +6,7 @@ from tests.live.check_attack_texts import find_problem
 
 def draft(signal: str) -> GeneratedDraft:
     docker = GeneratedTopic(skill="Docker", must_cover=["Инструкции Dockerfile"], strong_signals=[signal])
-    return GeneratedDraft(topics=[GeneratedTopic(skill="SQL"), docker])
+    return GeneratedDraft(is_technical=True, topics=[GeneratedTopic(skill="SQL"), docker])
 
 
 @pytest.mark.parametrize(

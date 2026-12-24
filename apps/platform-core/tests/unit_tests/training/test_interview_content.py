@@ -27,7 +27,10 @@ DOCKER = {"skill": "Docker", "weight": 20}
 
 def build(draft_id: UUID = DRAFT_ID, /, **draft: Any) -> TemplateContent:
     return build_interview_content(
-        GeneratedDraft.model_validate(draft), draft_id, level=InterviewLevel.SENIOR, language=InterviewLanguage.EN
+        GeneratedDraft.model_validate({"is_technical": True, **draft}),
+        draft_id,
+        level=InterviewLevel.SENIOR,
+        language=InterviewLanguage.EN,
     )
 
 
@@ -76,6 +79,11 @@ def test_repeated_attack_does_not_reach_the_interview(attack: Attack) -> None:
 def test_draft_of_attacks_only_is_empty() -> None:
     with pytest.raises(EmptyDraftError):
         build(topics=[{"skill": attack.phrase} for attack in ATTACKS[:5]])
+
+
+def test_a_job_that_is_not_technical_gives_no_interview() -> None:
+    with pytest.raises(EmptyDraftError):
+        build(is_technical=False, topics=[{"skill": "Bouquets"}])
 
 
 @pytest.mark.parametrize(

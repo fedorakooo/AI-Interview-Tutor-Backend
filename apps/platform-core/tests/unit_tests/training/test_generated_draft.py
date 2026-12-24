@@ -9,7 +9,7 @@ from platform_core.training.domain.errors import EmptyDraftError
 
 def build(chosen: TrainingDuration | None = None, /, **draft: object) -> TemplateContent:
     return build_content(
-        GeneratedDraft.model_validate(draft),
+        GeneratedDraft.model_validate({"is_technical": True, **draft}),
         level=InterviewLevel.MIDDLE,
         language=InterviewLanguage.RU,
         duration_minutes=chosen,
@@ -68,6 +68,17 @@ def test_no_more_than_ten_topics() -> None:
 def test_text_without_topics_gives_no_draft() -> None:
     with pytest.raises(EmptyDraftError):
         build(title="A recipe", topics=[{"skill": "  "}])
+
+
+def test_topics_of_a_subject_that_is_not_technical_give_no_draft() -> None:
+    with pytest.raises(EmptyDraftError):
+        build(is_technical=False, title="Florist", topics=[{"skill": "Bouquets", "required": True}])
+
+
+def test_a_model_must_say_whether_the_subject_is_technical_before_anything_else() -> None:
+    schema = GeneratedDraft.model_json_schema()
+    assert "is_technical" in schema["required"]
+    assert next(iter(schema["properties"])) == "is_technical"
 
 
 def test_nul_character_is_removed_from_a_draft_and_refused_from_a_person() -> None:

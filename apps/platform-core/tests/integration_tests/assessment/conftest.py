@@ -68,6 +68,7 @@ ERASURE = "/api/internal/erasure/"
 SKIPPED_TEXT = "Не знаю, дальше"
 # The answer of the model to every pasted text. The system template about Python has a topic with the same name.
 JOB_DRAFT: dict[str, Any] = {
+    "is_technical": True,
     "title": "Python developer",
     "topics": [{"skill": "Data structures and mutability", "required": True, "weight": 1}],
 }

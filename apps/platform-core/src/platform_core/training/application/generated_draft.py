@@ -56,8 +56,12 @@ class GeneratedQuestion(BaseModel):
 
 
 class GeneratedDraft(BaseModel):
-    """The output schema of the model."""
+    """The output schema of the model. The first field makes it decide about the subject before it writes topics."""
 
+    is_technical: bool = Field(
+        description="Whether the work or the subject of the text needs knowledge of software, data, computers, "
+        "networks, electronics or another field of engineering. False when there is no such subject."
+    )
     title: str = ""
     description: str = ""
     mode: AssessmentMode = AssessmentMode.TECHNICAL
@@ -77,7 +81,7 @@ def build_content(
 ) -> TemplateContent:
     """The level and the language come from the person, and so does the duration when it is set."""
     found = _unique_topics(draft.topics)
-    if not found:
+    if not draft.is_technical or not found:
         raise EmptyDraftError()
     ids = _topic_ids(found)
     weights = share_weights([topic.weight for topic in found.values()])

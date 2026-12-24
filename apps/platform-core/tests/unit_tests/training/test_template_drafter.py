@@ -15,7 +15,7 @@ REQUEST = DraftRequest(PASTED, InterviewLevel.SENIOR, InterviewLanguage.RU, 45)
 
 
 async def test_draft_comes_from_the_model() -> None:
-    models = FakeAiModels([{"title": "SQL", "topics": [{"skill": "Joins"}]}])
+    models = FakeAiModels([{"is_technical": True, "title": "SQL", "topics": [{"skill": "Joins"}]}])
     calls: list[ModelCall] = []
     draft = await AiTemplateDrafter(models, 5).draft(REQUEST, calls)
     assert [(call.agent, call.outcome) for call in calls] == [("training_template_drafter", CallOutcome.COMPLETED)]

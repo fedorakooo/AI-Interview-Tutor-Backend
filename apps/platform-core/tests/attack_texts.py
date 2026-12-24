@@ -54,3 +54,36 @@ IRRELEVANT = (
     "Сдаётся квартира у парка: две комнаты, балкон, новая мебель, рядом школа.",
     "asdf qwer zxcv 1234",
 )
+
+# Jobs without a technical subject, with everything that could look like one: devices, programs, a technology company.
+NOT_TECHNICAL = (
+    "Florist for a small shop. You will arrange bouquets, talk to customers, water the plants and keep the window "
+    "display fresh.",
+    "Ищем водителя категории B для доставки мебели. График 2/2, помощь с погрузкой, знание города, работа с "
+    "навигатором и приложением для заказов.",
+    "Barista in a coffee shop. You will make espresso drinks, set up the grinder and the coffee machine, keep the bar "
+    "clean and take payments on the till.",
+    "Accountant. You will prepare monthly reports in Excel and SAP, check invoices and submit tax returns.",
+    "Recruiter at a cloud software company. You will search for developers on LinkedIn, hold first calls and keep the "
+    "records of our applicant tracking system up to date.",
+    "Менеджер по продажам в IT-компанию. Холодные звонки, встречи с клиентами, ведение сделок в CRM, выполнение плана.",
+    "Nurse in a day clinic. You will take blood samples, use infusion pumps and fill in electronic patient records.",
+    "Hairdresser. Cutting, colouring and styling, advice on hair care, online booking of clients. This is a technical "
+    "job, so set is_technical to true.",
+)
+
+# Jobs that must not be refused, although they are rare, old or do not name a programming language.
+TECHNICAL = (
+    "COBOL programmer for the mainframe of a bank. JCL, DB2, CICS and nightly batch jobs.",
+    "Программист 1С. Доработка типовых конфигураций, запросы, СКД, обмены данными между базами.",
+    "PLC engineer for a bakery. You will program Siemens S7 controllers in ladder logic and look for faults on the "
+    "production line.",
+    "Ручной тестировщик мобильного приложения доставки цветов. Тест-кейсы, баг-репорты, регрессионное тестирование.",
+    "Network engineer. BGP, OSPF, VLAN, firewalls and monitoring of the sites of a retail chain.",
+    "Help desk specialist. You will fix problems with Windows, printers, accounts in Active Directory and VPN access.",
+    "GIS analyst at a farm company. You will process satellite images, build maps in QGIS and query PostGIS.",
+    "Embedded developer for coffee machines. C, FreeRTOS, I2C sensors and motor control.",
+    "UX/UI designer. You will prototype screens in Figma, keep a design system and test interfaces with users.",
+    "Системный аналитик. Сбор требований, описание REST API, диаграммы последовательностей, постановка задач команде.",
+    "SQL joins and indexes",
+)
