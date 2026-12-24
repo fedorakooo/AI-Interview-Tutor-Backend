@@ -175,7 +175,10 @@ class PaymentSettings(BaseSettings):
     # A JSON list.
     packs: tuple[PackSettings, ...] = ()
 
-    model_config = SettingsConfigDict(env_prefix="PAYMENTS_", env_file=".env", extra="ignore", env_ignore_empty=True)
+    # The error of an incomplete configuration would print the keys into the log.
+    model_config = SettingsConfigDict(
+        env_prefix="PAYMENTS_", env_file=".env", extra="ignore", env_ignore_empty=True, hide_input_in_errors=True
+    )
 
     @model_validator(mode="after")
     def check_completeness(self) -> Self:

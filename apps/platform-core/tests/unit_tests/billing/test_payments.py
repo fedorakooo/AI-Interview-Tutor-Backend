@@ -3,6 +3,7 @@ from datetime import UTC, datetime, timedelta
 from uuid import uuid4
 
 import pytest
+from pydantic import SecretStr, ValidationError
 
 from platform_core.billing.domain.errors import PlanNotAvailableError
 from platform_core.billing.domain.payments import (
@@ -14,7 +15,7 @@ from platform_core.billing.domain.payments import (
 )
 from platform_core.billing.domain.plans import Plan, PlanLimits
 from platform_core.billing.domain.subscription import PlanTerms, Subscription
-from platform_core.config import BillingSettings
+from platform_core.config import BillingSettings, PaymentSettings
 
 START = datetime(2026, 1, 31, 12, tzinfo=UTC)
 FEBRUARY = START.replace(month=2, day=28)
@@ -110,3 +111,18 @@ def test_a_paid_plan_must_fit_the_workspace() -> None:
     with pytest.raises(PlanNotAvailableError):
         subscription.follow_payment(copy(REMOTE), LIMITS, is_organization=False)
     assert subscription == Subscription.trial(WORKSPACE, START)
+
+
+def test_an_incomplete_configuration_does_not_print_the_keys() -> None:
+    with pytest.raises(ValidationError) as error:
+        PaymentSettings(provider="stripe", stripe_secret_key=SecretStr("sk_test_hidden"))
+    assert "PAYMENTS_STRIPE_WEBHOOK_SECRET" in str(error.value)
+    assert "hidden" not in str(error.value) and "input_value" not in str(error.value)
+
+
+def test_the_environment_does_not_print_the_keys(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("PAYMENTS_PROVIDER", "stripe")
+    monkeypatch.setenv("PAYMENTS_STRIPE_SECRET_KEY", "sk_test_hidden")
+    with pytest.raises(ValidationError) as error:
+        PaymentSettings()
+    assert "hidden" not in str(error.value)
