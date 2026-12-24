@@ -2,7 +2,6 @@ from uuid import UUID
 
 import httpx
 from contracts.assessment import ReportTextsInput
-from contracts.messaging import TextTaskInput
 from contracts.messaging import QuizAnswerInput, QuizInput, TextTaskInput
 
 from src.application.errors import TaskGoneError, WritingError
