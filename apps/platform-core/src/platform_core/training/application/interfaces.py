@@ -1,7 +1,8 @@
 from abc import ABC, abstractmethod
-from collections.abc import Awaitable, Callable, Collection
+from collections.abc import Awaitable, Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime
+from typing import Any
 from uuid import UUID
 
 from ai_providers import ModelCall
@@ -17,7 +18,7 @@ from platform_core.platform.audit.log import IAuditLog
 from platform_core.platform.db.unit_of_work import SqlAlchemyUnitOfWork
 from platform_core.platform.messaging.interfaces import IOutbox
 from platform_core.training.application.content import CatalogueTemplate, TemplateContent
-from platform_core.training.application.generated_draft import GeneratedDraft
+from platform_core.training.application.generated_draft import GeneratedDraft, GeneratedTexts
 from platform_core.training.domain.interview_draft import InterviewDraft
 from platform_core.training.domain.session import InterviewSession, SessionSource, SessionStatus
 from platform_core.training.domain.template import OrganizationTemplate, TemplateVersion
@@ -50,6 +51,24 @@ class DraftRequest:
     level: InterviewLevel
     language: InterviewLanguage
     duration_minutes: TrainingDuration | None = None
+
+
+@dataclass(frozen=True)
+class ChosenTopic:
+    """A topic that another module has chosen. ``reason`` is ready for JSON and stays with the interview."""
+
+    name: str
+    reason: Mapping[str, Any]
+
+
+@dataclass(frozen=True, kw_only=True)
+class ChosenTopics:
+    """What an interview is about. The first topic is the most important one."""
+
+    title: str
+    level: InterviewLevel
+    language: InterviewLanguage
+    topics: Sequence[ChosenTopic]
 
 
 @dataclass(frozen=True)
@@ -355,5 +374,26 @@ class ITemplateDrafter(ABC):
 
         Every call that may cost money is added to ``calls``, also when this method raises.
 
-        Raises DraftUnavailableError, or EmptyDraftError when the provider refuses the text.
+        Raises DraftUnavailableError for every failure. A text without topics gives a draft without topics.
+        """
+
+
+class ITopicWriter(ABC):
+    @abstractmethod
+    async def write(self, request: ChosenTopics, calls: list[ModelCall]) -> list[GeneratedTexts]:
+        """Word what the interviewer asks about the chosen topics. ``calls`` receives every call of a model.
+
+        A topic can be missing in the answer. Raises DraftUnavailableError.
+        """
+
+
+class IInterviewDrafts(ABC):
+    """Lets another module propose an interview about the topics that it has chosen."""
+
+    @abstractmethod
+    async def create(self, workspace_id: UUID, user_id: UUID, request: ChosenTopics) -> Draft:
+        """Check the access, the usage and the limit of the drafts. The model gets no other choice than the wording.
+
+        Call it without an open transaction, because the model answers slowly. The person starts the interview from the
+        draft like from the one of a pasted text.
         """

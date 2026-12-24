@@ -6,6 +6,7 @@ import pytest
 from ai_providers import ModelCall
 from ai_providers.testing import FakeAiModels
 from contracts.interview import InterviewLanguage, InterviewLevel
+from sqlalchemy import text
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncEngine
 
@@ -196,3 +197,42 @@ async def test_unknown_template_is_not_found(training: Training) -> None:
     acme = await training.organization(owner)
     response = await owner.request("GET", f"/workspaces/{acme}/training-templates/{uuid4()}")
     assert (response.status_code, response.json()["code"]) == (404, "TRAINING_TEMPLATE_NOT_FOUND")
+
+
+def _demanding(question_count: int) -> dict[str, Any]:
+    topics = [
+        {"id": name, "skill": name, "required": True, "weight": 50, "min_evidence": 3} for name in ("sql", "indexes")
+    ]
+    return {"topics": topics, "question_count": question_count}
+
+
+async def test_required_evidence_must_fit_the_question_count(training: Training) -> None:
+    owner = await training.person("alice")
+    acme = await training.organization(owner)
+    url = f"/workspaces/{acme}/training-templates"
+    template = await training.create(acme, owner, **_demanding(6))
+
+    for response in (
+        await owner.request("POST", url, json=content(**_demanding(5))),
+        await owner.request("PUT", f"{url}/{template}/draft", json=content(**_demanding(5))),
+    ):
+        assert (response.status_code, response.json()["code"]) == (422, "TRAINING_TEMPLATE_EVIDENCE_DOES_NOT_FIT")
+        assert "need 6 answers" in response.json()["detail"] and "only 5 questions" in response.json()["detail"]
+
+
+async def test_stored_template_with_too_much_evidence_loads_but_is_not_published(
+    training: Training, engine: AsyncEngine
+) -> None:
+    owner = await training.person("alice")
+    acme = await training.organization(owner)
+    url = f"/workspaces/{acme}/training-templates"
+    template = await training.create(acme, owner, **_demanding(6))
+    async with engine.begin() as connection:
+        await connection.execute(
+            text("UPDATE training_templates SET draft = jsonb_set(draft, '{template,question_count}', '5')")
+        )
+
+    draft = await owner.request("GET", f"{url}/{template}/draft")
+    assert (draft.status_code, draft.json()["content"]["template"]["question_count"]) == (200, 5)
+    refused = await owner.request("POST", f"{url}/{template}/versions")
+    assert (refused.status_code, refused.json()["code"]) == (422, "TRAINING_TEMPLATE_EVIDENCE_DOES_NOT_FIT")

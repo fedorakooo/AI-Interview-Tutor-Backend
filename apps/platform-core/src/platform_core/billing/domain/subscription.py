@@ -10,6 +10,7 @@ from platform_core.billing.domain.errors import (
     SeatLimitReachedError,
     SeatsTakenError,
 )
+from platform_core.billing.domain.payments import PaidSubscription
 from platform_core.billing.domain.plans import UNLIMITED, InterviewLimit, Plan, PlanLimits
 from platform_core.billing.domain.usage_period import UsagePeriod, month_around
 
@@ -36,6 +37,7 @@ class Subscription:
 
     ``period_start`` is the activation and ``period_end`` is the moment when the plan stops, not the end of a month.
     Without ``period_end`` the plan has no end. The plan is empty in an organization that never had one.
+    ``paid_subscription_id`` names the online subscription that gave the plan.
     """
 
     workspace_id: UUID
@@ -44,6 +46,7 @@ class Subscription:
     period_end: datetime | None = None
     seats: int | None = None
     interviews_per_seat: int | None = None
+    paid_subscription_id: str | None = None
 
     @classmethod
     def trial(cls, workspace_id: UUID, start: datetime) -> "Subscription":
@@ -82,6 +85,21 @@ class Subscription:
             raise SeatsTakenError()
         self.plan, self.seats, self.period_start, self.period_end = plan, seats, start, end
         self.interviews_per_seat = limits.team_interviews_per_seat if plan == Plan.TEAM else None
+        self.paid_subscription_id = None
+
+    def is_given_by_hand(self, now: datetime) -> bool:
+        """Tell whether the platform team gave a full plan that is in force. A payment does not replace it."""
+        return self.plan in (Plan.PRO, Plan.TEAM) and self.paid_subscription_id is None and self.is_in_force(now)
+
+    def follow_payment(self, paid: PaidSubscription, limits: PlanLimits, *, is_organization: bool) -> None:
+        """Take over what the customer pays for. The seats may be fewer than are taken: then nobody new can join."""
+        check_plan_is_available(paid.plan, is_organization=is_organization)
+        if paid.plan != Plan.TEAM:
+            self.interviews_per_seat = None
+        elif self.paid_subscription_id != paid.id or self.interviews_per_seat is None:
+            self.interviews_per_seat = limits.team_interviews_per_seat
+        self.plan, self.seats, self.paid_subscription_id = paid.plan, paid.seats, paid.id
+        self.period_start, self.period_end = paid.started_at, paid.plan_end
 
     def check_invitation(self, seats_taken: int, now: datetime) -> None:
         """``seats_taken`` already includes the new invitation."""
@@ -102,6 +120,20 @@ class Subscription:
                 return InterviewLimit(limits.team_pilot_interviews, is_monthly=False)
             case _:
                 return InterviewLimit((self.seats or 0) * (self.interviews_per_seat or 0), is_monthly=True)
+
+    def quiz_limit(self, limits: PlanLimits, now: datetime) -> int:
+        """Return the quizzes of one period. Unlike the interviews, a new value of the configuration acts at once."""
+        if not self.is_in_force(now):
+            return 0
+        match self.plan:
+            case Plan.TRIAL:
+                return limits.trial_quizzes
+            case Plan.PRO:
+                return limits.pro_quizzes
+            case Plan.TEAM_PILOT:
+                return limits.team_pilot_quizzes
+            case _:
+                return (self.seats or 0) * limits.team_quizzes_per_seat
 
     def current_period(self, limits: PlanLimits, now: datetime) -> UsagePeriod | None:
         """Return the period as it is before its first interview, or None without a plan in force."""

@@ -4,14 +4,20 @@ The person sees only the topics and nobody checks the rest, so the model decides
 organization: the server sets every rule of the interview, and questions or bans from the text are not used.
 """
 
-from collections.abc import Collection, Sequence
-from typing import Final
+from collections.abc import Collection, Iterable, Mapping, Sequence
+from typing import Any, Final
 from uuid import UUID
 
 from contracts.interview import InterviewLanguage, InterviewLevel, TrainingTemplateSnapshot, TrainingTopic
 
 from platform_core.training.application.content import CATALOGUE_DURATION, TemplateContent
-from platform_core.training.application.generated_draft import GeneratedDraft, GeneratedTopic, build_content
+from platform_core.training.application.generated_draft import (
+    GeneratedDraft,
+    GeneratedTexts,
+    GeneratedTopic,
+    build_content,
+)
+from platform_core.training.application.interfaces import ChosenTopics
 from platform_core.training.application.pasted_text import clean_phrase, clean_phrases
 from platform_core.training.domain.errors import UnknownDraftTopicError
 from platform_core.training.domain.weights import share_weights
@@ -39,6 +45,26 @@ def build_interview_content(
         for number, topic in enumerate(content.template.topics, start=1)
     ]
     return _with_topics(content, topics)
+
+
+def build_chosen_content(
+    request: ChosenTopics, texts: Iterable[GeneratedTexts], draft_id: UUID
+) -> tuple[TemplateContent, dict[str, Mapping[str, Any]]]:
+    """Return the content and the reasons by the id of the topic.
+
+    The names, the order and the weights come from the request. A topic that the model left out stays without its texts.
+    """
+    written = {item.topic_number: item for item in texts}
+    topics = []
+    reasons: dict[str, Mapping[str, Any]] = {}
+    for number, topic in enumerate(request.topics, start=1):
+        words = written.get(number) or GeneratedTexts(topic_number=number)
+        topics.append(GeneratedTopic(skill=topic.name, weight=1, **words.model_dump(exclude={"topic_number"})))
+        reasons.setdefault(clean_phrase(topic.name, 120).casefold(), topic.reason)
+    content = build_interview_content(
+        GeneratedDraft(title=request.title, topics=topics), draft_id, level=request.level, language=request.language
+    )
+    return content, {topic.id: reasons[topic.skill.casefold()] for topic in content.template.topics}
 
 
 def keep_topics(content: TemplateContent, topic_ids: Collection[str]) -> TemplateContent:

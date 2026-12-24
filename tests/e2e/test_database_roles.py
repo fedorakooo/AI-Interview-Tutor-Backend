@@ -24,6 +24,12 @@ ISOLATED_TABLES = {
     "cv_documents",
     "interview_drafts",
     "interview_sessions",
+    "knowledge_profiles",
+    "quiz_attempts",
+    "quiz_questions",
+    "quizzes",
+    "skill_evidence",
+    "skills",
 }
 
 

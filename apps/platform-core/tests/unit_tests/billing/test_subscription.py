@@ -48,6 +48,21 @@ def test_plans_have_the_numbers_of_the_specification(
     assert subscription.status == SubscriptionStatus.ACTIVE
 
 
+@pytest.mark.parametrize(
+    ("subscription", "quizzes"),
+    [
+        (Subscription.trial(uuid4(), NOW), 1),
+        (assigned(Plan.PRO, end=YEAR), 10),
+        (assigned(Plan.TEAM_PILOT), 5),
+        (assigned(Plan.TEAM, 7, YEAR), 35),
+        (Subscription(uuid4()), 0),
+    ],
+)
+def test_every_plan_has_its_own_quizzes(subscription: Subscription, quizzes: int) -> None:
+    assert subscription.quiz_limit(LIMITS, NOW) == quizzes
+    assert subscription.quiz_limit(LIMITS, YEAR + timedelta(days=1)) == (1 if subscription.plan == Plan.TRIAL else 0)
+
+
 def test_plan_ends_exactly_at_the_end_of_its_period() -> None:
     subscription = assigned(Plan.TEAM, 2, YEAR)
     assert subscription.is_in_force(YEAR - timedelta(microseconds=1))

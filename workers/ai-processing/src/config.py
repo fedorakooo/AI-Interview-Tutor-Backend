@@ -12,6 +12,8 @@ class RabbitMQSettings(BaseSettings):
     password: SecretStr
     report_writer_queue_name: str = "report-texts-requested"
     text_writer_queue_name: str = "text-requested"
+    quiz_writer_queue_name: str = "quiz-requested"
+    quiz_checker_queue_name: str = "quiz-answer-check-requested"
 
     model_config = SettingsConfigDict(env_prefix="RABBITMQ_", env_file=".env", extra="ignore")
 
@@ -34,6 +36,8 @@ class Settings(BaseSettings):
     report_models: str = "openai:gpt-4o-mini"
     # The models of the texts that other modules of Core ask for. Empty means the models of the reports.
     text_models: str = ""
+    # The models that write the quizzes and check their open answers. Empty means the models of the reports.
+    quiz_models: str = ""
 
     ai_provider: AiProviderSettings = Field(default_factory=AiProviderSettings)
     rabbitmq: RabbitMQSettings = Field(default_factory=RabbitMQSettings)

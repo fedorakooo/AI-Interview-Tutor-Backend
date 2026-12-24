@@ -29,7 +29,7 @@ class NotifyAboutPlanEnds:
 
 
 class CheckUsage:
-    """Compares the counters of the periods with the ledger and the reservations. It reports and repairs nothing."""
+    """Compares the counters of the periods and the packs with the ledger and the reservations. It repairs nothing."""
 
     def __init__(self, unit_of_work: Callable[[], IBillingUnitOfWork]) -> None:
         self._unit_of_work = unit_of_work

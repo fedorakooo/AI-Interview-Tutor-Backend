@@ -4,12 +4,12 @@ from datetime import UTC, datetime
 from uuid import UUID
 
 from platform_core.billing.application.interfaces import IBillingUnitOfWork
-from platform_core.billing.application.plan_assignment import assign_plan, lock_workspace
+from platform_core.billing.application.payments import PaymentTools
+from platform_core.billing.application.plan_assignment import assign_plan, lock_workspace, stop_checkout
 from platform_core.billing.domain.errors import PlanRequestNotFoundError
 from platform_core.billing.domain.plan_request import PlanRequest, PlanRequestStatus
-from platform_core.billing.domain.plans import Plan, PlanLimits
+from platform_core.billing.domain.plans import Plan
 from platform_core.billing.domain.subscription import PlanTerms, check_plan_is_available
-from platform_core.platform.clock import Clock
 from platform_core.workspaces.public import Permission, Workspace, WorkspaceKind, get_workspaces, require_access
 
 
@@ -63,29 +63,37 @@ class ListPlanRequests:
 class ClosePlanRequest:
     """Gives the requested plan and closes the request in one transaction."""
 
-    def __init__(self, unit_of_work: Callable[[], IBillingUnitOfWork], limits: PlanLimits, clock: Clock) -> None:
-        self._unit_of_work = unit_of_work
-        self._limits = limits
-        self._clock = clock
+    def __init__(self, tools: PaymentTools) -> None:
+        self._tools = tools
 
     async def __call__(self, request_id: UUID, terms: PlanTerms, *, actor_user_id: UUID) -> PlanRequestDetails:
-        async with self._unit_of_work() as uow:
-            found = await uow.plan_requests.get(request_id)
-            if found is None:
-                raise PlanRequestNotFoundError()
-            workspace = await lock_workspace(found.workspace_id, uow)
-            # The request could change before the workspace was locked.
-            request = await uow.plan_requests.get(request_id)
-            if request is None:
-                raise PlanRequestNotFoundError()
-            now = self._clock()
-            request.approve(actor_user_id, now)
-            await uow.plan_requests.save(request)
-            _record(uow, "billing.plan_request_approved", request, actor_user_id)
-            await assign_plan(
-                uow, workspace, request.requested_plan, terms, self._limits, actor_user_id=actor_user_id, now=now
-            )
+        async with self._tools.unit_of_work() as uow:
+            workspace_id = (await _get_request(request_id, uow)).workspace_id
+        async with self._tools.lock.hold(workspace_id) as unit_of_work:
+            await stop_checkout(workspace_id, self._tools, unit_of_work)
+            async with unit_of_work() as uow:
+                workspace = await lock_workspace(workspace_id, uow)
+                request, now = await _get_request(request_id, uow), self._tools.clock()
+                request.approve(actor_user_id, now)
+                await uow.plan_requests.save(request)
+                _record(uow, "billing.plan_request_approved", request, actor_user_id)
+                await assign_plan(
+                    uow,
+                    workspace,
+                    request.requested_plan,
+                    terms,
+                    self._tools.limits,
+                    actor_user_id=actor_user_id,
+                    now=now,
+                )
         return PlanRequestDetails(request, workspace)
+
+
+async def _get_request(request_id: UUID, uow: IBillingUnitOfWork) -> PlanRequest:
+    request = await uow.plan_requests.get(request_id)
+    if request is None:
+        raise PlanRequestNotFoundError()
+    return request
 
 
 def _record(uow: IBillingUnitOfWork, action: str, request: PlanRequest, user_id: UUID) -> None:

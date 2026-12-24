@@ -11,7 +11,7 @@ from pydantic_ai.models import Model, ModelRequestParameters, StreamedResponse
 from pydantic_ai.models.fallback import FallbackModel
 from pydantic_ai.models.google import GoogleModel
 from pydantic_ai.models.openai import OpenAIChatModel, OpenAIResponsesModel
-from pydantic_ai.models.openrouter import OpenRouterModel
+from pydantic_ai.models.openrouter import OpenRouterModel, OpenRouterModelSettings, OpenRouterProviderConfig
 from pydantic_ai.models.wrapper import WrapperModel
 from pydantic_ai.profiles import ModelProfile
 from pydantic_ai.providers.google import GoogleProvider
@@ -210,8 +210,16 @@ class AiModels:
         provider = OpenRouterProvider(
             base_url=self._settings.openrouter_base_url or OPENROUTER_URL, api_key=self._settings.openrouter_api_key
         )
+        routing = OpenRouterProviderConfig(data_collection=self._settings.openrouter_data_collection)
+        if self._settings.openrouter_zdr:
+            routing["zdr"] = True
         # OpenRouter takes a JSON schema for any upstream model, also for those the SDK has no profile of.
-        return OpenRouterModel(name, provider=provider, profile=ModelProfile(supports_json_schema_output=True))
+        return OpenRouterModel(
+            name,
+            provider=provider,
+            profile=ModelProfile(supports_json_schema_output=True),
+            settings=OpenRouterModelSettings(openrouter_provider=routing),
+        )
 
     def _google(self, name: str) -> Model:
         provider = GoogleProvider(

@@ -164,7 +164,7 @@ async def test_wrong_text_is_refused_before_the_model(
     ("replies", "expected"),
     [
         ([{"title": "Pancakes", "topics": []}], (422, "TRAINING_TEMPLATE_TEXT_UNSUITABLE")),
-        ([AiRequestRejectedError()], (422, "TRAINING_TEMPLATE_TEXT_UNSUITABLE")),
+        ([AiRequestRejectedError()], (503, "TRAINING_TEMPLATE_DRAFT_UNAVAILABLE")),
         ([AiUnavailableError()], (503, "TRAINING_TEMPLATE_DRAFT_UNAVAILABLE")),
     ],
 )
@@ -231,7 +231,7 @@ async def test_expired_draft_is_not_found_and_then_deleted(interviews: Interview
     personal = await interviews.personal(robin)
     old, fresh = await drafted(robin, personal), await drafted(robin, personal)
     await interviews.query(
-        "UPDATE interview_drafts SET expires_at = now() - interval '1 second' WHERE id = :id", id=UUID(old["id"])
+        "UPDATE interview_drafts SET expires_at = now() - interval '1 hour' WHERE id = :id", id=UUID(old["id"])
     )
     await interviews.query(
         "UPDATE training_draft_attempts SET attempted_at = now() - interval '2 hours'"

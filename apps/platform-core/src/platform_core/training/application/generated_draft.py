@@ -14,11 +14,13 @@ from contracts.interview import (
 )
 from pydantic import BaseModel, Field
 
-from platform_core.training.application.content import TemplateContent
+from platform_core.training.application.content import TemplateContent, required_evidence
 from platform_core.training.domain.errors import EmptyDraftError
 from platform_core.training.domain.weights import share_weights
 
 MAX_GENERATED_TOPICS = 10
+# With ten required topics, the evidence still fits into the 30 questions that a template can have.
+MAX_GENERATED_EVIDENCE = 3
 
 
 class GeneratedTopic(BaseModel):
@@ -33,6 +35,17 @@ class GeneratedTopic(BaseModel):
     must_cover: list[str] = Field(default_factory=list)
     min_evidence: int = 1
     max_questions: int = 3
+
+
+class GeneratedTexts(BaseModel):
+    """What a model writes about a topic that is chosen already. ``topic_number`` starts with 1."""
+
+    topic_number: int
+    what_to_learn: str = ""
+    guidance: str = ""
+    strong_signals: list[str] = Field(default_factory=list)
+    weak_signals: list[str] = Field(default_factory=list)
+    must_cover: list[str] = Field(default_factory=list)
 
 
 class GeneratedQuestion(BaseModel):
@@ -92,7 +105,7 @@ def build_content(
             language=language,
             duration_minutes=duration_minutes or closest_duration(draft.duration_minutes),
             mode=draft.mode,
-            question_count=_limit(draft.question_count, len(topics), 30),
+            question_count=_limit(draft.question_count, max(len(topics), required_evidence(topics)), 30),
             topics=topics,
             skip=_texts(draft.skip, 20),
             custom_questions=questions[:20],
@@ -117,7 +130,7 @@ def _to_topic(topic: GeneratedTopic, topic_id: str, weight: int, *, required: bo
         strong_signals=_texts(topic.strong_signals, 10),
         weak_signals=_texts(topic.weak_signals, 10),
         must_cover=_texts(topic.must_cover, 10),
-        min_evidence=_limit(topic.min_evidence, 1, min(5, max_questions)),
+        min_evidence=_limit(topic.min_evidence, 1, min(MAX_GENERATED_EVIDENCE, max_questions)),
         max_questions=max_questions,
     )
 

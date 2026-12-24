@@ -33,9 +33,10 @@ All editions run the same Platform Core. The open repositories hold everything t
 
 | | Self-hosted, open | Hosted by us | Corporate, paid modules |
 | --- | --- | --- | --- |
-| Interviews, reports, history, CV analysis | Yes | Yes | Yes |
+| Interviews, reports, history, CV analysis, knowledge profile, quizzes | Yes | Yes | Yes |
 | Organization with members, roles and own templates | One | Any number | Yes |
-| Limits | The usage is counted, not limited. No plans | Plans with interviews and seats | Plans with interviews and seats |
+| Limits | The usage is counted, not limited. No plans | Plans with interviews, quizzes and seats | Plans with interviews, quizzes and seats |
+| Online payments and interview packs | No | When a payment provider is configured | When a payment provider is configured |
 | AI provider | Your own key | Ours | Ours |
 | Emails | Your SMTP server or AWS SES | AWS SES | AWS SES |
 | File storage | Any S3-compatible server | S3 | S3 |

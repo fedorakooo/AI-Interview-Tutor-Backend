@@ -57,6 +57,14 @@ def test_change_compares_the_two_latest_verdicts(verdicts: list[Verdict], change
 
 
 @pytest.mark.parametrize(
+    ("verdicts", "is_weak"),
+    [([], False), ([WEAK], True), ([STRONG, WEAK], True), ([WEAK, NOT_ASSESSED], True), ([WEAK, ADEQUATE], False)],
+)
+def test_topic_is_weak_by_its_latest_verdict(verdicts: list[Verdict], is_weak: bool) -> None:
+    assert progress(*(verdicts or [NOT_ASSESSED])).is_weak is is_weak
+
+
+@pytest.mark.parametrize(
     ("verdicts", "is_recurring"),
     [
         ([WEAK], False),

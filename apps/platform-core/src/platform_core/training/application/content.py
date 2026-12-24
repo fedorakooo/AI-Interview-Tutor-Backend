@@ -1,6 +1,7 @@
 """The stored content of the templates. Both kinds give the same snapshot for an interview."""
 
 import re
+from collections.abc import Iterable
 from enum import StrEnum
 from typing import Annotated, Final, Self
 
@@ -14,7 +15,11 @@ from contracts.interview import (
 )
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
-from platform_core.training.domain.errors import TemplateChoiceFixedError, TemplateChoiceRequiredError
+from platform_core.training.domain.errors import (
+    EvidenceDoesNotFitError,
+    TemplateChoiceFixedError,
+    TemplateChoiceRequiredError,
+)
 
 # PostgreSQL refuses this character in JSONB. An escaped backslash before "u0000" is ordinary text.
 NUL_IN_JSON = re.compile(r"(?<!\\)(?:\\\\)*\\u0000")
@@ -49,6 +54,17 @@ class TemplateContent(BaseModel):
         if level not in {None, self.template.level} or language not in {None, self.template.language}:
             raise TemplateChoiceFixedError()
         return self.template
+
+
+def required_evidence(topics: Iterable[TrainingTopic]) -> int:
+    return sum(topic.min_evidence for topic in topics if topic.required)
+
+
+def check_evidence_fits(template: TrainingTemplateSnapshot) -> None:
+    """Not a validator of the snapshot, because templates and sessions from before this rule must still load."""
+    needed = required_evidence(template.topics)
+    if needed > template.question_count:
+        raise EvidenceDoesNotFitError(needed, template.question_count)
 
 
 class CatalogueKind(StrEnum):

@@ -10,8 +10,8 @@ import pytest
 import pytest_asyncio
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 
-from platform_core.billing.module import build_billing
-from platform_core.billing.public import IInterviewUsage
+from platform_core.billing.module import BillingModule, build_billing
+from platform_core.billing.public import IInterviewUsage, QuizLimitExceededError, UsageLimitExceededError
 from platform_core.config import Settings
 from platform_core.notifications.plans import PlanEmails
 from platform_core.platform.db.unit_of_work import SqlAlchemyUnitOfWork
@@ -29,10 +29,16 @@ async def installation(settings: Settings, engine: AsyncEngine) -> AsyncIterator
         yield Workspaces(identity)
 
 
+def billing_of(
+    settings: Settings, session_factory: async_sessionmaker[AsyncSession], *, is_single: bool
+) -> BillingModule:
+    notifier = PlanEmails("test.send-email", "http://localhost:3000/workspace-plan")
+    return build_billing(settings.model_copy(update={"single_organization": is_single}), session_factory, notifier)
+
+
 @pytest.fixture
 def usage(settings: Settings, session_factory: async_sessionmaker[AsyncSession]) -> IInterviewUsage:
-    notifier = PlanEmails("test.send-email", "http://localhost:3000/workspace-plan")
-    return build_billing(settings.billing, session_factory, notifier, is_unlimited=True).interview_usage
+    return billing_of(settings, session_factory, is_single=True).interview_usage
 
 
 async def use(
@@ -110,6 +116,48 @@ async def test_members_need_no_plan(installation: Workspaces) -> None:
     for name in ("bella", "clara", "diana"):
         await installation.join(acme, alice, name)
     assert (await entitlements(alice, acme))["seats"]["taken"] == 4  # type: ignore[index]
+
+
+async def test_stored_limits_and_packs_are_left_alone(
+    installation: Workspaces, usage: IInterviewUsage, session_factory: async_sessionmaker[AsyncSession]
+) -> None:
+    """A database of the hosted edition can hold a small plan and a pack. Neither one refuses or pays for anything."""
+    alice = await installation.person("alice")
+    acme = await installation.organization(alice, seats=1)
+    await installation.identity.query(
+        "INSERT INTO interview_packs (id, workspace_id, payment_id, interviews, purchased_at, expires_at)"
+        " VALUES (gen_random_uuid(), :id, 'pi_1', 10, now(), now() + interval '1 year')",
+        id=UUID(acme),
+    )
+    await installation.join(acme, alice, "bella")
+    await use(usage, session_factory, acme, MANY)
+    found = await entitlements(alice, acme)
+    assert found["usage"] == {"interviews_used": MANY, "interviews_reserved": 0}
+    [pack] = await installation.identity.query("SELECT used, reserved FROM interview_packs")
+    assert tuple(pack) == (0, 0)
+
+
+async def test_hosted_edition_enforces_the_limits(
+    workspaces: Workspaces, settings: Settings, session_factory: async_sessionmaker[AsyncSession]
+) -> None:
+    """The same actions that the tests of the installation repeat without an end."""
+    alice = await workspaces.person("alice")
+    [personal] = (await alice.request("GET", "/workspaces")).json()
+    hosted = billing_of(settings, session_factory, is_single=False)
+    await use(hosted.interview_usage, session_factory, personal["id"], settings.billing.trial_interviews)
+    with pytest.raises(UsageLimitExceededError):
+        await use(hosted.interview_usage, session_factory, personal["id"], 1)
+    for _ in range(settings.billing.trial_quizzes):
+        async with SqlAlchemyUnitOfWork(session_factory) as uow:
+            await hosted.quiz_usage.use(UUID(personal["id"]), uuid4(), uow)
+    with pytest.raises(QuizLimitExceededError):
+        async with SqlAlchemyUnitOfWork(session_factory) as uow:
+            await hosted.quiz_usage.use(UUID(personal["id"]), uuid4(), uow)
+    acme = await workspaces.organization(alice, seats=1)
+    refused = await alice.request(
+        "POST", f"/workspaces/{acme}/invitations", json={"email": "bella@example.com", "role": "member"}
+    )
+    assert (refused.status_code, refused.json()["code"]) == (409, "SEAT_LIMIT_REACHED")
 
 
 async def test_plans_cannot_be_requested_or_given(installation: Workspaces) -> None:

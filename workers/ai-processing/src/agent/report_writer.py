@@ -1,4 +1,4 @@
-from ai_providers import AiAgent, AiError, AiModels, AiOutputError, CallOutcome
+from ai_providers import AiAgent, AiError, AiModels, AiOutputError, CallOutcome, OutputMode
 from contracts.assessment import ReportTexts, ReportTextsInput, ReportTopicText
 from pydantic import ValidationError
 
@@ -16,6 +16,7 @@ class ReportWriter(IReportWriter):
             instructions=INSTRUCTIONS,
             output_type=ReportTextsSchema,
             temperature=0.3,
+            output_mode=OutputMode.JSON_SCHEMA,
         )
 
     async def write(self, report: ReportTextsInput) -> WrittenTexts:

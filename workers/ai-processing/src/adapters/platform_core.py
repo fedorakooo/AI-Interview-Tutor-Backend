@@ -2,11 +2,11 @@ from uuid import UUID
 
 import httpx
 from contracts.assessment import ReportTextsInput
-from contracts.messaging import TextTaskInput
+from contracts.messaging import QuizAnswerInput, QuizInput, TextTaskInput
 from pydantic import BaseModel, ValidationError
 
 from src.application.errors import TaskGoneError, WritingError
-from src.application.interfaces import IReportSource, ITextSource
+from src.application.interfaces import IQuizSource, IReportSource, ITextSource
 from src.config import PlatformCoreSettings
 
 
@@ -18,7 +18,7 @@ def create_client(settings: PlatformCoreSettings) -> httpx.AsyncClient:
     )
 
 
-class PlatformCoreTasks(IReportSource, ITextSource):
+class PlatformCoreTasks(IReportSource, ITextSource, IQuizSource):
     """The internal API of Platform Core. Its answers are about a person, so no error repeats them."""
 
     def __init__(self, client: httpx.AsyncClient) -> None:
@@ -29,6 +29,12 @@ class PlatformCoreTasks(IReportSource, ITextSource):
 
     async def get_text_task(self, task_id: UUID) -> TextTaskInput:
         return await self._get(f"/api/internal/text-tasks/{task_id}", TextTaskInput)
+
+    async def get_quiz(self, quiz_id: UUID) -> QuizInput:
+        return await self._get(f"/api/internal/quizzes/{quiz_id}/generation-input", QuizInput)
+
+    async def get_answer(self, attempt_id: UUID) -> QuizAnswerInput:
+        return await self._get(f"/api/internal/quiz-attempts/{attempt_id}/check-input", QuizAnswerInput)
 
     async def _get[InputT: BaseModel](self, path: str, model: type[InputT]) -> InputT:
         try:

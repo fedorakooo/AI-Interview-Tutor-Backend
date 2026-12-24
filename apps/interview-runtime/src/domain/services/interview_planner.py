@@ -82,10 +82,16 @@ class InterviewPlanner:
         return any(message.kind == MessageKind.INTRO for message in state.messages.values())
 
     def _is_open(self, focus: FocusArea, state: SessionState) -> bool:
+        if self._needs_own_question(focus, state):
+            return True
         coverage = state.coverage.get(focus.id)
         if coverage is not None and coverage.status in (CoverageStatus.COVERED, CoverageStatus.EXHAUSTED):
             return False
         return self.questions_asked_for(focus.id, state) < focus.max_questions
+
+    def _needs_own_question(self, focus: FocusArea, state: SessionState) -> bool:
+        """Answers about other topics can give evidence for a required topic, but they do not replace its question."""
+        return focus.required and self.questions_asked_for(focus.id, state) == 0
 
     def _pending_custom_question(self, focus: FocusArea, state: SessionState) -> int | None:
         if self.questions_asked_for(focus.id, state) >= focus.max_questions:
@@ -104,13 +110,21 @@ class InterviewPlanner:
                 return index
         return None
 
-    def _priority(self, focus: FocusArea, index: int, state: SessionState) -> tuple[int, int, int, int, int]:
+    def _is_last_chance(self, focus: FocusArea, state: SessionState) -> bool:
+        """The questions that are left are only enough for the required topics without an own question."""
+        waiting = [area for area in self._template.criteria if self._needs_own_question(area, state)]
+        return focus in waiting and self._template.question_count - state.questions_asked <= len(waiting)
+
+    def _priority(self, focus: FocusArea, index: int, state: SessionState) -> tuple[int, int, int, int, int, int]:
         coverage = state.coverage.get(focus.id, FocusCoverage(focus_id=focus.id))
         required_custom = any(
             question.focus_id == focus.id and question.required for question in self._template.custom_questions
         )
         deficit = focus.min_evidence - coverage.evidence_count
+        if self._needs_own_question(focus, state):
+            deficit = max(deficit, 1)
         return (
+            0 if self._is_last_chance(focus, state) else 1,
             0 if required_custom and self._pending_custom_question(focus, state) is not None else 1,
             0 if focus.required else 1,
             -deficit,

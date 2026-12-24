@@ -18,20 +18,28 @@ async def test_every_workspace_gets_its_subscription(billing: Billing) -> None:
     assert await billing.entitlements(personal["id"], alice) == {
         "plan": "trial",
         "status": "active",
+        "is_unlimited": False,
         "period_start": personal["created_at"],
         "period_end": None,
         "seats": {"total": 1, "taken": 1},
         "interviews": {"limit": 3, "is_monthly": False, "renews_at": None, "needs_verified_email": False},
         "usage": usage,
+        "quizzes": {"limit": 1, "used": 0},
+        "packs": [],
+        "payment": None,
     }
     assert await billing.entitlements(acme, alice) == {
         "plan": None,
         "status": "inactive",
+        "is_unlimited": False,
         "period_start": None,
         "period_end": None,
         "seats": {"total": 0, "taken": 1},
         "interviews": {"limit": 0, "is_monthly": False, "renews_at": None, "needs_verified_email": False},
         "usage": usage,
+        "quizzes": {"limit": 0, "used": 0},
+        "packs": [],
+        "payment": None,
     }
 
 
