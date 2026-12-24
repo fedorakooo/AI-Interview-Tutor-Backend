@@ -254,7 +254,7 @@ class IQuizUsage(ABC):
 
     @abstractmethod
     async def give_back(self, quiz_id: UUID, uow: SqlAlchemyUnitOfWork) -> None:
-        """Return the use of a quiz that failed through our fault. A repeated call changes nothing."""
+        """Return the use of a quiz that nobody has got. A repeated call changes nothing."""
 
 
 class IBillingUnitOfWork(SqlAlchemyUnitOfWork):

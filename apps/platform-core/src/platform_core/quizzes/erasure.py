@@ -2,6 +2,7 @@ from collections.abc import Callable
 from datetime import datetime
 from uuid import UUID
 
+from platform_core.billing.public import IQuizUsage
 from platform_core.identity.public import IAccountDeletionStep
 from platform_core.platform.clock import Clock
 from platform_core.platform.db.unit_of_work import SqlAlchemyUnitOfWork
@@ -10,13 +11,18 @@ from platform_core.workspaces.public import FORMER_MEMBER_TEXTS_LIFETIME, IReten
 
 
 class DeleteQuizzesOfAccount(IAccountDeletionStep):
-    """An organization keeps nothing: a quiz is no result of an interview. Runs before the workspace is deleted."""
+    """An organization keeps nothing: a quiz is no result of an interview. Runs before the workspace is deleted.
 
-    def __init__(self, join: Callable[[SqlAlchemyUnitOfWork], IQuizzesUnitOfWork]) -> None:
+    A quiz in work returns its use to the organization, because its result will find nothing.
+    """
+
+    def __init__(self, join: Callable[[SqlAlchemyUnitOfWork], IQuizzesUnitOfWork], usage: IQuizUsage) -> None:
         self._join = join
+        self._usage = usage
 
     async def run(self, user_id: UUID, uow: SqlAlchemyUnitOfWork) -> None:
-        await self._join(uow).quizzes.delete_of_person(user_id)
+        for quiz_id in await self._join(uow).quizzes.delete_of_person(user_id):
+            await self._usage.give_back(quiz_id, uow)
 
     async def is_finished(self, user_id: UUID, uow: SqlAlchemyUnitOfWork) -> bool:
         return True

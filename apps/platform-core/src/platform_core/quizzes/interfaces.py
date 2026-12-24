@@ -55,8 +55,8 @@ class IQuizRepository(ABC):
     async def delete(self, quiz_id: UUID) -> None: ...
 
     @abstractmethod
-    async def delete_of_person(self, user_id: UUID) -> None:
-        """Delete the quizzes in all workspaces."""
+    async def delete_of_person(self, user_id: UUID) -> list[UUID]:
+        """Delete the quizzes in all workspaces and return the ones that were still in work."""
 
     @abstractmethod
     async def delete_from_workspace(

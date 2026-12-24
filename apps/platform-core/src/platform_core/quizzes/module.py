@@ -75,6 +75,6 @@ def build_quizzes(
         errors=QUIZ_ERRORS,
         background_tasks=(BackgroundTask("overdue quizzes", overdue, interval_seconds=30),),
         subscription=WorkerResults(join, fail, clock).subscription(queues.quiz_results_queue_name),
-        deletion_step=DeleteQuizzesOfAccount(join),
+        deletion_step=DeleteQuizzesOfAccount(join, usage),
         retention_step=DeleteOldQuizzes(join, clock),
     )

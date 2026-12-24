@@ -18,6 +18,10 @@ class AttemptNotRateableError(Exception):
     """Only an open flashcard gets a rating, and only once."""
 
 
+class QuizInWorkError(Exception):
+    """The worker still writes the quiz, so its use is neither final nor returned."""
+
+
 class QuizKeptByOrganizationError(Exception):
     pass
 

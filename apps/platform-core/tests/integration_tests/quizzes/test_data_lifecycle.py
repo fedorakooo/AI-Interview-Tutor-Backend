@@ -1,7 +1,10 @@
 """The quizzes in the deletion of an account, of a workspace and of old data, and in the copy of the data."""
 
+import asyncio
+from typing import Any
 from uuid import UUID
 
+import httpx
 import pytest
 
 from platform_core.platform.db.unit_of_work import SqlAlchemyUnitOfWork
@@ -9,7 +12,7 @@ from platform_core.quizzes.public import export_quizzes
 from platform_core.workspaces.retention import ApplyRetention
 from platform_core.workspaces.unit_of_work import WorkspacesUnitOfWork
 from tests.integration_tests.identity.conftest import Session
-from tests.integration_tests.quizzes.conftest import REFERENCE, SECRET, Quizzes, generated
+from tests.integration_tests.quizzes.conftest import REFERENCE, SECRET, Quizzes, generated, not_generated
 from tests.integration_tests.training.test_sessions import answer
 
 
@@ -50,6 +53,62 @@ async def test_person_deletes_a_quiz_of_the_personal_workspace(quizzes: Quizzes)
     assert answer(await quizzes.create(robin)) == (409, "QUIZ_LIMIT_EXCEEDED")
     # A result that comes late finds nothing.
     await quizzes.deliver(generated(quiz["id"]))
+
+
+async def delete(quizzes: Quizzes, person: Session, quiz_id: str) -> httpx.Response:
+    return await person.request("DELETE", f"/workspaces/{await quizzes.reports.personal(person)}/quizzes/{quiz_id}")
+
+
+async def used_by_organization(quizzes: Quizzes, workspace_id: str) -> int:
+    [row] = await quizzes.reports.query(
+        "SELECT count(*) AS used FROM quiz_uses JOIN usage_periods period ON period.id = period_id"
+        " WHERE workspace_id = :id AND NOT is_returned",
+        id=UUID(workspace_id),
+    )
+    return int(row.used)
+
+
+async def test_quiz_in_work_cannot_be_deleted_so_its_failure_returns_the_use(quizzes: Quizzes) -> None:
+    robin = await quizzes.reports.person("robin")
+    quiz_id = await quizzes.created(robin)
+
+    assert answer(await delete(quizzes, robin, quiz_id)) == (409, "QUIZ_GENERATING")
+    assert (await left(quizzes), await quizzes.used(robin)) == ({quiz_id}, 1)
+
+    await quizzes.deliver(not_generated(quiz_id))
+    assert await quizzes.used(robin) == 0
+    assert (await delete(quizzes, robin, quiz_id)).status_code == 204
+    await quizzes.deliver(not_generated(quiz_id), generated(quiz_id))
+    assert (await left(quizzes), await quizzes.used(robin)) == (set(), 0)
+
+
+@pytest.mark.parametrize(("result", "used"), [(generated, 1), (not_generated, 0)])
+async def test_deletion_during_the_result_counts_only_a_delivered_quiz(
+    quizzes: Quizzes, result: Any, used: int
+) -> None:
+    robin = await quizzes.reports.person("robin")
+    quiz_id = await quizzes.created(robin)
+
+    *deletions, _ = await asyncio.gather(
+        *(delete(quizzes, robin, quiz_id) for _ in range(5)), quizzes.deliver(result(quiz_id))
+    )
+
+    assert {item.status_code for item in deletions} <= {204, 404, 409}
+    assert await quizzes.used(robin) == used
+
+
+@pytest.mark.parametrize("result", [generated, not_generated])
+async def test_deleted_account_returns_the_use_of_a_quiz_in_work_once(quizzes: Quizzes, result: Any) -> None:
+    owner, acme, robin = await prepare(quizzes)
+    await quizzes.ready(robin, acme)
+    waiting = await quizzes.created(robin, acme)
+    assert await used_by_organization(quizzes, acme) == 2
+
+    await quizzes.reports.delete_account(robin)
+    await quizzes.deliver(result(waiting), result(waiting))
+
+    assert await left(quizzes) == set()
+    assert await used_by_organization(quizzes, acme) == 1
 
 
 async def test_deleted_account_takes_its_quizzes_from_every_workspace(quizzes: Quizzes) -> None:

@@ -6,8 +6,8 @@ from uuid import UUID
 from platform_core.platform.clock import Clock
 from platform_core.platform.pagination import Cursor
 from platform_core.quizzes.answering import read_own_quiz
-from platform_core.quizzes.entities import QuestionProgress, QuizProgress
-from platform_core.quizzes.errors import QuizKeptByOrganizationError
+from platform_core.quizzes.entities import QuestionProgress, QuizProgress, QuizStatus
+from platform_core.quizzes.errors import QuizInWorkError, QuizKeptByOrganizationError
 from platform_core.quizzes.interfaces import IQuizzesUnitOfWork
 from platform_core.workspaces.public import Permission, WorkspaceKind, require_access
 
@@ -47,7 +47,11 @@ class ReadQuizzes:
 
 
 class DeleteQuiz:
-    """A person deletes a quiz of the personal workspace. It still counts as used."""
+    """A person deletes a quiz of the personal workspace. It still counts as used.
+
+    A quiz in work stays until its result, which is at most two timeouts away. If its deletion returned the use, a
+    person could make the model write quizzes without a limit, and if it did not, a failure would cost the use.
+    """
 
     def __init__(self, unit_of_work: Callable[[], IQuizzesUnitOfWork]) -> None:
         self._unit_of_work = unit_of_work
@@ -57,7 +61,9 @@ class DeleteQuiz:
             access = await require_access(workspace_id, user_id, Permission.VIEW, uow)
             if access.workspace.kind != WorkspaceKind.PERSONAL:
                 raise QuizKeptByOrganizationError()
-            await read_own_quiz(workspace_id, user_id, quiz_id, uow, for_update=True)
+            found = await read_own_quiz(workspace_id, user_id, quiz_id, uow, for_update=True)
+            if found.quiz.status == QuizStatus.GENERATING:
+                raise QuizInWorkError()
             await uow.quizzes.delete(quiz_id)
             uow.audit.record(
                 "quiz.deleted",

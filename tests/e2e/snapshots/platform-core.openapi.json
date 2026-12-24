@@ -11275,7 +11275,7 @@
     },
     "/api/v1/workspaces/{workspace_id}/quizzes/{quiz_id}": {
       "delete": {
-        "description": "Delete a quiz with its answers. It still counts in the limit.",
+        "description": "Delete a ready or failed quiz with its answers. A ready one still counts in the limit.",
         "operationId": "delete_own_quiz_api_v1_workspaces__workspace_id__quizzes__quiz_id__delete",
         "parameters": [
           {
@@ -11308,6 +11308,9 @@
           },
           "404": {
             "description": "Not found, or the workspace belongs to other people"
+          },
+          "409": {
+            "description": "The questions are not written yet (QUIZ_GENERATING)"
           },
           "422": {
             "content": {

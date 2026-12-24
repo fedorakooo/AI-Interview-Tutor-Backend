@@ -16,6 +16,7 @@ from platform_core.quizzes.errors import (
     AnswerNotExpectedError,
     AttemptNotRateableError,
     InvalidAnswerError,
+    QuizInWorkError,
     QuizKeptByOrganizationError,
     QuizNotFoundError,
     QuizTopicNotFoundError,
@@ -45,6 +46,7 @@ QUIZ_ERRORS: ErrorTable = {
         409, "QUIZ_ANSWER_NOT_EXPECTED", "The question is answered already, or the flashcard is not due yet"
     ),
     AttemptNotRateableError: ErrorResponse(409, "QUIZ_ATTEMPT_NOT_RATEABLE", "This answer cannot get a rating"),
+    QuizInWorkError: ErrorResponse(409, "QUIZ_GENERATING", "Wait until the quiz is ready or has failed"),
     QuizKeptByOrganizationError: ErrorResponse(
         403, "QUIZ_KEPT_BY_ORGANIZATION", "Only a quiz of the personal workspace can be deleted"
     ),
@@ -81,6 +83,7 @@ LIST_RESPONSES: Final[Responses] = {
 DELETE_RESPONSES: Final[Responses] = {
     **ACCESS_RESPONSES,
     403: {"description": "An organization keeps the quizzes for its term (QUIZ_KEPT_BY_ORGANIZATION)"},
+    409: {"description": "The questions are not written yet (QUIZ_GENERATING)"},
 }
 
 
@@ -141,7 +144,7 @@ def create_quizzes_router(
 
     @router.delete("/quizzes/{quiz_id}", status_code=204, responses=DELETE_RESPONSES)
     async def delete_own_quiz(workspace_id: UUID, quiz_id: UUID, user: CurrentUser) -> None:
-        """Delete a quiz with its answers. It still counts in the limit."""
+        """Delete a ready or failed quiz with its answers. A ready one still counts in the limit."""
         await delete_quiz(workspace_id, user.user_id, quiz_id)
 
     @router.post("/quizzes/{quiz_id}/questions/{question_id}/attempts", status_code=201, responses=ANSWER_RESPONSES)

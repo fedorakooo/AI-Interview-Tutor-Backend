@@ -148,10 +148,13 @@ class QuizRepository(IQuizRepository):
     async def delete(self, quiz_id: UUID) -> None:
         await self._session.execute(delete(QuizORM).where(QuizORM.id == quiz_id), execution_options=IN_DATABASE_ONLY)
 
-    async def delete_of_person(self, user_id: UUID) -> None:
-        await self._session.execute(
-            delete(QuizORM).where(QuizORM.user_id == user_id), execution_options=IN_DATABASE_ONLY
+    async def delete_of_person(self, user_id: UUID) -> list[UUID]:
+        # The deletion waits for a result that is being recorded and returns the status after it.
+        deleted = await self._session.execute(
+            delete(QuizORM).where(QuizORM.user_id == user_id).returning(QuizORM.id, QuizORM.status),
+            execution_options=IN_DATABASE_ONLY,
         )
+        return [row.id for row in deleted if row.status == QuizStatus.GENERATING]
 
     async def delete_from_workspace(
         self, workspace_id: UUID, *, before: datetime | None = None, user_ids: Sequence[UUID] | None = None
