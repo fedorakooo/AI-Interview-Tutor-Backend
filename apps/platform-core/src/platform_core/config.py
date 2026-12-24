@@ -13,8 +13,9 @@ class PostgresSettings(BaseSettings):
     user: str
     password: SecretStr
     name: str
-    pool_size: int = 5
-    max_overflow: int = 10
+    # An overflow connection is closed after every use, and each new login stops the event loop for about 20 ms.
+    pool_size: int = 15
+    max_overflow: int = 0
 
     @property
     def url(self) -> URL:
@@ -38,8 +39,8 @@ class PostgresServiceSettings(BaseSettings):
 
     user: str
     password: SecretStr
-    pool_size: int = 5
-    max_overflow: int = 5
+    pool_size: int = 10
+    max_overflow: int = 0
 
     model_config = SettingsConfigDict(env_prefix="POSTGRES_SERVICE_", env_file=".env", extra="ignore")
 
