@@ -27,11 +27,11 @@ from platform_core.quizzes.generation import FailQuiz, FinishOverdueTasks
 from platform_core.quizzes.module import QuizzesModule, build_quizzes
 from platform_core.quizzes.unit_of_work import QuizzesUnitOfWork
 from platform_core.quizzes.worker_requests import WorkerRequests
-from tests.integration_tests.assessment.conftest import Reports, reports
+from tests.integration_tests.assessment.conftest import Reports, draft_models, reports
 from tests.integration_tests.identity.conftest import Session
 from tests.integration_tests.training.conftest import TOKEN
 
-__all__ = ["reports"]
+__all__ = ["draft_models", "reports"]
 
 SECRET = "SECRET"
 REFERENCE, EXPLANATION = f"{SECRET} reference", f"{SECRET} explanation"
