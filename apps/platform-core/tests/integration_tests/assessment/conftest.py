@@ -299,6 +299,15 @@ class Reports(Interviews):
         )
         return ReportTextsCompleted(payload=payload.model_copy(update=changes))
 
+    async def order_quiz(self, person: Session, workspace_id: str, title: str) -> None:
+        response = await person.request(
+            "POST",
+            f"/workspaces/{workspace_id}/quizzes",
+            json={"topic": {"title": title}, "level": "junior", "language": "en"},
+            headers={"Idempotency-Key": "quiz"},
+        )
+        assert response.status_code == 201, response.text
+
     async def finished_report(self, person: Session, workspace_id: str | None = None, **result: Any) -> str:
         session_id = await self.report(person, workspace_id, **result)
         await self.deliver(await self.texts(session_id))

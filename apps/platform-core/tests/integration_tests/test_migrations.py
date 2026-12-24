@@ -23,6 +23,7 @@ BEFORE_RETENTION = "a4c6e8f0b2d5"
 BEFORE_REMOVAL, REMOVAL = "c8e0a2b4d6f7", "d0f2a4b6c8e1"
 BEFORE_USAGE, USAGE = "a7c9e1b3d5f8", "b8d0f2a4c6e9"
 BEFORE_PAYMENTS, PAYMENTS, PACKS = "f4b6d8a0c2e5", "d9f1b3c5e7a8", "e2a4c6d8f0b3"
+BEFORE_QUIZZES, QUIZZES = "f1c4e6a8b3d9", "b7d2f4a6c8e1"
 HISTORY = [
     "0167f6ba46f8",
     "a1b2c3d4e5f6",
@@ -452,6 +453,29 @@ def test_open_payment_pages_survive_the_new_table(clean_database: None, alembic_
     command.downgrade(alembic_config, PACKS)
     assert [tuple(row) for row in query("SELECT open_checkout_id FROM payment_customers")] == [("cs_1",)]
     assert [tuple(row) for row in query("SELECT kind FROM payment_issues")] == [("unknown_plan",)]
+
+
+def test_quizzes_can_be_rolled_back(clean_database: None, alembic_config: Config) -> None:
+    command.upgrade(alembic_config, BEFORE_WORKSPACES)
+    asyncio.run(execute(insert_user(ALICE, "alice")))
+    command.upgrade(alembic_config, BEFORE_QUIZZES)
+    before = schema()
+    command.upgrade(alembic_config, QUIZZES)
+    asyncio.run(
+        execute(
+            "INSERT INTO quizzes (id, workspace_id, user_id, topic_title, level, language, question_count, status,"
+            " requests, idempotency_key, request_hash, created_at) SELECT gen_random_uuid(), id, owner_user_id, 'SQL',"
+            " 'junior', 'en', 3, 'ready', 1, 'key', 'hash', now() FROM workspaces",
+            "INSERT INTO usage_periods (id, workspace_id, plan, starts_at, interview_limit)"
+            " SELECT gen_random_uuid(), id, 'trial', now(), 3 FROM workspaces",
+            "INSERT INTO quiz_uses (quiz_id, period_id) SELECT q.id, p.id FROM quizzes q, usage_periods p",
+        )
+    )
+    command.downgrade(alembic_config, BEFORE_QUIZZES)
+    assert schema() == before
+    assert query("SELECT interview_limit, used FROM usage_periods") == [(3, 0)]
+    command.upgrade(alembic_config, "head")
+    assert query("SELECT 1 FROM quizzes") == []
 
 
 def test_former_members_get_the_terms_of_the_deletion(clean_database: None, alembic_config: Config) -> None:

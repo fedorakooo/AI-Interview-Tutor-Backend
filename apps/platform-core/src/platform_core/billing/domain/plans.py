@@ -23,6 +23,10 @@ class PlanLimits:
     team_pilot_seats: int
     team_pilot_days: int
     team_interviews_per_seat: int
+    trial_quizzes: int
+    pro_quizzes: int
+    team_pilot_quizzes: int
+    team_quizzes_per_seat: int
 
 
 @dataclass(frozen=True)

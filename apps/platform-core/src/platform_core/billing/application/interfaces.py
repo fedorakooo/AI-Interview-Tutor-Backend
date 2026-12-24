@@ -142,6 +142,20 @@ class IReservationRepository(ABC):
     async def save_status(self, reservation: Reservation) -> None: ...
 
 
+class IQuizUseRepository(ABC):
+    """A caller that adds a use holds the lock of the period, so nobody else counts at the same time."""
+
+    @abstractmethod
+    async def count(self, period_id: UUID) -> int:
+        """Return the uses that were not given back."""
+
+    @abstractmethod
+    async def add(self, quiz_id: UUID, period_id: UUID) -> None: ...
+
+    @abstractmethod
+    async def give_back(self, quiz_id: UUID) -> None: ...
+
+
 class ICreditLedger(ABC):
     @abstractmethod
     async def add(self, entry: LedgerEntry) -> None:
@@ -221,6 +235,28 @@ class IInterviewUsage(ABC):
         """Store the cost of one call to a model. Without a known price it is stored as unpriced."""
 
 
+class IQuizUsage(ABC):
+    """Counts the quizzes of a workspace in the transaction of the caller. They never take an interview or a pack.
+
+    The locks are the same as in IInterviewUsage: account, workspace, rows of the caller, usage period.
+    """
+
+    @abstractmethod
+    async def is_available(self, workspace_id: UUID, uow: SqlAlchemyUnitOfWork) -> bool:
+        """Tell whether ``use`` would succeed now. It holds nothing."""
+
+    @abstractmethod
+    async def use(self, workspace_id: UUID, quiz_id: UUID, uow: SqlAlchemyUnitOfWork) -> None:
+        """Count one new quiz in the current period. The method checks no access.
+
+        It raises WorkspaceNotFoundError, PlanRequiredError, TrialNotActivatedError or QuizLimitExceededError.
+        """
+
+    @abstractmethod
+    async def give_back(self, quiz_id: UUID, uow: SqlAlchemyUnitOfWork) -> None:
+        """Return the use of a quiz that failed through our fault. A repeated call changes nothing."""
+
+
 class IBillingUnitOfWork(SqlAlchemyUnitOfWork):
     """Extends the common unit of work, because the functions of Workspaces and Identity join its transaction."""
 
@@ -243,6 +279,10 @@ class IBillingUnitOfWork(SqlAlchemyUnitOfWork):
     @property
     @abstractmethod
     def reservations(self) -> IReservationRepository: ...
+
+    @property
+    @abstractmethod
+    def quiz_uses(self) -> IQuizUseRepository: ...
 
     @property
     @abstractmethod

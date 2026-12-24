@@ -16,6 +16,7 @@ from platform_core.learning.public import get_preferred_format
 from platform_core.notifications.public import get_preferences
 from platform_core.platform.clock import Clock
 from platform_core.platform.db.unit_of_work import SqlAlchemyUnitOfWork
+from platform_core.quizzes.public import export_quizzes
 from platform_core.workspaces.public import get_personal_workspace
 
 FORMAT_VERSION: Final = 1
@@ -46,6 +47,7 @@ class PersonalData:
             cvs = await find_cvs(workspace.id, user_id, uow)
             interviews = await export_interviews(workspace.id, user_id, uow)
             knowledge_profile = await export_profile(workspace.id, user_id, uow, self._clock())
+            quizzes = await export_quizzes(workspace.id, user_id, uow)
 
         files: dict[str, bytes] = {}
         documents: list[dict[str, Any]] = []
@@ -78,6 +80,7 @@ class PersonalData:
                 }
                 for item in interviews
             ],
+            "quizzes": quizzes,
         }
         return await asyncio.to_thread(_zip, data, files)
 

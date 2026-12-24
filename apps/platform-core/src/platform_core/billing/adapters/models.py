@@ -146,6 +146,18 @@ class UsageReservationORM(Base):
     )
 
 
+class QuizUseORM(Base):
+    """A quiz that counts in a period. There is no key of the quiz, because its use outlives the deleted quiz."""
+
+    __tablename__ = "quiz_uses"
+    __table_args__ = (Index("ix_quiz_uses_period_id", "period_id"),)
+
+    quiz_id: Mapped[UUID] = mapped_column(primary_key=True)
+    period_id: Mapped[UUID] = mapped_column(ForeignKey("usage_periods.id", ondelete="CASCADE"))
+    is_returned: Mapped[bool] = mapped_column(server_default=text("false"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
 class CreditLedgerORM(Base):
     """Append-only: a trigger refuses every other change, and the role of the application has no right to make it.
 

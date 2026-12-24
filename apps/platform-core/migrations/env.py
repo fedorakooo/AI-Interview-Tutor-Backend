@@ -23,6 +23,7 @@ from platform_core.platform.audit import models as audit_models  # noqa: F401
 from platform_core.platform.db.base import Base
 from platform_core.platform.extensions import load_extensions
 from platform_core.platform.messaging import models as messaging_models  # noqa: F401
+from platform_core.quizzes import models as quizzes_models  # noqa: F401
 from platform_core.training.adapters import models as training_models  # noqa: F401
 from platform_core.workspaces import models as workspaces_models  # noqa: F401
 

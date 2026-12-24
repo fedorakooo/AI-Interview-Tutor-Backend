@@ -38,6 +38,7 @@ from platform_core.platform.messaging.broker import BrokerConnection
 from platform_core.platform.messaging.cleanup import OutboxCleanup
 from platform_core.platform.messaging.consumer import EventConsumer, Subscription
 from platform_core.platform.messaging.dispatcher import OutboxDispatcher
+from platform_core.quizzes.module import QuizzesModule, build_quizzes
 from platform_core.text_tasks.interfaces import NoTextTasks
 from platform_core.text_tasks.public import ITextTasks, ITextTaskSource
 from platform_core.text_tasks.requests import TextTasks
@@ -71,6 +72,7 @@ class Container:
     learning: LearningModule
     knowledge: KnowledgeModule
     data_export: DataExportModule
+    quizzes: QuizzesModule
     subscriptions: Sequence[Subscription]
     retention_tasks: Sequence[BackgroundTask] = ()
     registrations: Sequence[Registration] = ()
@@ -112,6 +114,7 @@ class Container:
             *self.assessment.background_tasks,
             *self.learning.background_tasks,
             *self.data_export.background_tasks,
+            *self.quizzes.background_tasks,
             *self.retention_tasks,
             *(task for added in self.registrations for task in added.background_tasks),
         ]
@@ -161,6 +164,7 @@ def build_container(
     )
     learning = build_learning(settings, session_factory, service_session_factory, billing.interview_usage)
     knowledge = build_knowledge(settings, session_factory, training.interview_drafts)
+    quizzes = build_quizzes(settings, session_factory, service_session_factory, billing.quiz_usage)
     context = ExtensionContext(
         unit_of_work=lambda: SqlAlchemyUnitOfWork(session_factory),
         services={
@@ -182,6 +186,7 @@ def build_container(
             *(step for step in steps if isinstance(step, IRetentionStep)),
             candidate_profile.retention_step,
             training.retention_step,
+            quizzes.retention_step,
         ],
     )
     subscriptions = [
@@ -190,6 +195,7 @@ def build_container(
         *assessment.subscriptions,
         learning.subscription,
         knowledge.subscription,
+        quizzes.subscription,
         *subscriptions,
         *(item for added in registrations for item in added.subscriptions),
     ]
@@ -232,6 +238,7 @@ def build_container(
                 workspaces.deletion_step,
                 training.deletion_step,
                 assessment.deletion_step,
+                quizzes.deletion_step,
                 *(step for step in steps if isinstance(step, IAccountDeletionStep)),
                 workspaces.last_deletion_step,
             ],
@@ -245,6 +252,7 @@ def build_container(
         learning=learning,
         knowledge=knowledge,
         data_export=data_export,
+        quizzes=quizzes,
         subscriptions=subscriptions,
         retention_tasks=retention_tasks,
         registrations=registrations,

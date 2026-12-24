@@ -31,6 +31,8 @@ class Entitlements:
     is_in_force: bool
     interviews: InterviewAllowance
     seats_taken: int
+    quiz_limit: int
+    quizzes_used: int
     packs: list[InterviewPack]
     paid_subscription: PaidSubscription | None = None
 
@@ -49,11 +51,15 @@ class GetEntitlements:
     async def _read(self, workspace_id: UUID, uow: IBillingUnitOfWork) -> Entitlements:
         now = self._clock()
         subscription = await uow.subscriptions.get(workspace_id)
+        current = subscription.current_period(self._limits, now)
+        period = await uow.usage_periods.find(current) if current else None
         return Entitlements(
             subscription,
             subscription.is_in_force(now),
             await self._read_interviews(subscription, now, uow),
             await count_seats(workspace_id, uow),
+            subscription.quiz_limit(self._limits, now),
+            await uow.quiz_uses.count(period.id) if period else 0,
             await uow.packs.find_active(workspace_id, now),
             await uow.payments.get(subscription.paid_subscription_id) if subscription.paid_subscription_id else None,
         )

@@ -4,6 +4,7 @@ from collections.abc import Callable
 from datetime import datetime
 from uuid import UUID, uuid5
 
+from platform_core.billing.application.current_period import get_current_period
 from platform_core.billing.application.interfaces import IBillingUnitOfWork, IInterviewUsage, IPlanNotifier
 from platform_core.billing.domain.credits import LedgerEntry, LedgerEntryKind, ModelUsage
 from platform_core.billing.domain.errors import (
@@ -14,10 +15,9 @@ from platform_core.billing.domain.errors import (
     UsageLimitExceededError,
 )
 from platform_core.billing.domain.packs import choose_pack
-from platform_core.billing.domain.plans import Plan, PlanLimits
+from platform_core.billing.domain.plans import PlanLimits
 from platform_core.billing.domain.reservation import Reservation
 from platform_core.billing.domain.usage_period import UsageChange, UsagePeriod
-from platform_core.identity.public import get_account
 from platform_core.platform.clock import Clock
 from platform_core.platform.db.unit_of_work import SqlAlchemyUnitOfWork
 from platform_core.workspaces.public import Workspace, get_open_workspace, hold_open_workspace
@@ -139,14 +139,7 @@ class InterviewUsage(IInterviewUsage):
 
     async def _get_current_period(self, workspace: Workspace, own: IBillingUnitOfWork) -> UsagePeriod:
         subscription = await own.subscriptions.get(workspace.id)
-        current = subscription.current_period(self._limits, self._clock())
-        if current is None:
-            raise PlanRequiredError()
-        if current.plan == Plan.TRIAL:
-            owner = await get_account(workspace.owner_user_id, own)
-            if owner is None or not owner.is_email_verified:
-                raise TrialNotActivatedError()
-        return current
+        return await get_current_period(workspace, subscription, own, self._limits, self._clock)
 
     async def _apply(
         self,

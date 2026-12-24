@@ -32,6 +32,7 @@ from platform_core.training.application.interfaces import (
     NewInterviewSession,
     PublishedTemplateVersion,
 )
+from platform_core.training.application.sessions import check_self_training
 from platform_core.training.domain.errors import (
     ActiveSessionError,
     IdempotencyConflictError,
@@ -77,6 +78,7 @@ __all__ = [
     "TemplateChoiceRequiredError",
     "TemplateVersionNotFoundError",
     "TopicReasons",
+    "check_self_training",
     "count_self_trainings",
     "find_own_finished_sessions",
     "find_own_sessions",

@@ -47,6 +47,7 @@ def create_app(settings: Settings | None = None, subscriptions: Sequence[Subscri
     app.include_router(container.knowledge.router)
     app.include_router(container.text_tasks_router())
     app.include_router(container.data_export.router)
+    app.include_router(container.quizzes.router)
     # A module adds its own error table here together with its router.
     install_error_handlers(
         app,
@@ -59,6 +60,7 @@ def create_app(settings: Settings | None = None, subscriptions: Sequence[Subscri
             container.assessment.errors,
             container.knowledge.errors,
             container.data_export.errors,
+            container.quizzes.errors,
             *(item.errors for item in container.registrations),
         ),
     )

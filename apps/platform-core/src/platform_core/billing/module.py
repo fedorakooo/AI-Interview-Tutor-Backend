@@ -13,11 +13,12 @@ from platform_core.billing.api.errors import BILLING_ERRORS
 from platform_core.billing.api.workspace_routes import create_workspace_billing_router
 from platform_core.billing.application.background import CheckUsage, NotifyAboutPlanEnds
 from platform_core.billing.application.entitlements import GetEntitlements
-from platform_core.billing.application.interfaces import IInterviewUsage, IPlanNotifier
+from platform_core.billing.application.interfaces import IInterviewUsage, IPlanNotifier, IQuizUsage
 from platform_core.billing.application.interview_usage import InterviewUsage
 from platform_core.billing.application.payment_interfaces import IPaymentProvider
 from platform_core.billing.application.plan_assignment import AssignPlan
 from platform_core.billing.application.plan_requests import ClosePlanRequest, ListPlanRequests, RequestPlan
+from platform_core.billing.application.quiz_usage import QuizUsage
 from platform_core.billing.domain.plans import PlanLimits
 from platform_core.billing.payments import build_payments
 from platform_core.config import Settings
@@ -33,6 +34,7 @@ class BillingModule:
     errors: ErrorTable
     workspace_step: IWorkspaceStep
     interview_usage: IInterviewUsage
+    quiz_usage: IQuizUsage
     background_tasks: Sequence[BackgroundTask]
     payment_provider: IPaymentProvider | None
     close: Callable[[], Awaitable[None]]
@@ -66,6 +68,7 @@ def build_billing(
         errors=BILLING_ERRORS,
         workspace_step=BillingWorkspaceStep(),
         interview_usage=InterviewUsage(BillingUnitOfWork.sharing, limits, notifier, clock),
+        quiz_usage=QuizUsage(BillingUnitOfWork.sharing, limits, clock),
         background_tasks=(
             BackgroundTask(
                 "plan end notices", NotifyAboutPlanEnds(unit_of_work, notifier, clock), interval_seconds=600

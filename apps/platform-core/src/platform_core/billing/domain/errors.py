@@ -30,6 +30,10 @@ class UsageLimitExceededError(Exception):
     """The period has fewer free interviews than the operation needs."""
 
 
+class QuizLimitExceededError(Exception):
+    """Every quiz of the period is used."""
+
+
 class TrialNotActivatedError(Exception):
     """The trial starts to work after the owner verifies the email."""
 

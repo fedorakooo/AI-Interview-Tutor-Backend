@@ -104,6 +104,20 @@ class Subscription:
             case _:
                 return InterviewLimit((self.seats or 0) * (self.interviews_per_seat or 0), is_monthly=True)
 
+    def quiz_limit(self, limits: PlanLimits, now: datetime) -> int:
+        """Return the quizzes of one period. Unlike the interviews, a new value of the configuration acts at once."""
+        if not self.is_in_force(now):
+            return 0
+        match self.plan:
+            case Plan.TRIAL:
+                return limits.trial_quizzes
+            case Plan.PRO:
+                return limits.pro_quizzes
+            case Plan.TEAM_PILOT:
+                return limits.team_pilot_quizzes
+            case _:
+                return (self.seats or 0) * limits.team_quizzes_per_seat
+
     def current_period(self, limits: PlanLimits, now: datetime) -> UsagePeriod | None:
         """Return the period as it is before its first interview, or None without a plan in force."""
         if self.plan is None or self.period_start is None or not self.is_in_force(now):
