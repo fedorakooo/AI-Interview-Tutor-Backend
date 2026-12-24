@@ -120,7 +120,8 @@ class AiAgent[DepsT, OutputT]:
                 model=self._models.for_operation(operation),
                 model_settings=self._models.call_settings(stream=True),
             ) as result:
-                async with aclosing(result.stream_text(delta=True)) as deltas:
+                # By default the SDK collects text for 0.1 s before it passes it on, also the first words of a reply.
+                async with aclosing(result.stream_text(delta=True, debounce_by=None)) as deltas:
                     yield TextStream(deltas, operation)
         except Exception as exc:
             self._raise_translated(exc, operation)

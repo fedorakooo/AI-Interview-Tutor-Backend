@@ -308,6 +308,16 @@ async def test_a_stream_gives_the_text_and_its_usage(provider: StubProvider, set
     )
 
 
+async def test_a_stream_passes_every_part_on_at_once(provider: StubProvider, settings: AiProviderSettings) -> None:
+    provider.add(RESPONSES, stream_reply("Hello", " there"))
+    agent, _ = build_text_agent("openai:gpt-4o-mini", settings)
+
+    async with agent.stream_text("Say something") as stream:
+        parts = [delta async for delta in stream]
+
+    assert parts == ["Hello", " there"]
+
+
 @pytest.mark.parametrize(
     "failure",
     [error_reply(429), stream_reply(failure="rate_limit_exceeded"), stream_reply(broken=True)],
