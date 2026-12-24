@@ -96,7 +96,7 @@ LATENCY_FIELDS = ("evaluation_latency", "first_token_latency", "token_interval")
 PRESETS = {
     "full": LoadConfig("full", sessions=20, duration_seconds=1800, turn_seconds=60, ramp_seconds=30),
     "headroom": LoadConfig("headroom", sessions=50, duration_seconds=300, turn_seconds=30, ramp_seconds=20),
-    "smoke": LoadConfig("smoke", sessions=4, duration_seconds=60, turn_seconds=12, ramp_seconds=3),
+    "smoke": LoadConfig("smoke", sessions=4, duration_seconds=60, turn_seconds=10, ramp_seconds=3),
 }
 
 
