@@ -8,9 +8,13 @@ from platform_core.platform.db.engine import create_engine, create_service_engin
 
 
 @pytest.mark.parametrize("role", ["requests", "background"])
-async def test_a_repeated_burst_opens_no_new_connections(settings: Settings, migrated_database: None, role: str) -> None:
-    postgres = settings.postgres
-    engine = create_engine(postgres) if role == "requests" else create_service_engine(postgres, settings.postgres_service)
+async def test_a_repeated_burst_opens_no_new_connections(
+    settings: Settings, migrated_database: None, role: str
+) -> None:
+    if role == "requests":
+        engine = create_engine(settings.postgres)
+    else:
+        engine = create_service_engine(settings.postgres, settings.postgres_service)
     opened: list[object] = []
     event.listen(engine.sync_engine, "connect", lambda connection, _: opened.append(connection))
 
