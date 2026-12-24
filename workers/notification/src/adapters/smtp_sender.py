@@ -13,6 +13,9 @@ from src.domain.entities import Email
 from src.domain.errors import PermanentSendError, SendError, TemporarySendError
 from src.domain.interfaces import IEmailSender
 
+# The server wants another login. RFC 4954 allows 530 as the answer to any command.
+LOGIN_CODES = frozenset({530, 534, 535})
+
 
 class _LimitedReplies:
     """Gives all answers of the server one common time. The timeout of smtplib starts again with every answer."""
@@ -90,7 +93,12 @@ def create_message(sender: str, to: str, email: Email) -> EmailMessage:
 
 
 def classify(error: Exception) -> SendError:
-    """The class of the code tells whether a later attempt can help: 4xx is temporary and 5xx is permanent."""
+    """The class of the code tells whether a later attempt can help: 4xx is temporary and 5xx is permanent.
+
+    A refused login or certificate is a fault of the settings and not of the email, so the email waits for the repair.
+    """
+    if isinstance(error, smtplib.SMTPAuthenticationError):
+        return TemporarySendError(f"SMTP_{error.smtp_code}")
     if isinstance(error, smtplib.SMTPRecipientsRefused):
         code = next((item[0] for item in error.recipients.values()), 0)
         return _by_code(code)
@@ -98,12 +106,13 @@ def classify(error: Exception) -> SendError:
         return _by_code(error.smtp_code)
     name = type(error).__name__
     # The rest needs a change of the settings or of the email: a server without TLS or login, or a wrong address.
-    is_permanent = isinstance(error, ssl.SSLCertVerificationError | smtplib.SMTPException | ValueError)
-    if isinstance(error, smtplib.SMTPServerDisconnected) or not is_permanent:
+    is_permanent = isinstance(error, smtplib.SMTPException | ValueError)
+    is_certificate = isinstance(error, ssl.SSLCertVerificationError)
+    if isinstance(error, smtplib.SMTPServerDisconnected) or is_certificate or not is_permanent:
         return TemporarySendError(name)
     return PermanentSendError(name)
 
 
 def _by_code(code: int) -> SendError:
-    is_permanent = 500 <= code < 600
+    is_permanent = 500 <= code < 600 and code not in LOGIN_CODES
     return PermanentSendError(f"SMTP_{code}") if is_permanent else TemporarySendError(f"SMTP_{code}")

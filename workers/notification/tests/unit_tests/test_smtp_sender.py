@@ -67,7 +67,7 @@ async def test_server_without_tls_gets_neither_the_password_nor_the_email() -> N
 @pytest.mark.parametrize("security", [SMTPSecurity.STARTTLS, SMTPSecurity.TLS])
 async def test_unknown_certificate_is_refused(security: SMTPSecurity) -> None:
     with running(SMTPServer(is_tls=security == SMTPSecurity.TLS)) as server:
-        with pytest.raises(PermanentSendError) as caught:
+        with pytest.raises(TemporarySendError) as caught:
             await sender(server, is_trusted=False, security=security).send(ADDRESS, EMAIL)
     assert caught.value.code == "SSLCertVerificationError"
     assert "AUTH" not in server.secured
@@ -77,7 +77,12 @@ async def test_unknown_certificate_is_refused(security: SMTPSecurity) -> None:
     ("command", "answer", "error_type", "code"),
     [
         ("CONNECT", "421 too busy", TemporarySendError, "SMTP_421"),
-        ("AUTH", "535 wrong login", PermanentSendError, "SMTP_535"),
+        ("AUTH", "535 wrong login", TemporarySendError, "SMTP_535"),
+        ("AUTH", "534 mechanism is too weak", TemporarySendError, "SMTP_534"),
+        ("AUTH", "530 login first", TemporarySendError, "SMTP_530"),
+        ("AUTH", "550 account is disabled", TemporarySendError, "SMTP_550"),
+        ("MAIL", "530 login first", TemporarySendError, "SMTP_530"),
+        ("RCPT", "530 login first", TemporarySendError, "SMTP_530"),
         ("AUTH", "454 try later", TemporarySendError, "SMTP_454"),
         ("MAIL", "550 sender refused", PermanentSendError, "SMTP_550"),
         ("RCPT", "450 greylisted", TemporarySendError, "SMTP_450"),
