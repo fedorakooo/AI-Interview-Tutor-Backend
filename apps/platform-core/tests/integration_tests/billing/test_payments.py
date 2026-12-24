@@ -46,9 +46,9 @@ async def test_a_payment_starts_the_plan_and_the_return_page_does_not(billing: B
     )
     assert response.status_code == 201
     url = response.json()["url"]
-    assert url.startswith("http://localhost:3000/workspace-plan?checkout=")
+    assert url.startswith(f"http://localhost:3000/workspace-plan?workspace_id={personal}&checkout=")
 
-    paid = payments.provider.pay_checkout(url.split("=")[1])
+    paid = payments.provider.pay_checkout(url.split("&checkout=")[1])
     before = await billing.entitlements(personal, alice)
     assert (before["plan"], before["payment"], before["interviews"]["limit"]) == ("trial", None, 3)
 

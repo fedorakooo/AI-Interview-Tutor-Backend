@@ -67,7 +67,7 @@ async def test_pool_emails_need_a_verified_address_of_an_active_account(billing:
     await usage.use(acme, 8)
     [email] = [item for item in await billing.identity.emails() if item["template"] == "interview_pool_used"]
     assert email["to"] == "alice@example.com"
-    assert email["params"] == {"percent": "80", "workspace_name": "Acme", "link": PLAN_PAGE}
+    assert email["params"] == {"percent": "80", "workspace_name": "Acme", "link": f"{PLAN_PAGE}?workspace_id={acme}"}
     await usage.use(acme, 2)
     assert await usage.emails("interview_pool_used") == [("alice@example.com", "100"), ("alice@example.com", "80")]
 

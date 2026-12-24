@@ -22,6 +22,7 @@ from platform_core.billing.domain.payments import (
 )
 from platform_core.billing.domain.plans import Plan, PlanPrice
 from platform_core.platform.clock import Clock
+from platform_core.platform.links import link_to_workspace
 
 logger = logging.getLogger(__name__)
 
@@ -87,7 +88,7 @@ class StripePaymentProvider(IPaymentProvider):
             "subscription_data[metadata][workspace_id]": str(workspace_id),
             "subscription_data[metadata][plan]": plan,
         }
-        return await self._open_checkout(form)
+        return await self._open_checkout(form, workspace_id)
 
     async def open_pack_checkout(self, customer_id: str, workspace_id: UUID, pack: PackOffer) -> Checkout:
         form = {
@@ -99,7 +100,7 @@ class StripePaymentProvider(IPaymentProvider):
             "payment_intent_data[metadata][pack_interviews]": str(pack.interviews),
             "payment_intent_data[metadata][pack_valid_days]": str(pack.valid_days),
         }
-        return await self._open_checkout(form)
+        return await self._open_checkout(form, workspace_id)
 
     async def close_checkout(self, checkout_id: str) -> str | None:
         path = f"/checkout/sessions/{checkout_id}"
@@ -116,8 +117,8 @@ class StripePaymentProvider(IPaymentProvider):
             return str(bought)
         raise PaymentProviderError()
 
-    async def open_portal(self, customer_id: str) -> str:
-        form = {"customer": customer_id, "return_url": self._page_url}
+    async def open_portal(self, customer_id: str, workspace_id: UUID) -> str:
+        form = {"customer": customer_id, "return_url": link_to_workspace(self._page_url, workspace_id)}
         return str((await self._post("/billing_portal/sessions", form))["url"])
 
     async def change_seats(self, subscription_id: str, seats: int, *, charge: bool) -> SeatsChange:
@@ -227,11 +228,10 @@ class StripePaymentProvider(IPaymentProvider):
             raise InvalidWebhookError() from None
         return PaymentEvent(event_id, event_type, subscription_id, payment_id, checkout_id, dispute_id)
 
-    async def _open_checkout(self, form: Form) -> Checkout:
-        separator = "&" if "?" in self._page_url else "?"
+    async def _open_checkout(self, form: Form, workspace_id: UUID) -> Checkout:
         pages = {
-            "success_url": f"{self._page_url}{separator}payment=success",
-            "cancel_url": f"{self._page_url}{separator}payment=cancelled",
+            "success_url": link_to_workspace(self._page_url, workspace_id, payment="success"),
+            "cancel_url": link_to_workspace(self._page_url, workspace_id, payment="cancelled"),
         }
         created = await self._post("/checkout/sessions", {**form, **pages}, idempotency_key=str(uuid4()))
         return Checkout(str(created["id"]), str(created["url"]))

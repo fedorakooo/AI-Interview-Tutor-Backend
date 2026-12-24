@@ -46,7 +46,7 @@ class Payments:
         body = {"plan": plan, "seats": seats}
         response = await self.request(by, "POST", workspace_id, "/checkout", json=body)
         assert response.status_code == 201, response.text
-        return str(response.json()["url"]).split("?checkout=")[1]
+        return str(response.json()["url"]).split("&checkout=")[1]
 
     async def deliver(self, webhook: Webhook) -> httpx.Response:
         """Send the message to the route, like the provider does."""
@@ -67,7 +67,7 @@ class Payments:
     async def pack_checkout(self, workspace_id: str, by: Session, code: str = "small") -> str:
         response = await self.request(by, "POST", workspace_id, "/packs/checkout", json={"code": code})
         assert response.status_code == 201, response.text
-        return str(response.json()["url"]).split("?checkout=")[1]
+        return str(response.json()["url"]).split("&checkout=")[1]
 
     async def buy_pack(self, workspace_id: str, by: Session, code: str = "small") -> str:
         """Pay for a pack and return the payment."""

@@ -92,8 +92,8 @@ async def test_a_plan_checkout_carries_the_workspace_and_configured_pages() -> N
                 "line_items[0][quantity]": "5",
                 "subscription_data[metadata][workspace_id]": str(WORKSPACE),
                 "subscription_data[metadata][plan]": "team",
-                "success_url": f"{PAGE}?payment=success",
-                "cancel_url": f"{PAGE}?payment=cancelled",
+                "success_url": f"{PAGE}?workspace_id={WORKSPACE}&payment=success",
+                "cancel_url": f"{PAGE}?workspace_id={WORKSPACE}&payment=cancelled",
             },
         )
     ]
@@ -260,8 +260,8 @@ async def test_a_pack_checkout_stores_what_was_sold() -> None:
         "payment_intent_data[metadata][workspace_id]": str(WORKSPACE),
         "payment_intent_data[metadata][pack_interviews]": "10",
         "payment_intent_data[metadata][pack_valid_days]": "90",
-        "success_url": f"{PAGE}?payment=success",
-        "cancel_url": f"{PAGE}?payment=cancelled",
+        "success_url": f"{PAGE}?workspace_id={WORKSPACE}&payment=success",
+        "cancel_url": f"{PAGE}?workspace_id={WORKSPACE}&payment=cancelled",
     }
 
 
@@ -329,13 +329,19 @@ def test_a_signed_event_names_the_payment(event_type: str, content: dict[str, An
     assert event.dispute_id == ("du_1" if "dispute" in event_type else None)
 
 
+async def test_the_portal_returns_to_the_workspace() -> None:
+    stripe = Stripe((200, {"url": "https://billing.stripe.com/p/1"}))
+    assert await provider(stripe).open_portal("cus_1", WORKSPACE) == "https://billing.stripe.com/p/1"
+    assert stripe.sent()[0][2] == {"customer": "cus_1", "return_url": f"{PAGE}?workspace_id={WORKSPACE}"}
+
+
 async def test_a_failure_does_not_leak_the_answer(caplog: pytest.LogCaptureFixture) -> None:
     def disconnect(request: httpx.Request) -> httpx.Response:
         raise httpx.ConnectError("no route")
 
     for handler in (Stripe((402, {"error": {"code": "card_declined", "message": "private"}})), disconnect):
         with pytest.raises(PaymentProviderError):
-            await provider(handler).open_portal("cus_1")
+            await provider(handler).open_portal("cus_1", WORKSPACE)
     assert "card_declined" in caplog.text and "private" not in caplog.text
 
 

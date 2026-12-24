@@ -25,6 +25,7 @@ from platform_core.billing.domain.payments import (
 from platform_core.billing.domain.plans import Plan
 from platform_core.billing.domain.usage_period import month_around
 from platform_core.platform.clock import Clock
+from platform_core.platform.links import link_to_workspace
 
 WEBHOOK_SECRET = "local-webhook-secret"
 
@@ -75,12 +76,12 @@ class LocalPaymentProvider(IPaymentProvider):
     async def open_plan_checkout(self, customer_id: str, workspace_id: UUID, plan: Plan, seats: int) -> Checkout:
         checkout_id = self._next_id("cs")
         self.checkouts[checkout_id] = PlanCheckout(customer_id, workspace_id, plan, seats)
-        return Checkout(checkout_id, f"{self._page_url}?checkout={checkout_id}")
+        return Checkout(checkout_id, link_to_workspace(self._page_url, workspace_id, checkout=checkout_id))
 
     async def open_pack_checkout(self, customer_id: str, workspace_id: UUID, pack: PackOffer) -> Checkout:
         checkout_id = self._next_id("cs")
         self.pack_checkouts[checkout_id] = PackCheckout(workspace_id, pack)
-        return Checkout(checkout_id, f"{self._page_url}?checkout={checkout_id}")
+        return Checkout(checkout_id, link_to_workspace(self._page_url, workspace_id, checkout=checkout_id))
 
     async def close_checkout(self, checkout_id: str) -> str | None:
         if checkout_id in self.pack_checkouts:
@@ -89,8 +90,8 @@ class LocalPaymentProvider(IPaymentProvider):
         self.checkouts[checkout_id].is_closed = True
         return self.checkouts[checkout_id].subscription_id
 
-    async def open_portal(self, customer_id: str) -> str:
-        return f"{self._page_url}?portal={customer_id}"
+    async def open_portal(self, customer_id: str, workspace_id: UUID) -> str:
+        return link_to_workspace(self._page_url, workspace_id, portal=customer_id)
 
     async def change_seats(self, subscription_id: str, seats: int, *, charge: bool) -> SeatsChange:
         self.seat_changes.append((subscription_id, seats, charge))

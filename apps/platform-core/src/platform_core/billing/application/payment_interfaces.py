@@ -56,7 +56,7 @@ class IPaymentProvider(ABC):
         """Stop the payment on this page. If it was already paid there, return the subscription or the payment."""
 
     @abstractmethod
-    async def open_portal(self, customer_id: str) -> str:
+    async def open_portal(self, customer_id: str, workspace_id: UUID) -> str:
         """Return the address of the page with the cards and the invoices of the customer."""
 
     @abstractmethod

@@ -136,7 +136,7 @@ class OpenPaymentPortal:
             customer = await uow.payments.get_customer(workspace_id)
         if customer is None:
             raise NoPaidSubscriptionError()
-        return await provider.open_portal(customer.customer_id)
+        return await provider.open_portal(customer.customer_id, workspace_id)
 
 
 class ChangePaidSeats:
