@@ -124,3 +124,17 @@ def test_the_result_needs_the_service_token() -> None:
     client.headers.pop("X-Internal-Service-Token")
 
     assert client.get(f"/api/internal/session-results/{session_id}").status_code == 401
+
+
+def test_evidence_from_the_answer_to_another_question_is_marked() -> None:
+    session_id, events = core_journal()
+    recorded = next(index for index, event in enumerate(events) if isinstance(event, EvidenceRecorded))
+    evidence = events[recorded]
+    assert isinstance(evidence, EvidenceRecorded)
+    other = next(topic for topic in ("testing", "databases") if topic != evidence.evidence.focus_id)
+    events[recorded] = replace(evidence, evidence=replace(evidence.evidence, focus_id=other))
+
+    response = api(session_id, events).get(f"/api/internal/session-results/{session_id}")
+
+    result = SessionResultView.model_validate_json(response.content)
+    assert [item.is_side for item in result.evidence] == [True] + [False] * 8

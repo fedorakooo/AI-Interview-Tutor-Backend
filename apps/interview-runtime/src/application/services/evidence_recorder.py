@@ -66,6 +66,7 @@ class EvidenceRecorder:
         items = EvidenceBuilder.build(
             result.evidence,
             template,
+            focus.id,
             answer.session_id,
             question.seq,
             answer.seq,

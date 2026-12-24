@@ -28,6 +28,7 @@ from src.domain.value_objects.evidence_draft import EvidenceDraft
 from src.domain.value_objects.model_operation import ModelOperation
 
 from tests.fakes.ai import ScriptedEvaluator
+from tests.fakes.builders import build_context
 from tests.fakes.harness import TEST_CV, Harness
 from tests.fakes.stack import FIXED_NOW
 
@@ -403,3 +404,58 @@ async def test_covered_subtopics_are_recorded_for_the_topic_they_belong_to(new_h
         "api_design": 1,
         "python_core": 0,
     }
+
+
+def _with_remarks(level: EvidenceLevel) -> ScriptedEvaluator:
+    """Every answer is adequate about its own topic and gives evidence of the level for all the others."""
+    return ScriptedEvaluator(
+        lambda request: EvaluationResult(
+            answer_was_complete=True,
+            evidence=tuple(
+                EvidenceDraft(
+                    focus_id=focus.id,
+                    level=EvidenceLevel.ADEQUATE if focus == request.target_focus else level,
+                    quotes=(request.answer_text,),
+                    reasoning="A remark.",
+                )
+                for focus in request.template.criteria
+            ),
+        )
+    )
+
+
+@pytest.mark.parametrize(
+    ("level", "question_count", "asked", "reason"),
+    [
+        # A weak remark closes no topic, so the optional ones get their question too.
+        (EvidenceLevel.WEAK, 9, 5, CompletionReason.ALL_COVERED),
+        (EvidenceLevel.WEAK, 4, 4, CompletionReason.QUESTION_BUDGET),
+        # A good remark replaces the question of an optional topic, but never of a required one.
+        (EvidenceLevel.STRONG, 9, 3, CompletionReason.ALL_COVERED),
+    ],
+)
+async def test_remark_never_takes_the_question_of_a_topic(
+    level: EvidenceLevel, question_count: int, asked: int, reason: CompletionReason
+) -> None:
+    context = build_context()
+    criteria = tuple(replace(focus, min_evidence=1) for focus in context.template.criteria)
+    template = replace(context.template, criteria=criteria, custom_questions=(), question_count=question_count)
+    harness = Harness(evaluator=_with_remarks(level), context=replace(context, template=template))
+
+    await harness.run_to_completion()
+
+    state = await harness.state()
+    topics = [message.focus_id for message in state.messages.values() if message.kind == MessageKind.QUESTION]
+    assert (len(topics), state.questions_asked, state.completion_reason) == (asked, asked, reason)
+    assert {focus.id for focus in criteria if focus.required} <= set(topics)
+    assert {item.level for item in state.evidence if state.is_side_evidence(item)} <= {EvidenceLevel.STRONG}
+
+
+async def test_time_still_ends_an_interview_with_open_topics() -> None:
+    harness = Harness(evaluator=_with_remarks(EvidenceLevel.WEAK))
+    await harness.open()
+    harness.now += timedelta(minutes=harness.context.template.duration_minutes)
+
+    await harness.answer("an answer")
+
+    assert (await harness.state()).completion_reason == CompletionReason.TIME_BUDGET

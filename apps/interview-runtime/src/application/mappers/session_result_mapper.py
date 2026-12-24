@@ -27,6 +27,7 @@ class SessionResultMapper:
                         ],
                         "reasoning": item.reasoning,
                         "is_assisted": item.is_assisted,
+                        "is_side": state.is_side_evidence(item),
                     }
                     for item in state.evidence
                 ],
