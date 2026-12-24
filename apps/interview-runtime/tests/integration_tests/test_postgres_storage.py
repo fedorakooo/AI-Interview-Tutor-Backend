@@ -1,8 +1,9 @@
+import asyncio
 from dataclasses import replace
 from datetime import timedelta
 from uuid import UUID, uuid4
 
-from sqlalchemy import Row, func, select, text, update
+from sqlalchemy import Row, event, func, select, text, update
 from sqlalchemy.ext.asyncio import AsyncEngine
 from src.app.storage import Storage
 from src.domain.events.candidate_message import CandidateMessage
@@ -17,6 +18,22 @@ from tests.integration_tests.samples import completion, journal, pending, send, 
 async def session_row(engine: AsyncEngine, session_id: UUID) -> Row | None:
     async with engine.connect() as connection:
         return (await connection.execute(select(sessions).where(sessions.c.session_id == session_id))).one_or_none()
+
+
+async def test_a_repeated_burst_opens_no_new_connections(engine: AsyncEngine) -> None:
+    opened: list[object] = []
+    event.listen(engine.sync_engine, "connect", lambda connection, _: opened.append(connection))
+
+    async def query() -> None:
+        async with engine.connect() as connection:
+            await connection.execute(text("SELECT pg_sleep(0.05)"))
+
+    await asyncio.gather(*(query() for _ in range(30)))
+    after_first_burst = len(opened)
+    await asyncio.gather(*(query() for _ in range(30)))
+
+    assert after_first_burst > 1
+    assert len(opened) == after_first_burst
 
 
 async def test_events_of_a_session_are_found_through_the_index(engine: AsyncEngine) -> None:

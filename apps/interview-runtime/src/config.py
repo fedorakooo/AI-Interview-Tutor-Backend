@@ -14,8 +14,10 @@ class PostgresSettings(BaseSettings):
     user: str = "interview_app"
     password: SecretStr = SecretStr("interview_app")
     name: str = "user_management"
-    pool_size: int = 5
-    max_overflow: int = 10
+    # An overflow connection is closed after every use. A new one needs a login, whose key asyncpg computes in Python for
+    # about 20 ms on the event loop, so every session waits. The pool therefore keeps all connections that it opens.
+    pool_size: int = 15
+    max_overflow: int = 0
     # Limits a connection attempt, the wait for a free connection and one statement.
     timeout_seconds: float = 10.0
 
