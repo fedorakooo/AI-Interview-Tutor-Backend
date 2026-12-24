@@ -45,7 +45,9 @@ class FakeQuizzes(IQuizSource, IQuizWriter, IAnswerChecker):
     async def check(self, given: QuizAnswerInput) -> CheckedAnswer:
         if self.error:
             raise self.error
-        return CheckedAnswer([CoveredPoint(point=1, quote="fixed")], ["slow"], "Good.", "check-1", "openai:test", (CALL,))
+        return CheckedAnswer(
+            [CoveredPoint(point=1, quote="fixed")], ["slow"], "Good.", "check-1", "openai:test", (CALL,)
+        )
 
 
 async def run(name: str, fake: FakeQuizzes, *, is_last_attempt: bool = False) -> FakePublisher:
