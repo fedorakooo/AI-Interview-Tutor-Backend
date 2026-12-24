@@ -18,8 +18,8 @@ EVALUATOR_INSTRUCTIONS = (
     "terms prove nothing: check that the statements are true.\n\n"
     "Return exactly one evidence item for the target topic, also when the answer is wrong, vague or off the subject. "
     "Return none only when the candidate just asks to repeat or to explain the question. Most answers give nothing for "
-    "the other topics. Add an item for one only when the answer explains something correct about it, so such "
-    "an item is never weak. A passing mention, a gap or a mistake there is no evidence, so leave such an item out. "
+    "the other topics. Add an item for one only when the answer explains something about it, or claims something "
+    "false about it, which is weak. A passing mention is no evidence, so leave such an item out. "
     "Every quote must be an exact substring of the answer. Use only the signals listed in the rubric."
 )
 

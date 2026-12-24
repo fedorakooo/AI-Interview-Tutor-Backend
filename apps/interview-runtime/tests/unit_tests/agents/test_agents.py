@@ -206,10 +206,6 @@ def test_interviewer_promises_nothing_and_does_not_judge() -> None:
     assert context.endswith("exactly as the candidate hears them:")
 
 
-def test_evaluator_leaves_out_weak_remarks_about_other_topics() -> None:
-    assert "such an item is never weak" in EVALUATOR_INSTRUCTIONS
-
-
 @pytest.mark.parametrize(
     "action",
     [
