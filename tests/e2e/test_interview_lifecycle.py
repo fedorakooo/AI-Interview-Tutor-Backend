@@ -175,7 +175,7 @@ def test_first_answer_hint_skip_and_end_of_an_interview(api: ApiClient) -> None:
         "is_partial": True,
         "algorithm_version": "scoring-1",
         "summary": RUSSIAN_SUMMARY,
-        "prompt_version": "report-texts-1",
+        "prompt_version": "report-texts-2",
         "model": "openai:gpt-4o-mini",
     }
     assert f"session_id={interview.session_id}" in api.wait_for_email(interview.email, REPORT_SUBJECT)
