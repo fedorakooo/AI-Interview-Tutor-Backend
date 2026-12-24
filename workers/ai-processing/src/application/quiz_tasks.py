@@ -4,7 +4,6 @@ from collections.abc import Sequence
 from uuid import UUID
 
 from ai_providers import ModelCall
-from pydantic import BaseModel
 from contracts.messaging import (
     EventEnvelope,
     QuizAnswerChecked,
@@ -18,6 +17,7 @@ from contracts.messaging import (
     QuizGenerationFailedPayload,
     QuizRequested,
 )
+from pydantic import BaseModel
 
 from src.application.errors import TaskGoneError, WritingError
 from src.application.interfaces import IAnswerChecker, IEventPublisher, IQuizSource, IQuizWriter, ITaskHandler

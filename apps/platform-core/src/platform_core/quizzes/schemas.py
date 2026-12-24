@@ -2,10 +2,10 @@ from datetime import datetime
 from typing import Annotated, Any, Self
 from uuid import UUID
 
-from fastapi import Header
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 from contracts.interview import InterviewLanguage, InterviewLevel
 from contracts.messaging.quiz_events import QuizQuestionType
+from fastapi import Header
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
 from platform_core.assessment.public import TopicProgress
 from platform_core.quizzes.answering import Answered

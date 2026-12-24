@@ -1,8 +1,8 @@
 from typing import Annotated, Any, Final
 from uuid import UUID
 
-from fastapi import APIRouter, Query, Response
 from contracts.messaging.quiz_events import QuizAnswerInput, QuizInput
+from fastapi import APIRouter, Query, Response
 
 from platform_core.identity.public import CurrentUser
 from platform_core.platform.clock import Clock

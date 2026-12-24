@@ -3,7 +3,6 @@ from dataclasses import dataclass, field
 from uuid import UUID
 
 from ai_providers import ModelCall
-from pydantic import BaseModel
 from contracts.assessment import ReportTexts, ReportTextsInput
 from contracts.messaging import (
     CoveredPoint,
@@ -13,6 +12,7 @@ from contracts.messaging import (
     QuizInput,
     TextTaskInput,
 )
+from pydantic import BaseModel
 
 
 @dataclass(frozen=True)

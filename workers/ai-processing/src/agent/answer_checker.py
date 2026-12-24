@@ -1,9 +1,9 @@
 import json
 
 from ai_providers import AiAgent, AiError, AiModels, AiOutputError
-from pydantic import BaseModel, Field, ValidationError
 from contracts.interview import InterviewLanguage
 from contracts.messaging import CoveredPoint, QuizAnswerInput
+from pydantic import BaseModel, Field, ValidationError
 
 from src.agent.authorship import name_author
 from src.application.errors import WritingError

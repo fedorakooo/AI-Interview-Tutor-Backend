@@ -3,6 +3,7 @@ from uuid import UUID
 import httpx
 from contracts.assessment import ReportTextsInput
 from contracts.messaging import QuizAnswerInput, QuizInput, TextTaskInput
+from pydantic import BaseModel, ValidationError
 
 from src.application.errors import TaskGoneError, WritingError
 from src.application.interfaces import IQuizSource, IReportSource, ITextSource
