@@ -121,10 +121,12 @@ services:
     volumes:
       - rabbitmq_data:/var/lib/rabbitmq
     healthcheck:
-      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      # A check that runs before the first start has written the Erlang cookie creates a root-owned one,
+      # and the server then fails to start.
+      test: ["CMD-SHELL", "test -s /var/lib/rabbitmq/.erlang.cookie && rabbitmq-diagnostics -q ping"]
       interval: 5s
       timeout: 5s
-      retries: 10
+      retries: 30
     networks:
       - backend
 

@@ -35,11 +35,6 @@ services:
   rabbitmq:
     restart: "no"
     ports: !reset []
-    healthcheck:
-      # A check that runs before the first start has written the Erlang cookie creates a root-owned one,
-      # and the server then fails to start. The default check has this race on an empty volume.
-      test: ["CMD-SHELL", "test -s /var/lib/rabbitmq/.erlang.cookie && rabbitmq-diagnostics -q ping"]
-      retries: 30
 
   localstack:
     restart: "no"
