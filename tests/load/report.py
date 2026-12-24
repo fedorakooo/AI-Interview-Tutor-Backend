@@ -108,8 +108,8 @@ def _method(config: LoadConfig) -> str:
             " pool. The log has a resolution of 1 ms, and writing it adds a little work to every statement.",
             "- **Service overhead.** The time from the answer to the first `interviewer_message_delta` at the client,"
             " minus the time that the fake LLM spent on the evaluation and on the first text. It includes the network,"
-            " the event writes, the model SDK and its grouping of text parts, and the client itself. The opening"
-            " message and replies after a disconnect are not counted.",
+            " the event writes, the model SDK and the client itself. The opening message and replies after a disconnect"
+            " are not counted.",
             "- **Lost and repeated events.** Every message that the client sent or received is compared with the"
             " journal, and so are the evidence of every answer and the transcript that a new client gets at the end.",
             "- **Growth.** A series grows steadily when its median rises in every quarter of the time in which all"

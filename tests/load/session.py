@@ -52,6 +52,8 @@ class Answer:
     completed_ms: float | None = None
     # The connection was lost or the answer was sent again, so the time of the reply says nothing about the service.
     disturbed: bool = False
+    # Seconds of the monotonic clock, which the fake LLM shares because all containers run on one kernel.
+    sent_at: float | None = None
 
 
 @dataclass
@@ -162,9 +164,9 @@ class InterviewSession:
         if turn == self._config.answer_count:
             # Issue a fresh token while the interview still allows it, before the final reply can complete it.
             self._replay_token = self._issue_token()
-        sent_at = time.monotonic()
+        answer.sent_at = time.monotonic()
         self._current_client.send_answer(answer.text, answer.turn_id)
-        self._wait_for_reply(answer, sent_at, drop if drop == Drop.DURING_REPLY else None)
+        self._wait_for_reply(answer, answer.sent_at, drop if drop == Drop.DURING_REPLY else None)
 
     def _wait_for_reply(self, answer: Answer | None, sent_at: float = 0.0, drop: Drop | None = None) -> None:
         """Read until the next interviewer message is complete, then until the server has nothing more to send."""
