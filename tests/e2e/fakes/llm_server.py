@@ -100,12 +100,12 @@ def structured_output(fields: set[str], prompt: str) -> dict:
     if fields == {"questions"}:
         count = int(QUESTION_COUNT.findall(prompt)[-1])
         return {"questions": [*(quiz_question(number) for number in range(1, count)), QUIZ_OPEN_QUESTION]}
-    if fields == {"covered", "feedback"}:
+    if fields == {"covered", "false_statements", "feedback"}:
         if QUIZ_QUOTE not in prompt:
             raise UnexpectedRequestError("a check of an answer that is not scripted")
         # The same words for the second point must not count.
         covered = [{"point": point, "quote": QUIZ_QUOTE} for point in (1, 2)]
-        return {"covered": covered, "feedback": QUIZ_FEEDBACK}
+        return {"covered": covered, "false_statements": [], "feedback": QUIZ_FEEDBACK}
     if fields == {"text"}:
         return {"text": WRITTEN_TEXT}
     raise UnexpectedRequestError(f"unknown output schema with fields {sorted(fields)}")

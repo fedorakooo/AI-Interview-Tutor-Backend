@@ -41,6 +41,7 @@ class WrittenQuiz:
 @dataclass(frozen=True)
 class CheckedAnswer:
     covered: list[CoveredPoint] = field(repr=False)
+    false_statements: list[str] = field(repr=False)
     feedback: str = field(repr=False)
     prompt_version: str
     model: str
@@ -96,7 +97,7 @@ class IQuizWriter(ABC):
 class IAnswerChecker(ABC):
     @abstractmethod
     async def check(self, given: QuizAnswerInput) -> CheckedAnswer:
-        """Find the points of the rubric that the answer covers. Raises WritingError."""
+        """Find the points of the rubric that the answer covers and its false statements. Raises WritingError."""
 
 
 class IEventPublisher(ABC):

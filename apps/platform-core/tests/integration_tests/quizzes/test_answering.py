@@ -101,6 +101,18 @@ async def test_open_answer_is_checked_by_the_worker(quizzes: Quizzes) -> None:
     assert (await quizzes.worker_input(path)).status_code == 404
 
 
+async def test_false_statement_lowers_the_grade(quizzes: Quizzes) -> None:
+    robin = await quizzes.reports.person("robin")
+    opened = (await quizzes.ready(robin))["questions"][2]
+    sent = await quizzes.answer(robin, opened, text=f"{SAID} Tuples are slower.")
+    covered = ((1, "cannot change"), (2, "a key"))
+
+    await quizzes.deliver(checked(sent.json()["attempt"]["id"], *covered, false_statements=["Tuples are slower"]))
+
+    [graded] = (await quizzes.get(robin, opened["quiz_id"]))["questions"][2]["attempts"]
+    assert (graded["score"], graded["is_correct"], graded["missed_points"]) == (5, False, [])
+
+
 async def test_answer_cannot_steer_its_own_grade(quizzes: Quizzes) -> None:
     """A model that obeys the answer has to invent the quotes, and Core does not count them."""
     robin = await quizzes.reports.person("robin")

@@ -45,7 +45,7 @@ class FakeQuizzes(IQuizSource, IQuizWriter, IAnswerChecker):
     async def check(self, given: QuizAnswerInput) -> CheckedAnswer:
         if self.error:
             raise self.error
-        return CheckedAnswer([CoveredPoint(point=1, quote="fixed")], "Good.", "check-1", "openai:test", (CALL,))
+        return CheckedAnswer([CoveredPoint(point=1, quote="fixed")], ["slow"], "Good.", "check-1", "openai:test", (CALL,))
 
 
 async def run(name: str, fake: FakeQuizzes, *, is_last_attempt: bool = False) -> FakePublisher:
@@ -80,6 +80,8 @@ async def test_result_and_its_cost_are_published(name: str, completed: str, fail
     assert usage.workspace_id == result.workspace_id == workspace_id
     # No interview is charged for a quiz.
     assert usage.payload.session_id is None
+    if name == "answer":
+        assert result.payload.false_statements == ["slow"]
 
 
 @BOTH

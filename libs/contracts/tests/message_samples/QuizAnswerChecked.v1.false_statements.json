@@ -1,0 +1,23 @@
+{
+  "event_id": "00000000-0000-4000-8000-000000000046",
+  "event_type": "quiz_answer.checked",
+  "schema_version": 1,
+  "occurred_at": "2026-12-23T10:01:00Z",
+  "correlation_id": "00000000-0000-4000-8000-000000000042",
+  "workspace_id": "00000000-0000-4000-8000-000000000003",
+  "payload": {
+    "attempt_id": "00000000-0000-4000-8000-000000000042",
+    "covered": [
+      {
+        "point": 1,
+        "quote": "it cannot change"
+      }
+    ],
+    "false_statements": [
+      "it is slower than a list"
+    ],
+    "feedback": "Think about the keys of a dictionary.",
+    "prompt_version": "quiz-answer-3",
+    "model": "openai:gpt-4o-mini"
+  }
+}

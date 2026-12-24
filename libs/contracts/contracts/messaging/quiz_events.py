@@ -114,12 +114,16 @@ class CoveredPoint(BaseModel):
 
 
 class QuizAnswerCheckedPayload(BaseModel):
-    """It quotes a person. Every queue that receives it deletes its messages after 7 days. Never log it."""
+    """It quotes a person. Every queue that receives it deletes its messages after 7 days. Never log it.
+
+    ``false_statements`` are quotes of the answer that are technically wrong. Earlier workers do not send them.
+    """
 
     model_config = ConfigDict(frozen=True, hide_input_in_errors=True)
 
     attempt_id: UUID
     covered: list[CoveredPoint] = Field(repr=False)
+    false_statements: list[QuizText] = Field(default_factory=list, repr=False)
     feedback: QuizText = Field(repr=False)
     prompt_version: PromptVersion
     model: ModelName

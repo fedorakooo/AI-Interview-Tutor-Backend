@@ -150,7 +150,9 @@ class WorkerResults:
         assert quiz is not None
         [progress] = await own.quizzes.read_progress([quiz])
         question = next(item.question for item in progress.questions if item.question.id == attempt.question_id)
-        grade = grade_open_answer(question, attempt.answer.text, payload.covered, payload.feedback)
+        grade = grade_open_answer(
+            question, attempt.answer.text, payload.covered, payload.false_statements, payload.feedback
+        )
         if len(grade.covered_points) < len({item.point for item in payload.covered}):
             logger.warning(
                 "Points without a quote of their own are not counted attempt_id=%s model=%s", attempt.id, payload.model

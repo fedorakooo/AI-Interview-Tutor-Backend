@@ -107,6 +107,7 @@ class CheckQuizAnswer(QuizTask[QuizAnswerCheckRequested]):
         payload = QuizAnswerCheckedPayload(
             attempt_id=given.attempt_id,
             covered=checked.covered,
+            false_statements=checked.false_statements,
             feedback=checked.feedback,
             prompt_version=checked.prompt_version,
             model=checked.model,

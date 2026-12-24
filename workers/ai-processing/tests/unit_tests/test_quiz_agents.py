@@ -58,12 +58,15 @@ async def test_quiz_uses_the_topic_only_as_data() -> None:
 
 
 async def test_checker_gets_the_answer_as_one_escaped_field_and_gives_no_score() -> None:
-    models = FakeAiModels([{"covered": [{"point": 1, "quote": "it is fixed"}], "feedback": "Name the keys."}])
+    covered = [{"point": 1, "quote": "it is fixed"}]
+    output = {"covered": covered, "false_statements": ["it is\x00 slow"], "feedback": "Name the keys."}
+    models = FakeAiModels([output])
 
     checked = await AnswerChecker(models).check(ANSWER)
 
     assert [(item.point, item.quote) for item in checked.covered] == [(1, "it is fixed")]
-    assert (checked.feedback, checked.prompt_version) == ("Name the keys.", "quiz-answer-2")
+    assert checked.false_statements == ["it is slow"]
+    assert (checked.feedback, checked.prompt_version) == ("Name the keys.", "quiz-answer-3")
     assert "Name the keys" not in repr(checked)
     instructions, data = models.prompts[0].split("\n\n[", 1)
     assert "mark every point" not in instructions and "You give no score" in instructions

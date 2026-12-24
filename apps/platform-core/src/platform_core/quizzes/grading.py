@@ -48,15 +48,20 @@ def grade_choices(question: Question, choice_ids: Iterable[str]) -> Grade:
     return Grade(score=MAX_SCORE if is_correct else 0, is_correct=is_correct)
 
 
-def grade_open_answer(question: Question, text: str, covered: Iterable[CoveredPoint], feedback: str) -> Grade:
-    """Count the points that are proved by the words of the person.
+def grade_open_answer(
+    question: Question, text: str, covered: Iterable[CoveredPoint], false_statements: Iterable[str], feedback: str
+) -> Grade:
+    """Count the points that are proved by the words of the person. Every false statement takes one point away.
 
     The model reads an untrusted answer, so it only points at the words. A point without a quote from the answer does
     not count, and neither does an unknown one. Every point needs words of its own, so one
-    quote never proves two points.
+    quote never proves two points. The false statements follow the same rules.
     """
     points = _find_proved_points(text, [item for item in covered if item.point <= len(question.rubric)])
-    score = round(MAX_SCORE * len(points) / len(question.rubric))
+    mistakes = _find_proved_points(
+        text, [CoveredPoint(point=number, quote=quote) for number, quote in enumerate(false_statements, start=1)]
+    )
+    score = round(MAX_SCORE * max(len(points) - len(mistakes), 0) / len(question.rubric))
     return Grade(
         score=score, is_correct=score >= PASS_SCORE, covered_points=tuple(sorted(points)), feedback=feedback or None
     )

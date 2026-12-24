@@ -166,10 +166,17 @@ def not_generated(quiz_id: str) -> QuizGenerationFailed:
     return QuizGenerationFailed(payload=QuizGenerationFailedPayload(quiz_id=UUID(quiz_id), error_code="AI_TIMEOUT"))
 
 
-def checked(attempt_id: str, *covered: tuple[int, str], feedback: str = "Good.") -> QuizAnswerChecked:
+def checked(
+    attempt_id: str, *covered: tuple[int, str], false_statements: Sequence[str] = (), feedback: str = "Good."
+) -> QuizAnswerChecked:
     points = [CoveredPoint(point=point, quote=quote) for point, quote in covered]
     payload = QuizAnswerCheckedPayload(
-        attempt_id=UUID(attempt_id), covered=points, feedback=feedback, prompt_version="c-1", model="openai:test"
+        attempt_id=UUID(attempt_id),
+        covered=points,
+        false_statements=list(false_statements),
+        feedback=feedback,
+        prompt_version="c-1",
+        model="openai:test",
     )
     return QuizAnswerChecked(payload=payload)
 

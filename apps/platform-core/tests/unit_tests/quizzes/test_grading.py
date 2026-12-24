@@ -65,7 +65,7 @@ def test_open_answer_counts_only_points_with_the_words_of_the_person(
     covered: list[tuple[int, str]], points: tuple[int, ...], score: int
 ) -> None:
     found = [CoveredPoint(point=point, quote=quote) for point, quote in covered]
-    grade = grade_open_answer(question(OPEN), SAID, found, "Fine.")
+    grade = grade_open_answer(question(OPEN), SAID, found, [], "Fine.")
     assert (grade.covered_points, grade.score, grade.is_correct) == (points, score, score >= 6)
 
 
@@ -100,7 +100,27 @@ def test_open_answer_counts_only_points_with_the_words_of_the_person(
 )
 def test_quote_must_be_evidence_of_its_own(said: str, covered: list[tuple[int, str]], points: tuple[int, ...]) -> None:
     found = [CoveredPoint(point=point, quote=quote) for point, quote in covered]
-    assert grade_open_answer(question(OPEN), said, found, "").covered_points == points
+    assert grade_open_answer(question(OPEN), said, found, [], "").covered_points == points
+
+
+@pytest.mark.parametrize(
+    ("false_statements", "score"),
+    [
+        ([], 7),
+        (["it can be a key of a dict"], 3),
+        (["A tuple is immutable", "it can be a key of a dict"], 0),
+        # The score never goes below 0.
+        (["A tuple", "is immutable", "a key of a dict"], 0),
+        # One mistake counts once, and a quote that is not in the answer does not count.
+        (["a key of a dict", "a key of a dict"], 3),
+        (["a tuple is slower than a list", "a"], 7),
+    ],
+)
+def test_false_statement_takes_one_point_away(false_statements: list[str], score: int) -> None:
+    found = [CoveredPoint(point=1, quote="is immutable"), CoveredPoint(point=2, quote="a key of a dict")]
+    grade = grade_open_answer(question(OPEN), SAID, found, false_statements, "")
+    # The points stay covered, so the person does not read that they are missing.
+    assert (grade.score, grade.is_correct, grade.covered_points) == (score, score >= 6, (0, 1))
 
 
 @pytest.mark.parametrize(
