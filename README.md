@@ -23,6 +23,8 @@ The private beta needs backend support for voice interviews, evidence-based feed
 
 - **Interview practice.** Platform Core creates interviews from ready-made templates, templates of an organization or the description of a job. Interview Runtime conducts them over a WebSocket with hints and skipped questions, tracks topic coverage, question limits and time, and stores every event, so a lost connection loses nothing. The [migration plan](docs/migration-plan.md#ход-работ) tracks the state of the work.
 - **Interview reports.** Interview Runtime extracts evidence from the answers and verifies the quotes against the transcript. Platform Core computes the scores from this evidence, and a worker writes the texts. A person reads the history, the report and the transcript of their own interviews.
+- **Learning after an interview.** The knowledge profile shows the level of every skill with its evidence. From it a person can start an adaptive interview about the weak and outdated skills. Quizzes practise single topics and never change the scores.
+- **Plans.** Every plan has a number of interviews and quizzes. Online payments and packs of extra interviews are built, but they are off by default and were never run against the real Stripe.
 - **Organizations.** An organization invites members, publishes its own templates and has a plan with seats.
 - **PDF CV analysis.** A background worker fetches uploaded PDFs from S3-compatible storage, extracts text with Docling, and returns structured CV data, which Platform Core stores in PostgreSQL.
 - **Accounts and notifications.** Platform Core handles authentication and accounts. Transactional emails are delivered asynchronously through AWS SES or a mail server of your own (SMTP).
@@ -84,6 +86,19 @@ The one-off `platform-core-migrations` job applies the [database migrations](app
 Interview Runtime stores the events of its sessions in PostgreSQL.
 
 Each container receives only the variables that are listed for it in [docker-compose.yaml](docker-compose.yaml), not the whole `.env` file. When a service needs a new variable, add it to that list too.
+
+### Optional settings
+
+The [environment template](.env.example) explains every variable. These change what the installation does:
+
+| Variables | Effect |
+| --- | --- |
+| `OPENROUTER_DATA_COLLECTION`, `OPENROUTER_ZDR` | Which providers behind OpenRouter may get the texts. By default the ones that store prompts or train on them are left out |
+| `QUIZ_MODELS`, `REPORT_MODELS`, `TEXT_MODELS` | Models of the AI Processing worker |
+| `BILLING_*_QUIZZES`, `BILLING_TEAM_QUIZZES_PER_SEAT` | Quizzes of a billing period in every plan |
+| `PAYMENTS_*` | Online payments and packs. Without `PAYMENTS_PROVIDER` a person asks for a plan instead |
+| `SINGLE_ORGANIZATION` | The self-hosted mode for one organization without limits. It does not start together with `PAYMENTS_PROVIDER` |
+| `EMAIL_PROVIDER`, `SMTP_*`, `SES_*` | How emails are sent |
 
 ### PostgreSQL roles and the local volume
 
@@ -177,10 +192,10 @@ flowchart LR
 
 | Component | Responsibility |
 | --- | --- |
-| [Platform Core](apps/platform-core/) | Authentication, accounts and their administration, workspaces with their members and invitations, plans, seats and plan requests, interview reports with scores and complaints, CVs of users with their analysis, consents, notification settings and the decision who gets an email, database migrations, and the common outbox, inbox and events. `EXTENSIONS` lists external packages to load at the start |
+| [Platform Core](apps/platform-core/) | Authentication, accounts and their administration, workspaces with their members and invitations, plans, seats, plan requests and payments, interview reports with scores and complaints, knowledge profiles and adaptive interviews, quizzes, CVs of users with their analysis, consents, notification settings and the decision who gets an email, database migrations, and the common outbox, inbox and events. `EXTENSIONS` lists external packages to load at the start |
 | [Interview](apps/interview-runtime/) | Live interviews, session recovery, and transcript evidence |
 | [Analyze](workers/cv-analysis/) | PDF text extraction and structured CV analysis |
-| [AI Processing](workers/ai-processing/) | Writes the texts of the interview reports. It reads the quotes from the internal API of Platform Core and has no database |
+| [AI Processing](workers/ai-processing/) | Writes the texts of the interview reports and the quizzes, and checks the open answers of a quiz. It reads the quotes from the internal API of Platform Core and has no database |
 | [Notification](workers/notification/) | Renders and delivers the emails from the `send-email-requested` queue. It keeps only a delivery journal in PostgreSQL, without addresses and links |
 | [Shared libraries](libs/) | Calls to AI providers, JWT handling, and the contracts between the components ([contracts](libs/contracts/)) |
 
@@ -232,7 +247,7 @@ poetry run pytest tests/unit_tests
 
 Run the [end-to-end tests](tests/e2e/README.md) from the repository root with `bash scripts/run_e2e.sh`.
 
-`bash scripts/run_failures.sh` kills every service in the middle of an interview and checks that nothing is lost or charged twice.
+`bash scripts/run_failures.sh` kills every service in the middle of an interview and checks that nothing is lost or charged twice. `bash scripts/run_load.sh` measures many interviews at the same time, see the [results](docs/load-test.md).
 
 ## Operations
 
