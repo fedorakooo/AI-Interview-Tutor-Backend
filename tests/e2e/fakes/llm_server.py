@@ -19,10 +19,15 @@ from scenario import (
     HINT_REQUEST,
     JOB_DRAFT,
     JOB_TEXT,
+    QUIZ_CHOICES,
+    QUIZ_FEEDBACK,
+    QUIZ_OPEN_QUESTION,
+    QUIZ_QUOTE,
     REPORT_SUMMARY,
     RUSSIAN_QUESTION,
     RUSSIAN_REQUEST,
     RUSSIAN_SUMMARY,
+    TOPIC_GUIDANCE,
     TURNS,
     WRITTEN_TEXT,
 )
@@ -51,8 +56,7 @@ class UnexpectedRequestError(Exception):
 
 
 def quiz_question(number: int) -> dict:
-    choices = [{"text": "Right", "is_correct": True}, {"text": "Wrong", "is_correct": False}]
-    return {"type": "single_choice", "prompt": f"Scripted question {number}?", "choices": choices}
+    return {"type": "single_choice", "prompt": f"Scripted question {number}?", **QUIZ_CHOICES}
 
 
 def structured_output(fields: set[str], prompt: str) -> dict:
@@ -83,6 +87,9 @@ def structured_output(fields: set[str], prompt: str) -> dict:
         if JOB_TEXT not in prompt:
             raise UnexpectedRequestError("training draft request without the scripted text")
         return JOB_DRAFT
+    if fields == {"topics"}:
+        # The answer leaves the other topics out, and Core keeps them without the texts of the model.
+        return {"topics": [{"topic_number": 1, "guidance": TOPIC_GUIDANCE}]}
     if "user_name" in fields:
         if CV_PHRASE not in prompt:
             raise UnexpectedRequestError("CV request without the text of the test PDF")
@@ -92,9 +99,13 @@ def structured_output(fields: set[str], prompt: str) -> dict:
         return {"matches": []}
     if fields == {"questions"}:
         count = int(QUESTION_COUNT.findall(prompt)[-1])
-        return {"questions": [quiz_question(number) for number in range(1, count + 1)]}
+        return {"questions": [*(quiz_question(number) for number in range(1, count)), QUIZ_OPEN_QUESTION]}
     if fields == {"covered", "feedback"}:
-        return {"covered": [], "feedback": "Name the points of the rubric."}
+        if QUIZ_QUOTE not in prompt:
+            raise UnexpectedRequestError("a check of an answer that is not scripted")
+        # The same words for the second point must not count.
+        covered = [{"point": point, "quote": QUIZ_QUOTE} for point in (1, 2)]
+        return {"covered": covered, "feedback": QUIZ_FEEDBACK}
     if fields == {"text"}:
         return {"text": WRITTEN_TEXT}
     raise UnexpectedRequestError(f"unknown output schema with fields {sorted(fields)}")

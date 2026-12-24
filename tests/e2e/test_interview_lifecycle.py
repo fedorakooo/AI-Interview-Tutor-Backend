@@ -66,6 +66,10 @@ class Interview:
 def start_interview(api: ApiClient) -> Interview:
     """Start an interview in the personal workspace of a new person."""
     user, token = api.sign_up_verified()
+    return start_own_interview(api, user["email"], token)
+
+
+def start_own_interview(api: ApiClient, email: str, token: str) -> Interview:
     workspaces = api.call("GET", "/api/v1/workspaces", token=token)
     workspace_id = next(item["id"] for item in workspaces if item["kind"] == "personal")
     path = f"/api/v1/workspaces/{workspace_id}"
@@ -84,7 +88,7 @@ def start_interview(api: ApiClient) -> Interview:
         json={"template_version_id": template["version_id"], "level": "junior", "language": "ru"},
     )
     issued = api.call("POST", f"{path}/interview-sessions/{session['id']}/connection-token", token=token)
-    return Interview(workspace_id, session["id"], issued["token"], user["email"], token)
+    return Interview(workspace_id, session["id"], issued["token"], email, token)
 
 
 def check_history(api: ApiClient, interview: Interview) -> None:

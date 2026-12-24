@@ -107,6 +107,26 @@ JOB_DRAFT = {
     ],
 }
 
+# The guidance is for the interviewer, so no answer of the API shows it before the interview.
+TOPIC_GUIDANCE = "Ask for a case from practice"
+
+QUIZ_SOLUTION = "Scripted solution"
+QUIZ_CHOICES = {
+    "choices": [{"text": "Right", "is_correct": True}, {"text": "Wrong", "is_correct": False}],
+    "explanation": f"{QUIZ_SOLUTION}: explanation",
+}
+QUIZ_RUBRIC = [f"{QUIZ_SOLUTION}: first point", f"{QUIZ_SOLUTION}: second point"]
+QUIZ_OPEN_QUESTION = {
+    "type": "open_question",
+    "prompt": "Scripted open question?",
+    "reference_answer": f"{QUIZ_SOLUTION}: reference",
+    "rubric": QUIZ_RUBRIC,
+    "explanation": f"{QUIZ_SOLUTION}: explanation",
+}
+QUIZ_QUOTE = "a set keeps every value once"
+QUIZ_ANSWER = f"I think that {QUIZ_QUOTE}."
+QUIZ_FEEDBACK = "Name the second point too."
+
 CV_PHRASE = "Built inventory services for the Northwind warehouse"
 CV_LINES = (
     "Robin Sample",
