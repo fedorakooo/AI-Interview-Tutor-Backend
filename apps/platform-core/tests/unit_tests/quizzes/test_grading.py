@@ -91,6 +91,8 @@ def test_open_answer_counts_only_points_with_the_words_of_the_person(
         ("GIL.", [(1, "GIL")], (0,)),
         ("C", [(1, "c")], (0,)),
         ("42", [(1, "42")], (0,)),
+        ("==", [(1, "=="), (2, "=")], (0,)),
+        ("*", [(1, "*")], (0,)),
         ("O(1), because of the hash", [(1, "O(1)"), (2, "because of the hash")], (0, 1)),
         ("GIL\nmutex\nКЭШ", [(1, "GIL"), (2, "mutex"), (3, "кэш")], (0, 1, 2)),
         ("Reads are O(1); writes are O(n)", [(1, "Reads are O(1)"), (2, "writes are O(n)")], (0, 1)),
