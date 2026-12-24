@@ -43,6 +43,7 @@ class SessionEvidenceView(BaseModel):
     quotes: list[SessionQuoteView] = Field(min_length=1)
     reasoning: str = Field(repr=False)
     is_assisted: bool = Field(description="The answer followed a hint.")
+    is_side: bool = Field(default=False, description="The question was about another topic.")
 
 
 class SessionCoverageView(BaseModel):
