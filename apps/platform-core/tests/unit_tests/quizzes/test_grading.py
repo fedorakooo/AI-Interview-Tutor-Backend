@@ -70,6 +70,38 @@ def test_open_answer_counts_only_points_with_the_words_of_the_person(
 
 
 @pytest.mark.parametrize(
+    ("said", "covered", "points"),
+    [
+        # A letter or a common word is in every answer.
+        (SAID, [(1, "a"), (2, "is"), (3, "can")], ()),
+        (SAID, [(1, "."), (2, " ")], ()),
+        # One quote proves one point, also when a part of it comes again.
+        (SAID, [(1, "tuple is immutable"), (2, "tuple is immutable"), (3, "A tuple is immutable,")], (0,)),
+        ("GIL", [(1, "GIL"), (2, "gil"), (3, "GIL")], (0,)),
+        ("A list grows. A list grows.", [(1, "a list grows"), (2, "a list grows"), (3, "list grows")], (2,)),
+        (SAID, [(1, "tuple is immutable"), (2, "tuple is immutable, so it can")], (0,)),
+        # A longer quote has enough words of its own, whatever the order is.
+        (SAID, [(1, "A tuple is immutable, so it can be a key of a dict"), (2, "is immutable")], (0, 1)),
+        (SAID, [(1, "is immutable"), (2, "A tuple is immutable, so it can be a key of a dict")], (0, 1)),
+        # A wrong quote does not take the place of a good one for the same point.
+        (SAID, [(1, "a"), (1, "is immutable"), (2, "a key of a dict")], (0, 1)),
+        ("Values live on the heap", [(1, "heap"), (2, "values live")], (0, 1)),
+        # A short answer is the whole evidence that there can be.
+        ("O(1)", [(1, "O(1)")], (0,)),
+        ("GIL.", [(1, "GIL")], (0,)),
+        ("C", [(1, "c")], (0,)),
+        ("42", [(1, "42")], (0,)),
+        ("O(1), because of the hash", [(1, "O(1)"), (2, "because of the hash")], (0, 1)),
+        ("GIL\nmutex\nКЭШ", [(1, "GIL"), (2, "mutex"), (3, "кэш")], (0, 1, 2)),
+        ("Reads are O(1); writes are O(n)", [(1, "Reads are O(1)"), (2, "writes are O(n)")], (0, 1)),
+    ],
+)
+def test_quote_must_be_evidence_of_its_own(said: str, covered: list[tuple[int, str]], points: tuple[int, ...]) -> None:
+    found = [CoveredPoint(point=point, quote=quote) for point, quote in covered]
+    assert grade_open_answer(question(OPEN), said, found, "").covered_points == points
+
+
+@pytest.mark.parametrize(
     ("rating", "score", "is_correct", "days"),
     [(FlashcardRating.AGAIN, 0, False, 1), (FlashcardRating.GOOD, 7, True, 3), (FlashcardRating.EASY, 10, True, 7)],
 )

@@ -152,7 +152,9 @@ class WorkerResults:
         question = next(item.question for item in progress.questions if item.question.id == attempt.question_id)
         grade = grade_open_answer(question, attempt.answer.text, payload.covered, payload.feedback)
         if len(grade.covered_points) < len({item.point for item in payload.covered}):
-            logger.warning("Points without a quote are not counted attempt_id=%s model=%s", attempt.id, payload.model)
+            logger.warning(
+                "Points without a quote of their own are not counted attempt_id=%s model=%s", attempt.id, payload.model
+            )
         attempt.finish(self._clock(), grade)
         await own.attempts.save(attempt)
 
