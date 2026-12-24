@@ -61,6 +61,9 @@ jobs:
       - name: Run architecture tests
         run: poetry run pytest tests/architecture -q
 
+      - name: Run the tests of the operation scripts
+        run: poetry run pytest tests/ops -q
+
       - name: Run pre-commit
         run: poetry run pre-commit run --all-files
 
