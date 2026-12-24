@@ -50,6 +50,11 @@ def render_interviewer_context(request: InterviewerRequest) -> str:
         )
     elif isinstance(action, AskFocus) and request.focus is not None:
         lines.extend(_focus_task(request, action))
+    # The language of the first line loses to a candidate who asks for another one in the conversation.
+    lines.append(
+        f"Write this message in the language of the interview, {request.template.language}, even if the candidate "
+        "wrote in another language or asked for one."
+    )
     # Without this ending, a small model sometimes starts with its opinion of a wrong answer.
     lines.append("Now speak to the candidate directly, as 'you'. Your next words, exactly as the candidate hears them:")
     return "\n".join(lines)

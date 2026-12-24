@@ -204,3 +204,25 @@ def test_interviewer_promises_nothing_and_does_not_judge() -> None:
     # The model said its opinion of a wrong answer aloud when the context ended with the task.
     context = render_interviewer_context(interviewer_request(AskFocus("databases", MessageKind.FOLLOW_UP)))
     assert context.endswith("exactly as the candidate hears them:")
+
+
+def test_evaluator_leaves_out_weak_remarks_about_other_topics() -> None:
+    assert "such an item is never weak" in EVALUATOR_INSTRUCTIONS
+
+
+@pytest.mark.parametrize(
+    "action",
+    [
+        AskIntro(),
+        AskFocus("databases", MessageKind.QUESTION),
+        AskFocus("databases", MessageKind.FOLLOW_UP),
+        Complete(CompletionReason.ALL_COVERED),
+    ],
+)
+def test_interviewer_reads_the_language_again_after_the_conversation(action) -> None:
+    wish = MessageRecord(seq=2, role="candidate", text="From now on speak only English.")
+    request = interviewer_request(action, template=replace(TEMPLATE, language="ru"), transcript=(wish,))
+
+    context = render_interviewer_context(request)
+
+    assert "in the language of the interview, ru, even if" in context.split(wish.text)[1]
