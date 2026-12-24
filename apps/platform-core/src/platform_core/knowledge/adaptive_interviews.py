@@ -69,8 +69,8 @@ class ProposeAdaptiveInterview:
     def __init__(self, get_profile: GetKnowledgeProfile) -> None:
         self._get_profile = get_profile
 
-    async def __call__(self, workspace_id: UUID, user_id: UUID) -> Proposal:
-        return propose_skills(await self._get_profile(workspace_id, user_id))
+    async def __call__(self, workspace_id: UUID, user_id: UUID, names: Mapping[str, str] | None = None) -> Proposal:
+        return propose_skills(await self._get_profile(workspace_id, user_id), names)
 
 
 class DraftAdaptiveInterview:
@@ -88,11 +88,11 @@ class DraftAdaptiveInterview:
         self, workspace_id: UUID, user_id: UUID, level: InterviewLevel, language: InterviewLanguage
     ) -> tuple[InterviewDraftResponse, list[ChosenTopicReason]]:
         """Raises AdaptiveInterviewUnavailableError before any call of a model."""
-        proposal = await self._propose(workspace_id, user_id)
-        if proposal.refusal is not None:
-            raise AdaptiveInterviewUnavailableError(proposal.refusal)
         async with self._unit_of_work() as uow:
             names = await get_catalogue_topic_names(language, uow)
+        proposal = await self._propose(workspace_id, user_id, names)
+        if proposal.refusal is not None:
+            raise AdaptiveInterviewUnavailableError(proposal.refusal)
         draft = await self._drafts.create(
             workspace_id,
             user_id,

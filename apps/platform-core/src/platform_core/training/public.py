@@ -32,6 +32,7 @@ from platform_core.training.application.interfaces import (
     NewInterviewSession,
     PublishedTemplateVersion,
 )
+from platform_core.training.application.interview_content import clean_topic_name
 from platform_core.training.application.sessions import check_self_training
 from platform_core.training.domain.errors import (
     ActiveSessionError,
@@ -79,6 +80,7 @@ __all__ = [
     "TemplateVersionNotFoundError",
     "TopicReasons",
     "check_self_training",
+    "clean_topic_name",
     "count_self_trainings",
     "find_own_finished_sessions",
     "find_own_sessions",

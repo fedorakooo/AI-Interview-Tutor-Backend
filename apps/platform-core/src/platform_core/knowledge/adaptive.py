@@ -1,12 +1,13 @@
 """Which skills an adaptive interview is about. The rule is deterministic, and no model takes part in the choice."""
 
-from collections.abc import Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from enum import StrEnum
 from typing import Final
 
 from platform_core.knowledge.entities import Gap, Result, Skill
+from platform_core.training.public import clean_topic_name
 
 MAX_TOPICS: Final = 5
 # With less than this the person takes a usual training first.
@@ -29,14 +30,27 @@ class Proposal:
     refusal: Refusal | None = None
 
 
-def propose_skills(profile: Sequence[Skill]) -> Proposal:
-    """The weak skills come first, then the outdated and then the unchecked ones. A skill without a gap never comes."""
+def propose_skills(profile: Sequence[Skill], names: Mapping[str, str] | None = None) -> Proposal:
+    """The weak skills come first, then the outdated and then the unchecked ones. A skill without a gap never comes.
+
+    ``names`` are the names in the language of the interview by the key of the skill, for the skills that have one.
+    """
     results = [item for skill in profile for item in skill.evidence if item.result != Result.NOT_ASSESSED]
     checked = [skill for skill in profile if skill.level != Result.NOT_ASSESSED]
     if len({item.session_id for item in results}) < MIN_INTERVIEWS or len(checked) < MIN_CHECKED_SKILLS:
         return Proposal(refusal=Refusal.NOT_ENOUGH_DATA)
-    chosen = sorted((skill for skill in profile if skill.gap is not None), key=_order)[:MAX_TOPICS]
+    gaps = sorted((skill for skill in profile if skill.gap is not None), key=_order)
+    chosen = _keep_nameable(gaps, names or {})[:MAX_TOPICS]
     return Proposal(tuple(chosen)) if chosen else Proposal(refusal=Refusal.NO_GAPS)
+
+
+def _keep_nameable(skills: Iterable[Skill], names: Mapping[str, str]) -> list[Skill]:
+    """Training leaves out a topic with a refused name and a second topic with the same one, so they are not offered."""
+    found: dict[str, Skill] = {}
+    for skill in skills:
+        if name := clean_topic_name(names.get(skill.key, skill.name)).casefold():
+            found.setdefault(name, skill)
+    return list(found.values())
 
 
 def _order(skill: Skill) -> tuple[int, float, datetime, str]:

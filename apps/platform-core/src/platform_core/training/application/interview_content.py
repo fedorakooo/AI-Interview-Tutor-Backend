@@ -30,6 +30,11 @@ TOPIC_ID_PREFIX: Final = "job-"
 MAX_PHRASE_LENGTH: Final = 300
 
 
+def clean_topic_name(name: str) -> str:
+    """Return the name that a topic gets in an interview. A topic with an empty name is left out."""
+    return clean_phrase(name, 120)
+
+
 def build_interview_content(
     draft: GeneratedDraft, draft_id: UUID, *, level: InterviewLevel, language: InterviewLanguage
 ) -> TemplateContent:
@@ -60,7 +65,7 @@ def build_chosen_content(
     for number, topic in enumerate(request.topics, start=1):
         words = written.get(number) or GeneratedTexts(topic_number=number)
         topics.append(GeneratedTopic(skill=topic.name, weight=1, **words.model_dump(exclude={"topic_number"})))
-        reasons.setdefault(clean_phrase(topic.name, 120).casefold(), topic.reason)
+        reasons.setdefault(clean_topic_name(topic.name).casefold(), topic.reason)
     content = build_interview_content(
         GeneratedDraft(title=request.title, topics=topics), draft_id, level=request.level, language=request.language
     )
@@ -98,7 +103,7 @@ def _with_topics(content: TemplateContent, topics: Sequence[TrainingTopic]) -> T
 def _clean_topic(topic: GeneratedTopic) -> GeneratedTopic:
     """A topic that loses its name here is left out later."""
     return GeneratedTopic(
-        skill=clean_phrase(topic.skill, 120),
+        skill=clean_topic_name(topic.skill),
         what_to_learn=clean_phrase(topic.what_to_learn, MAX_PHRASE_LENGTH),
         required=topic.required,
         weight=topic.weight,
