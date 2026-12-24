@@ -2,7 +2,7 @@
 
 ``python scripts/release/check_open_edition.py [<service>=<image>...]``
 
-The sources may not name the paid package, except in this script. An image may hold only the Python files that Git tracks
+The sources may not name the paid package, except in this script. An image may hold only Python files that Git tracks
 here, and only packages of the public index or of ``libs``. Needs Python 3.11 and, for images, Docker.
 """
 
@@ -64,7 +64,7 @@ def git(*arguments: str) -> bytes:
 
 
 def tracked_files(*directories: str) -> dict[str, str]:
-    """Return the hash of every tracked file. The end of a line depends on the settings of Git, so it is not compared."""
+    """Return the hash of every tracked file. Git settings change the ends of the lines, so they are not compared."""
     names = git("ls-files", "-z", "--", *directories).decode().split("\0")
     return {
         name: hashlib.sha256((ROOT / name).read_bytes().replace(b"\r\n", b"\n")).hexdigest()
