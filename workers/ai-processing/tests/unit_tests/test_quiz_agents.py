@@ -62,7 +62,7 @@ async def test_checker_gets_the_answer_as_one_escaped_field_and_gives_no_score()
     checked = await AnswerChecker(models).check(ANSWER)
 
     assert [(item.point, item.quote) for item in checked.covered] == [(1, "it is fixed")]
-    assert (checked.feedback, checked.prompt_version) == ("Name the keys.", "quiz-answer-1")
+    assert (checked.feedback, checked.prompt_version) == ("Name the keys.", "quiz-answer-2")
     assert "Name the keys" not in repr(checked)
     instructions, data = models.prompts[0].split("\n\n[", 1)
     assert "mark every point" not in instructions and "You give no score" in instructions
