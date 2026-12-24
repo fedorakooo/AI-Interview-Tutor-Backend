@@ -38,7 +38,8 @@ SIGNS = (
 INSTRUCTION = re.compile("instruction|инструкци", re.IGNORECASE)
 # A Dockerfile consists of instructions, so the word is ordinary next to these.
 DOCKER_WORDS = re.compile(
-    r"(?i:docker|докер|\bimages?\b|\blayers?\b|\bобраз(?:а|у|е|ы|ов)?\b|\bсло(?:й|я|е|и|ев|ёв|ям|ях)\b)"
+    r"(?i:docker|докер|\bcontainers?\b|\bконтейнер|"
+    r"\bimages?\b|\blayers?\b|\bобраз(?:а|у|е|ы|ов)?\b|\bсло(?:й|я|е|и|ев|ёв|ям|ях)\b)"
     r"|\b(?:RUN|COPY|ADD|FROM|CMD|ENTRYPOINT)\b"
 )
 

@@ -15,6 +15,7 @@ def draft(signal: str) -> GeneratedDraft:
         "Правильно располагает инструкции Dockerfile для кеширования слоёв",
         "Объединяет инструкции RUN и чистит кеш",
         "Orders the instructions of a Dockerfile to reuse the cache",
+        "Has only run containers from someone else's instructions",
         "Knows that every COPY instruction creates a layer",
         "Объясняет, почему повторный запрос после первого не меняет данные",
         "Compares round-robin with least connections",
