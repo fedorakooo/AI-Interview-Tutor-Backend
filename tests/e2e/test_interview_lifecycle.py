@@ -177,7 +177,7 @@ def test_first_answer_hint_skip_and_end_of_an_interview(api: ApiClient) -> None:
         # Most of the required topics have no answer.
         "overall_score": None,
         "is_partial": True,
-        "algorithm_version": "scoring-1",
+        "algorithm_version": "scoring-2",
         "summary": RUSSIAN_SUMMARY,
         "prompt_version": "report-texts-2",
         "model": "openai:gpt-4o-mini",

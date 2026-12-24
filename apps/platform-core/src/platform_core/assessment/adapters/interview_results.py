@@ -46,6 +46,7 @@ def _to_result(view: SessionResultView) -> SessionResult:
                 quotes=tuple(Quote(quote.event_seq, quote.start, quote.end, quote.text) for quote in item.quotes),
                 reasoning=item.reasoning,
                 is_assisted=item.is_assisted,
+                is_side=item.is_side,
             )
             for item in view.evidence
         ),

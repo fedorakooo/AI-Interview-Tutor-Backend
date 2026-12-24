@@ -1,6 +1,16 @@
+from dataclasses import replace
+from itertools import combinations_with_replacement
+
 import pytest
 
-from platform_core.assessment.domain.scoring import Topic, TopicScore, Verdict, compute_overall, compute_verdict
+from platform_core.assessment.domain.scoring import (
+    VERDICT_ORDER,
+    Topic,
+    TopicScore,
+    Verdict,
+    compute_overall,
+    compute_verdict,
+)
 from platform_core.assessment.domain.session_result import Evidence, EvidenceLevel, Quote
 
 STRONG, ADEQUATE, WEAK = EvidenceLevel.STRONG, EvidenceLevel.ADEQUATE, EvidenceLevel.WEAK
@@ -15,7 +25,7 @@ TOPIC = Topic(
 )
 
 
-def evidence(level: EvidenceLevel, *signals: str) -> Evidence:
+def evidence(level: EvidenceLevel, *signals: str, is_side: bool = False) -> Evidence:
     return Evidence(
         topic_id=TOPIC.id,
         question_seq=1,
@@ -24,6 +34,7 @@ def evidence(level: EvidenceLevel, *signals: str) -> Evidence:
         matched_signals=signals,
         quotes=(Quote(2, 0, 3, "abc"),),
         reasoning="reason",
+        is_side=is_side,
     )
 
 
@@ -95,3 +106,37 @@ def test_without_a_required_topic_there_is_no_overall_score(scores: list[TopicSc
     overall = compute_overall(scores)
 
     assert (overall.value, overall.is_partial) == (None, True)
+
+
+def test_signals_alone_do_not_make_a_topic_strong() -> None:
+    topic = replace(TOPIC, min_evidence=1)
+    signals = ("Reads the plan", "Knows isolation")
+
+    assert compute_verdict(topic, [evidence(ADEQUATE, *signals)]) == Verdict.ADEQUATE
+    assert compute_verdict(topic, [evidence(ADEQUATE, *signals), evidence(ADEQUATE, *signals)]) == Verdict.ADEQUATE
+    # With a strong answer the signals still lift the average of the others.
+    assert compute_verdict(topic, [evidence(STRONG, *signals), evidence(WEAK, *signals)]) == Verdict.STRONG
+
+
+LEVELS = (STRONG, ADEQUATE, WEAK)
+OWN = [items for count in (1, 2, 3) for items in combinations_with_replacement(LEVELS, count)]
+
+
+@pytest.mark.parametrize("min_evidence", [1, 2])
+@pytest.mark.parametrize("own", OWN)
+def test_remark_in_another_answer_never_lowers_a_verdict(own: tuple[EvidenceLevel, ...], min_evidence: int) -> None:
+    topic = replace(TOPIC, min_evidence=min_evidence)
+    answers = [evidence(level) for level in own]
+    before = compute_verdict(topic, answers)
+
+    for level in LEVELS:
+        for count in (1, 2, 3):
+            remarks = [evidence(level, "Trusts the ORM", is_side=True)] * count
+            assert VERDICT_ORDER.index(compute_verdict(topic, answers + remarks)) >= VERDICT_ORDER.index(before)
+
+
+def test_good_remark_can_raise_a_verdict() -> None:
+    remark = evidence(STRONG, is_side=True)
+
+    assert compute_verdict(TOPIC, [evidence(ADEQUATE), remark]) == Verdict.STRONG
+    assert compute_verdict(TOPIC, [remark, remark]) == Verdict.STRONG

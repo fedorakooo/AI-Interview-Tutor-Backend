@@ -106,7 +106,7 @@ async def test_new_version_of_the_algorithm_updates_the_skill(reports: Reports) 
     robin = await reports.person("robin")
     personal = await reports.personal(robin)
     session_id = await train(reports, robin, levels=STRONG)
-    await reports.query("UPDATE assessments SET algorithm_version = 'scoring-2'")
+    await reports.query("UPDATE assessments SET algorithm_version = 'scoring-next'")
     await reports.query("UPDATE assessment_topics SET verdict = 'weak' WHERE topic_id = 'data_structures'")
 
     await reports.record_profile(session_id)
@@ -114,7 +114,7 @@ async def test_new_version_of_the_algorithm_updates_the_skill(reports: Reports) 
     found = await skills(personal, robin)
     assert (found[DATA_STRUCTURES]["level"], found["python.testing"]["level"]) == ("weak", "strong")
     [row] = await reports.query("SELECT DISTINCT algorithm_version FROM skill_evidence")
-    assert row.algorithm_version == "scoring-2"
+    assert row.algorithm_version == "scoring-next"
 
 
 async def test_hint_weighs_less_than_an_independent_answer(reports: Reports) -> None:
