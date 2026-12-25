@@ -5,7 +5,7 @@ from enum import StrEnum
 from typing import Any
 from uuid import uuid4
 
-from pydantic_ai import Agent, ModelSettings, NativeOutput, RunContext
+from pydantic_ai import Agent, ModelSettings, NativeOutput, RunContext, ToolOutput
 
 from ai_providers.errors import to_ai_error
 from ai_providers.models import AiModels, Operation
@@ -13,7 +13,11 @@ from ai_providers.usage import ModelCall
 
 
 class OutputMode(StrEnum):
-    """How a structured reply is requested: as a call of an output tool, or as a reply with a strict JSON schema."""
+    """How a structured reply is requested: as a call of an output tool, or as a reply with a strict JSON schema.
+
+    With a strict schema the provider itself keeps the reply valid. Anthropic refuses a strict schema with many optional
+    fields, so a large one needs TOOL, where an invalid reply is possible and is requested again.
+    """
 
     TOOL = "tool"
     JSON_SCHEMA = "json_schema"
@@ -61,7 +65,12 @@ class AiAgent[DepsT, OutputT]:
     ) -> None:
         self._models = models
         self._name = name
-        output: Any = NativeOutput(output_type, strict=True) if output_mode == OutputMode.JSON_SCHEMA else output_type
+        output: Any = output_type
+        if output_mode == OutputMode.JSON_SCHEMA:
+            output = NativeOutput(output_type, strict=True)
+        elif output_type is not str:
+            # For a bare type the SDK can choose a native JSON schema instead of a tool.
+            output = ToolOutput(output_type, strict=False)
         self._agent: Agent[DepsT, OutputT] = Agent(
             name=name,
             output_type=output,
@@ -111,7 +120,8 @@ class AiAgent[DepsT, OutputT]:
                 model=self._models.for_operation(operation),
                 model_settings=self._models.call_settings(stream=True),
             ) as result:
-                async with aclosing(result.stream_text(delta=True)) as deltas:
+                # By default the SDK collects text for 0.1 s before it passes it on, also the first words of a reply.
+                async with aclosing(result.stream_text(delta=True, debounce_by=None)) as deltas:
                     yield TextStream(deltas, operation)
         except Exception as exc:
             self._raise_translated(exc, operation)

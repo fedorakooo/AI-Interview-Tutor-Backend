@@ -1,4 +1,4 @@
-from uuid import UUID, uuid4
+from uuid import uuid4
 
 from tests.integration_tests.workspaces.conftest import Workspaces
 
@@ -110,8 +110,6 @@ async def test_transfer_leaves_one_owner(workspaces: Workspaces) -> None:
         robin.user_id,
         {"former_owner_user_id": str(owner.user_id)},
     )
-    [copy] = await workspaces.identity.query("SELECT owner_user_id FROM organizations WHERE id = :id", id=UUID(acme))
-    assert copy.owner_user_id == robin.user_id
     assert (await robin.request("DELETE", f"/workspaces/{acme}/members/{owner.user_id}")).status_code == 204
 
 

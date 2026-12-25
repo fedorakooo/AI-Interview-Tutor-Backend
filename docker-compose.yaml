@@ -29,7 +29,7 @@ x-interview-db-env: &interview-db-env
   POSTGRES_PASSWORD: ${POSTGRES_INTERVIEW_APP_PASSWORD}
 
 x-s3-env: &s3-env
-  S3_ENDPOINT_URL: http://localstack:4566
+  S3_ENDPOINT_URL: ${S3_ENDPOINT_URL:-http://localstack:4566}
   S3_ACCESS_KEY:
   S3_SECRET_ACCESS_KEY:
   S3_BUCKET_NAME:
@@ -121,10 +121,12 @@ services:
     volumes:
       - rabbitmq_data:/var/lib/rabbitmq
     healthcheck:
-      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      # A check that runs before the first start has written the Erlang cookie creates a root-owned one,
+      # and the server then fails to start.
+      test: ["CMD-SHELL", "test -s /var/lib/rabbitmq/.erlang.cookie && rabbitmq-diagnostics -q ping"]
       interval: 5s
       timeout: 5s
-      retries: 10
+      retries: 30
     networks:
       - backend
 
@@ -190,11 +192,14 @@ services:
       POSTGRES_SERVICE_USER: core_service
       POSTGRES_SERVICE_PASSWORD: ${POSTGRES_CORE_SERVICE_PASSWORD}
       EXTENSIONS: "${EXTENSIONS:-[]}"
+      SINGLE_ORGANIZATION: ${SINGLE_ORGANIZATION:-false}
       LOG_LEVEL:
       RABBITMQ_SEND_EMAIL_QUEUE_NAME:
       RABBITMQ_CV_ANALYZER_QUEUE_NAME:
       RABBITMQ_REPORT_WRITER_QUEUE_NAME:
       RABBITMQ_TEXT_WRITER_QUEUE_NAME:
+      RABBITMQ_QUIZ_WRITER_QUEUE_NAME:
+      RABBITMQ_QUIZ_CHECKER_QUEUE_NAME:
       INTERVIEW_RUNTIME_URL: http://interview-service:8001
       INTERNAL_SERVICE_TOKEN: ${ASSESSMENT_INTERNAL_SERVICE_TOKEN:-}
       PUBLIC_KEY:
@@ -216,6 +221,19 @@ services:
       BILLING_TEAM_PILOT_SEATS:
       BILLING_TEAM_PILOT_DAYS:
       BILLING_TEAM_INTERVIEWS_PER_SEAT:
+      BILLING_TRIAL_QUIZZES:
+      BILLING_PRO_QUIZZES:
+      BILLING_TEAM_PILOT_QUIZZES:
+      BILLING_TEAM_QUIZZES_PER_SEAT:
+      PAYMENTS_PROVIDER:
+      PAYMENTS_STRIPE_SECRET_KEY:
+      PAYMENTS_STRIPE_WEBHOOK_SECRET:
+      PAYMENTS_CURRENCY:
+      PAYMENTS_PRO_PRICE_ID:
+      PAYMENTS_PRO_PRICE_AMOUNT:
+      PAYMENTS_TEAM_SEAT_PRICE_ID:
+      PAYMENTS_TEAM_SEAT_PRICE_AMOUNT:
+      PAYMENTS_PACKS:
       TRAINING_DRAFT_MODELS:
       TRAINING_DRAFT_TIMEOUT_SECONDS:
       TRAINING_DRAFT_LIMIT:
@@ -230,6 +248,8 @@ services:
       OPENAI_BASE_URL:
       OPENROUTER_API_KEY:
       OPENROUTER_BASE_URL:
+      OPENROUTER_DATA_COLLECTION:
+      OPENROUTER_ZDR:
       GOOGLE_API_KEY:
       GOOGLE_BASE_URL:
     expose:
@@ -249,48 +269,6 @@ services:
       timeout: 5s
       retries: 5
       start_period: 30s
-    networks:
-      - backend
-
-  user-management:
-    build:
-      context: .
-      dockerfile: user-management-service/Dockerfile
-    hostname: user-management
-    restart: unless-stopped
-    init: true
-    logging: *default-logging
-    environment:
-      <<: [*http-env, *core-app-env, *rabbitmq-env, *s3-env]
-      S3_CV_MAX_UPLOAD_BYTES:
-      RABBITMQ_CV_ANALYZER_QUEUE_NAME:
-      RABBITMQ_ASSESSMENT_COMPLETED_QUEUE_NAME:
-      RABBITMQ_SEND_EMAIL_QUEUE_NAME:
-      PUBLIC_KEY:
-      PRIVATE_KEY:
-      ASSESSMENT_INTERNAL_SERVICE_TOKEN:
-      ASSESSMENT_INVITATION_TOKEN_PEPPER:
-      ASSESSMENT_INVITATION_TTL_HOURS:
-      ASSESSMENT_CANDIDATE_ATTEMPT_TOKEN_EXPIRE_MINUTES:
-      ASSESSMENT_CANDIDATE_INTERVIEW_TOKEN_EXPIRE_MINUTES:
-      ASSESSMENT_RETENTION_JOB_ENABLED:
-      ASSESSMENT_RETENTION_JOB_INTERVAL_SECONDS:
-      ASSESSMENT_RETENTION_BATCH_SIZE:
-      INTERVIEW_SERVICE_URL:
-      INTERVIEW_SERVICE_TIMEOUT_SECONDS:
-      PLATFORM_CORE_URL: http://platform-core:8000
-      FEATURE_EMPLOYER_ASSESSMENT_DEMO:
-    expose:
-      - "8000"
-    depends_on:
-      platform-core-migrations:
-        condition: service_completed_successfully
-      postgres:
-        condition: service_healthy
-      rabbitmq:
-        condition: service_healthy
-      localstack:
-        condition: service_healthy
     networks:
       - backend
 
@@ -323,30 +301,24 @@ services:
     logging: *default-logging
     environment:
       <<: [*http-env, *redis-env, *rabbitmq-env, *interview-db-env]
-      RABBITMQ_ASSESSMENT_COMPLETED_QUEUE_NAME:
       PUBLIC_KEY:
       PLATFORM_CORE_URL: http://platform-core:8000
       PLATFORM_CORE_INTERNAL_SERVICE_TOKEN: ${ASSESSMENT_INTERNAL_SERVICE_TOKEN:-}
-      USER_MANAGEMENT_URL: http://user-management:8000
-      USER_MANAGEMENT_TIMEOUT_SECONDS:
-      USER_MANAGEMENT_INTERNAL_SERVICE_TOKEN: ${ASSESSMENT_INTERNAL_SERVICE_TOKEN:-}
       INTERNAL_SERVICE_TOKEN: ${ASSESSMENT_INTERNAL_SERVICE_TOKEN:-}
       INTERVIEW_HELLO_TIMEOUT_SECONDS:
       INTERVIEW_EVALUATOR_MODELS:
       INTERVIEW_INTERVIEWER_MODELS:
       INTERVIEW_HINT_MODELS:
-      INTERVIEW_REPORT_MODELS:
-      INTERVIEW_SPEC_MODELS:
-      INTERVIEW_FEEDBACK_MODELS:
       AI_ATTEMPT_TIMEOUT_SECONDS:
       AI_CALL_TIMEOUT_SECONDS:
       AI_FIRST_TOKEN_TIMEOUT_SECONDS:
       AI_MAX_RETRIES:
-      FEATURE_EMPLOYER_ASSESSMENT_DEMO:
       OPENAI_API_KEY:
       OPENAI_BASE_URL:
       OPENROUTER_API_KEY:
       OPENROUTER_BASE_URL:
+      OPENROUTER_DATA_COLLECTION:
+      OPENROUTER_ZDR:
       GOOGLE_API_KEY:
       GOOGLE_BASE_URL:
     expose:
@@ -399,6 +371,8 @@ services:
       OPENAI_LLM__API_BASE:
       OPENROUTER_API_KEY:
       OPENROUTER_BASE_URL:
+      OPENROUTER_DATA_COLLECTION:
+      OPENROUTER_ZDR:
       OPENROUTER_LLM__MODEL:
       OPENROUTER_LLM__TEMPERATURE:
       OPENROUTER_LLM__API_BASE:
@@ -429,10 +403,13 @@ services:
       LOG_LEVEL:
       RABBITMQ_REPORT_WRITER_QUEUE_NAME:
       RABBITMQ_TEXT_WRITER_QUEUE_NAME:
+      RABBITMQ_QUIZ_WRITER_QUEUE_NAME:
+      RABBITMQ_QUIZ_CHECKER_QUEUE_NAME:
       PLATFORM_CORE_URL: http://platform-core:8000
       PLATFORM_CORE_INTERNAL_SERVICE_TOKEN: ${ASSESSMENT_INTERNAL_SERVICE_TOKEN:-}
       REPORT_MODELS:
       TEXT_MODELS:
+      QUIZ_MODELS:
       AI_ATTEMPT_TIMEOUT_SECONDS:
       AI_CALL_TIMEOUT_SECONDS:
       AI_MAX_RETRIES:
@@ -440,6 +417,8 @@ services:
       OPENAI_BASE_URL:
       OPENROUTER_API_KEY:
       OPENROUTER_BASE_URL:
+      OPENROUTER_DATA_COLLECTION:
+      OPENROUTER_ZDR:
       GOOGLE_API_KEY:
       GOOGLE_BASE_URL:
     depends_on:
@@ -465,6 +444,14 @@ services:
       POSTGRES_NAME: ${POSTGRES_NAME:-user_management}
       POSTGRES_USER: notification_app
       POSTGRES_PASSWORD: ${POSTGRES_NOTIFICATION_APP_PASSWORD}
+      EMAIL_PROVIDER: ${EMAIL_PROVIDER:-ses}
+      SMTP_HOST:
+      SMTP_PORT:
+      SMTP_SECURITY:
+      SMTP_USER:
+      SMTP_PASSWORD:
+      SMTP_SENDER_EMAIL:
+      SMTP_TIMEOUT_SECONDS:
       SES_AWS_ACCESS_KEY:
       SES_AWS_SECRET_ACCESS_KEY:
       SES_AWS_REGION:

@@ -695,6 +695,24 @@ colorama = {version = "*", markers = "sys_platform == \"win32\""}
 development = ["black", "flake8", "mypy", "pytest", "types-colorama"]
 
 [[package]]
+name = "contracts"
+version = "0.1.0"
+description = "Contracts between Platform Core, Interview Runtime and the workers"
+optional = false
+python-versions = ">=3.12,<4"
+groups = ["main"]
+files = []
+develop = true
+
+[package.dependencies]
+aio-pika = "^9.5.7"
+pydantic = "^2.11.7"
+
+[package.source]
+type = "directory"
+url = "../../libs/contracts"
+
+[[package]]
 name = "cryptography"
 version = "51.0.1"
 description = "cryptography is a package which provides cryptographic recipes and primitives to Python developers."
@@ -4132,24 +4150,6 @@ docs = ["matplotlib", "numpydoc (==1.1.*)", "sphinx", "sphinx-book-theme", "sphi
 test = ["pytest", "pytest-cov", "scipy-doctest"]
 
 [[package]]
-name = "shared-models"
-version = "0.1.0"
-description = "Shared CV and messaging models for AI Interview Tutor microservices"
-optional = false
-python-versions = ">=3.12,<4"
-groups = ["main"]
-files = []
-develop = true
-
-[package.dependencies]
-aio-pika = "^9.5.7"
-pydantic = "^2.11.7"
-
-[package.source]
-type = "directory"
-url = "../../libs/contracts"
-
-[[package]]
 name = "shellingham"
 version = "1.5.4"
 description = "Tool to Detect Surrounding Shell"
@@ -5179,4 +5179,4 @@ propcache = ">=0.2.1"
 [metadata]
 lock-version = "2.1"
 python-versions = ">=3.12,<4.0,!=3.14.1"
-content-hash = "cd6193f7a675b818496e5bde3219c4641f923222abe852387c0e5aa6a624d452"
+content-hash = "24cc5e04e6ec9b1e8cea6a13f79ec25971d0ed6f84cb1f45a81f32175bfe789f"

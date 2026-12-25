@@ -11,7 +11,7 @@ PHRASE_WORDS: Final = 4
 FRAGMENT_WORDS: Final = 6
 # A shorter name is also an ordinary word, for example Go.
 MIN_NAME_LENGTH: Final = 3
-# Words of the old hiring report and of our own data that a person must not read.
+# Words of a recruiter and of our own data that a person must not read.
 INTERNAL_MARKERS: Final = ("red flag", "recruiter note", "not_assessed")
 
 

@@ -1,7 +1,7 @@
 from uuid import UUID
 
+from contracts.messaging.envelope import EventEnvelope
 from pydantic import BaseModel
-from shared_models.messaging.envelope import EventEnvelope
 
 from platform_core.public import SqlAlchemyUnitOfWork
 from sample_extension.notes.models import NoteORM

@@ -1,19 +1,12 @@
 from uuid import UUID
 
-from shared_models.interview import CvSnapshot
+from contracts.interview import CvSnapshot
 from sqlalchemy import Text, cast, delete, func, literal, update
 from sqlalchemy.dialects.postgresql import ARRAY, JSONB, Insert, insert
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from src.domain.interfaces.repositories.session_data_repository import ISessionDataRepository
-from src.infrastructure.postgres.tables import assessment_reviews, assessments, feedback, session_events, sessions
-
-ERASED_TABLES = {
-    "events": session_events,
-    "assessments": assessments,
-    "reviews": assessment_reviews,
-    "feedback": feedback,
-}
+from src.infrastructure.postgres.tables import session_events, sessions
 
 
 class SessionDataRepository(ISessionDataRepository):
@@ -22,12 +15,10 @@ class SessionDataRepository(ISessionDataRepository):
 
     async def erase(self, session_id: UUID) -> dict[str, int]:
         async with self._engine.begin() as connection:
-            # The same lock as a write of the journal takes, so no event can appear between the deletions.
+            # The same lock as a write of the journal takes, so no event can appear after the deletion.
             await connection.execute(self.close_session(session_id))
-            return {
-                kind: (await connection.execute(delete(table).where(table.c.session_id == session_id))).rowcount
-                for kind, table in ERASED_TABLES.items()
-            }
+            result = await connection.execute(delete(session_events).where(session_events.c.session_id == session_id))
+            return {"events": result.rowcount}
 
     async def erase_cv(self, session_id: UUID) -> int:
         """The template can require a CV, so the context stays valid with an empty one and not without it."""

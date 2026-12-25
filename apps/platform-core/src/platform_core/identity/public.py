@@ -3,7 +3,6 @@
 from platform_core.identity.access import CurrentUser, PlatformAdmin
 from platform_core.identity.accounts import (
     Account,
-    copy_subscription_tier,
     find_account,
     get_account,
     get_accounts,
@@ -25,7 +24,6 @@ __all__ = [
     "PlatformAdmin",
     "PlatformRole",
     "Principal",
-    "copy_subscription_tier",
     "export_account",
     "find_account",
     "get_account",

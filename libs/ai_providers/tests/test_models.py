@@ -49,6 +49,18 @@ def test_the_environment_sets_the_address(monkeypatch: pytest.MonkeyPatch) -> No
     assert model.model.base_url == "http://fake-llm:8080/v1/"
 
 
+def test_the_environment_sets_the_treatment_of_data(monkeypatch: pytest.MonkeyPatch) -> None:
+    for name in ("OPENROUTER_DATA_COLLECTION", "OPENROUTER_ZDR"):
+        monkeypatch.setenv(name, "")
+    default = AiProviderSettings(_env_file=None)
+    assert (default.openrouter_data_collection, default.openrouter_zdr) == ("deny", False)
+
+    monkeypatch.setenv("OPENROUTER_DATA_COLLECTION", "allow")
+    monkeypatch.setenv("OPENROUTER_ZDR", "true")
+    changed = AiProviderSettings(_env_file=None)
+    assert (changed.openrouter_data_collection, changed.openrouter_zdr) == ("allow", True)
+
+
 def test_one_model_needs_no_fallback_wrapper(settings: AiProviderSettings) -> None:
     operation = Operation("operation", "agent", FakeUsageRecorder())
 

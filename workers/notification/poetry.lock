@@ -182,6 +182,24 @@ files = [
 ]
 
 [[package]]
+name = "contracts"
+version = "0.1.0"
+description = "Contracts between Platform Core, Interview Runtime and the workers"
+optional = false
+python-versions = ">=3.12,<4"
+groups = ["main"]
+files = []
+develop = true
+
+[package.dependencies]
+aio-pika = "^9.5.7"
+pydantic = "^2.11.7"
+
+[package.source]
+type = "directory"
+url = "../../libs/contracts"
+
+[[package]]
 name = "greenlet"
 version = "3.5.6"
 description = "Lightweight in-process concurrent programming"
@@ -1111,24 +1129,6 @@ botocore = ">=1.37.4,<2.0a.0"
 crt = ["botocore[crt] (>=1.37.4,<2.0a.0)"]
 
 [[package]]
-name = "shared-models"
-version = "0.1.0"
-description = "Shared CV and messaging models for AI Interview Tutor microservices"
-optional = false
-python-versions = ">=3.12,<4"
-groups = ["main"]
-files = []
-develop = true
-
-[package.dependencies]
-aio-pika = "^9.5.7"
-pydantic = "^2.11.7"
-
-[package.source]
-type = "directory"
-url = "../../libs/contracts"
-
-[[package]]
 name = "six"
 version = "1.17.0"
 description = "Python 2 and 3 compatibility utilities"
@@ -1404,4 +1404,4 @@ propcache = ">=0.2.1"
 [metadata]
 lock-version = "2.1"
 python-versions = "^3.12"
-content-hash = "5a553d4da1bfde82d5c09006e44d53242a62ee5e8ae20db71d0ab7439f0dcedf"
+content-hash = "120787463eb5e939bee96dfb0f40ccc1006181a0c242fea1f52cc1b8587154de"

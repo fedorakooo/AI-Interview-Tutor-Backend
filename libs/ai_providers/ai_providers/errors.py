@@ -51,7 +51,7 @@ class AiConfigurationError(AiError):
 
 
 class AiRequestRejectedError(AiError):
-    """Raised when the provider rejects the content of a request."""
+    """Raised when the provider rejects a request. The reason can be its form, for example the output schema."""
 
     code = "AI_REQUEST_REJECTED"
 

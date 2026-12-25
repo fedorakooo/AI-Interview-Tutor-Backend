@@ -28,7 +28,7 @@ sessions = Table(
     "sessions",
     metadata,
     Column("session_id", Uuid, primary_key=True),
-    # Empty for the sessions of the old path.
+    # Empty before the first event and after the erasure.
     Column("workspace_id", Uuid),
     # Grows with every new connection, so that a write of a replaced connection can be refused.
     Column("connection_epoch", BigInteger, nullable=False, server_default=text("0")),
@@ -88,37 +88,4 @@ outbox_messages = Table(
     UniqueConstraint("exchange", "routing_key", "message_id", name="uq_outbox_messages_destination_message"),
     Index("ix_outbox_messages_pending", "id", postgresql_where=text("published_at IS NULL")),
     Index("ix_outbox_messages_published_at", "published_at", postgresql_where=text("published_at IS NOT NULL")),
-)
-
-# TEMP(step-5.12): reports, reviews and feedback of the old path.
-assessments = Table(
-    "assessments",
-    metadata,
-    Column("session_id", Uuid, primary_key=True),
-    Column("payload", JSONB, nullable=False),
-    Column("created_at", DateTime(timezone=True), nullable=False, server_default=func.now()),
-)
-
-# TEMP(step-5.12)
-assessment_reviews = Table(
-    "assessment_reviews",
-    metadata,
-    Column("id", BigInteger, Identity(always=True), primary_key=True),
-    Column("review_id", Uuid, nullable=False),
-    Column("session_id", Uuid, nullable=False),
-    Column("focus_id", String(64), nullable=False),
-    Column("payload", JSONB, nullable=False),
-    Column("created_at", DateTime(timezone=True), nullable=False),
-    UniqueConstraint("review_id", name="uq_assessment_reviews_review_id"),
-    Index("ix_assessment_reviews_session_id_created_at", "session_id", "created_at"),
-)
-
-# TEMP(step-5.12)
-feedback = Table(
-    "feedback",
-    metadata,
-    Column("session_id", Uuid, primary_key=True),
-    Column("version", Integer, primary_key=True),
-    Column("payload", JSONB, nullable=False),
-    Column("created_at", DateTime(timezone=True), nullable=False),
 )

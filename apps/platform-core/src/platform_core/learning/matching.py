@@ -10,8 +10,8 @@ from typing import Final
 from uuid import UUID, uuid4
 
 from ai_providers import ModelCall
-from shared_models.messaging.envelope import EventEnvelope
-from shared_models.messaging.interview_events import (
+from contracts.messaging.envelope import EventEnvelope
+from contracts.messaging.interview_events import (
     InterviewAbandoned,
     InterviewAbandonedPayload,
     InterviewCompleted,

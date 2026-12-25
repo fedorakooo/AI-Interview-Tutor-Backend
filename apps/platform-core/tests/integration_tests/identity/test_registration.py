@@ -29,7 +29,6 @@ async def test_signup_returns_the_profile_and_stores_the_email_with_the_user(ide
         "role": "USER",
         "is_blocked": False,
         "is_email_verified": False,
-        "subscription_tier": "free",
     }
     assert body.items() >= expected.items()
     assert "password" not in response.text

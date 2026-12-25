@@ -1,11 +1,7 @@
-from shared_models.assessment import AssessmentMode as ContractAssessmentMode
-from shared_models.assessment import AssessmentTemplateSnapshot
-from shared_models.assessment import CustomQuestion as ContractCustomQuestion
-from shared_models.assessment import CvPolicy as ContractCvPolicy
-from shared_models.assessment import FocusArea as ContractFocusArea
-from shared_models.assessment import FocusMethod as ContractFocusMethod
-from shared_models.assessment.contracts import TEMPLATE_SCHEMA_VERSION
-from shared_models.interview import TrainingTemplateSnapshot
+from contracts.assessment import AssessmentMode as ContractAssessmentMode
+from contracts.assessment import CvPolicy as ContractCvPolicy
+from contracts.assessment import FocusMethod as ContractFocusMethod
+from contracts.interview import TrainingTemplateSnapshot
 
 from src.domain.enums.assessment_mode import AssessmentMode
 from src.domain.enums.cv_policy import CvPolicy
@@ -13,19 +9,22 @@ from src.domain.enums.focus_method import FocusMethod
 from src.domain.value_objects.custom_question import CustomQuestion
 from src.domain.value_objects.focus_area import FocusArea
 from src.domain.value_objects.interview_template import InterviewTemplate
+from src.infrastructure.documents.interview_template_document import (
+    CustomQuestionDocument,
+    FocusAreaDocument,
+    InterviewTemplateDocument,
+)
 
 
 class InterviewTemplateMapper:
     @staticmethod
-    def to_contract(template: InterviewTemplate) -> AssessmentTemplateSnapshot:
-        return AssessmentTemplateSnapshot(
-            schema_version=TEMPLATE_SCHEMA_VERSION,
+    def to_document(template: InterviewTemplate) -> InterviewTemplateDocument:
+        return InterviewTemplateDocument(
             mode=ContractAssessmentMode(template.mode.value),
             question_count=template.question_count,
             duration_minutes=template.duration_minutes,
-            attempt_limit=template.attempt_limit,
             criteria=[
-                ContractFocusArea(
+                FocusAreaDocument(
                     id=focus.id,
                     skill=focus.skill,
                     required=focus.required,
@@ -42,11 +41,9 @@ class InterviewTemplateMapper:
                 )
                 for focus in template.criteria
             ],
-            brief=template.brief,
             skip=list(template.skip),
-            red_flags=list(template.red_flags),
             custom_questions=[
-                ContractCustomQuestion(
+                CustomQuestionDocument(
                     focus_id=question.focus_id,
                     text=question.text,
                     reference_answer=question.reference_answer,
@@ -55,19 +52,15 @@ class InterviewTemplateMapper:
                 for question in template.custom_questions
             ],
             language=template.language,
-            candidate_feedback=template.candidate_feedback,
             cv_policy=ContractCvPolicy(template.cv_policy.value),
         )
 
-    # TEMP(step-5.12): the domain and the journal still have the fields of the hiring template, so they get the values
-    # that switch these fields off.
     @staticmethod
-    def training_to_domain(template: TrainingTemplateSnapshot) -> InterviewTemplate:
+    def to_domain(template: TrainingTemplateSnapshot) -> InterviewTemplate:
         return InterviewTemplate(
             mode=AssessmentMode(template.mode.value),
             question_count=template.question_count,
             duration_minutes=template.duration_minutes,
-            attempt_limit=1,
             criteria=tuple(
                 FocusArea(
                     id=topic.id,
@@ -101,12 +94,11 @@ class InterviewTemplateMapper:
         )
 
     @staticmethod
-    def to_domain(template: AssessmentTemplateSnapshot) -> InterviewTemplate:
+    def document_to_domain(template: InterviewTemplateDocument) -> InterviewTemplate:
         return InterviewTemplate(
             mode=AssessmentMode(template.mode.value),
             question_count=template.question_count,
             duration_minutes=template.duration_minutes,
-            attempt_limit=template.attempt_limit,
             criteria=tuple(
                 FocusArea(
                     id=focus.id,
@@ -125,9 +117,7 @@ class InterviewTemplateMapper:
                 )
                 for focus in template.criteria
             ),
-            brief=template.brief,
             skip=tuple(template.skip),
-            red_flags=tuple(template.red_flags),
             custom_questions=tuple(
                 CustomQuestion(
                     focus_id=question.focus_id,
@@ -138,6 +128,5 @@ class InterviewTemplateMapper:
                 for question in template.custom_questions
             ),
             language=template.language,
-            candidate_feedback=template.candidate_feedback,
             cv_policy=CvPolicy(template.cv_policy.value),
         )

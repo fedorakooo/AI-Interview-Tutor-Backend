@@ -2,8 +2,8 @@ from datetime import UTC, datetime
 from uuid import UUID
 
 import pytest
+from contracts.messaging.envelope import EventEnvelope
 from pydantic import BaseModel, ValidationError
-from shared_models.messaging.envelope import EventEnvelope
 
 
 class InterviewCompleted(BaseModel):

@@ -1,7 +1,7 @@
 from dataclasses import dataclass, field
 from uuid import UUID
 
-from shared_models.interview import InterviewContext
+from contracts.interview import InterviewContext
 
 from platform_core.platform.db.unit_of_work import SqlAlchemyUnitOfWork
 from platform_core.training.adapters.session_repository import SessionRepository

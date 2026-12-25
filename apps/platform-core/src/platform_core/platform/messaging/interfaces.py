@@ -3,8 +3,8 @@ from datetime import datetime
 from typing import Any
 from uuid import UUID
 
+from contracts.messaging.envelope import EventEnvelope
 from pydantic import BaseModel
-from shared_models.messaging.envelope import EventEnvelope
 
 
 class IOutbox(ABC):

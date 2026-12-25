@@ -1,4 +1,3 @@
-from collections.abc import Iterator
 from datetime import timedelta
 from typing import Any
 from uuid import UUID, uuid4
@@ -7,7 +6,6 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from fastapi.websockets import WebSocketDisconnect
-from shared_models.feature_flags.flags import feature_enabled
 from src.api.v1.router import router
 from src.config import settings
 from src.domain.enums.cv_policy import CvPolicy
@@ -16,24 +14,19 @@ from src.domain.exceptions.interview_context_errors import (
     InterviewContextNotFoundError,
     InterviewNotReadyError,
 )
-from src.domain.value_objects.candidate_cv import CandidateCv
 from src.domain.value_objects.interview_context import InterviewContext
 
 from tests.conftest import PUBLIC_KEY
 from tests.fakes.builders import build_context
 from tests.fakes.stack import FakeStack
-from tests.fakes.tokens import mint_core_token, mint_interview_token
+from tests.fakes.tokens import mint_session_token
 
 URL = "/api/v1/interview/ws"
 
 
 @pytest.fixture(autouse=True)
-def enabled_flag(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
-    monkeypatch.setenv("FEATURE_EMPLOYER_ASSESSMENT_DEMO", "true")
+def public_key(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(settings.jwt_settings, "public_key", PUBLIC_KEY)
-    feature_enabled.cache_clear()
-    yield
-    feature_enabled.cache_clear()
 
 
 @pytest.fixture
@@ -42,13 +35,10 @@ def context() -> InterviewContext:
 
 
 class Backend:
-    def __init__(
-        self, context: InterviewContext, error: Exception | None = None, cv: CandidateCv | None = CandidateCv()
-    ) -> None:
-        self.stack = FakeStack(context=context, context_error=error, cv=cv)
+    def __init__(self, context: InterviewContext, error: Exception | None = None) -> None:
+        self.stack = FakeStack(context=context, context_error=error)
         self.context_client = self.stack.context_client
         self.journal = self.stack.event_repository
-        self.publisher = self.stack.publisher
 
     def client(self) -> TestClient:
         app = FastAPI()
@@ -75,7 +65,7 @@ def test_hello_returns_ready_and_streams_the_first_question(context: InterviewCo
     last_event_id = str(uuid4())
 
     with backend.client().websocket_connect(URL) as websocket:
-        websocket.send_json(hello(mint_interview_token(context.session_id), last_event_id=last_event_id))
+        websocket.send_json(hello(mint_session_token(context.session_id), last_event_id=last_event_id))
         ready = websocket.receive_json()
         first = receive_until(websocket, "interviewer_message_completed")
 
@@ -97,7 +87,7 @@ def test_attempt_id_is_not_read_from_the_url(context: InterviewContext) -> None:
     backend = Backend(context)
 
     with backend.client().websocket_connect(f"{URL}?attempt_id={uuid4()}") as websocket:
-        websocket.send_json(hello(mint_interview_token(context.session_id)))
+        websocket.send_json(hello(mint_session_token(context.session_id)))
         receive_until(websocket, "interviewer_message_completed")
 
     assert backend.context_client.requested == [context.session_id]
@@ -105,7 +95,7 @@ def test_attempt_id_is_not_read_from_the_url(context: InterviewContext) -> None:
 
 def test_candidate_answer_gets_the_next_streamed_question(context: InterviewContext) -> None:
     with Backend(context).client().websocket_connect(URL) as websocket:
-        websocket.send_json(hello(mint_interview_token(context.session_id)))
+        websocket.send_json(hello(mint_session_token(context.session_id)))
         receive_until(websocket, "interviewer_message_completed")
 
         websocket.send_json({"type": "ping"})
@@ -122,7 +112,7 @@ def test_candidate_answer_gets_the_next_streamed_question(context: InterviewCont
 
 def test_disconnect_pauses_and_reconnect_replays_the_transcript(context: InterviewContext) -> None:
     backend = Backend(context)
-    token = mint_interview_token(context.session_id)
+    token = mint_session_token(context.session_id)
 
     with backend.client().websocket_connect(URL) as websocket:
         websocket.send_json(hello(token))
@@ -151,7 +141,7 @@ def test_disconnect_pauses_and_reconnect_replays_the_transcript(context: Intervi
 
 def test_reconnect_with_last_event_id_replays_only_newer_events(context: InterviewContext) -> None:
     backend = Backend(context)
-    token = mint_interview_token(context.session_id)
+    token = mint_session_token(context.session_id)
     with backend.client().websocket_connect(URL) as websocket:
         websocket.send_json(hello(token))
         first = receive_until(websocket, "interviewer_message_completed")[-1]
@@ -170,7 +160,7 @@ def test_reconnect_delivers_a_reply_stored_after_the_replay_once(
     context: InterviewContext, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     backend = Backend(context)
-    token = mint_interview_token(context.session_id)
+    token = mint_session_token(context.session_id)
     with backend.client().websocket_connect(URL) as websocket:
         websocket.send_json(hello(token))
         first = receive_until(websocket, "interviewer_message_completed")[-1]
@@ -207,7 +197,7 @@ def receive_close(websocket) -> tuple[str, int]:
 
 def test_second_connection_replaces_the_first_one(context: InterviewContext) -> None:
     backend = Backend(context)
-    token = mint_interview_token(context.session_id)
+    token = mint_session_token(context.session_id)
 
     with backend.client().websocket_connect(URL) as first:
         first.send_json(hello(token))
@@ -229,7 +219,7 @@ def test_write_of_a_replaced_connection_closes_it_before_the_next_check(
     backend = Backend(context)
 
     with backend.client().websocket_connect(URL) as websocket:
-        websocket.send_json(hello(mint_interview_token(context.session_id)))
+        websocket.send_json(hello(mint_session_token(context.session_id)))
         receive_until(websocket, "interviewer_message_completed")
         stored = list(backend.journal.events[context.session_id])
         backend.journal.epochs[context.session_id] += 1
@@ -242,7 +232,7 @@ def test_write_of_a_replaced_connection_closes_it_before_the_next_check(
 
 def test_erased_session_is_closed_and_cannot_be_opened_again(context: InterviewContext) -> None:
     backend = Backend(context)
-    token = mint_interview_token(context.session_id)
+    token = mint_session_token(context.session_id)
 
     with backend.client().websocket_connect(URL) as websocket:
         websocket.send_json(hello(token))
@@ -263,7 +253,7 @@ def test_other_text_for_a_stored_turn_is_reported_and_the_connection_stays_open(
     turn = {"type": "candidate_message", "turn_id": str(uuid4())}
 
     with Backend(context).client().websocket_connect(URL) as websocket:
-        websocket.send_json(hello(mint_interview_token(context.session_id)))
+        websocket.send_json(hello(mint_session_token(context.session_id)))
         receive_until(websocket, "interviewer_message_completed")
         websocket.send_json(turn | {"text": "my answer"})
         reply = receive_until(websocket, "interviewer_message_completed")[-1]
@@ -296,7 +286,7 @@ def test_invalid_token_is_rejected(context: InterviewContext) -> None:
 
 
 def test_unsupported_protocol_version_is_rejected(context: InterviewContext) -> None:
-    message = hello(mint_interview_token(context.session_id), protocol_version=99)
+    message = hello(mint_session_token(context.session_id), protocol_version=99)
 
     assert expect_rejection(Backend(context).client(), message) == ("unsupported_protocol_version", 1008)
 
@@ -316,18 +306,7 @@ def test_first_message_must_be_hello(context: InterviewContext, first_message: d
 def test_context_failures_are_reported(context: InterviewContext, error: Exception, expected: tuple[str, int]) -> None:
     client = Backend(context, error=error).client()
 
-    assert expect_rejection(client, hello(mint_interview_token(context.session_id))) == expected
-
-
-def test_missing_cv_for_a_required_policy_closes_the_connection(context: InterviewContext) -> None:
-    backend = Backend(context, cv=None)
-
-    with backend.client().websocket_connect(URL) as websocket:
-        websocket.send_json(hello(mint_interview_token(context.session_id)))
-        websocket.receive_json()
-        assert websocket.receive_json()["code"] == "assessment_not_ready"
-        with pytest.raises(WebSocketDisconnect):
-            websocket.receive_json()
+    assert expect_rejection(client, hello(mint_session_token(context.session_id))) == expected
 
 
 def test_missing_hello_times_out(context: InterviewContext, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -337,41 +316,23 @@ def test_missing_hello_times_out(context: InterviewContext, monkeypatch: pytest.
         assert websocket.receive_json()["code"] == "invalid_message"
 
 
-@pytest.fixture
-def disabled_flag(monkeypatch: pytest.MonkeyPatch, enabled_flag: None) -> None:
-    monkeypatch.setenv("FEATURE_EMPLOYER_ASSESSMENT_DEMO", "false")
-    feature_enabled.cache_clear()
-
-
-@pytest.mark.usefixtures("disabled_flag")
-def test_old_path_is_closed_when_its_feature_is_disabled(context: InterviewContext) -> None:
-    backend = Backend(context)
-
-    rejection = expect_rejection(backend.client(), hello(mint_interview_token(context.session_id)))
-
-    assert rejection == ("unauthorized", 1008)
-    assert backend.context_client.requested == []
-
-
-@pytest.mark.usefixtures("disabled_flag")
 @pytest.mark.parametrize("kind", ["personal", "corporate"])
-def test_session_of_core_uses_the_same_protocol_and_ignores_the_flag_of_the_old_path(kind: str) -> None:
+def test_personal_and_corporate_sessions_use_the_same_protocol(kind: str) -> None:
     context = build_context(CvPolicy.REQUIRED, kind)
     backend = Backend(context)
 
     with backend.client().websocket_connect(URL) as websocket:
-        websocket.send_json(hello(mint_core_token(context.session_id)))
+        websocket.send_json(hello(mint_session_token(context.session_id)))
         ready = websocket.receive_json()
         first = receive_until(websocket, "interviewer_message_completed")
 
     assert (ready["type"], ready["attempt_id"]) == ("ready", str(context.session_id))
     assert first[-1]["text"] == "Question about databases please."
-    assert backend.stack.other_context_client.requested == []
 
 
 def connect_core(backend: Backend, context: InterviewContext):
     websocket = backend.client().websocket_connect(URL)
-    return websocket, hello(mint_core_token(context.session_id))
+    return websocket, hello(mint_session_token(context.session_id))
 
 
 def test_hint_skip_and_end_are_commands_of_the_protocol() -> None:

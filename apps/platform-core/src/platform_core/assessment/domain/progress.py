@@ -58,6 +58,11 @@ class TopicProgress:
         return Change.IMPROVED if after > before else Change.DECLINED
 
     @property
+    def is_weak(self) -> bool:
+        """The latest verdict is weak."""
+        return self._latest_verdicts()[-1:] == [Verdict.WEAK]
+
+    @property
     def is_recurring_weakness(self) -> bool:
         return self._latest_verdicts() == [Verdict.WEAK, Verdict.WEAK]
 

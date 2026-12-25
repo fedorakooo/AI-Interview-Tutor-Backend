@@ -26,6 +26,8 @@ class Permission(StrEnum):
     VIEW_BILLING = auto()
     # Ask the platform team for another plan.
     REQUEST_PLAN = auto()
+    # Pay online, and change or cancel what is paid for.
+    MANAGE_PAYMENTS = auto()
     # Every member has only their own CVs. Nobody reads the CV of another person.
     MANAGE_OWN_CVS = auto()
     # Create, edit, publish and archive the training templates. Every member sees the published ones.
@@ -42,6 +44,7 @@ _PERMISSIONS = {
             Permission.VIEW_MEMBERS,
             Permission.VIEW_BILLING,
             Permission.REQUEST_PLAN,
+            Permission.MANAGE_PAYMENTS,
             Permission.MANAGE_OWN_CVS,
             Permission.TAKE_INTERVIEWS,
         }
@@ -54,6 +57,7 @@ _PERMISSIONS = {
             Permission.VIEW_MEMBERS,
             Permission.MANAGE_MEMBERS,
             Permission.VIEW_BILLING,
+            Permission.MANAGE_PAYMENTS,
             Permission.MANAGE_OWN_CVS,
             Permission.MANAGE_TEMPLATES,
             Permission.TAKE_INTERVIEWS,

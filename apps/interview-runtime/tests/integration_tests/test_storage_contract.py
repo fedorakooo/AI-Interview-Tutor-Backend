@@ -18,7 +18,7 @@ from src.domain.value_objects.reply_failures import ReplyFailures
 
 from tests.fakes.builders import build_context
 from tests.fakes.harness import TEST_CV
-from tests.integration_tests.samples import NOW, completion, feedback, journal, report, review, send, write
+from tests.integration_tests.samples import NOW, completion, journal, pending, write
 
 # Every test here runs for the fake of the unit tests and for PostgreSQL.
 PARALLEL_WRITES = 10
@@ -34,9 +34,9 @@ async def test_events_of_every_type_come_back_unchanged_in_the_order_of_seq(stor
     assert all(event.occurred_at.utcoffset() == timedelta(0) for event in stored)
 
 
-@pytest.mark.parametrize("kind", ["personal", "corporate", "legacy"])
+@pytest.mark.parametrize("kind", ["personal", "corporate"])
 async def test_start_event_keeps_the_context(storage: Storage, kind: str) -> None:
-    context = replace(build_context(CvPolicy.REQUIRED, kind, TEST_CV), cv=TEST_CV, cv_reference=None)
+    context = build_context(CvPolicy.REQUIRED, kind, TEST_CV)
     started = journal(context.session_id)[0]
     assert isinstance(started, SessionStarted)
     event = replace(started, context=context)
@@ -108,7 +108,7 @@ async def test_events_and_a_message_are_stored_together(storage: Storage) -> Non
     await storage.events.append_many(session_id, epoch, following)
 
     assert await storage.events.list_events(session_id) == [started, *following]
-    assert await storage.completion_outbox.list_pending(10) == [message]
+    assert await pending(storage) == [message.event_id]
 
 
 async def test_conflict_of_one_event_stores_none_of_them(storage: Storage) -> None:
@@ -121,7 +121,7 @@ async def test_conflict_of_one_event_stores_none_of_them(storage: Storage) -> No
             await storage.events.append_many(first.session_id, epoch, [second, conflict], [completion()])
 
     assert await storage.events.list_events(first.session_id) == [first]
-    assert await storage.completion_outbox.list_pending(10) == []
+    assert await pending(storage) == []
 
 
 async def test_epoch_grows_with_every_connection_of_a_session(storage: Storage) -> None:
@@ -148,7 +148,7 @@ async def test_only_the_newest_connection_may_write(storage: Storage) -> None:
     await storage.events.append_many(session_id, new, [second, third])
 
     assert await storage.events.list_events(session_id) == [first, second, third]
-    assert await storage.completion_outbox.list_pending(10) == []
+    assert await pending(storage) == []
 
 
 async def test_session_that_no_connection_opened_cannot_be_written(storage: Storage) -> None:
@@ -191,7 +191,7 @@ async def test_late_write_or_connection_does_not_bring_an_erased_session_back(st
         await storage.events.claim_epoch(session_id)
 
     assert await storage.events.list_events(session_id) == []
-    assert await storage.completion_outbox.list_pending(10) == []
+    assert await pending(storage) == []
 
 
 async def test_session_erased_before_its_first_connection_cannot_start(storage: Storage) -> None:
@@ -203,16 +203,13 @@ async def test_session_erased_before_its_first_connection_cannot_start(storage: 
 
 
 async def test_unavailable_database_is_a_dependency_error(unavailable_storage: Storage) -> None:
-    event, message = journal(uuid4())[0], completion()
+    event = journal(uuid4())[0]
 
     for call in (
         unavailable_storage.events.claim_epoch(event.session_id),
         unavailable_storage.events.require_epoch(event.session_id, 1),
         unavailable_storage.events.append_many(event.session_id, 1, [event]),
         unavailable_storage.events.list_events(event.session_id),
-        unavailable_storage.completion_outbox.list_pending(10),
-        unavailable_storage.completion_outbox.mark_published(message.event_id),
-        unavailable_storage.completion_outbox.mark_failed(message.event_id, "ConnectionError"),
         unavailable_storage.activity.record_reply_failure(event.session_id, 1, NOW),
         unavailable_storage.activity.list_inactive(NOW, 10),
         unavailable_storage.activity.claim_inactive(event.session_id, NOW),
@@ -225,94 +222,16 @@ async def test_unavailable_database_is_a_dependency_error(unavailable_storage: S
             await call
 
 
-async def test_first_report_of_a_session_is_kept_without_its_reviews(storage: Storage) -> None:
-    assessment = report(uuid4())
-    reviewed = replace(
-        assessment, focus=(replace(assessment.focus[0], review=(review("Checked"),)), *assessment.focus[1:])
-    )
-
-    await storage.assessments.save(reviewed)
-    await storage.assessments.save(replace(assessment, overall_summary="A later duplicate"))
-
-    assert await storage.assessments.get(assessment.session_id) == assessment
-    assert await storage.assessments.get(uuid4()) is None
-
-
-async def test_parallel_reports_of_a_session_leave_one(storage: Storage) -> None:
-    session_id = uuid4()
-    rivals = [replace(report(session_id), overall_summary=f"Report {number}") for number in range(PARALLEL_WRITES)]
-
-    await asyncio.gather(*(storage.assessments.save(rival) for rival in rivals))
-
-    assert await storage.assessments.get(session_id) in rivals
-
-
-async def test_reviews_are_grouped_by_focus_in_the_order_of_creation(storage: Storage) -> None:
-    session_id = uuid4()
-    first, second, third = review("first", 0), review("second", 1), review("third", 2)
-    for focus_id, entry in (("databases", third), ("databases", first), ("testing", second)):
-        await storage.assessments.add_review(session_id, focus_id, entry)
-    await storage.assessments.add_review(uuid4(), "databases", review("other session"))
-
-    reviews = await storage.assessments.list_reviews(session_id)
-
-    assert reviews == {"databases": [first, third], "testing": [second]}
-    assert await storage.assessments.list_reviews(uuid4()) == {}
-
-
-async def test_feedback_version_is_stored_once_and_the_newest_is_returned(storage: Storage) -> None:
-    session_id = uuid4()
-    versions = [feedback(session_id, number) for number in (1, 2, 10)]
-
-    for version in versions:
-        assert await storage.feedback.append(version) is True
-    assert await storage.feedback.append(replace(versions[0], text="Changed")) is False
-    assert await storage.feedback.append(feedback(uuid4(), 11)) is True
-
-    assert await storage.feedback.latest(session_id) == versions[-1]
-    assert await storage.feedback.latest(uuid4()) is None
-
-
-async def test_only_one_of_parallel_feedback_versions_is_stored(storage: Storage) -> None:
-    session_id = uuid4()
-
-    results = await asyncio.gather(*(storage.feedback.append(feedback(session_id, 1)) for _ in range(PARALLEL_WRITES)))
-
-    assert results.count(True) == 1
-
-
-async def test_completion_is_stored_once_and_waits_until_it_is_published(storage: Storage) -> None:
-    outbox = storage.completion_outbox
-    messages = [completion(minute) for minute in range(3)]
-    await send(storage, *messages, messages[0])
-
-    assert await outbox.list_pending(10) == messages
-    assert await outbox.list_pending(2) == messages[:2]
-
-    await outbox.mark_published(messages[0].event_id)
-    await outbox.mark_published(uuid4())
-    await send(storage, messages[0])
-    assert await outbox.list_pending(10) == messages[1:]
-
-
 async def test_erasure_removes_only_the_data_of_one_session(storage: Storage) -> None:
     session_id, other_id = uuid4(), uuid4()
     for owner in (session_id, other_id):
         await write(storage, *journal(owner)[:3])
-        await storage.assessments.save(report(owner))
-        await storage.assessments.add_review(owner, "databases", review("Checked"))
-        for version in (1, 2):
-            await storage.feedback.append(feedback(owner, version))
 
-    assert await storage.session_data.erase(session_id) == {"events": 3, "assessments": 1, "reviews": 1, "feedback": 2}
+    assert await storage.session_data.erase(session_id) == {"events": 3}
 
     assert await storage.events.list_events(session_id) == []
-    assert await storage.assessments.get(session_id) is None
-    assert await storage.assessments.list_reviews(session_id) == {}
-    assert await storage.feedback.latest(session_id) is None
     assert len(await storage.events.list_events(other_id)) == 3
-    assert await storage.assessments.get(other_id) is not None
-    assert set((await storage.session_data.erase(session_id)).values()) == {0}
+    assert await storage.session_data.erase(session_id) == {"events": 0}
 
 
 async def test_erasure_of_the_cv_keeps_the_interview(storage: Storage) -> None:
@@ -330,7 +249,7 @@ async def test_erasure_of_the_cv_keeps_the_interview(storage: Storage) -> None:
 
 
 async def start_core_session(storage: Storage, *, with_answer: bool = True) -> tuple[UUID, int]:
-    """Store the first question of a session of Core, and an answer to it."""
+    """Store the first question of a session, and an answer to it."""
     context = replace(build_context(kind="personal"), session_id=uuid4())
     started, question, answer = journal(context.session_id)[:3]
     assert isinstance(started, SessionStarted) and isinstance(answer, CandidateMessage)
@@ -344,7 +263,7 @@ def future() -> datetime:
     return datetime.now(UTC) + timedelta(hours=1)
 
 
-async def test_only_open_core_sessions_with_an_answer_are_inactive(storage: Storage) -> None:
+async def test_only_open_sessions_with_an_answer_are_inactive(storage: Storage) -> None:
     session_id, epoch = await start_core_session(storage)
     await start_core_session(storage, with_answer=False)
     await write(storage, *journal(uuid4())[:3])
@@ -405,20 +324,19 @@ async def test_failed_replies_are_counted_until_the_next_message(storage: Storag
     assert await storage.activity.record_reply_failure(session_id, claimed.epoch, later) == ReplyFailures(1, later)
 
 
-async def test_events_for_core_go_through_their_own_outbox(storage: Storage) -> None:
+async def test_event_for_core_is_stored_once_and_waits_until_it_is_published(storage: Storage) -> None:
     session_id, epoch = await start_core_session(storage)
     context = replace(build_context(kind="personal"), session_id=session_id)
     started, completed = CoreEventBuilder.started(context, NOW), CoreEventBuilder.completed(
         context, NOW, has_answers=True
     )
 
-    await storage.events.append_many(session_id, epoch, [], [*started, completion()])
+    await storage.events.append_many(session_id, epoch, [], started)
     await storage.event_outbox.add([*started, *completed])
 
     pending = await storage.event_outbox.list_pending(10)
     assert [message.event_type for message in pending] == ["interview.started", "interview.completed"]
     assert pending[0].body["event_id"] == str(started[0].event_id)
-    assert len(await storage.completion_outbox.list_pending(10)) == 1
 
     await storage.event_outbox.mark_published(pending[0].id)
     await storage.event_outbox.mark_failed(pending[1].id, "DeliveryError")

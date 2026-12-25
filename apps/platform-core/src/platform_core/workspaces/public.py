@@ -15,9 +15,9 @@ from platform_core.workspaces.entities import (
     WorkspaceAccess,
     WorkspaceKind,
     WorkspaceRole,
+    WorkspaceStatus,
 )
 from platform_core.workspaces.errors import WorkspaceAccessDeniedError, WorkspaceNotFoundError
-from platform_core.workspaces.legacy_orgs.copy import copy_organization_plan
 from platform_core.workspaces.policies import FORMER_MEMBER_TEXTS_LIFETIME, Permission, is_allowed
 from platform_core.workspaces.retention import find_former_members
 from platform_core.workspaces.schemas import ACCESS_RESPONSES
@@ -37,7 +37,7 @@ __all__ = [
     "WorkspaceKind",
     "WorkspaceNotFoundError",
     "WorkspaceRole",
-    "copy_organization_plan",
+    "WorkspaceStatus",
     "count_seats",
     "find_former_members",
     "get_active_member_ids",

@@ -5,15 +5,15 @@ from datetime import timedelta
 from functools import partial
 
 from aio_pika.abc import AbstractChannel, AbstractIncomingMessage
-from pydantic import ValidationError
-from shared_models.messaging import (
+from contracts.messaging import (
     DEFAULT_RETRY_DELAYS,
     CVAnalysisJobMessage,
     DelayedRetryPolicy,
     RejectedMessageError,
     get_retry_count,
 )
-from shared_models.messaging.delayed_retry import describe_error
+from contracts.messaging.delayed_retry import describe_error
+from pydantic import ValidationError
 
 from src.adapters.broker import connect
 from src.application.analyze_cv import AnalyzeCV

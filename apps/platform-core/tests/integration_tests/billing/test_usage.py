@@ -52,8 +52,6 @@ async def test_entitlements_show_the_usage_and_the_renewal(billing: Billing, usa
     expected = {"limit": 3, "is_monthly": False, "renews_at": None, "needs_verified_email": False}
     assert found["interviews"] == expected
     assert found["usage"] == {"interviews_used": 1, "interviews_reserved": 1}
-    old = (await alice.request("GET", "/billing/entitlements")).json()
-    assert (old["limits"], old["usage"]) == ({"interviews_per_month": 3}, {"interviews_per_month": 1})
 
     assert (await billing.assign(personal, "pro")).status_code == 200
     found = await billing.entitlements(personal, alice)

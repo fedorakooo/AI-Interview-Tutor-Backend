@@ -1,7 +1,7 @@
 from abc import ABC, abstractmethod
 from uuid import UUID
 
-from shared_models.messaging.text_events import TextTaskInput
+from contracts.messaging.text_events import TextTaskInput
 
 from platform_core.platform.db.unit_of_work import SqlAlchemyUnitOfWork
 

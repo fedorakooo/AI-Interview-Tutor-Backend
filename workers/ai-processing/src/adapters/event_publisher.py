@@ -2,8 +2,8 @@ import asyncio
 
 from aio_pika import DeliveryMode, ExchangeType, Message
 from aio_pika.abc import AbstractChannel, AbstractConnection, AbstractExchange
+from contracts.messaging import EventEnvelope
 from pydantic import BaseModel
-from shared_models.messaging import EventEnvelope
 
 from src.adapters.broker import connect
 from src.application.interfaces import IEventPublisher

@@ -1,6 +1,6 @@
+from contracts.cv import CVData
+from contracts.messaging import EventEnvelope
 from pydantic import BaseModel
-from shared_models.cv import CVData
-from shared_models.messaging import EventEnvelope
 from src.application.interfaces import ICVAnalyzer, IFileStorage, IPdfReader, IResultPublisher
 from src.domain.pdf import PdfText
 

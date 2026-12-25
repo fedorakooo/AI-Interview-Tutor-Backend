@@ -62,3 +62,30 @@ class UpdateUser:
                     target_id=user_id,
                 )
             return await uow.users.save(user)
+
+
+class MakeAdministrator:
+    """The person who runs the server does it. The audit needs an account as the actor, so it names the new
+    administrator, and the details tell the difference."""
+
+    def __init__(self, unit_of_work: Callable[[], IIdentityUnitOfWork]) -> None:
+        self._unit_of_work = unit_of_work
+
+    async def __call__(self, username: str) -> bool:
+        """Return False when the account is an administrator already."""
+        async with self._unit_of_work() as uow:
+            found = await uow.users.get_by_username(username)
+            user = await uow.users.get(found.id, for_update=True) if found else None
+            if user is None:
+                raise UserNotFoundError(f"User {username} not found")
+            if not user.make_administrator():
+                return False
+            await uow.users.save(user)
+            uow.audit.record(
+                "user.made_administrator",
+                actor_user_id=user.id,
+                target_type="user",
+                target_id=user.id,
+                details={"source": "server_command"},
+            )
+        return True

@@ -110,11 +110,12 @@ def test_extension_subscribes_next_to_core(settings: Settings) -> None:
     container = build_container(settings, [Subscription("core.queue", ())], [Extension("paid", register)])
     assert [item.queue for item in container.subscriptions] == [
         "platform-core.cv-results",
-        "platform-core.notifications",
         "platform-core.interview-events",
         "platform-core.finished-interviews",
         "platform-core.report-results",
         "platform-core.source-matches",
+        "platform-core.knowledge-profiles",
+        "platform-core.quiz-results",
         "core.queue",
         "paid.queue",
     ]

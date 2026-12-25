@@ -1,6 +1,6 @@
 from uuid import UUID, uuid5
 
-from shared_models.messaging.text_events import TextRequested
+from contracts.messaging.text_events import TextRequested
 
 from platform_core.platform.db.unit_of_work import SqlAlchemyUnitOfWork
 from platform_core.platform.messaging.outbox import SqlAlchemyOutbox

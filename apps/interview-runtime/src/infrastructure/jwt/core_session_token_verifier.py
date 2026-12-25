@@ -1,8 +1,8 @@
 from uuid import UUID
 
+from contracts.interview import INTERVIEW_SESSION_AUDIENCE
 from jwt_handler.exceptions import TokenError
 from jwt_handler.handlers import InterviewSessionTokenVerifier
-from shared_models.interview import INTERVIEW_SESSION_AUDIENCE
 
 from src.domain.exceptions.session_token_error import InvalidSessionTokenError
 from src.domain.interfaces.clients.session_token_verifier import ISessionTokenVerifier

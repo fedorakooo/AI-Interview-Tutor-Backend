@@ -5,7 +5,7 @@ from collections.abc import Callable, Sequence
 from datetime import datetime, timedelta
 from uuid import UUID
 
-from shared_models.messaging.delayed_retry import describe_error
+from contracts.messaging.delayed_retry import describe_error
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from platform_core.platform.background import BackgroundTask
@@ -62,8 +62,6 @@ class ApplyRetention:
         for step in self._steps:
             await step.erase_workspace(workspace.id, uow)
         await uow.workspaces.delete(workspace.id)
-        if not await uow.legacy_copy.delete(workspace.id):
-            logger.warning("Hiring flow still uses the closed organization workspace_id=%s", workspace.id)
         uow.audit.record(
             "workspace.erased",
             actor_user_id=workspace.owner_user_id,

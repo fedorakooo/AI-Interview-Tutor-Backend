@@ -15,7 +15,7 @@ echo "$name is saved, $(wc -c < "$file") bytes"
 [[ "${2:-}" == --check ]] || exit 0
 
 copy="${name}_restore_check"
-trap 'in_postgres sh -c "dropdb --username \"\$POSTGRES_USER\" --if-exists \"\$1\"" sh "$copy"' EXIT
+trap 'in_postgres sh -c "dropdb --username \"\$POSTGRES_USER\" --if-exists --force \"\$1\"" sh "$copy"' EXIT
 in_postgres sh -c 'createdb --username "$POSTGRES_USER" "$1"' sh "$copy"
 in_postgres sh -c 'pg_restore --username "$POSTGRES_USER" --exit-on-error --dbname "$1"' sh "$copy" < "$file"
 

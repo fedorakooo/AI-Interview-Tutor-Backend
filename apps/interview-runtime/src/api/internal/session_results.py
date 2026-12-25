@@ -1,7 +1,7 @@
 from uuid import UUID
 
+from contracts.assessment import SessionResultView
 from fastapi import APIRouter, Depends
-from shared_models.assessment import SessionResultView
 
 from src.api.dependencies.container import ContainerDep
 from src.api.security import require_internal_service

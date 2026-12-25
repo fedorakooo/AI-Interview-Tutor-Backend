@@ -32,7 +32,7 @@ async def test_ended_interview_gets_scores_before_any_text(reports: Reports) -> 
 
     assessment = await reports.assessment(session_id)
     assert (assessment.status, assessment.overall_score, assessment.is_partial) == ("generating", 100, False)
-    assert (assessment.algorithm_version, assessment.template_version) == ("scoring-1", 1)
+    assert (assessment.algorithm_version, assessment.template_version) == ("scoring-2", 1)
     assert assessment.user_id == robin.user_id
     assert await reports.verdicts(session_id) == {"strong": 5}
     # The worker gets only an id. Runtime sees the token of the service.

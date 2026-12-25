@@ -40,7 +40,5 @@ class DeleteCvsOfFormerMember(IWorkspaceStep):
 
     async def member_joined(self, workspace_id: UUID, user_id: UUID, uow: SqlAlchemyUnitOfWork) -> None: ...
 
-    async def member_added(self, workspace_id: UUID, user_id: UUID, uow: SqlAlchemyUnitOfWork) -> None: ...
-
     async def member_left(self, workspace_id: UUID, user_id: UUID, uow: SqlAlchemyUnitOfWork) -> None:
         await CandidateProfileUnitOfWork.sharing(uow).cvs.delete(user_id=user_id, workspace_id=workspace_id)

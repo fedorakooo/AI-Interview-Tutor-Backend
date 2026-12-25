@@ -1,8 +1,8 @@
 from uuid import UUID
 
 import httpx
+from contracts.interview import InterviewContext as ContractInterviewContext
 from pydantic import ValidationError
-from shared_models.interview import InterviewContext as ContractInterviewContext
 
 from src.domain.exceptions.interview_context_errors import (
     InterviewContextNotFoundError,

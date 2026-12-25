@@ -1,12 +1,9 @@
-from shared_models.interview import InterviewContext, TrainingTemplateSnapshot
+from contracts.interview import InterviewContext
 
 from platform_core.assessment.domain.scoring import Topic
 
 
 def get_topics(context: InterviewContext) -> list[Topic]:
-    template = context.template
-    # TEMP(step-5.12): only the training template stays, and its topics have the same fields as the criteria.
-    topics = template.topics if isinstance(template, TrainingTemplateSnapshot) else template.criteria
     return [
         Topic(
             id=topic.id,
@@ -18,7 +15,7 @@ def get_topics(context: InterviewContext) -> list[Topic]:
             strong_signals=tuple(topic.strong_signals),
             weak_signals=tuple(topic.weak_signals),
         )
-        for topic in topics
+        for topic in context.template.topics
     ]
 
 

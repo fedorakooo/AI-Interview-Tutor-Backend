@@ -4,7 +4,7 @@ from datetime import date, datetime
 from uuid import UUID
 
 from ai_providers import ModelCall
-from shared_models.interview import InterviewLanguage, InterviewLevel
+from contracts.interview import InterviewLanguage, InterviewLevel
 
 from platform_core.learning.catalogue_file import CatalogueSource, SourceCatalogue
 from platform_core.learning.entities import (

@@ -7,7 +7,6 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 from src.domain.events.core_event import CoreEvent
 from src.domain.interfaces.repositories.event_outbox_repository import IEventOutboxRepository
 from src.domain.value_objects.outbox_message import OutboxMessage
-from src.infrastructure.mappers.outbox_message_row_mapper import EVENTS_EXCHANGE, OutboxMessageRowMapper
 from src.infrastructure.postgres.errors import storage_errors
 from src.infrastructure.postgres.outbox_schedule import NEXT_ATTEMPT_AT
 from src.infrastructure.postgres.statements import insert_messages
@@ -15,16 +14,15 @@ from src.infrastructure.postgres.tables import outbox_messages
 
 
 class EventOutboxRepository(IEventOutboxRepository):
-    def __init__(self, engine: AsyncEngine, message_mapper: OutboxMessageRowMapper) -> None:
+    def __init__(self, engine: AsyncEngine) -> None:
         self._engine = engine
-        self._message_mapper = message_mapper
 
     async def add(self, events: Sequence[CoreEvent]) -> None:
         if not events:
             return
         with storage_errors():
             async with self._engine.begin() as connection:
-                await connection.execute(insert_messages(self._message_mapper, events))
+                await connection.execute(insert_messages(events))
 
     async def list_pending(self, limit: int) -> list[OutboxMessage]:
         query = (
@@ -32,7 +30,6 @@ class EventOutboxRepository(IEventOutboxRepository):
             .where(
                 outbox_messages.c.published_at.is_(None),
                 outbox_messages.c.next_attempt_at <= func.now(),
-                outbox_messages.c.exchange == EVENTS_EXCHANGE,
             )
             .order_by(outbox_messages.c.id)
             .limit(limit)

@@ -10,7 +10,7 @@ from platform_core.billing.domain.errors import (
     SeatLimitReachedError,
     SeatsTakenError,
 )
-from platform_core.billing.domain.plans import InterviewLimit, Plan, PlanLimits
+from platform_core.billing.domain.plans import UNLIMITED, InterviewLimit, Plan, PlanLimits
 from platform_core.billing.domain.subscription import (
     PlanTerms,
     Subscription,
@@ -46,6 +46,21 @@ def test_plans_have_the_numbers_of_the_specification(
     assert (subscription.seats, subscription.period_start, subscription.period_end) == (seats, NOW, end)
     assert subscription.interview_limit(LIMITS, NOW) == interviews
     assert subscription.status == SubscriptionStatus.ACTIVE
+
+
+@pytest.mark.parametrize(
+    ("subscription", "quizzes"),
+    [
+        (Subscription.trial(uuid4(), NOW), 1),
+        (assigned(Plan.PRO, end=YEAR), 10),
+        (assigned(Plan.TEAM_PILOT), 5),
+        (assigned(Plan.TEAM, 7, YEAR), 35),
+        (Subscription(uuid4()), 0),
+    ],
+)
+def test_every_plan_has_its_own_quizzes(subscription: Subscription, quizzes: int) -> None:
+    assert subscription.quiz_limit(LIMITS, NOW) == quizzes
+    assert subscription.quiz_limit(LIMITS, YEAR + timedelta(days=1)) == (1 if subscription.plan == Plan.TRIAL else 0)
 
 
 def test_plan_ends_exactly_at_the_end_of_its_period() -> None:
@@ -111,15 +126,30 @@ def _is_available(plan: Plan, is_organization: bool) -> bool:
     return True
 
 
-def test_seats_are_checked_for_invitations_and_direct_members() -> None:
+def test_seats_are_checked_for_invitations() -> None:
     team = assigned(Plan.TEAM, 2, YEAR)
-    for check in (team.check_invitation, team.check_direct_member):
-        check(2, NOW)
-        with pytest.raises(SeatLimitReachedError):
-            check(3, NOW)
-        with pytest.raises(PlanRequiredError):
-            check(1, YEAR)
-    without_plan = Subscription(uuid4())
-    without_plan.check_direct_member(50, NOW)
+    team.check_invitation(2, NOW)
+    with pytest.raises(SeatLimitReachedError):
+        team.check_invitation(3, NOW)
     with pytest.raises(PlanRequiredError):
-        without_plan.check_invitation(1, NOW)
+        team.check_invitation(1, YEAR)
+    with pytest.raises(PlanRequiredError):
+        Subscription(uuid4()).check_invitation(1, NOW)
+
+
+@pytest.mark.parametrize(
+    ("stored", "plan"),
+    [
+        (Subscription.trial(uuid4(), NOW), Plan.PRO),
+        (assigned(Plan.PRO, end=YEAR), Plan.PRO),
+        (Subscription(uuid4()), Plan.TEAM),
+        (assigned(Plan.TEAM, 2, YEAR), Plan.TEAM),
+    ],
+)
+def test_installation_without_limits_ignores_the_stored_plan(stored: Subscription, plan: Plan) -> None:
+    limits, after_the_plan = PlanLimits.unlimited(), YEAR + timedelta(days=40)
+    period = stored.without_limits().current_period(limits, after_the_plan)
+    assert period is not None
+    assert (period.plan, period.interview_limit) == (plan, UNLIMITED)
+    assert (period.starts_at.day, period.starts_at.hour) == (1, 0)
+    stored.without_limits().check_invitation(10_000, after_the_plan)

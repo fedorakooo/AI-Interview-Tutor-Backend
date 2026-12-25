@@ -22,6 +22,9 @@ from platform_core.workspaces.models import WorkspaceInvitationORM, WorkspaceMem
 # After a wait for a lock, the session must show the change of the other transaction and not the rows it read before.
 FRESH = {"populate_existing": True}
 
+# Any number that no other lock of the database uses.
+ONLY_ORGANIZATION_LOCK = 6_100_001
+
 
 class WorkspaceRepository(IWorkspaceRepository):
     def __init__(self, session: AsyncSession) -> None:
@@ -106,6 +109,15 @@ class WorkspaceRepository(IWorkspaceRepository):
                 select(WorkspaceORM.id).where(WorkspaceORM.kind == WorkspaceKind.ORGANIZATION).order_by(WorkspaceORM.id)
             )
         )
+
+    async def has_open_organization(self) -> bool:
+        await self._session.execute(select(func.pg_advisory_xact_lock(ONLY_ORGANIZATION_LOCK)))
+        found = await self._session.scalar(
+            select(WorkspaceORM.id)
+            .where(WorkspaceORM.kind == WorkspaceKind.ORGANIZATION, WorkspaceORM.status == WorkspaceStatus.ACTIVE)
+            .limit(1)
+        )
+        return found is not None
 
     async def owns_organization(self, user_id: UUID) -> bool:
         found = await self._session.scalar(

@@ -1,10 +1,13 @@
 from abc import ABC, abstractmethod
-from collections.abc import Collection
+from collections.abc import Callable, Collection
+from contextlib import AbstractAsyncContextManager
 from dataclasses import dataclass
 from datetime import datetime
 from uuid import UUID
 
+from platform_core.billing.application.payment_interfaces import IPaymentIssueRepository, IPaymentRepository
 from platform_core.billing.domain.credits import LedgerEntry, ModelPrice, ModelUsage
+from platform_core.billing.domain.packs import InterviewPack
 from platform_core.billing.domain.plan_request import PlanRequest, PlanRequestStatus
 from platform_core.billing.domain.plans import Plan
 from platform_core.billing.domain.reservation import Reservation, ReservationStatus
@@ -12,7 +15,6 @@ from platform_core.billing.domain.subscription import Subscription
 from platform_core.billing.domain.usage_period import UsageChange, UsagePeriod
 from platform_core.platform.audit.log import IAuditLog
 from platform_core.platform.db.unit_of_work import SqlAlchemyUnitOfWork
-from platform_core.workspaces.public import Workspace
 
 
 @dataclass(frozen=True)
@@ -23,14 +25,15 @@ class EndingPlan:
 
 @dataclass(frozen=True)
 class UsageMismatch:
-    """A period whose counters differ from the ledger or from its reservations."""
+    """A period or a pack whose counters differ from the ledger or from its reservations."""
 
-    period_id: UUID
+    period_id: UUID | None
     used: int
     reserved: int
     used_in_ledger: int
     settled_reservations: int
     held_reservations: int
+    pack_id: UUID | None = None
 
 
 class ISubscriptionRepository(ABC):
@@ -99,6 +102,29 @@ class IUsagePeriodRepository(ABC):
     async def save_threshold(self, period: UsagePeriod) -> None: ...
 
 
+class IPackRepository(ABC):
+    """The locks are taken in one order: the workspace, the period, the packs."""
+
+    @abstractmethod
+    async def find_active(self, workspace_id: UUID, now: datetime, *, for_update: bool = False) -> list[InterviewPack]:
+        """Return the packs that have not expired, from the nearest end."""
+
+    @abstractmethod
+    async def find_all_active(self, now: datetime) -> list[InterviewPack]: ...
+
+    @abstractmethod
+    async def get_by_payment(self, payment_id: str, *, for_update: bool = False) -> InterviewPack | None: ...
+
+    @abstractmethod
+    async def add(self, pack: InterviewPack) -> None: ...
+
+    @abstractmethod
+    async def save_refunded(self, pack: InterviewPack) -> None: ...
+
+    @abstractmethod
+    async def change(self, pack_id: UUID, change: UsageChange) -> None: ...
+
+
 class IReservationRepository(ABC):
     """A caller that changes a reservation holds the lock of its period."""
 
@@ -114,6 +140,20 @@ class IReservationRepository(ABC):
 
     @abstractmethod
     async def save_status(self, reservation: Reservation) -> None: ...
+
+
+class IQuizUseRepository(ABC):
+    """A caller that adds a use holds the lock of the period, so nobody else counts at the same time."""
+
+    @abstractmethod
+    async def count(self, period_id: UUID) -> int:
+        """Return the uses that were not given back."""
+
+    @abstractmethod
+    async def add(self, quiz_id: UUID, period_id: UUID) -> None: ...
+
+    @abstractmethod
+    async def give_back(self, quiz_id: UUID) -> None: ...
 
 
 class ICreditLedger(ABC):
@@ -195,11 +235,26 @@ class IInterviewUsage(ABC):
         """Store the cost of one call to a model. Without a known price it is stored as unpriced."""
 
 
-class ILegacyPlanCopy(ABC):
-    """TEMP(step-5.12): the old columns with the plan. Nothing else writes them."""
+class IQuizUsage(ABC):
+    """Counts the quizzes of a workspace in the transaction of the caller. They never take an interview or a pack.
+
+    The locks are the same as in IInterviewUsage: account, workspace, rows of the caller, usage period.
+    """
 
     @abstractmethod
-    async def refresh(self, workspace: Workspace, subscription: Subscription) -> None: ...
+    async def is_available(self, workspace_id: UUID, uow: SqlAlchemyUnitOfWork) -> bool:
+        """Tell whether ``use`` would succeed now. It holds nothing."""
+
+    @abstractmethod
+    async def use(self, workspace_id: UUID, quiz_id: UUID, uow: SqlAlchemyUnitOfWork) -> None:
+        """Count one new quiz in the current period. The method checks no access.
+
+        It raises WorkspaceNotFoundError, PlanRequiredError, TrialNotActivatedError or QuizLimitExceededError.
+        """
+
+    @abstractmethod
+    async def give_back(self, quiz_id: UUID, uow: SqlAlchemyUnitOfWork) -> None:
+        """Return the use of a quiz that nobody has got. A repeated call changes nothing."""
 
 
 class IBillingUnitOfWork(SqlAlchemyUnitOfWork):
@@ -219,7 +274,15 @@ class IBillingUnitOfWork(SqlAlchemyUnitOfWork):
 
     @property
     @abstractmethod
+    def packs(self) -> IPackRepository: ...
+
+    @property
+    @abstractmethod
     def reservations(self) -> IReservationRepository: ...
+
+    @property
+    @abstractmethod
+    def quiz_uses(self) -> IQuizUseRepository: ...
 
     @property
     @abstractmethod
@@ -227,8 +290,25 @@ class IBillingUnitOfWork(SqlAlchemyUnitOfWork):
 
     @property
     @abstractmethod
-    def audit(self) -> IAuditLog: ...
+    def payments(self) -> IPaymentRepository: ...
 
     @property
     @abstractmethod
-    def legacy_plans(self) -> ILegacyPlanCopy: ...
+    def payment_issues(self) -> IPaymentIssueRepository: ...
+
+    @property
+    @abstractmethod
+    def audit(self) -> IAuditLog: ...
+
+
+class IPaymentLock(ABC):
+    """Lets the operations with the payments of one workspace run one after another, in all processes.
+
+    A call to the provider can take seconds, so it happens under this lock and outside a transaction. Otherwise the
+    row of the workspace would stay locked, and nobody could reserve an interview. The state that is read from the
+    provider under the lock is newer than everything that was stored before. The lock is taken before the rows.
+    """
+
+    @abstractmethod
+    def hold(self, workspace_id: UUID) -> AbstractAsyncContextManager[Callable[[], IBillingUnitOfWork]]:
+        """Return the unit of work for all transactions of the operation. Raises PaymentBusyError after a long wait."""

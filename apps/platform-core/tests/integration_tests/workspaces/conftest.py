@@ -62,13 +62,6 @@ class Workspaces:
         )
         return {row.user_id: (row.role, row.status) for row in rows}
 
-    async def legacy_members(self, workspace_id: str) -> dict[UUID, tuple[str, str]]:
-        rows = await self.identity.query(
-            "SELECT user_id, role, status FROM organization_members WHERE organization_id = :id",
-            id=UUID(workspace_id),
-        )
-        return {row.user_id: (row.role, row.status) for row in rows}
-
     async def audit(self, workspace_id: str) -> list[Any]:
         return await self.identity.query(
             "SELECT action, actor_user_id, target_id, details FROM audit_records WHERE workspace_id = :id ORDER BY id",

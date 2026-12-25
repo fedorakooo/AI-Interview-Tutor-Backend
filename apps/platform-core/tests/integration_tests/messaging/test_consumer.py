@@ -6,8 +6,8 @@ from dataclasses import replace
 from uuid import UUID
 
 import pytest
-from shared_models.messaging.delayed_retry import RejectedMessageError
-from shared_models.messaging.envelope import EventEnvelope
+from contracts.messaging.delayed_retry import RejectedMessageError
+from contracts.messaging.envelope import EventEnvelope
 
 from platform_core.config import Settings
 from platform_core.main import create_app

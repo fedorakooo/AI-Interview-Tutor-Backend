@@ -28,20 +28,17 @@ class Harness:
         policy: CvPolicy = CvPolicy.REQUIRED,
         cv: CandidateCv | None = TEST_CV,
         evaluator: ScriptedEvaluator | None = None,
-        kind: str = "legacy",
+        kind: str = "personal",
         context: InterviewContext | None = None,
     ) -> None:
         self.context = context or build_context(policy, kind, cv)
         self.connection = InterviewConnection(session_id=self.context.session_id, context=self.context, epoch=1)
         self.evaluator = evaluator or ScriptedEvaluator()
-        self.stack = FakeStack(context=self.context, cv=cv, evaluator=self.evaluator)
+        self.stack = FakeStack(context=self.context, evaluator=self.evaluator)
         self.container = self.stack.container
         self.journal = self.stack.event_repository
         self.lock = self.stack.lock
         self.interviewer = self.stack.interviewer
-        self.cv_provider = self.stack.cv_repository
-        self.publisher = self.stack.publisher
-        self.outbox = self.stack.completion_outbox_repository
         self.event_outbox = self.stack.event_outbox_repository
         self.hint_writer = self.stack.hint_writer
         self.journal.epochs[self.session_id] = self.connection.epoch

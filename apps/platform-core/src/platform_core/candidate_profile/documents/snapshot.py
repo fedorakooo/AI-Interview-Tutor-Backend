@@ -1,7 +1,7 @@
 from uuid import UUID
 
-from shared_models.cv.cv_data import CVData
-from shared_models.interview import CvSnapshot, CvSnapshotExperience
+from contracts.cv.cv_data import CVData
+from contracts.interview import CvSnapshot, CvSnapshotExperience
 
 from platform_core.candidate_profile.entities import CvStatus
 from platform_core.candidate_profile.errors import CvConsentRequiredError, CvNotFoundError, CvNotReadyError

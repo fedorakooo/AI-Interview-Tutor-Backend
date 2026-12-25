@@ -66,6 +66,7 @@ class EvidenceRecorder:
         items = EvidenceBuilder.build(
             result.evidence,
             template,
+            focus.id,
             answer.session_id,
             question.seq,
             answer.seq,
@@ -86,9 +87,13 @@ class EvidenceRecorder:
 
         planner = InterviewPlanner(template)
         state = JournalFolder.fold([*events, *new_events])
-        for focus_id in dict.fromkeys([focus.id, *(item.focus_id for item in items)]):
+        # The planner keeps only the subtopics of the given topic. An equal name in two topics counts for the asked one.
+        others = tuple(topic for topic in result.covered_must_cover if topic not in focus.must_cover)
+        touched = [item.focus_id for item in items]
+        touched += [area.id for area in template.criteria if not set(others).isdisjoint(area.must_cover)]
+        for focus_id in dict.fromkeys([focus.id, *touched]):
             status, count, covered = planner.coverage_after_answer(
-                state, focus_id, result.covered_must_cover if focus_id == focus.id else ()
+                state, focus_id, result.covered_must_cover if focus_id == focus.id else others
             )
             new_events.append(
                 FocusCoverageChanged(

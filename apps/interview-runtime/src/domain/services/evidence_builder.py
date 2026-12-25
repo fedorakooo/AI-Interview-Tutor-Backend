@@ -1,5 +1,6 @@
 from uuid import UUID, uuid5
 
+from src.domain.enums.evidence_level import EvidenceLevel
 from src.domain.value_objects.evidence_draft import EvidenceDraft
 from src.domain.value_objects.evidence_item import EvidenceItem
 from src.domain.value_objects.interview_template import InterviewTemplate
@@ -14,6 +15,7 @@ class EvidenceBuilder:
     def build(
         drafts: tuple[EvidenceDraft, ...],
         template: InterviewTemplate,
+        asked_focus_id: str,
         session_id: UUID,
         question_seq: int,
         answer_seq: int,
@@ -26,11 +28,15 @@ class EvidenceBuilder:
         for index, draft in enumerate(drafts):
             if draft.focus_id not in ids or draft.focus_id in seen_focus:
                 continue
+            is_side = draft.focus_id != asked_focus_id
+            # Nobody asked about that topic, so a gap there proves nothing.
+            if is_side and draft.level == EvidenceLevel.WEAK:
+                continue
             quotes = EvidenceBuilder._locate_quotes(draft.quotes, answer_seq, answer_text)
             if not quotes:
                 continue
             focus = template.focus_by_id(draft.focus_id)
-            known_signals = set(focus.strong_signals) | set(focus.weak_signals)
+            known_signals = set(focus.strong_signals) | (set() if is_side else set(focus.weak_signals))
             items.append(
                 EvidenceItem(
                     evidence_id=uuid5(EVIDENCE_NAMESPACE, f"{session_id}/{answer_seq}/{index}"),

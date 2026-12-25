@@ -4,7 +4,7 @@ import os
 from pathlib import Path
 
 import pytest
-from api_client import INTERVIEW_URL, PLATFORM_CORE_URL, USER_MANAGEMENT_URL, ApiClient
+from api_client import INTERVIEW_URL, PLATFORM_CORE_URL, ApiClient
 
 SNAPSHOTS = Path(__file__).parent / "snapshots"
 
@@ -13,7 +13,6 @@ SNAPSHOTS = Path(__file__).parent / "snapshots"
     ("name", "url"),
     [
         ("platform-core", PLATFORM_CORE_URL),
-        ("user-management", USER_MANAGEMENT_URL),
         ("interview-service", INTERVIEW_URL),
     ],
 )

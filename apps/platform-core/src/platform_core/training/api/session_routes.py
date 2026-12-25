@@ -1,8 +1,8 @@
 from typing import Any
 from uuid import UUID
 
+from contracts.interview import InterviewContext
 from fastapi import APIRouter, Response
-from shared_models.interview import InterviewContext
 
 from platform_core.identity.public import CurrentUser
 from platform_core.platform.http.internal import InternalServiceGuard

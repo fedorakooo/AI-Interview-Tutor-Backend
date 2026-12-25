@@ -17,6 +17,7 @@ from platform_core.config import Settings
 from platform_core.data_export.module import DataExportModule, build_data_export
 from platform_core.identity.module import IdentityModule, build_identity
 from platform_core.identity.public import IAccountDeletionStep
+from platform_core.knowledge.module import KnowledgeModule, build_knowledge
 from platform_core.learning.module import LearningModule, build_learning
 from platform_core.notifications.module import NotificationsModule, build_notifications
 from platform_core.notifications.public import IWorkspaceEmails
@@ -37,6 +38,7 @@ from platform_core.platform.messaging.broker import BrokerConnection
 from platform_core.platform.messaging.cleanup import OutboxCleanup
 from platform_core.platform.messaging.consumer import EventConsumer, Subscription
 from platform_core.platform.messaging.dispatcher import OutboxDispatcher
+from platform_core.quizzes.module import QuizzesModule, build_quizzes
 from platform_core.text_tasks.interfaces import NoTextTasks
 from platform_core.text_tasks.public import ITextTasks, ITextTaskSource
 from platform_core.text_tasks.requests import TextTasks
@@ -68,7 +70,9 @@ class Container:
     training: TrainingModule
     assessment: AssessmentModule
     learning: LearningModule
+    knowledge: KnowledgeModule
     data_export: DataExportModule
+    quizzes: QuizzesModule
     subscriptions: Sequence[Subscription]
     retention_tasks: Sequence[BackgroundTask] = ()
     registrations: Sequence[Registration] = ()
@@ -110,6 +114,7 @@ class Container:
             *self.assessment.background_tasks,
             *self.learning.background_tasks,
             *self.data_export.background_tasks,
+            *self.quizzes.background_tasks,
             *self.retention_tasks,
             *(task for added in self.registrations for task in added.background_tasks),
         ]
@@ -117,6 +122,7 @@ class Container:
     async def close(self) -> None:
         await self.broker.close()
         await self.interview_runtime.aclose()
+        await self.billing.close()
         await self.redis.aclose()
         await self.engine.dispose()
         await self.service_engine.dispose()
@@ -141,7 +147,7 @@ def build_container(
     service_session_factory = create_session_factory(service_engine)
     candidate_profile = build_candidate_profile(settings, session_factory, service_session_factory)
     notifications = build_notifications(settings, session_factory)
-    billing = build_billing(settings.billing, session_factory, notifications.plan_notifier)
+    billing = build_billing(settings, session_factory, notifications.plan_notifier)
     interview_runtime = httpx.AsyncClient(
         base_url=settings.interview_runtime.url,
         headers={"X-Internal-Service-Token": settings.internal_service_token.get_secret_value()},
@@ -157,6 +163,8 @@ def build_container(
         session_factory, service_session_factory, assessment.interviews, candidate_profile.storage
     )
     learning = build_learning(settings, session_factory, service_session_factory, billing.interview_usage)
+    knowledge = build_knowledge(settings, session_factory, training.interview_drafts)
+    quizzes = build_quizzes(settings, session_factory, service_session_factory, billing.quiz_usage)
     context = ExtensionContext(
         unit_of_work=lambda: SqlAlchemyUnitOfWork(session_factory),
         services={
@@ -178,14 +186,16 @@ def build_container(
             *(step for step in steps if isinstance(step, IRetentionStep)),
             candidate_profile.retention_step,
             training.retention_step,
+            quizzes.retention_step,
         ],
     )
     subscriptions = [
         candidate_profile.subscription,
-        notifications.subscription,
         training.subscription,
         *assessment.subscriptions,
         learning.subscription,
+        knowledge.subscription,
+        quizzes.subscription,
         *subscriptions,
         *(item for added in registrations for item in added.subscriptions),
     ]
@@ -206,6 +216,7 @@ def build_container(
             training.workspace_step,
             *(step for step in steps if isinstance(step, IWorkspaceStep)),
         ],
+        is_single_organization=settings.single_organization,
     )
     return Container(
         settings=settings,
@@ -228,6 +239,7 @@ def build_container(
                 workspaces.deletion_step,
                 training.deletion_step,
                 assessment.deletion_step,
+                quizzes.deletion_step,
                 *(step for step in steps if isinstance(step, IAccountDeletionStep)),
                 workspaces.last_deletion_step,
             ],
@@ -239,7 +251,9 @@ def build_container(
         training=training,
         assessment=assessment,
         learning=learning,
+        knowledge=knowledge,
         data_export=data_export,
+        quizzes=quizzes,
         subscriptions=subscriptions,
         retention_tasks=retention_tasks,
         registrations=registrations,

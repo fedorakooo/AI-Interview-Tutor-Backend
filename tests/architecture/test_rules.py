@@ -10,7 +10,7 @@ CORE = "apps/platform-core/src/platform_core"
 RUNTIME = "apps/interview-runtime/src"
 CV_WORKER = "workers/cv-analysis/src"
 MAIL_WORKER = "workers/notification/src"
-PYPROJECT = '[tool.poetry.dependencies]\npython = "^3.12"\nfastapi = "*"\nsqlalchemy = "*"\nshared-models = "*"\n'
+PYPROJECT = '[tool.poetry.dependencies]\npython = "^3.12"\nfastapi = "*"\nsqlalchemy = "*"\ncontracts = "*"\n'
 
 # A small repository that follows every rule.
 VALID = {
@@ -135,7 +135,7 @@ def test_valid_repository_has_no_violations(repository: Write) -> None:
             "langchain_openai",
         ),
         (Rule.AI_SDK, f"{MAIL_WORKER}/bad.py", "from google import genai", "google.genai"),
-        (Rule.AI_SDK, "libs/contracts/shared_models/bad.py", "import anthropic", "anthropic"),
+        (Rule.AI_SDK, "libs/contracts/contracts/bad.py", "import anthropic", "anthropic"),
         (Rule.COMPONENTS, f"{CORE}/training/bad.py", "from src.domain.session import Session", "src.domain.session"),
         (
             Rule.COMPONENTS,

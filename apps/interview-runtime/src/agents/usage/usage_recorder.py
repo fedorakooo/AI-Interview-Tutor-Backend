@@ -19,7 +19,7 @@ class UsageRecorder(IUsageRecorder):
     def record(self, call: ModelCall) -> None:
         self._log.record(call)
         operation = ModelOperation.parse(call.operation_id)
-        if operation is None or operation.workspace_id is None:
+        if operation is None:
             return
         self._sink.add(
             ModelUsageRecorded(

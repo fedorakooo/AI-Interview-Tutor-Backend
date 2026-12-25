@@ -324,8 +324,8 @@ def find_components(repository: Path) -> list[Component]:
             components.append(Component(repository, directory, source / CORE_PACKAGE, CORE_PACKAGE, has_modules=True))
         else:
             components.append(Component(repository, directory, source, "src"))
-    # The old service is removed in step 5.12, and libraries have no modules, so only the AI rule is useful there.
-    for path in sorted(filter(is_component, [*repository.glob("libs/*"), repository / "user-management-service"])):
+    # Libraries have no modules, so only the AI rule is useful there.
+    for path in sorted(filter(is_component, repository.glob("libs/*"))):
         directory = path.relative_to(repository).as_posix()
         components.append(Component(repository, directory, path, path.name, frozenset({Rule.AI_SDK})))
     return components

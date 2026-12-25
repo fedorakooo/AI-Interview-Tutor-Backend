@@ -11,7 +11,7 @@ from typing import Final
 
 from platform_core.assessment.domain.session_result import Evidence, EvidenceLevel
 
-ALGORITHM_VERSION: Final = "scoring-1"
+ALGORITHM_VERSION: Final = "scoring-2"
 
 LEVEL_POINTS: Final = {EvidenceLevel.STRONG: 2.0, EvidenceLevel.ADEQUATE: 1.0, EvidenceLevel.WEAK: 0.0}
 SIGNAL_WEIGHT: Final = 0.25
@@ -26,6 +26,8 @@ class Verdict(StrEnum):
     NOT_ASSESSED = "not_assessed"
 
 
+# From the worst to the best.
+VERDICT_ORDER: Final = (Verdict.NOT_ASSESSED, Verdict.WEAK, Verdict.ADEQUATE, Verdict.STRONG)
 VERDICT_POINTS: Final = {Verdict.STRONG: 100, Verdict.ADEQUATE: 50, Verdict.WEAK: 0}
 
 
@@ -64,7 +66,12 @@ class OverallScore:
 
 
 def compute_verdict(topic: Topic, evidence: Sequence[Evidence]) -> Verdict:
-    """``evidence`` is only the one of this topic."""
+    """``evidence`` is only the one of this topic. What a side remark adds can only raise the verdict."""
+    own = [item for item in evidence if not item.is_side]
+    return max(_judge(topic, own), _judge(topic, evidence), key=VERDICT_ORDER.index)
+
+
+def _judge(topic: Topic, evidence: Sequence[Evidence]) -> Verdict:
     count = len(evidence)
     if count == 0 or count < topic.min_evidence:
         return Verdict.NOT_ASSESSED
@@ -74,7 +81,9 @@ def compute_verdict(topic: Topic, evidence: Sequence[Evidence]) -> Verdict:
     base = sum(LEVEL_POINTS[item.level] for item in evidence) / count
     value = min(2.0, max(0.0, base + SIGNAL_WEIGHT * (strong_hits - weak_hits) / count))
     if value >= STRONG_THRESHOLD:
-        return Verdict.ADEQUATE if weak_hits else Verdict.STRONG
+        # The signals alone never make a topic strong.
+        has_strong_answer = any(item.level == EvidenceLevel.STRONG for item in evidence)
+        return Verdict.STRONG if has_strong_answer and not weak_hits else Verdict.ADEQUATE
     return Verdict.ADEQUATE if value >= ADEQUATE_THRESHOLD else Verdict.WEAK
 
 

@@ -3,8 +3,8 @@ from typing import Any
 from uuid import uuid4
 
 import pytest
-from shared_models.messaging import interview_events as contract
-from shared_models.messaging.envelope import EventEnvelope
+from contracts.messaging import interview_events as contract
+from contracts.messaging.envelope import EventEnvelope
 from src.domain.events.core_event import CoreEvent
 from src.domain.events.interview_abandoned import InterviewAbandoned
 from src.domain.events.interview_completed import InterviewCompleted
@@ -43,7 +43,7 @@ USAGE: dict[str, Any] = {
 def test_event_is_stored_as_the_message_that_core_reads(
     event: CoreEvent, envelope: type[EventEnvelope[Any]], payload: dict
 ) -> None:
-    row = OutboxMessageRowMapper("assessment-completed").to_row(event)
+    row = OutboxMessageRowMapper.to_row(event)
 
     message = envelope.model_validate(row["body"])
     assert row["message_id"] == message.event_id == event.event_id

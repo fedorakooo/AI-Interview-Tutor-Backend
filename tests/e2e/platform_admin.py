@@ -8,7 +8,7 @@ from test_database_roles import run
 def sign_up_platform_admin(api: ApiClient) -> str:
     """Create an administrator of the platform and return the access token. No route gives this role."""
     user = api.sign_up()
-    run("core_app", f"UPDATE users SET role = 'ADMIN' WHERE id = '{user['id']}'")
+    run("core_app", f"UPDATE users SET role = 'PLATFORM_ADMIN' WHERE id = '{user['id']}'")
     return api.log_in(user["username"])["access_token"]
 
 

@@ -1,7 +1,7 @@
 from abc import ABC, abstractmethod
 from uuid import UUID
 
-from shared_models.assessment import ErasureResult
+from src.application.dtos.erasure_result import ErasureResult
 
 
 class IDataErasureService(ABC):

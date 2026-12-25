@@ -29,6 +29,12 @@ PROTECTED_TABLES = {
     "cv_documents",
     "interview_drafts",
     "interview_sessions",
+    "knowledge_profiles",
+    "quiz_attempts",
+    "quiz_questions",
+    "quizzes",
+    "skill_evidence",
+    "skills",
 }
 
 ADD_CV = (
@@ -56,6 +62,31 @@ ADD_DETAILS = "INSERT INTO assessment_details (assessment_id, summary, topics) V
 ADD_FEEDBACK = (
     "INSERT INTO assessment_feedback (id, assessment_id, user_id, comment, created_at)"
     " VALUES (gen_random_uuid(), :assessment, :person, 'Wrong', now())"
+)
+ADD_PROFILE = (
+    "INSERT INTO knowledge_profiles (id, workspace_id, user_id, created_at)"
+    " VALUES (:profile, :workspace, :person, now())"
+)
+ADD_SKILL = "INSERT INTO skills (id, profile_id, key) VALUES (:skill, :profile, 'python')"
+ADD_EVIDENCE = (
+    "INSERT INTO skill_evidence (session_id, topic_id, skill_id, title, result, is_assisted, source, interview_level,"
+    " checked_at, algorithm_version)"
+    " VALUES (:session, 'python', :skill, 'Python', 'strong', false, 'generated', 'junior', now(), 'scoring-1')"
+)
+
+ADD_QUIZ = (
+    "INSERT INTO quizzes (id, workspace_id, user_id, topic_title, level, language, question_count, status, requests,"
+    " idempotency_key, request_hash, created_at)"
+    " VALUES (:quiz, :workspace, :person, 'Python', 'middle', 'en', 3, 'ready', 1, 'key', 'hash', now())"
+)
+ADD_QUESTION = (
+    "INSERT INTO quiz_questions (id, quiz_id, position, type, prompt, choices, rubric)"
+    " VALUES (:question, :quiz, 0, 'flashcard', 'GIL', '[]', '[]')"
+)
+ADD_ATTEMPT = (
+    "INSERT INTO quiz_attempts (id, quiz_id, question_id, status, choice_ids, covered_points, requests,"
+    " idempotency_key, request_hash, created_at)"
+    " VALUES (gen_random_uuid(), :quiz, :question, 'awaiting_rating', '[]', '[]', 0, 'key', 'hash', now())"
 )
 
 
@@ -132,7 +163,7 @@ async def two_workspaces(workspaces: Workspaces) -> list[UUID]:
 
 async def add_rows(workspaces: Workspaces, workspace_id: UUID, user_id: UUID) -> None:
     query, owner = workspaces.identity.query, {"workspace": workspace_id, "person": user_id}
-    session_id, assessment_id = uuid4(), uuid4()
+    session_id, assessment_id, profile_id, skill_id = uuid4(), uuid4(), uuid4(), uuid4()
     await query(ADD_CV, **owner)
     await query(ADD_DRAFT, **owner)
     await query(ADD_SESSION, session=session_id, **owner)
@@ -140,6 +171,13 @@ async def add_rows(workspaces: Workspaces, workspace_id: UUID, user_id: UUID) ->
     await query(ADD_TOPIC, assessment=assessment_id)
     await query(ADD_DETAILS, assessment=assessment_id)
     await query(ADD_FEEDBACK, assessment=assessment_id, person=user_id)
+    await query(ADD_PROFILE, profile=profile_id, **owner)
+    await query(ADD_SKILL, skill=skill_id, profile=profile_id)
+    await query(ADD_EVIDENCE, session=session_id, skill=skill_id)
+    quiz_id, question_id = uuid4(), uuid4()
+    await query(ADD_QUIZ, quiz=quiz_id, **owner)
+    await query(ADD_QUESTION, quiz=quiz_id, question=question_id)
+    await query(ADD_ATTEMPT, quiz=quiz_id, question=question_id)
 
 
 async def visible(connection: AsyncConnection) -> dict[str, int]:

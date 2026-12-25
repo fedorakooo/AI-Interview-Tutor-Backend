@@ -5,7 +5,7 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 from aio_pika.abc import AbstractIncomingMessage
-from shared_models.messaging.delayed_retry import DelayedRetryPolicy, RejectedMessageError
+from contracts.messaging.delayed_retry import DelayedRetryPolicy, RejectedMessageError
 
 POLICY = DelayedRetryPolicy("orders", delays=(timedelta(seconds=1), timedelta(seconds=5)))
 

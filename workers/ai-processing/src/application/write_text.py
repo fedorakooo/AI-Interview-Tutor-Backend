@@ -2,7 +2,7 @@ import logging
 from uuid import UUID
 
 from ai_providers import ModelCall
-from shared_models.messaging import (
+from contracts.messaging import (
     TextCompleted,
     TextCompletedPayload,
     TextFailed,

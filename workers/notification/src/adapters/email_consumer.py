@@ -6,15 +6,15 @@ from datetime import timedelta
 from functools import partial
 
 import aio_pika
-from pydantic import ValidationError
-from shared_models.messaging.delayed_retry import (
+from contracts.messaging.delayed_retry import (
     DEFAULT_RETRY_DELAYS,
     DelayedRetryPolicy,
     RejectedMessageError,
     describe_error,
 )
-from shared_models.messaging.retry_policy import get_retry_count
-from shared_models.messaging.send_email import SendEmailRequested
+from contracts.messaging.retry_policy import get_retry_count
+from contracts.messaging.send_email import SendEmailRequested
+from pydantic import ValidationError
 
 from src.application.send_email import SendEmail
 from src.config import RabbitMQSettings

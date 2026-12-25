@@ -6,7 +6,7 @@ from uuid import UUID, uuid4
 import httpx
 import pytest_asyncio
 from ai_providers.testing import FakeAiModels
-from shared_models.interview import InterviewLanguage, InterviewLevel
+from contracts.interview import InterviewLanguage, InterviewLevel
 
 from platform_core.learning.catalogue_file import CatalogueSource, SourceCatalogue
 from platform_core.learning.entities import LinkResult, SourceFormat
@@ -19,7 +19,13 @@ from platform_core.learning.unit_of_work import LearningUnitOfWork
 from platform_core.training.application.generated_draft import GeneratedDraft, GeneratedTopic
 from platform_core.training.application.interview_content import build_interview_content
 from platform_core.training.domain.interview_draft import InterviewDraft
-from tests.integration_tests.assessment.conftest import WEAK, Reports, completed, reports  # noqa: F401
+from tests.integration_tests.assessment.conftest import (  # noqa: F401
+    WEAK,
+    Reports,
+    completed,
+    draft_models,
+    reports,
+)
 from tests.integration_tests.identity.conftest import Session
 from tests.integration_tests.training.test_sessions import CHOICE
 
@@ -114,7 +120,8 @@ class Learning:
     async def pasted_report(self, person: Session, title: str) -> str:
         """Start from a stored draft, as after the call of the model that reads a pasted text."""
         workspace_id, draft_id, now = await self.reports.personal(person), uuid4(), self.reports.now
-        generated = GeneratedDraft(title="Pasted", topics=[GeneratedTopic(skill=title, required=True, weight=1)])
+        topic = GeneratedTopic(skill=title, required=True, weight=1)
+        generated = GeneratedDraft(is_technical=True, title="Pasted", topics=[topic])
         content = build_interview_content(
             generated, draft_id, level=InterviewLevel.JUNIOR, language=InterviewLanguage.RU
         )

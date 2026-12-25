@@ -1,18 +1,19 @@
-"""Journals with the verdicts of the old rules. Interview Runtime writes and checks the same file."""
+"""The result of an interview, and the verdicts that the rules must give for its variants."""
 
 import json
 from pathlib import Path
 from typing import Any
 
-from shared_models.assessment import AssessmentTemplateSnapshot, SessionResultView
+from contracts.assessment import SessionResultView
+from contracts.interview import TrainingTemplateSnapshot
 
 from platform_core.assessment.adapters.interview_results import _to_result
 from platform_core.assessment.domain.scoring import Topic
 from platform_core.assessment.domain.session_result import SessionResult
 
-PATH = Path(__file__).resolve().parents[5] / "libs/contracts/tests/session_results/verdicts.json"
+PATH = Path(__file__).with_name("verdicts.json")
 SAMPLES: dict[str, Any] = json.loads(PATH.read_text(encoding="utf-8"))
-TEMPLATE = AssessmentTemplateSnapshot.model_validate(SAMPLES["template"])
+TEMPLATE = TrainingTemplateSnapshot.model_validate(SAMPLES["template"])
 REFERENCE_ANSWERS = [item.reference_answer for item in TEMPLATE.custom_questions if item.reference_answer]
 TOPICS = [
     Topic(
@@ -25,7 +26,7 @@ TOPICS = [
         strong_signals=tuple(item.strong_signals),
         weak_signals=tuple(item.weak_signals),
     )
-    for item in TEMPLATE.criteria
+    for item in TEMPLATE.topics
 ]
 
 

@@ -2,11 +2,12 @@ from collections.abc import Collection
 from datetime import datetime
 from uuid import UUID
 
-from sqlalchemy import ColumnElement, ScalarSelect, case, func, or_, select, update
+from sqlalchemy import ColumnElement, ScalarSelect, Select, and_, case, func, or_, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from platform_core.billing.adapters.models import CreditLedgerORM, ModelPriceORM, UsagePeriodORM, UsageReservationORM
+from platform_core.billing.adapters.payment_models import InterviewPackORM
 from platform_core.billing.application.interfaces import (
     ICreditLedger,
     IReservationRepository,
@@ -117,6 +118,7 @@ class ReservationRepository(IReservationRepository):
             amount=row.amount,
             expires_at=row.expires_at,
             status=ReservationStatus(row.status),
+            pack_id=row.pack_id,
         )
 
     async def get_statuses(self, operation_ids: Collection[UUID]) -> dict[UUID, ReservationStatus]:
@@ -134,6 +136,7 @@ class ReservationRepository(IReservationRepository):
                 id=reservation.id,
                 operation_id=reservation.operation_id,
                 period_id=reservation.period_id,
+                pack_id=reservation.pack_id,
                 amount=reservation.amount,
                 status=reservation.status,
                 expires_at=reservation.expires_at,
@@ -164,6 +167,7 @@ class CreditLedger(ICreditLedger):
                 kind=entry.kind,
                 workspace_id=entry.workspace_id,
                 period_id=entry.period_id,
+                pack_id=entry.pack_id,
                 operation_id=entry.operation_id,
                 interviews=entry.interviews,
                 provider=entry.provider,
@@ -191,30 +195,41 @@ class CreditLedger(ICreditLedger):
         return ModelPrice(row.input_price, row.output_price) if row else None
 
     async def find_mismatches(self) -> list[UsageMismatch]:
-        # One statement sees one state of the three tables, so running transactions cannot cause a false mismatch.
-        settled = _sum_of_reservations(ReservationStatus.SETTLED)
-        held = _sum_of_reservations(ReservationStatus.RESERVED)
-        charged = (
-            select(func.coalesce(func.sum(CreditLedgerORM.interviews), 0))
-            .where(CreditLedgerORM.period_id == UsagePeriodORM.id)
-            .correlate(UsagePeriodORM)
-            .scalar_subquery()
+        in_periods = _select_mismatches(
+            UsagePeriodORM,
+            and_(UsageReservationORM.period_id == UsagePeriodORM.id, UsageReservationORM.pack_id.is_(None)),
+            and_(CreditLedgerORM.period_id == UsagePeriodORM.id, CreditLedgerORM.pack_id.is_(None)),
         )
-        rows = await self._session.execute(
-            select(UsagePeriodORM.id, UsagePeriodORM.used, UsagePeriodORM.reserved, charged, settled, held)
-            .where(or_(UsagePeriodORM.used != charged, UsagePeriodORM.used != settled, UsagePeriodORM.reserved != held))
-            .order_by(UsagePeriodORM.id)
+        in_packs = _select_mismatches(
+            InterviewPackORM,
+            UsageReservationORM.pack_id == InterviewPackORM.id,
+            CreditLedgerORM.pack_id == InterviewPackORM.id,
         )
-        return [UsageMismatch(*row) for row in rows]
+        found = [UsageMismatch(*row) for row in await self._session.execute(in_periods)]
+        for pack_id, used, reserved, charged, settled, held in await self._session.execute(in_packs):
+            found.append(UsageMismatch(None, used, reserved, charged, settled, held, pack_id))
+        return found
 
 
-def _sum_of_reservations(status: ReservationStatus) -> ScalarSelect[int]:
-    amount = case((UsageReservationORM.status == status, UsageReservationORM.amount), else_=0)
+def _select_mismatches(
+    counters: type[UsagePeriodORM] | type[InterviewPackORM],
+    is_own_reservation: ColumnElement[bool],
+    is_own_entry: ColumnElement[bool],
+) -> Select[tuple[UUID, int, int, int, int, int]]:
+    """One statement sees one state of the three tables, so running transactions cannot cause a false mismatch."""
+
+    def sum_reservations(status: ReservationStatus) -> ScalarSelect[int]:
+        amount = case((UsageReservationORM.status == status, UsageReservationORM.amount), else_=0)
+        query = select(func.coalesce(func.sum(amount), 0)).where(is_own_reservation)
+        return query.correlate(counters).scalar_subquery()
+
+    settled, held = sum_reservations(ReservationStatus.SETTLED), sum_reservations(ReservationStatus.RESERVED)
+    entries = select(func.coalesce(func.sum(CreditLedgerORM.interviews), 0)).where(is_own_entry)
+    charged = entries.correlate(counters).scalar_subquery()
     return (
-        select(func.coalesce(func.sum(amount), 0))
-        .where(UsageReservationORM.period_id == UsagePeriodORM.id)
-        .correlate(UsagePeriodORM)
-        .scalar_subquery()
+        select(counters.id, counters.used, counters.reserved, charged, settled, held)
+        .where(or_(counters.used != charged, counters.used != settled, counters.reserved != held))
+        .order_by(counters.id)
     )
 
 

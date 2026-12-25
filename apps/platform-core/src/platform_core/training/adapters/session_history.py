@@ -4,7 +4,7 @@ from datetime import datetime
 from typing import Any
 from uuid import UUID
 
-from shared_models.interview import InterviewLanguage, InterviewLevel
+from contracts.interview import InterviewLanguage, InterviewLevel
 from sqlalchemy import Select, literal, select, tuple_
 
 from platform_core.platform.db.unit_of_work import SqlAlchemyUnitOfWork

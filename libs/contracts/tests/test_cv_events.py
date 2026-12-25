@@ -1,16 +1,15 @@
 from uuid import UUID
 
 import pytest
-from pydantic import ValidationError
-from shared_models.cv import CvAnalysisView, CVData
-from shared_models.messaging import (
-    AnalysisStatus,
+from contracts.cv import CVData
+from contracts.messaging import (
     CvAnalysisCompleted,
     CvAnalysisCompletedPayload,
     CvAnalysisFailed,
     EventEnvelope,
     ExtractionMetadata,
 )
+from pydantic import ValidationError
 
 CV_ID = UUID(int=1)
 METADATA = ExtractionMetadata(method="docling", page_count=1, char_count=10, duration_ms=5)
@@ -42,10 +41,3 @@ def test_personal_data_stays_out_of_repr_and_validation_errors() -> None:
     with pytest.raises(ValidationError) as error:
         CvAnalysisCompletedPayload.model_validate(body["payload"])
     assert "Secret" not in str(error.value)
-
-
-def test_the_view_hides_the_cv_in_repr() -> None:
-    view = CvAnalysisView(
-        correlation_id=CV_ID, status=AnalysisStatus.COMPLETED, cv=CVData(specialization="Secret specialization")
-    )
-    assert "Secret" not in repr(view)
