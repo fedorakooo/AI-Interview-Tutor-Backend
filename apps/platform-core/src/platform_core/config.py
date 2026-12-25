@@ -138,7 +138,6 @@ class BillingSettings(BaseSettings):
     team_pilot_seats: int = Field(default=5, ge=1)
     team_pilot_days: int = Field(default=30, ge=1)
     team_interviews_per_seat: int = Field(default=20, ge=0)
-    # Preliminary and low on purpose, because the specification sets no limit of the quizzes yet.
     trial_quizzes: int = Field(default=1, ge=0)
     pro_quizzes: int = Field(default=10, ge=0)
     team_pilot_quizzes: int = Field(default=5, ge=0)
