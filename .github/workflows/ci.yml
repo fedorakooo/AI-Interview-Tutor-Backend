@@ -58,6 +58,9 @@ jobs:
       - name: Run architecture tests
         run: poetry run pytest tests/architecture -q
 
+      - name: Check source conventions and documentation links
+        run: make conventions
+
       - name: Run pre-commit
         run: poetry run pre-commit run --all-files
 
