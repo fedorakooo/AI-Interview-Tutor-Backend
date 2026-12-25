@@ -27,7 +27,6 @@ class InterviewSessionTokenVerifier:
         self._audience = audience
 
     def verify(self, token: str) -> UUID:
-        """Return the session id."""
         try:
             payload = jwt.decode(
                 token,
