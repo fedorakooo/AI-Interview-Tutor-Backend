@@ -1,4 +1,4 @@
-"""TEMP(step-5.12): actions of the old routes on top of the new rules."""
+# TEMP(step-5.12): actions of the old routes on top of the new rules.
 
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass

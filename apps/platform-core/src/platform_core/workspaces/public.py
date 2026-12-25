@@ -1,5 +1,3 @@
-"""What the other modules may use from Workspaces."""
-
 from platform_core.workspaces.access import (
     count_seats,
     get_active_member_ids,

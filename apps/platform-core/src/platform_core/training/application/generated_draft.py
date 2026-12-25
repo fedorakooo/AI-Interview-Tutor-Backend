@@ -1,5 +1,3 @@
-"""Turns the answer of a model into a valid template. The answer is not trusted: every value is checked or limited."""
-
 from collections.abc import Iterable
 from typing import cast
 

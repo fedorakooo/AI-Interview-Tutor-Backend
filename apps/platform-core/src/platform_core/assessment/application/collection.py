@@ -1,5 +1,3 @@
-"""From the end of an interview to a report with scores. The texts of the report come later."""
-
 import logging
 from collections.abc import Callable
 from datetime import datetime

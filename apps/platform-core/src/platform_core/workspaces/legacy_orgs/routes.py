@@ -1,4 +1,4 @@
-"""TEMP(step-5.12): the routes that user-management-service had, with the rules of the new module."""
+# TEMP(step-5.12): the routes that user-management-service had, with the rules of the new module.
 
 from uuid import UUID
 

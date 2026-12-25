@@ -1,4 +1,4 @@
-"""TEMP(step-5.12): repeats the organizations and their members in the tables of the hiring flow."""
+# TEMP(step-5.12): repeats the organizations and their members in the tables of the hiring flow.
 
 from dataclasses import dataclass
 from enum import StrEnum

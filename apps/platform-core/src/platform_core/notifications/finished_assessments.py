@@ -1,4 +1,4 @@
-"""TEMP(step-5.12): tells an organization of the old hiring flow that a candidate has finished the interview."""
+# TEMP(step-5.12): tells an organization of the old hiring flow that a candidate has finished the interview.
 
 import logging
 from datetime import UTC, datetime, timedelta

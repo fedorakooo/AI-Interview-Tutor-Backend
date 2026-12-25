@@ -1,5 +1,3 @@
-"""What Interview Runtime has collected during one interview."""
-
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from enum import StrEnum

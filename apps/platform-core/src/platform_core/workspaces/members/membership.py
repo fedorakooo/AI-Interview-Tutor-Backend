@@ -1,5 +1,3 @@
-"""How a person enters and leaves an organization. The caller holds the lock of the workspace."""
-
 from collections.abc import Sequence
 from datetime import UTC, datetime
 from uuid import UUID

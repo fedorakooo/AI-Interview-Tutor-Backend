@@ -1,5 +1,3 @@
-"""The stored content of the templates. Both kinds give the same snapshot for an interview."""
-
 import re
 from enum import StrEnum
 from typing import Annotated, Final, Self

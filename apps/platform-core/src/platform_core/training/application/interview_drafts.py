@@ -1,5 +1,3 @@
-"""A person pastes the description of a job, sees the topics and then starts an interview about them."""
-
 from collections.abc import Callable
 from datetime import timedelta
 from uuid import UUID, uuid4

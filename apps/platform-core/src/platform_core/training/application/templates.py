@@ -1,5 +1,3 @@
-"""What an organization does with its own templates."""
-
 from collections.abc import Callable
 from datetime import UTC, datetime
 from uuid import UUID

@@ -1,8 +1,3 @@
-"""The part of the technical base that an external package may use. Business modules have their own public.py.
-
-A closed repository depends on these names, so a change here must stay compatible.
-"""
-
 from platform_core.platform.db.base import Base
 from platform_core.platform.db.unit_of_work import SqlAlchemyUnitOfWork
 from platform_core.platform.extensions import Extension, ExtensionContext, Registration
@@ -11,6 +6,7 @@ from platform_core.platform.messaging.consumer import EventHandler, Subscription
 from platform_core.platform.messaging.interfaces import IOutbox
 from platform_core.platform.messaging.outbox import SqlAlchemyOutbox
 
+# External extensions rely on these exports remaining backwards compatible.
 __all__ = [
     "Base",
     "ErrorResponse",

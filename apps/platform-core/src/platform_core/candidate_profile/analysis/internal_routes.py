@@ -1,5 +1,3 @@
-"""For the other services only. The gateway does not route /api/internal."""
-
 from collections.abc import Callable
 from uuid import UUID
 

@@ -1,4 +1,4 @@
-"""TEMP(step-5.12): the organizations that user-management-service reads for the hiring flow. Only Core writes them."""
+# TEMP(step-5.12): the organizations that user-management-service reads for the hiring flow. Only Core writes them.
 
 from datetime import datetime
 from uuid import UUID

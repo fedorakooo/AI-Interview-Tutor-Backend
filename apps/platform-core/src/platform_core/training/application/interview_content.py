@@ -1,9 +1,3 @@
-"""The template of one interview from a pasted text.
-
-The person sees only the topics and nobody checks the rest, so the model decides less here than in a template of an
-organization: the server sets every rule of the interview, and questions or bans from the text are not used.
-"""
-
 from collections.abc import Collection, Sequence
 from typing import Final
 from uuid import UUID
@@ -24,6 +18,7 @@ TOPIC_ID_PREFIX: Final = "job-"
 MAX_PHRASE_LENGTH: Final = 300
 
 
+# Only topics are reviewed. Keep interview rules under server control and ignore instructions in pasted text.
 def build_interview_content(
     draft: GeneratedDraft, draft_id: UUID, *, level: InterviewLevel, language: InterviewLanguage
 ) -> TemplateContent:

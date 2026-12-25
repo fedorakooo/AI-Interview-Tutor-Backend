@@ -1,9 +1,3 @@
-"""The verdicts and the overall score. They come only from the evidence, without any model.
-
-A change of a number here needs a new ``ALGORITHM_VERSION``. Hints, pauses and skipped questions have no rule of their
-own: only the level of the evidence counts.
-"""
-
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from enum import StrEnum
@@ -11,6 +5,7 @@ from typing import Final
 
 from platform_core.assessment.domain.session_result import Evidence, EvidenceLevel
 
+# Bump the version when weights change. Only evidence levels count, even after hints or skips.
 ALGORITHM_VERSION: Final = "scoring-1"
 
 LEVEL_POINTS: Final = {EvidenceLevel.STRONG: 2.0, EvidenceLevel.ADEQUATE: 1.0, EvidenceLevel.WEAK: 0.0}

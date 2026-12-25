@@ -1,4 +1,4 @@
-"""TEMP(step-5.12): the database and the tokens keep the role names that the old service and the frontend read."""
+# TEMP(step-5.12): the database and the tokens keep the role names that the old service and the frontend read.
 
 from enum import StrEnum
 

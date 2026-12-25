@@ -4,8 +4,6 @@ from sqlalchemy import URL
 
 
 class PostgresSettings(BaseSettings):
-    """PostgreSQL connection settings."""
-
     host: str
     port: int = 5432
     user: str
@@ -29,8 +27,6 @@ class PostgresSettings(BaseSettings):
 
 
 class RedisSettings(BaseSettings):
-    """Redis connection settings."""
-
     host: str
     port: int = 6379
     user: str
@@ -40,8 +36,6 @@ class RedisSettings(BaseSettings):
 
 
 class RabbitMQSettings(BaseSettings):
-    """RabbitMQ connection settings."""
-
     host: str
     port: int = 5672
     user: str
@@ -62,8 +56,6 @@ class RabbitMQSettings(BaseSettings):
 
 
 class S3Settings(BaseSettings):
-    """The storage of the CV files."""
-
     endpoint_url: str = "http://localstack:4566"
     access_key: str = ""
     secret_access_key: SecretStr = SecretStr("")
@@ -152,8 +144,6 @@ class ExtensionSettings(BaseSettings):
 
 
 class Settings(ExtensionSettings):
-    """Application settings container."""
-
     debug: bool = False
     log_level: str = "INFO"
     cors_allowed_origins: list[str] = Field(default_factory=lambda: ["http://localhost:3000", "http://localhost"])

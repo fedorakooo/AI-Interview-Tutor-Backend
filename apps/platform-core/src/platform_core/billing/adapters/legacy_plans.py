@@ -1,7 +1,5 @@
-"""TEMP(step-5.12): repeats the plan in ``users.subscription_tier`` and ``organizations.plan``.
-
-A plan that ends does not change the copy, because nothing happens at that moment. Do not use it to check rights.
-"""
+# TEMP(step-5.12): repeats the plan in ``users.subscription_tier`` and ``organizations.plan``.
+# A plan that ends does not change the copy, because nothing happens at that moment. Do not use it to check rights.
 
 from platform_core.billing.application.interfaces import ILegacyPlanCopy
 from platform_core.billing.domain.plans import Plan

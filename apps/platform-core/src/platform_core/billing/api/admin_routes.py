@@ -1,5 +1,3 @@
-"""Routes of the platform team. Every change is recorded in the audit."""
-
 from datetime import datetime
 from typing import Annotated, Any, Literal
 from uuid import UUID

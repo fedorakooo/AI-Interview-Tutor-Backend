@@ -15,8 +15,6 @@ from platform_core.platform.messaging.interfaces import IOutbox
 
 @dataclass(frozen=True)
 class FeedbackEntry:
-    """A complaint with the report that it is about."""
-
     feedback: Feedback
     assessment: Assessment
 

@@ -1,5 +1,3 @@
-"""How the interviews of a workspace are counted. See IInterviewUsage for the rules of the caller."""
-
 from collections.abc import Callable
 from datetime import datetime
 from uuid import UUID, uuid5

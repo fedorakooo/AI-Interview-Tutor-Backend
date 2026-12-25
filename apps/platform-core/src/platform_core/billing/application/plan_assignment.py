@@ -1,5 +1,3 @@
-"""How the platform team gives a plan to a workspace, for example after a paid invoice."""
-
 from collections.abc import Callable
 from datetime import datetime
 from typing import Any
