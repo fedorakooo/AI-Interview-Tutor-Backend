@@ -1,5 +1,3 @@
-"""The names of one skill. The file in the repository joins the synonyms, so ``Postgres`` is ``PostgreSQL``."""
-
 import re
 import tomllib
 import unicodedata

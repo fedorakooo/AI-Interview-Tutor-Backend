@@ -1,3 +1,9 @@
+---
+type: Document
+description: Candidate beta requirements for interview feedback and practice
+status: active
+---
+
 # Candidate Beta — Agent Specification
 
 ## Problem Statement

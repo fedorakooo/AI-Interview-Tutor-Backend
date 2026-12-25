@@ -1,5 +1,3 @@
-"""The purchase of interview packs, and the payments that give them and take them back."""
-
 import logging
 from typing import Any
 from uuid import UUID

@@ -1,8 +1,3 @@
-"""A person sees the topics of an interview first and then starts it.
-
-The topics come from the description of a job, or another module chooses them.
-"""
-
 from collections.abc import Callable, Mapping
 from datetime import timedelta
 from typing import Any
@@ -27,6 +22,7 @@ from platform_core.training.domain.interview_draft import InterviewDraft
 from platform_core.workspaces.public import Permission, require_access
 
 
+# The topics come from the description of a job, or another module chooses them.
 class _Drafts:
     """It reserves no interview, so a failed draft costs the person nothing."""
 

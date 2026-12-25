@@ -1,5 +1,3 @@
-"""An account that nobody uses is deleted after 24 months, and an email comes 30 days before."""
-
 import logging
 from collections.abc import AsyncIterator, Callable
 from datetime import datetime
@@ -19,6 +17,7 @@ from platform_core.identity.profile.deletion import BATCH_SIZE, DeleteAccount
 from platform_core.identity.unit_of_work import IdentityUnitOfWork
 from platform_core.platform.clock import Clock
 
+# An account that nobody uses is deleted after 24 months, and an email comes 30 days before.
 logger = logging.getLogger(__name__)
 
 

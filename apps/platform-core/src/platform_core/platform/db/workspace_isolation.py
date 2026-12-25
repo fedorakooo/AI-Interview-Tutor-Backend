@@ -1,17 +1,13 @@
-"""Row-level security of the tables with the data of a workspace.
-
-The application role sees the rows of one workspace, and only after ``enter_workspace`` in the same transaction. The
-background work of all workspaces connects with its own role, see ``ExtensionContext.service_unit_of_work``.
-
-The functions that return SQL are for migrations, also for those of an extension. Applied migrations call them, so a
-change of the rules needs a new function and not an edit here.
-"""
-
 from uuid import UUID
 
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+# The application role sees the rows of one workspace, and only after ``enter_workspace`` in the same transaction. The
+# background work of all workspaces connects with its own role, see ``ExtensionContext.service_unit_of_work``.
+#
+# The functions that return SQL are for migrations, also for those of an extension. Applied migrations call them, so a
+# change of the rules needs a new function and not an edit here.
 WORKSPACE_SETTING = "app.workspace_id"
 SERVICE_ROLE = "core_service"
 ISOLATION_POLICY = "workspace_isolation"

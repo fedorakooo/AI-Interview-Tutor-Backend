@@ -1,5 +1,3 @@
-"""The work of AI Processing Worker for Platform Core."""
-
 from typing import Literal
 from uuid import UUID
 

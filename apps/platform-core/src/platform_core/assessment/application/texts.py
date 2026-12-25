@@ -1,5 +1,3 @@
-"""The texts that AI Processing Worker writes. A report without them still shows its scores and evidence."""
-
 import logging
 from collections.abc import Callable
 from datetime import timedelta

@@ -1,5 +1,3 @@
-"""Wires the module by hand."""
-
 from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass
 

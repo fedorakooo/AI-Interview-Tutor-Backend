@@ -1,5 +1,3 @@
-"""A fake of the configured models for the tests of agents. It replaces only the provider, not the agent."""
-
 import json
 from collections.abc import AsyncIterator, Sequence
 from typing import Any

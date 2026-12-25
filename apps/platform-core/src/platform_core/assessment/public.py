@@ -1,5 +1,3 @@
-"""What the other modules may use from Assessment."""
-
 from platform_core.assessment.adapters.report_narratives import (
     ReportNarrative,
     TopicNarrative,

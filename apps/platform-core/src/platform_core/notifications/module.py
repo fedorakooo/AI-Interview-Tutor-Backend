@@ -1,5 +1,3 @@
-"""Wires the module by hand. Core decides who gets an email, and the notification worker only delivers it."""
-
 from dataclasses import dataclass
 
 from fastapi import APIRouter

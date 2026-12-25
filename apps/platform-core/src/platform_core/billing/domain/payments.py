@@ -1,5 +1,3 @@
-"""Subscriptions that customers pay for online. The payment provider owns them, and Billing keeps a copy."""
-
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from enum import StrEnum

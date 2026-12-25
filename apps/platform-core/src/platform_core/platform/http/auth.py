@@ -1,8 +1,3 @@
-"""Finds out who sends a request. The rules for accounts live in the Identity module, which gives the authenticator.
-
-Business modules take the ready dependencies from ``identity.public``.
-"""
-
 from abc import ABC, abstractmethod
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass

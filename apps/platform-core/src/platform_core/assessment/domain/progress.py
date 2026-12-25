@@ -1,5 +1,3 @@
-"""How the verdicts about one topic change from interview to interview. This is no level of a skill."""
-
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from datetime import datetime

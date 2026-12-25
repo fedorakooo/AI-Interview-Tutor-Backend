@@ -1,3 +1,9 @@
+---
+type: Document
+description: Product goals and audience for the candidate beta
+status: active
+---
+
 # AI Interview Tutor — Candidate Beta PRD
 
 **Status:** Product baseline for the private beta

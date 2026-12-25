@@ -1,3 +1,9 @@
+---
+type: Document
+description: Use the glossary and architecture decisions for domain terminology
+status: active
+---
+
 # Domain Docs
 
 How the engineering skills should consume this repo's domain documentation when exploring the codebase.

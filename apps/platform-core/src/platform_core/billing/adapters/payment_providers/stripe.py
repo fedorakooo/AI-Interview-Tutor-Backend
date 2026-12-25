@@ -1,5 +1,3 @@
-"""Stripe over its HTTP API. The version is pinned, because the fields of a subscription differ between versions."""
-
 import json
 import logging
 from collections.abc import AsyncIterator, Mapping
@@ -24,6 +22,7 @@ from platform_core.billing.domain.plans import Plan, PlanPrice
 from platform_core.platform.clock import Clock
 from platform_core.platform.links import link_to_workspace
 
+# Stripe over its HTTP API. The version is pinned, because the fields of a subscription differ between versions.
 logger = logging.getLogger(__name__)
 
 API_URL = "https://api.stripe.com/v1"

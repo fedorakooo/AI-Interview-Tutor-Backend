@@ -1,5 +1,3 @@
-"""Complaints about a report. Only the platform team reads them, and an organization never does."""
-
 from collections.abc import Callable, Sequence
 from uuid import UUID
 
@@ -43,6 +41,7 @@ class LeaveFeedback:
             return feedback
 
 
+# Only the platform team can read complaints, even for organization interviews.
 class ListFeedback:
     def __init__(self, unit_of_work: Callable[[], IAssessmentUnitOfWork]) -> None:
         self._unit_of_work = unit_of_work

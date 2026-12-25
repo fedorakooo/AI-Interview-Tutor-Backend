@@ -1,5 +1,3 @@
-"""The parts of a report with words of the person or about the person. They live shorter than the scores."""
-
 import re
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field, replace

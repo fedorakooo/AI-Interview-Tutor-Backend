@@ -1,9 +1,3 @@
-"""How the interviews of a person or a workspace disappear from Core and from Interview Runtime.
-
-Core deletes its rows and notes the sessions in one transaction. A background task then asks Runtime until it confirms,
-so an outage of Runtime delays the erasure and never loses it.
-"""
-
 import logging
 from collections.abc import Callable
 from datetime import datetime
@@ -29,6 +23,7 @@ from platform_core.workspaces.public import (
     require_access,
 )
 
+# Record pending erasures in the deletion transaction so Runtime outages only delay cleanup.
 logger = logging.getLogger(__name__)
 
 type JoinTraining = Callable[[SqlAlchemyUnitOfWork], ITrainingUnitOfWork]

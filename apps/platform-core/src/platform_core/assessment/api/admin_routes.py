@@ -1,5 +1,3 @@
-"""Routes of the platform team. An administrator of an organization gets 403 here."""
-
 from datetime import datetime
 from typing import Annotated
 from uuid import UUID

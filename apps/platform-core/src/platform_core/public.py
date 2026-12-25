@@ -1,8 +1,3 @@
-"""The part of the technical base that an external package may use. Business modules have their own public.py.
-
-A closed repository depends on these names, so a change here must stay compatible.
-"""
-
 from platform_core.platform.audit.log import IAuditLog, SqlAlchemyAuditLog
 from platform_core.platform.background import BackgroundTask
 from platform_core.platform.clock import Clock, utc_now
@@ -21,6 +16,7 @@ from platform_core.platform.messaging.interfaces import IOutbox
 from platform_core.platform.messaging.outbox import SqlAlchemyOutbox
 from platform_core.platform.pagination import Cursor
 
+# External extensions rely on these exports remaining backwards compatible.
 __all__ = [
     "BackgroundTask",
     "Base",

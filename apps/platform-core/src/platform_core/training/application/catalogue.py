@@ -1,5 +1,3 @@
-"""The system templates: files in the repository that every instance loads after its start."""
-
 import logging
 from collections.abc import Callable, Sequence
 from datetime import UTC, datetime

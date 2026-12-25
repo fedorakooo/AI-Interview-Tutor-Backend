@@ -1,5 +1,3 @@
-"""What the other modules may use from Quizzes."""
-
 from typing import Any
 from uuid import UUID
 

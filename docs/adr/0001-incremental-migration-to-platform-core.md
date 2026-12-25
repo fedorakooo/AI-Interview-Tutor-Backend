@@ -1,8 +1,15 @@
+---
+type: ADR
+description: Move business modules to Platform Core while keeping a single writer per table
+status: accepted
+date: 2026-12-16
+---
+
 # ADR-0001: Migrate incrementally into a new Platform Core
 
 ## Status
 
-Accepted. Recorded 2026-12-16; implementation has not started.
+Accepted. See [migration progress](../migration-plan.md#ход-работ) for implementation and verification.
 
 Sources: R2, R3 and R5 in [migration plan, section 2](../migration-plan.md#2-принятые-решения), and its [section 4](../migration-plan.md#4-правила-миграции) and steps 2.1 and 5.12; D19 and D25 in the [architecture review](../architecture-review-summary.md#6-approved-decisions-register).
 
@@ -29,3 +36,9 @@ Sources: R2, R3 and R5 in [migration plan, section 2](../migration-plan.md#2-п�
 - The hiring flow keeps working through temporary copies and adapters until the new flow is accepted, and is then removed (R5).
 - Code moves together with its behaviour tests, and ORM classes must not reach use cases.
 - If real data turns out to exist, R3 no longer holds: steps 3.2, 3.5 and 4.2 then need data transfer, count reconciliation and a rollback plan.
+
+## Code anchors
+
+- `apps/platform-core/src/platform_core/main.py`
+- `apps/platform-core/src/platform_core/migrate.py`
+- `tests/architecture/checker.py`

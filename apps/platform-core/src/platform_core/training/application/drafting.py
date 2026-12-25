@@ -1,5 +1,3 @@
-"""What every draft from a text needs: a limit before the call of a model, and a record of its cost after it."""
-
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from datetime import timedelta

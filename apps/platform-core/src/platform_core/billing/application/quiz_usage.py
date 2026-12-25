@@ -1,5 +1,3 @@
-"""How the quizzes of a workspace are counted. See IQuizUsage for the rules of the caller."""
-
 from collections.abc import Callable
 from uuid import UUID
 

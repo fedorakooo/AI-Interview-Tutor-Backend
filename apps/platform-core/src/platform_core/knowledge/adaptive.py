@@ -1,5 +1,3 @@
-"""Which skills an adaptive interview is about. The rule is deterministic, and no model takes part in the choice."""
-
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -9,6 +7,7 @@ from typing import Final
 from platform_core.knowledge.entities import Gap, Result, Skill
 from platform_core.training.public import clean_topic_name
 
+# Which skills an adaptive interview is about. The rule is deterministic, and no model takes part in the choice.
 MAX_TOPICS: Final = 5
 # With less than this the person takes a usual training first.
 MIN_INTERVIEWS: Final = 2

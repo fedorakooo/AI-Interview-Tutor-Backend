@@ -1,5 +1,3 @@
-"""Rules for the data that a user enters."""
-
 import re
 from typing import Annotated
 

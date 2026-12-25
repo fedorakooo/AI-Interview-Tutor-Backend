@@ -1,5 +1,3 @@
-"""What the other modules may use from Billing."""
-
 from platform_core.billing.adapters.reservation_statuses import get_reservation_statuses
 from platform_core.billing.application.interfaces import EndingPlan, IInterviewUsage, IPlanNotifier, IQuizUsage
 from platform_core.billing.domain.credits import ModelUsage

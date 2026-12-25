@@ -1,3 +1,0 @@
-"""
-Infrastructure components and factories.
-"""

@@ -1,5 +1,3 @@
-"""Interview sessions as business objects. Interview Runtime conducts the interview itself."""
-
 import hashlib
 import json
 import logging
@@ -153,8 +151,6 @@ class InterviewSessions(IInterviewSessions):
 
 
 class StartSession:
-    """A person starts an interview on their own."""
-
     def __init__(self, unit_of_work: Callable[[], ITrainingUnitOfWork], sessions: IInterviewSessions) -> None:
         self._unit_of_work = unit_of_work
         self._sessions = sessions

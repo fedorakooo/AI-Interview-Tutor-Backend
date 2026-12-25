@@ -20,8 +20,6 @@ class LLMConfig(BaseSettings):
 
 
 class S3Settings(BaseSettings):
-    """S3 connection settings."""
-
     access_key: str = "test"
     secret_access_key: SecretStr = SecretStr("test")
     endpoint_url: str = "http://localstack:4566"
@@ -33,8 +31,6 @@ class S3Settings(BaseSettings):
 
 
 class RabbitMQSettings(BaseSettings):
-    """RabbitMQ connection settings."""
-
     host: str = "rabbitmq"
     port: int = 5672
     user: str
@@ -45,8 +41,6 @@ class RabbitMQSettings(BaseSettings):
 
 
 class DoclingSettings(BaseSettings):
-    """Docling PDF extraction settings."""
-
     do_ocr: bool = True
     do_table_structure: bool = True
 
@@ -54,8 +48,6 @@ class DoclingSettings(BaseSettings):
 
 
 class Settings(BaseSettings):
-    """Application settings container."""
-
     log_level: str = "INFO"
     llm_provider: LLMProvider = LLMProvider.OPENAI
 

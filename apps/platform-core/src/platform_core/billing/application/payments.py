@@ -1,5 +1,3 @@
-"""What a customer does with the payments. Nothing here changes a plan: only an event of the provider does."""
-
 import logging
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass

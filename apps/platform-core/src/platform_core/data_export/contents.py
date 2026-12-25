@@ -1,5 +1,3 @@
-"""What a person gets as the copy of their data: only the personal workspace, because the rest is of organizations."""
-
 import asyncio
 import json
 import zipfile
@@ -19,6 +17,7 @@ from platform_core.platform.db.unit_of_work import SqlAlchemyUnitOfWork
 from platform_core.quizzes.public import export_quizzes
 from platform_core.workspaces.public import get_personal_workspace
 
+# What a person gets as the copy of their data: only the personal workspace, because the rest is of organizations.
 FORMAT_VERSION: Final = 1
 DATA_FILE: Final = "data.json"
 

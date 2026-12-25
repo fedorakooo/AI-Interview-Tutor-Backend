@@ -1,11 +1,10 @@
-"""The signature scheme ``v1`` of Stripe: https://docs.stripe.com/webhooks#verify-manually"""
-
 import hashlib
 import hmac
 from datetime import datetime, timedelta
 
 from platform_core.billing.domain.errors import InvalidWebhookError
 
+# The signature scheme ``v1`` of Stripe: https://docs.stripe.com/webhooks#verify-manually
 SIGNATURE_HEADER = "stripe-signature"
 TOLERANCE = timedelta(minutes=5)
 

@@ -1,9 +1,3 @@
-"""A text that AI Processing Worker writes for a module of Platform Core.
-
-The module owns the instructions and the data. The worker reads both from the internal API of Core, so neither of them
-is in a message or in the worker.
-"""
-
 from typing import Annotated, Literal
 from uuid import UUID
 
@@ -11,6 +5,8 @@ from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
 from contracts.messaging.envelope import EventEnvelope
 
+# The module owns the instructions and the data. The worker reads both from the internal API of Core, so neither of them
+# is in a message or in the worker.
 GeneratedText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=4000)]
 
 

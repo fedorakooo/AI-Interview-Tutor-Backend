@@ -1,5 +1,3 @@
-"""Wires the module by hand."""
-
 from dataclasses import dataclass
 
 from fastapi import APIRouter

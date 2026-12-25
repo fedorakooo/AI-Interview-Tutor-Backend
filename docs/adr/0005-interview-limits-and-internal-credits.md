@@ -1,8 +1,15 @@
+---
+type: ADR
+description: Reserve interviews separately from internal model costs
+status: accepted
+date: 2026-12-16
+---
+
 # ADR-0005: Show limits in interviews and account for cost in credits
 
 ## Status
 
-Accepted. Recorded 2026-12-16; the accounting of step 5.1 is written but its tests have not been run, step 5.3 reserves and releases interviews, and step 5.4 charges and refunds them and records the usage of the interview models; none of it has been tested. Drafts from a text and report texts record their model usage too.
+Accepted. See [migration progress](../migration-plan.md#ход-работ) for implementation and verification.
 
 Sources: R11, R16, R26 and R27 in [migration plan, section 2](../migration-plan.md#2-принятые-решения), and its steps 5.1, 5.3 and 5.4; D16 in the [architecture review](../architecture-review-summary.md#6-approved-decisions-register); Q2, Q3, Q4, Q15, Q18 and Q22 in [section 2 of the MVP specification](../mvp-spec.md#2-тарифы).
 
@@ -30,3 +37,8 @@ Sources: R11, R16, R26 and R27 in [migration plan, section 2](../migration-plan.
 - Limits follow the plan: 3 one-time interviews for the trial, 30 a month for Pro, 10 for the whole Team pilot, and 20 per seat a month for Team. The number 20 is preliminary because the cost of an interview has not been measured.
 - The value of one credit, 0.001 USD of cost, is still a proposal in step 5.1.
 - Counting an assignment attempt together with the charge (U4) follows the MVP specification, section 10.1. The owner confirmed it on 2026-12-16.
+
+## Code anchors
+
+- `apps/platform-core/src/platform_core/billing/application/interview_usage.py`
+- `apps/platform-core/src/platform_core/billing/domain/credits.py`

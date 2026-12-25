@@ -1,5 +1,3 @@
-"""How long the data of the organizations lives. Personal data stays until its owner deletes it."""
-
 import logging
 from collections.abc import Callable, Sequence
 from datetime import datetime, timedelta
@@ -17,6 +15,7 @@ from platform_core.workspaces.repository import WorkspaceRepository
 from platform_core.workspaces.steps import IRetentionStep
 from platform_core.workspaces.unit_of_work import WorkspacesUnitOfWork
 
+# How long the data of the organizations lives. Personal data stays until its owner deletes it.
 logger = logging.getLogger(__name__)
 
 

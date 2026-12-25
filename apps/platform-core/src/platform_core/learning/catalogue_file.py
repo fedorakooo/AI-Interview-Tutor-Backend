@@ -1,5 +1,3 @@
-"""The catalogue of the sources: a file in the repository that every instance loads after its start."""
-
 import tomllib
 from collections import Counter
 from datetime import date

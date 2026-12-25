@@ -1,5 +1,3 @@
-"""Interviews that a workspace buys once, in addition to the interviews of its plan."""
-
 from collections.abc import Iterable
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta

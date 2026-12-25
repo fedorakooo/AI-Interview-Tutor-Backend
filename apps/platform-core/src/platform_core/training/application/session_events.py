@@ -1,5 +1,3 @@
-"""What Core does with the messages of Interview Runtime. They come in any order and more than once."""
-
 import contextlib
 import logging
 from collections.abc import Awaitable, Callable
@@ -31,6 +29,7 @@ from platform_core.training.domain.session import SessionOutcome, SessionStatus
 logger = logging.getLogger(__name__)
 
 
+# Runtime events can arrive out of order or more than once.
 class SessionEvents:
     """Every handler locks the account, if it needs it, then the session and then the rows of Billing.
 

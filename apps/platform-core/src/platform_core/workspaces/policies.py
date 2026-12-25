@@ -1,5 +1,3 @@
-"""Who may do what in a workspace. A module that needs a new right adds it here."""
-
 from datetime import timedelta
 from enum import StrEnum, auto
 

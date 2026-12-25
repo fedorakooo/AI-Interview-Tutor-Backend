@@ -1,8 +1,3 @@
-"""Turns a finished report into the evidence of the profile. Nothing else can write evidence.
-
-A visit to learning material sends no report, so it never raises a level.
-"""
-
 from collections.abc import Callable, Mapping
 from uuid import UUID
 
@@ -29,6 +24,7 @@ from platform_core.training.public import (
     get_topic_reasons,
 )
 
+# A visit to learning material sends no report, so it never raises a level.
 MAX_TITLE_LENGTH = 400
 
 
