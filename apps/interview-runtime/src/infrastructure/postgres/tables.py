@@ -99,7 +99,7 @@ assessments = Table(
     Column("created_at", DateTime(timezone=True), nullable=False, server_default=func.now()),
 )
 
-# TEMP(step-5.12)
+# TEMP(step-5.12): Only the legacy hiring flow stores review entries in Runtime.
 assessment_reviews = Table(
     "assessment_reviews",
     metadata,
@@ -113,7 +113,7 @@ assessment_reviews = Table(
     Index("ix_assessment_reviews_session_id_created_at", "session_id", "created_at"),
 )
 
-# TEMP(step-5.12)
+# TEMP(step-5.12): Only the legacy hiring flow stores feedback in Runtime.
 feedback = Table(
     "feedback",
     metadata,
