@@ -278,7 +278,7 @@ async def test_answer_must_fit_the_question(quizzes: Quizzes) -> None:
 async def test_list_goes_page_by_page(quizzes: Quizzes) -> None:
     robin = await quizzes.reports.person("robin")
     await quizzes.reports.query("UPDATE subscriptions SET plan = 'pro', period_end = now() + interval '1 year'")
-    created = []
+    created: list[str] = []
     for _ in range(3):
         created.insert(0, await quizzes.created(robin))
         quizzes.reports.wait(seconds=1)

@@ -1,5 +1,6 @@
 import asyncio
 import json
+from typing import Any
 from uuid import UUID, uuid4
 
 import pytest
@@ -208,6 +209,6 @@ async def test_packs_give_no_quizzes(quizzes: Quizzes) -> None:
         {"level": "expert"},
     ],
 )
-async def test_wrong_request_creates_nothing(quizzes: Quizzes, changes: dict[str, object]) -> None:
+async def test_wrong_request_creates_nothing(quizzes: Quizzes, changes: dict[str, Any]) -> None:
     robin: Session = await quizzes.reports.person("robin")
     assert (await quizzes.create(robin, **changes)).status_code == 422
