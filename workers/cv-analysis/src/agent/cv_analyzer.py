@@ -20,8 +20,6 @@ logger = logging.getLogger(__name__)
 
 
 class CVAnalyzer(ICVAnalyzer):
-    """Parses resume content into a structured CVData object using an LLM."""
-
     def __init__(self, models: AiModels, temperature: float) -> None:
         # An invalid reply is not corrected in the same run: the consumer retries the whole job.
         self._agent: AiAgent[None, CVData] = AiAgent(
