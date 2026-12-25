@@ -1,3 +1,9 @@
+---
+type: Document
+description: Agreed behavior for personal and team training in the MVP
+status: active
+---
+
 # Спецификация MVP: Personal и Team
 
 | | |
@@ -336,3 +342,9 @@ PDF до 10 МБ, до 5 файлов на пользователя в кажд�
 | Условия AI-провайдера о хранении данных и обучении | Проверить до запуска, от этого зависит обещание раздела 7.4 |
 | Юридические тексты согласия и политики | Юрист |
 | Требования к AI-саммари о сотрудниках без их согласия | Юрист, по странам первых клиентов, до запуска Team |
+
+## Code anchors
+
+- `apps/platform-core/src/platform_core/training/public.py`
+- `apps/platform-core/src/platform_core/workspaces/public.py`
+- `apps/platform-core/src/platform_core/billing/public.py`

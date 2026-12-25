@@ -1,87 +1,61 @@
-# Repository rules
+# Backend instructions
 
-## Commit messages
+## Development
 
-- Use `<type>(<service-name>): <Description>` for backend service commits.
-- Never add Codex as a co-author. Verify the branch name, commit subjects,
-  author and trailers before pushing.
-- The scope in parentheses is mandatory. Use the name of the component affected
-  by the commit:
+- Use Python 3.12 and Poetry 2. Run `make help` from the repository root.
+- Run `make setup SERVICE=platform-core` for one component or omit SERVICE for all.
+- Run `make check-fast` during development and `make check` before handoff.
+- Use [README](README.md) for prerequisites, test isolation and Docker commands.
 
-  | Scope | Folder |
-  |---|---|
-  | `platform-core` | `apps/platform-core` |
-  | `interview-runtime` | `apps/interview-runtime` |
-  | `cv-analysis-worker` | `workers/cv-analysis` |
-  | `ai-processing-worker` | `workers/ai-processing` |
-  | `notification-worker` | `workers/notification` |
-  | `user-management-service` | `user-management-service` |
-  | `contracts` | `libs/contracts` |
-  | `ai-providers` | `libs/ai_providers` |
-  | `jwt-handler` | `libs/jwt_handler` |
+## Architecture
 
-- For infrastructure, use the established component name, such as `postgres` or
-  `e2e`. Compose services, queues and images keep their old names, such as
-  `interview-service`; do not use those names as scopes.
-- Choose the scope from the actual changes, not from the service that initiated
-  the overall feature.
-- Write the description in English, start it with a capital letter, and use
-  an imperative verb, such as `Add`, `Implement`, `Extend`, or `Remove`.
-- Choose the type according to the change: `feat`, `fix`, `refactor`, `test`,
-  `docs`, `chore`, or `ci`. Use `feat` for new functionality.
-- Split independent changes into logical commits by service or shared component.
-- Do not commit documentation unless the user explicitly requests documentation
-  commits. General permission to implement a task or create logical commits
-  does not authorize committing README files, docs, plans, handoffs, or AGENTS.md.
-  Leave those changes uncommitted by default.
+- Core modules import each other through public.py. Keep domain code independent of storage and frameworks.
+- Core, Runtime and workers exchange contracts. Only libs/ai_providers may import AI SDKs.
+- Run `python tests/architecture/checker.py` before committing. See [rules](tests/architecture/checker.py).
+  Never add exceptions. Remove resolved entries from [exceptions](tests/architecture/exceptions.toml).
+- Keep one writer per table. Mark temporary hiring code with `TEMP(step-5.12): reason`.
+- Never log tokens, CV contents, candidate answers or personal information.
 
-Examples:
+## Code style
 
-```text
-feat(cv-analysis-worker): Extract and validate detailed CV data
-feat(contracts): Add detailed CV experience models
-fix(user-management-service): Validate upload ownership
-refactor(interview-runtime): Simplify report generation
-```
+- Use descriptive names and type hints. Skip file summaries, decorative dividers and obvious comments.
+- Explain non-obvious constraints, workarounds and failure modes next to the relevant operation.
+- Give ports, service interfaces and their methods a short English purpose or guarantee.
+  Describe the condition for domain errors. Prefer one sentence, without restating parameter types.
+- Avoid repeating contracts on implementations. Document other public operations only where intent is unclear.
+- Preserve API schema metadata, prompt strings, tool directives and operational instructions for migrations and CLIs.
 
-## Architecture rules
+## Testing
 
-- `tests/architecture` checks the boundaries of components and modules in CI.
-  Run `python tests/architecture/checker.py` before a commit.
-- Known violations are in `tests/architecture/exceptions.toml`. Do not add new
-  ones, and remove an entry together with its violation.
-- When a message contract changes, add a sample to
-  `libs/contracts/tests/message_samples`. Never edit a stored sample.
+- Run `make test-unit SERVICE=interview-runtime` or select another component below.
+- Unit tests use fakes without network or live models. Integration tests require disposable dependencies.
+- For a message change, add a new sample to [message_samples](libs/contracts/tests/message_samples/).
+  Never edit stored samples. Run `make test-unit SERVICE=contracts` and affected consumer tests.
 
-## Branch names
+## Git
 
-- Default new task branches to `feat/<short-kebab-case-description>` unless the
-  user explicitly requests another name.
-- Recent project history uses `feat/cv-analysis`, `feat/user-management-service`,
-  and `feat/backend-api-gaps`. Older `feature/...` names are legacy; do not
-  copy that prefix or default to `codex/`.
-- Branch naming is independent of commit types: use `refactor`, `chore`, `fix`,
-  and other appropriate types for the actual changes even on a `feat/` branch.
+- Default to `feat/<short-kebab-case-description>`. Choose commit type independently of the branch.
+- Use `<type>(<service-name>): <Description>` with a capitalized English imperative verb.
+  Choose feat, fix, refactor, test, docs, chore or ci. Split independent changes by component.
+- Use the changed component's scope below, even when Compose uses an older name.
+  For infrastructure use the affected component, e.g. postgres or e2e.
+- Never add Codex as co-author. Verify branch, subjects, authors and trailers before pushing.
+- Commit README, docs, plans, handoffs or AGENTS.md only with explicit documentation commit permission.
 
-## Agent skills
+| Scope | Path |
+| --- | --- |
+| platform-core | apps/platform-core |
+| interview-runtime | apps/interview-runtime |
+| cv-analysis-worker | workers/cv-analysis |
+| ai-processing-worker | workers/ai-processing |
+| notification-worker | workers/notification |
+| user-management-service | user-management-service |
+| contracts | libs/contracts |
+| ai-providers | libs/ai_providers |
+| jwt-handler | libs/jwt_handler |
 
-### Issue tracker
+## References
 
-Issues are tracked in GitHub Issues. See `docs/agents/issue-tracker.md`.
-
-### Triage labels
-
-Triage uses the default label vocabulary. See `docs/agents/triage-labels.md`.
-
-### Domain docs
-
-Domain documentation uses a multi-context layout. See `docs/agents/domain.md`.
-
-## Code Comments & Documentation Policy
-
-- **Code as Source of Truth:** Write self-documenting code using clear, descriptive variable and function names instead of relying on comments.
-- **No Obvious Comments:** NEVER write comments that merely narrate or summarize what the code is doing (e.g., `// increment counter`, `// fetch user data`).
-- **Explain "Why", Not "What":** Only add comments when explaining *why* a non-obvious decision was made (e.g., workarounds for external API quirks, specific business constraints, performance optimizations).
-- **Keep Comments Synced:** If you modify existing logic, you MUST update or delete any adjacent comments that become outdated. Outdated comments are worse than no comments.
-- **No AI Chatter:** Do not leave placeholder comments, conversational notes, or section dividers like `// --- Methods ---` in the final code.
-- **Types & Docstrings:** Rely on strict type annotations (TypeScript, Python type hints, etc.) rather than verbose docstrings. Write docstrings/JSDoc only for complex public APIs or non-trivial data structures.
+Start with the [index](docs/index.md), [glossary](GLOSSARY.md) and relevant [decisions](docs/adr/).
+Follow the [domain guide](docs/agents/domain.md), [GitHub Issues guide](docs/agents/issue-tracker.md)
+and [triage labels](docs/agents/triage-labels.md) when working in those areas.

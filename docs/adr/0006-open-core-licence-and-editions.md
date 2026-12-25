@@ -1,3 +1,10 @@
+---
+type: ADR
+description: Evaluate licensing and edition boundaries before publishing the open core
+status: proposed
+date: 2026-12-16
+---
+
 # ADR-0006: Choose the open core licence and the edition boundary
 
 ## Status

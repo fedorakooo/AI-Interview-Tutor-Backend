@@ -1,8 +1,15 @@
+---
+type: ADR
+description: Keep the Runtime journal in PostgreSQL under its own schema
+status: accepted
+date: 2026-12-16
+---
+
 # ADR-0002: Replace MongoDB with PostgreSQL
 
 ## Status
 
-Accepted. Recorded 2026-12-16; implementation has not started. Implements D21 and supersedes D22.
+Accepted. See [migration progress](../migration-plan.md#ход-работ) for implementation and verification. Implements D21 and supersedes D22.
 
 Sources: R7 and R3 in [migration plan, section 2](../migration-plan.md#2-принятые-решения), and its [section 3.3](../migration-plan.md#33-владение-данными) and steps 1.2 and 4.2-4.5; D20, D21 and D22 in the [architecture review](../architecture-review-summary.md#6-approved-decisions-register).
 
@@ -27,3 +34,9 @@ Sources: R7 and R3 in [migration plan, section 2](../migration-plan.md#2-при�
 - Step 4.4 must confirm the choice with numbers before MongoDB is removed. The load has not been measured yet.
 - If the thresholds are missed, the cause is investigated first. Returning to MongoDB is considered only if measurements show that PostgreSQL itself is the limit.
 - After step 4.5 the system no longer needs the MongoDB service, volume or client libraries.
+
+## Code anchors
+
+- `apps/interview-runtime/src/infrastructure/postgres/tables.py`
+- `apps/interview-runtime/migrations/versions/`
+- `infra/postgres/init/01-roles-and-schemas.sh`

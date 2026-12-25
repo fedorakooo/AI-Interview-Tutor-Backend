@@ -1,0 +1,61 @@
+---
+type: Reference
+description: Configure schema owners and plan safe upgrades of existing PostgreSQL and MongoDB volumes
+status: active
+---
+
+# Local storage upgrades
+
+Back up any data you need before recreating a volume. Confirm the project and volume names with Docker first.
+These manual recovery steps are outside the normal development commands.
+
+## PostgreSQL roles and the local volume
+
+The stack runs PostgreSQL 18.7. [The init script](../../infra/postgres/init/01-roles-and-schemas.sh) creates one schema and one role per application:
+
+| Role | Access | Password variable |
+| --- | --- | --- |
+| `migrator` | Owns all schemas and tables, runs the migrations | `POSTGRES_MIGRATOR_PASSWORD` |
+| `core_app` | Reads and writes data in `public` | `POSTGRES_CORE_APP_PASSWORD` |
+| `interview_app` | Reads and writes data in `interview` | `POSTGRES_INTERVIEW_APP_PASSWORD` |
+| `notification_app` | Reads and writes data in `notification` | `POSTGRES_NOTIFICATION_APP_PASSWORD` |
+
+Compose does not start without these passwords. The values in `.env.example` are for development only.
+
+The init script runs only on an empty volume, so recreate the volume when you:
+
+- update from PostgreSQL 12, whose volume PostgreSQL 18 refuses to start with;
+- change the init script or one of these passwords.
+
+**This deletes all data in the local database.** If you have an older `.env`, add the new variables from `.env.example` first.
+
+```bash
+docker compose down
+docker volume rm ai-interview-tutor_postgres_data
+```
+
+Then start the stack again. With the Infra repository, the volume is `interview-tutor-infra_postgres_data`; stop that stack first with its own `down` command.
+
+## Update from a version with MongoDB
+
+The stack no longer uses MongoDB. Interviews that were stored there are not copied to PostgreSQL, and the services no longer show them. The old container and volume stay until you remove them.
+
+1. Delete `JOURNAL_BACKEND`, `COMPOSE_PROFILES=mongo` and the `MONGODB_*` lines from your `.env`. The services ignore `JOURNAL_BACKEND` and `MONGODB_*`.
+2. Remove the containers of this project that are no longer in the Compose file. This keeps all volumes:
+
+   ```bash
+   docker compose down --remove-orphans
+   ```
+
+3. When you no longer need the old interviews, remove the volume. **This deletes them permanently:**
+
+   ```bash
+   docker volume rm ai-interview-tutor_mongodb_data
+   ```
+
+With the Infra repository, add `--remove-orphans` to its `down` command. The volume is `interview-tutor-infra_mongodb_data`.
+
+## Code anchors
+
+- `docker-compose.yaml`
+- `infra/postgres/init/01-roles-and-schemas.sh`

@@ -1,8 +1,15 @@
+---
+type: ADR
+description: Scope membership and access to a workspace
+status: accepted
+date: 2026-12-16
+---
+
 # ADR-0003: Use Workspace as the boundary for data, access and subscription
 
 ## Status
 
-Accepted. Recorded 2026-12-16; step 3.2 implemented decisions 1 to 6; the subscription follows in step 3.3.
+Accepted. See [migration progress](../migration-plan.md#ход-работ) for implementation and verification.
 
 Sources: R8 in [migration plan, section 2](../migration-plan.md#2-принятые-решения), and its steps 3.2, 3.3 and 5.10; D5, D6, D7, D9 and D20 in the [architecture review](../architecture-review-summary.md#6-approved-decisions-register); Q7, Q8 and Q10 in the [MVP specification](../mvp-spec.md).
 
@@ -32,3 +39,8 @@ Sources: R8 in [migration plan, section 2](../migration-plan.md#2-приняты
 - Self-training in an organization is off by default. When enabled, it uses the organization's pool (D7, Q10).
 - The old hiring flow needs a temporary copy of organizations and members until step 5.12.
 - Invitation lifetime (U2), inactive owners (U6) and deletion of organizations (U7) follow the MVP specification, section 10.1. The owner confirmed them on 2026-12-16.
+
+## Code anchors
+
+- `apps/platform-core/src/platform_core/workspaces/public.py`
+- `apps/platform-core/src/platform_core/workspaces/members/membership.py`
