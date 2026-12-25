@@ -22,18 +22,20 @@ from src.domain.exceptions.session_errors import (
     SessionBusyError,
     SessionCompletedError,
 )
+from src.domain.value_objects.candidate_cv import CandidateCv
 from src.domain.value_objects.evaluation_result import EvaluationResult
 from src.domain.value_objects.evidence_draft import EvidenceDraft
 from src.domain.value_objects.model_operation import ModelOperation
 
 from tests.fakes.ai import ScriptedEvaluator
+from tests.fakes.builders import build_context
 from tests.fakes.harness import TEST_CV, Harness
 from tests.fakes.stack import FIXED_NOW
 
 HarnessFactory = Callable[..., Harness]
 
 
-@pytest.fixture(params=["personal", "corporate", "legacy"])
+@pytest.fixture(params=["personal", "corporate"])
 def new_harness(request: pytest.FixtureRequest) -> HarnessFactory:
     """The same engine tests run for every kind of session."""
     return lambda policy=CvPolicy.REQUIRED, **options: Harness(policy, kind=request.param, **options)
@@ -333,7 +335,7 @@ async def test_start_stores_the_whole_context_in_the_journal(new_harness: Harnes
 
     [started, *_] = harness.journal.events[harness.session_id]
     assert isinstance(started, SessionStarted)
-    assert started.context == replace(harness.context, cv=TEST_CV, cv_reference=None)
+    assert started.context == replace(harness.context, cv=TEST_CV)
 
 
 async def test_template_change_after_the_start_does_not_reach_the_running_session(new_harness: HarnessFactory) -> None:
@@ -342,11 +344,10 @@ async def test_template_change_after_the_start_does_not_reach_the_running_sessio
     template = harness.context.template
     changed = replace(
         template,
-        brief="Another brief",
         custom_questions=(),
         criteria=tuple(replace(focus, guidance="Another rubric") for focus in template.criteria),
     )
-    changed_context = replace(harness.context, template=changed, template_version=99, cv=None, cv_reference=uuid4())
+    changed_context = replace(harness.context, template=changed, template_version=99, cv=CandidateCv())
     harness.connection = replace(harness.connection, context=changed_context)
 
     await harness.answer("first answer")
@@ -369,3 +370,92 @@ async def test_journal_without_a_context_continues_with_the_fetched_one(new_harn
 
     assert isinstance(outputs[-1], MessageCompleted)
     assert harness.interviewer.requests[-1].cv == TEST_CV
+
+
+async def test_covered_subtopics_are_recorded_for_the_topic_they_belong_to(new_harness: HarnessFactory) -> None:
+    evaluator = ScriptedEvaluator(
+        lambda request: EvaluationResult(
+            answer_was_complete=True,
+            evidence=(
+                EvidenceDraft(
+                    focus_id="api_design",
+                    level=EvidenceLevel.ADEQUATE,
+                    quotes=(request.answer_text,),
+                    reasoning="Explains idempotency.",
+                ),
+            ),
+            # The last two belong to a topic without evidence and to no topic.
+            covered_must_cover=("indexes", "idempotency", "GIL", "unknown"),
+        )
+    )
+    harness = new_harness(evaluator=evaluator)
+    await harness.open()
+
+    await harness.answer("an index and an idempotency key")
+
+    coverage = (await harness.state()).coverage
+    assert {focus_id: item.covered_must_cover for focus_id, item in coverage.items()} == {
+        "databases": ("indexes",),
+        "api_design": ("idempotency",),
+        "python_core": ("GIL",),
+    }
+    assert {focus_id: item.evidence_count for focus_id, item in coverage.items()} == {
+        "databases": 0,
+        "api_design": 1,
+        "python_core": 0,
+    }
+
+
+def _with_remarks(level: EvidenceLevel) -> ScriptedEvaluator:
+    """Every answer is adequate about its own topic and gives evidence of the level for all the others."""
+    return ScriptedEvaluator(
+        lambda request: EvaluationResult(
+            answer_was_complete=True,
+            evidence=tuple(
+                EvidenceDraft(
+                    focus_id=focus.id,
+                    level=EvidenceLevel.ADEQUATE if focus == request.target_focus else level,
+                    quotes=(request.answer_text,),
+                    reasoning="A remark.",
+                )
+                for focus in request.template.criteria
+            ),
+        )
+    )
+
+
+@pytest.mark.parametrize(
+    ("level", "question_count", "asked", "reason"),
+    [
+        # A weak remark closes no topic, so the optional ones get their question too.
+        (EvidenceLevel.WEAK, 9, 5, CompletionReason.ALL_COVERED),
+        (EvidenceLevel.WEAK, 4, 4, CompletionReason.QUESTION_BUDGET),
+        # A good remark replaces the question of an optional topic, but never of a required one.
+        (EvidenceLevel.STRONG, 9, 3, CompletionReason.ALL_COVERED),
+    ],
+)
+async def test_remark_never_takes_the_question_of_a_topic(
+    level: EvidenceLevel, question_count: int, asked: int, reason: CompletionReason
+) -> None:
+    context = build_context()
+    criteria = tuple(replace(focus, min_evidence=1) for focus in context.template.criteria)
+    template = replace(context.template, criteria=criteria, custom_questions=(), question_count=question_count)
+    harness = Harness(evaluator=_with_remarks(level), context=replace(context, template=template))
+
+    await harness.run_to_completion()
+
+    state = await harness.state()
+    topics = [message.focus_id for message in state.messages.values() if message.kind == MessageKind.QUESTION]
+    assert (len(topics), state.questions_asked, state.completion_reason) == (asked, asked, reason)
+    assert {focus.id for focus in criteria if focus.required} <= set(topics)
+    assert {item.level for item in state.evidence if state.is_side_evidence(item)} <= {EvidenceLevel.STRONG}
+
+
+async def test_time_still_ends_an_interview_with_open_topics() -> None:
+    harness = Harness(evaluator=_with_remarks(EvidenceLevel.WEAK))
+    await harness.open()
+    harness.now += timedelta(minutes=harness.context.template.duration_minutes)
+
+    await harness.answer("an answer")
+
+    assert (await harness.state()).completion_reason == CompletionReason.TIME_BUDGET

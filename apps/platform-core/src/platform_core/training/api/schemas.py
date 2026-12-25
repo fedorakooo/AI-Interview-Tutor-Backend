@@ -2,15 +2,26 @@ from datetime import datetime
 from typing import Annotated, Self
 from uuid import UUID
 
+from contracts.assessment import CvPolicy
+from contracts.interview import InterviewLanguage, InterviewLevel, TrainingDuration, TrainingTopic
+from fastapi import Header
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
-from shared_models.assessment import CvPolicy
-from shared_models.interview import InterviewLanguage, InterviewLevel, TrainingDuration, TrainingTopic
 
 from platform_core.training.application.content import CATALOGUE_DURATION, CatalogueKind, TemplateContent
 from platform_core.training.application.interfaces import CatalogueEntry, Draft, DraftRequest, TemplateDetails
 from platform_core.training.application.pasted_text import MAX_TEXT_LENGTH, check_text
 from platform_core.training.domain.session import SessionStatus
 from platform_core.training.domain.template import OrganizationTemplate, TemplateStatus, TemplateVersion
+
+IdempotencyKey = Annotated[
+    str,
+    Header(
+        alias="Idempotency-Key",
+        min_length=1,
+        max_length=255,
+        description="A new random value for every new interview. A repeated request with it returns the same session.",
+    ),
+]
 
 
 class TopicSummary(BaseModel):

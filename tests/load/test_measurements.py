@@ -7,6 +7,7 @@ import pytest
 from load.config import PRESETS, LoadConfig, parse_config
 from load.dialogue import answer_text, last_answer
 from load.evaluation import compare_with_journal, count_error_lines, is_growing, percentile, service_overhead
+from load.interviews import build_template
 from load.journal import JournalEvent
 from load.resources import Sample, read_memory
 from load.session import Answer, Delivery, SessionResult, plan_drops
@@ -141,6 +142,14 @@ def test_one_session_in_ten_disconnects(preset: str, expected: int) -> None:
     plans = [plan_drops(config, number) for number in range(1, config.sessions + 1)]
     assert sum(bool(plan) for plan in plans) == expected
     assert all(turn < config.answer_count for plan in plans for turn in plan)
+
+
+@pytest.mark.parametrize("preset", PRESETS)
+def test_a_preset_asks_enough_questions_for_the_required_topics(preset: str) -> None:
+    """Platform Core refuses a template whose required evidence needs more answers than it has questions."""
+    template = build_template(PRESETS[preset])
+    required = sum(topic["min_evidence"] for topic in template["topics"] if topic["required"])
+    assert template["question_count"] >= required
 
 
 def test_newest_answer_is_found_in_an_escaped_prompt() -> None:

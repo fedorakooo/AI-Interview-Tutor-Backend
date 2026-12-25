@@ -2,7 +2,7 @@ from collections.abc import Sequence
 from datetime import UTC, datetime
 from uuid import UUID
 
-from platform_core.identity.public import IAccountDeletionStep, IRegistrationStep
+from platform_core.identity.public import IAccountDeletionStep, IRegistrationStep, get_account
 from platform_core.platform.db.unit_of_work import SqlAlchemyUnitOfWork
 from platform_core.workspaces.entities import MemberStatus, Workspace, WorkspaceKind, WorkspaceRole
 from platform_core.workspaces.members.membership import leave
@@ -29,14 +29,17 @@ class CreatePersonalWorkspace(IRegistrationStep):
 
 
 class LeaveWorkspaces(IAccountDeletionStep):
-    """Ends the memberships and deletes the personal workspace.
+    """Ends the memberships and forgets the invitations to the address of the account.
 
-    An organization is left alone on purpose: it refers to its owner, so the database refuses to delete the account
-    until the ownership is transferred. A closed organization does the same until step 5.10 deletes its data.
+    The owner of an organization must transfer or close it first. A closed one keeps its owner until its data is
+    erased.
     """
 
     def __init__(self, steps: Sequence[IWorkspaceStep]) -> None:
         self._steps = steps
+
+    async def is_allowed(self, user_id: UUID, uow: SqlAlchemyUnitOfWork) -> bool:
+        return not await WorkspacesUnitOfWork.sharing(uow).workspaces.owns_organization(user_id)
 
     async def run(self, user_id: UUID, uow: SqlAlchemyUnitOfWork) -> None:
         own = WorkspacesUnitOfWork.sharing(uow)
@@ -52,4 +55,13 @@ class LeaveWorkspaces(IAccountDeletionStep):
             is_owner = member is not None and member.role == WorkspaceRole.OWNER
             if member is not None and member.status == MemberStatus.ACTIVE and not is_owner:
                 await leave(own, member, self._steps, actor_user_id=user_id)
-        await own.workspaces.delete_personal(user_id)
+        if account := await get_account(user_id, uow):
+            await own.invitations.delete_by_email(account.email)
+
+
+class DeletePersonalWorkspace(IAccountDeletionStep):
+    """The last step. The rows of the other modules disappear with the workspace, so they must have noted before what
+    has to be erased outside the database."""
+
+    async def run(self, user_id: UUID, uow: SqlAlchemyUnitOfWork) -> None:
+        await WorkspacesUnitOfWork.sharing(uow).workspaces.delete_personal(user_id)

@@ -76,11 +76,6 @@ async def test_parallel_transfer_removal_and_demotion_keep_one_owner(
     [owner_user_id] = await owners(workspaces, acme)
     [row] = await workspaces.identity.query("SELECT owner_user_id FROM workspaces WHERE kind = 'organization'")
     assert row.owner_user_id == owner_user_id
-    expected = {
-        user: ("recruiter" if role == "member" else "admin", status)
-        for user, (role, status) in (await workspaces.members(acme)).items()
-    }
-    assert await workspaces.legacy_members(acme) == expected
 
 
 @repeated

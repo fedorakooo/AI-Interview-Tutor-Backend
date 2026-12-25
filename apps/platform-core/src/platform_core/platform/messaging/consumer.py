@@ -7,9 +7,9 @@ from typing import Any
 
 from aio_pika import ExchangeType
 from aio_pika.abc import AbstractChannel, AbstractQueue
+from contracts.messaging.delayed_retry import DEFAULT_RETRY_DELAYS, DelayedRetryPolicy, RejectedMessageError
+from contracts.messaging.envelope import EventEnvelope
 from pydantic import ValidationError
-from shared_models.messaging.delayed_retry import DEFAULT_RETRY_DELAYS, DelayedRetryPolicy, RejectedMessageError
-from shared_models.messaging.envelope import EventEnvelope
 
 from platform_core.platform.db.unit_of_work import SqlAlchemyUnitOfWork
 from platform_core.platform.messaging.broker import BrokerConnection

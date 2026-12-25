@@ -1,8 +1,8 @@
 from uuid import UUID
 
 import httpx
+from contracts.assessment import SessionResultView
 from pydantic import ValidationError
-from shared_models.assessment import SessionResultView
 
 from platform_core.assessment.application.interfaces import IInterviewResults
 from platform_core.assessment.domain.errors import RuntimeUnavailableError, SessionResultNotFoundError
@@ -46,6 +46,7 @@ def _to_result(view: SessionResultView) -> SessionResult:
                 quotes=tuple(Quote(quote.event_seq, quote.start, quote.end, quote.text) for quote in item.quotes),
                 reasoning=item.reasoning,
                 is_assisted=item.is_assisted,
+                is_side=item.is_side,
             )
             for item in view.evidence
         ),

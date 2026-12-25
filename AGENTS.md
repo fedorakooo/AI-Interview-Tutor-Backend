@@ -13,7 +13,7 @@
 - Core, Runtime and workers exchange contracts. Only libs/ai_providers may import AI SDKs.
 - Run `python tests/architecture/checker.py` before committing. See [rules](tests/architecture/checker.py).
   Never add exceptions. Remove resolved entries from [exceptions](tests/architecture/exceptions.toml).
-- Keep one writer per table. Mark temporary hiring code with `TEMP(step-5.12): reason`.
+- Keep one writer per table. Use read_subscription for plan limits to respect self-hosted mode.
 - Never log tokens, CV contents, candidate answers or personal information.
 
 ## Code style
@@ -49,7 +49,6 @@
 | cv-analysis-worker | workers/cv-analysis |
 | ai-processing-worker | workers/ai-processing |
 | notification-worker | workers/notification |
-| user-management-service | user-management-service |
 | contracts | libs/contracts |
 | ai-providers | libs/ai_providers |
 | jwt-handler | libs/jwt_handler |

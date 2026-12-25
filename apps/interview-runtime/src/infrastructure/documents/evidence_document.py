@@ -1,7 +1,7 @@
 from uuid import UUID
 
+from contracts.assessment.evidence import EvidenceLevel
 from pydantic import BaseModel, Field, model_validator
-from shared_models.assessment.evidence import EvidenceLevel
 
 
 class QuoteDocument(BaseModel):

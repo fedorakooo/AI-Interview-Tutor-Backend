@@ -11,39 +11,37 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from pydantic import BaseModel, ValidationError, create_model
-from shared_models.assessment import contracts as assessment_contracts
-from shared_models.assessment.contracts import AssessmentEvent
-from shared_models.messaging import (
+from contracts.messaging import (
     cv_analysis,
     cv_events,
     envelope,
-    hiring_events,
     interview_events,
+    quiz_events,
     report_events,
     send_email,
+    text_events,
 )
-from shared_models.messaging.cv_analysis import CVAnalysisJobMessage
-from shared_models.messaging.envelope import EventEnvelope
+from contracts.messaging.cv_analysis import CVAnalysisJobMessage
+from contracts.messaging.envelope import EventEnvelope
+from pydantic import BaseModel, ValidationError, create_model
 
 SAMPLES = sorted(Path(__file__).with_name("message_samples").glob("*.json"))
 MODULES = (
-    assessment_contracts,
     cv_analysis,
     cv_events,
     envelope,
-    hiring_events,
     interview_events,
+    quiz_events,
     report_events,
     send_email,
+    text_events,
 )
 
 
 def is_message(contract: type[BaseModel]) -> bool:
     # pydantic adds EventEnvelope[Payload] to the module that uses it. The event class itself is the contract.
     return "[" not in contract.__name__ and (
-        contract.__name__.endswith(("Message", "Requested"))
-        or (issubclass(contract, AssessmentEvent | EventEnvelope) and contract is not AssessmentEvent)
+        contract.__name__.endswith(("Message", "Requested")) or issubclass(contract, EventEnvelope)
     )
 
 

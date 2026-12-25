@@ -32,6 +32,9 @@ class SessionState:
     def has_answers(self) -> bool:
         return any(message.role == "candidate" for message in self.messages.values())
 
+    def is_side_evidence(self, item: EvidenceItem) -> bool:
+        return self.messages[item.question_seq].focus_id != item.focus_id
+
     def active_elapsed(self, now: datetime) -> timedelta:
         paused = self.paused_seconds
         if self.paused_at is not None:

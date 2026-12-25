@@ -15,8 +15,8 @@
 
 # Live: Other documents
 
-- [Спецификация MVP: Personal и Team](mvp-spec.md) - Agreed behavior for personal and team training in the MVP (active)
-- [План перехода бекенда AI Interview Tutor на целевую архитектуру](migration-plan.md) - Open migration steps, verification gates and retirement of the legacy hiring flow (active)
+- [Спецификация MVP: Personal и Team](mvp-spec.md) - Target behaviour of the MVP for the Personal and Team editions, with the decisions behind it. (active)
+- [План перехода бекенда AI Interview Tutor на целевую архитектуру](migration-plan.md) - Steps of the backend migration to Platform Core with the state and the proven acceptance criteria of each one. (active)
 - [Candidate Beta — Agent Specification](candidate-beta-spec.md) - Candidate beta requirements for interview feedback and practice (active)
 - [Triage Labels](agents/triage-labels.md) - Match triage roles to repository labels (active)
 - [Issue tracker: GitHub](agents/issue-tracker.md) - Track feature work and defects in GitHub Issues (active)
@@ -29,4 +29,5 @@
 - [Architecture Review Summary: AI Interview Tutor Backend](architecture-review-summary.md) - December architecture review and original decision register D1 through D26 (done)
 - [AI Interview Tutor — Architecture specification](architecture-specification.md) - Historical training architecture before the MVP decisions (done)
 - [Test baseline (migration step 0.2)](baseline.md) - Test baseline recorded for migration step 0.2 (done)
+- [Load test (migration step 4.4)](load-test.md) - Results of the load test of the interviews, the faults it found and what it does not cover. (done)
 - [Candidate Beta — Codebase Gap Analysis](mvp-gap-analysis.md) - Candidate beta gaps observed on 17 December 2026 (done)

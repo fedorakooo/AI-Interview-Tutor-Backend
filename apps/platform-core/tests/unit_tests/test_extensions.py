@@ -2,21 +2,30 @@ import sys
 from abc import ABC, abstractmethod
 from pathlib import Path
 from types import ModuleType
+from typing import Any
+from uuid import UUID
 
 import httpx
 import pytest
 from alembic.config import Config
 from fastapi import APIRouter
 
+from platform_core import container as container_module
+from platform_core.assessment.public import IPersonalWords
+from platform_core.billing.public import IInterviewUsage
 from platform_core.config import Settings
 from platform_core.container import build_container
+from platform_core.identity.public import IAccountDeletionStep
 from platform_core.main import create_app
 from platform_core.migrate import add_extension_migrations
+from platform_core.notifications.public import IWorkspaceEmails
 from platform_core.platform.extensions import ExtensionError
 from platform_core.platform.http.errors import ErrorResponse
 from platform_core.platform.messaging.consumer import Subscription
-from platform_core.public import Extension, ExtensionContext, Registration
+from platform_core.public import BackgroundTask, Extension, ExtensionContext, Registration, SqlAlchemyUnitOfWork
+from platform_core.text_tasks.public import ITextTasks
 from platform_core.training.public import IInterviewSessions
+from platform_core.workspaces.account_steps import DeletePersonalWorkspace
 
 ALEMBIC_INI = Path(__file__).resolve().parents[2] / "alembic.ini"
 
@@ -101,7 +110,12 @@ def test_extension_subscribes_next_to_core(settings: Settings) -> None:
     container = build_container(settings, [Subscription("core.queue", ())], [Extension("paid", register)])
     assert [item.queue for item in container.subscriptions] == [
         "platform-core.cv-results",
-        "platform-core.notifications",
+        "platform-core.interview-events",
+        "platform-core.finished-interviews",
+        "platform-core.report-results",
+        "platform-core.source-matches",
+        "platform-core.knowledge-profiles",
+        "platform-core.quiz-results",
         "core.queue",
         "paid.queue",
     ]
@@ -119,8 +133,45 @@ def test_extension_gets_the_services_of_core(settings: Settings) -> None:
 
     sessions = contexts[0].service(IInterviewSessions)  # type: ignore[type-abstract]
     assert sessions is container.training.sessions
+    usage = contexts[0].service(IInterviewUsage)  # type: ignore[type-abstract]
+    assert usage is container.billing.interview_usage
+    emails = contexts[0].service(IWorkspaceEmails)  # type: ignore[type-abstract]
+    assert emails is container.notifications.workspace_emails
+    words = contexts[0].service(IPersonalWords)  # type: ignore[type-abstract]
+    assert words is container.assessment.personal_words
+    assert contexts[0].service(ITextTasks)  # type: ignore[type-abstract]
     with pytest.raises(ExtensionError, match="Core has no service IGreeting"):
         contexts[0].service(IGreeting)  # type: ignore[type-abstract]
+
+
+class ForgetNotes(IAccountDeletionStep):
+    async def run(self, user_id: UUID, uow: SqlAlchemyUnitOfWork) -> None: ...
+
+
+def test_extension_adds_a_step_after_those_of_core(settings: Settings, monkeypatch: pytest.MonkeyPatch) -> None:
+    given: list[Any] = []
+    build = container_module.build_identity
+
+    def build_identity(*arguments: Any) -> Any:
+        given.extend(arguments[-1])
+        return build(*arguments)
+
+    monkeypatch.setattr(container_module, "build_identity", build_identity)
+    step = ForgetNotes()
+    build_container(settings, extensions=[Extension("paid", lambda context: Registration(steps=[step]))])
+    # The personal workspace goes last, when no step needs it any more.
+    assert given[-2] is step
+    assert isinstance(given[-1], DeletePersonalWorkspace)
+
+
+def test_extension_adds_a_background_task(settings: Settings) -> None:
+    async def work() -> bool:
+        return False
+
+    task = BackgroundTask("paid work", work, interval_seconds=60)
+    registration = Registration(background_tasks=[task])
+    container = build_container(settings, extensions=[Extension("paid", lambda context: registration)])
+    assert container.background_tasks()[-1] is task
 
 
 @pytest.mark.parametrize(
@@ -128,6 +179,7 @@ def test_extension_gets_the_services_of_core(settings: Settings) -> None:
     [
         ([Registration(dependencies={IGreeting: PaidGreeting()})] * 2, "IGreeting is implemented twice"),
         ([Registration(dependencies={IGreeting: object()})], "object does not implement IGreeting"),
+        ([Registration(steps=[PaidGreeting()])], "no use for the step PaidGreeting"),
         ([Registration(subscriptions=[Subscription("same", ())])] * 2, r"several subscriptions: \['same'\]"),
         ([Registration(errors={PaidError: ErrorResponse(402, "NO_PLAN")})] * 2, "mapped twice"),
     ],

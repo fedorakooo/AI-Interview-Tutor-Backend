@@ -1,7 +1,6 @@
 from uuid import UUID
 
-from shared_models.assessment import ErasureResult
-
+from src.application.dtos.erasure_result import ErasureResult
 from src.application.interfaces.data_erasure_service import IDataErasureService
 from src.domain.interfaces.repositories.session_data_repository import ISessionDataRepository
 from src.domain.interfaces.session.session_lock import ISessionLock
@@ -15,4 +14,9 @@ class DataErasureService(IDataErasureService):
     async def erase(self, session_id: UUID) -> ErasureResult:
         async with self._lock.hold(session_id):
             deleted = await self._session_data_repository.erase(session_id)
-        return ErasureResult(attempt_id=session_id, deleted=deleted)
+        return ErasureResult(session_id=session_id, deleted=deleted)
+
+    async def erase_cv(self, session_id: UUID) -> ErasureResult:
+        async with self._lock.hold(session_id):
+            deleted = await self._session_data_repository.erase_cv(session_id)
+        return ErasureResult(session_id=session_id, deleted={"cvs": deleted})

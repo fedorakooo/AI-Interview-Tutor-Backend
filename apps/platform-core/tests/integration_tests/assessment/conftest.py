@@ -10,8 +10,7 @@ import httpx
 import pytest
 import pytest_asyncio
 from ai_providers.testing import FakeAiModels
-from pydantic import SecretStr
-from shared_models.assessment import (
+from contracts.assessment import (
     EvidenceLevel,
     ReportTexts,
     ReportTopicText,
@@ -21,37 +20,58 @@ from shared_models.assessment import (
     SessionQuoteView,
     SessionResultView,
 )
-from shared_models.interview import InterviewContext, TrainingTemplateSnapshot
-from shared_models.messaging.envelope import EventEnvelope
-from shared_models.messaging.interview_events import (
+from contracts.interview import InterviewContext, TrainingTemplateSnapshot
+from contracts.messaging.envelope import EventEnvelope
+from contracts.messaging.interview_events import (
     InterviewAbandoned,
     InterviewAbandonedPayload,
     InterviewCompleted,
     InterviewCompletedPayload,
 )
-from shared_models.messaging.report_events import (
+from contracts.messaging.report_events import (
     ReportTextsCompleted,
     ReportTextsCompletedPayload,
     ReportTextsFailed,
     ReportTextsFailedPayload,
 )
+from pydantic import SecretStr
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 
 from platform_core.assessment.adapters.interview_results import RuntimeInterviewResults
 from platform_core.assessment.adapters.unit_of_work import AssessmentUnitOfWork
 from platform_core.assessment.application.collection import CollectResults, FinishedInterviews, TextRequests
+from platform_core.assessment.application.erasure import EraseExpiredTexts
 from platform_core.assessment.application.texts import FinishOverdueTexts, FinishReport, TextResults
+from platform_core.assessment.public import InterviewReportReady, InterviewReportReadyPayload
+from platform_core.candidate_profile.deletion.steps import DeleteCvsOfAccount, DeleteOldCvs
 from platform_core.config import Settings
+from platform_core.identity.profile.deletion import FinishAccountDeletions
+from platform_core.identity.unit_of_work import IdentityUnitOfWork
+from platform_core.knowledge.dictionary import read_skill_dictionary
+from platform_core.knowledge.recording import RecordReport
+from platform_core.knowledge.unit_of_work import KnowledgeUnitOfWork
 from platform_core.notifications.reports import ReportEmails
 from platform_core.training.adapters.catalogue_files import read_catalogue
+from platform_core.training.adapters.runtime_erasure import RuntimeData
+from platform_core.training.adapters.unit_of_work import TrainingUnitOfWork
 from platform_core.training.application.catalogue import LoadCatalogue
+from platform_core.training.application.erasure import DeleteOldSessions, EraseRuntimeData, EraseSessionsOfAccount
 from platform_core.training.domain.session import SessionStatus
+from platform_core.workspaces.retention import ApplyRetention
+from platform_core.workspaces.unit_of_work import WorkspacesUnitOfWork
 from tests.integration_tests.identity.conftest import Session, running_identity
 from tests.integration_tests.training.conftest import TOKEN, Interviews
 from tests.integration_tests.training.test_sessions import CHOICE
 
 STRONG, ADEQUATE, WEAK = EvidenceLevel.STRONG, EvidenceLevel.ADEQUATE, EvidenceLevel.WEAK
+ERASURE = "/api/internal/erasure/"
 SKIPPED_TEXT = "Не знаю, дальше"
+# The answer of the model to every pasted text. The system template about Python has a topic with the same name.
+JOB_DRAFT: dict[str, Any] = {
+    "is_technical": True,
+    "title": "Python developer",
+    "topics": [{"skill": "Data structures and mutability", "required": True, "weight": 1}],
+}
 
 
 class FakeRuntime:
@@ -62,6 +82,8 @@ class FakeRuntime:
         self.requests: list[httpx.Request] = []
         self.status: int | None = None
         self.is_down = False
+        self.running: set[str] = set()
+        self.erased: list[tuple[str, str]] = []
         self.on_request: Any = None
 
     async def handle(self, request: httpx.Request) -> httpx.Response:
@@ -72,10 +94,20 @@ class FakeRuntime:
             raise httpx.ConnectError("refused", request=request)
         if self.status is not None:
             return httpx.Response(self.status)
+        if request.url.path.startswith(ERASURE):
+            return self._erase(*request.url.path.removeprefix(ERASURE).split("/"))
         result = self.results.get(request.url.path.rsplit("/", 1)[1])
         if result is None:
             return httpx.Response(404)
         return httpx.Response(200, content=result.model_dump_json())
+
+    def _erase(self, session_id: str, part: str = "all") -> httpx.Response:
+        if session_id in self.running:
+            return httpx.Response(409)
+        self.erased.append((session_id, part))
+        if part == "all":
+            self.results.pop(session_id, None)
+        return httpx.Response(200, json={"deleted": {}})
 
     def client(self, **options: Any) -> httpx.AsyncClient:
         return httpx.AsyncClient(**options, transport=httpx.MockTransport(self.handle))
@@ -90,16 +122,29 @@ class Reports(Interviews):
     def __post_init__(self) -> None:
         super().__post_init__()
         queues = self.settings.rabbitmq
-        interviews = RuntimeInterviewResults(self.runtime.client(base_url="http://runtime"))
+        client = self.runtime.client(base_url="http://runtime")
+        interviews = RuntimeInterviewResults(client)
         requests = TextRequests(queues.report_writer_queue_name)
         emails = ReportEmails(queues.send_email_queue_name, self.settings.frontend.interview_report_url)
         finish = FinishReport(emails, self.clock)
         finished = FinishedInterviews(AssessmentUnitOfWork.sharing, self.clock)
+        self.record_report = RecordReport(KnowledgeUnitOfWork.sharing, read_skill_dictionary(), self.clock)
         self.subscriptions = (
             finished.subscription(queues.finished_interviews_queue_name),
             TextResults(AssessmentUnitOfWork.sharing, finish).subscription(queues.report_results_queue_name),
         )
         self.collect = CollectResults(self.reports_unit_of_work, interviews, requests, self.clock)
+        self.erase_runtime = EraseRuntimeData(self.unit_of_work, RuntimeData(client), self.clock)
+        steps = [DeleteCvsOfAccount(), EraseSessionsOfAccount(TrainingUnitOfWork.sharing, self.clock)]
+        self.finish_deletions = FinishAccountDeletions(
+            lambda: IdentityUnitOfWork(self.session_factory), steps, self.clock
+        )
+        self.erase_expired_texts = EraseExpiredTexts(self.reports_unit_of_work, self.clock)
+        self.apply_retention = ApplyRetention(
+            lambda: WorkspacesUnitOfWork(self.session_factory),
+            [DeleteOldCvs(), DeleteOldSessions(TrainingUnitOfWork.sharing, self.clock)],
+            self.clock,
+        )
         self.finish_overdue = FinishOverdueTexts(self.reports_unit_of_work, requests, finish, self.clock)
 
     def reports_unit_of_work(self) -> AssessmentUnitOfWork:
@@ -174,10 +219,32 @@ class Reports(Interviews):
     async def report(self, person: Session, workspace_id: str | None = None, **result: Any) -> str:
         """End an interview, store its scores and return the id of the session."""
         session_id = await self.interview(person, workspace_id)
+        await self.score(session_id, **result)
+        return session_id
+
+    async def score(self, session_id: str, **result: Any) -> None:
         await self.conduct(session_id, **result)
         await self.deliver(completed(session_id))
         assert await self.collect()
-        return session_id
+
+    async def erase_in_runtime(self) -> list[tuple[str, str]]:
+        """Run the task until nothing is due and return what Runtime has erased since the last call."""
+        while await self.erase_runtime():
+            pass
+        erased, self.runtime.erased = self.runtime.erased, []
+        return erased
+
+    async def delete_account(self, person: Session) -> None:
+        """The application has the real clock, which is a little ahead of the clock of the test."""
+        response = await person.request("DELETE", "/user/me/")
+        assert response.status_code == 204, response.text
+        self.wait(minutes=1)
+
+    async def deletion_status(self, person: Session) -> str:
+        """Run the task that finishes the deletions of accounts first."""
+        await self.finish_deletions()
+        [row] = await self.query("SELECT status FROM account_deletions WHERE user_id = :id", id=person.user_id)
+        return str(row.status)
 
     async def deliver_end(self, session_id: str) -> None:
         """Let Training know too, so the person can start another interview."""
@@ -233,10 +300,31 @@ class Reports(Interviews):
         )
         return ReportTextsCompleted(payload=payload.model_copy(update=changes))
 
+    async def order_quiz(self, person: Session, workspace_id: str, title: str) -> None:
+        response = await person.request(
+            "POST",
+            f"/workspaces/{workspace_id}/quizzes",
+            json={"topic": {"title": title}, "level": "junior", "language": "en"},
+            headers={"Idempotency-Key": "quiz"},
+        )
+        assert response.status_code == 201, response.text
+
     async def finished_report(self, person: Session, workspace_id: str | None = None, **result: Any) -> str:
         session_id = await self.report(person, workspace_id, **result)
         await self.deliver(await self.texts(session_id))
+        await self.record_profile(session_id)
         return session_id
+
+    async def record_profile(self, session_id: str) -> None:
+        """Deliver the event of the finished report to the knowledge profile."""
+        payload = InterviewReportReadyPayload(
+            assessment_id=(await self.assessment(session_id)).id, session_id=UUID(session_id)
+        )
+        await self.deliver_report(InterviewReportReady(payload=payload))
+
+    async def deliver_report(self, event: InterviewReportReady) -> None:
+        async with self.reports_unit_of_work() as uow:
+            await self.record_report.record(event, uow)
 
     async def complain(
         self, workspace_id: str, by: Session, session_id: str, comment: str = "The score is too low", **body: Any
@@ -264,17 +352,23 @@ def ids(rows: Sequence[Any]) -> list[UUID]:
     return [row.message_id for row in rows]
 
 
+@pytest.fixture
+def draft_models() -> FakeAiModels:
+    return FakeAiModels([JOB_DRAFT] * 2)
+
+
 @pytest_asyncio.fixture
 async def reports(
     settings: Settings,
     engine: AsyncEngine,
     session_factory: async_sessionmaker[AsyncSession],
+    draft_models: FakeAiModels,
     monkeypatch: pytest.MonkeyPatch,
 ) -> AsyncIterator[Reports]:
     """The routes of the application ask the same fake Runtime as the steps of the test."""
     settings.internal_service_token = SecretStr(TOKEN)
     runtime = FakeRuntime()
-    monkeypatch.setattr("platform_core.training.module.AiModels", lambda *_: FakeAiModels([]))
+    monkeypatch.setattr("platform_core.training.module.AiModels", lambda *_: draft_models)
     monkeypatch.setattr("platform_core.container.httpx", SimpleNamespace(AsyncClient=runtime.client))
     async with running_identity(settings, engine) as identity:
         reports = Reports(identity, settings, session_factory, runtime=runtime)

@@ -12,14 +12,10 @@ class InterviewTemplate:
     mode: AssessmentMode
     question_count: int
     duration_minutes: int
-    attempt_limit: int
     criteria: tuple[FocusArea, ...]
-    brief: str = ""
     skip: tuple[str, ...] = ()
-    red_flags: tuple[str, ...] = ()
     custom_questions: tuple[CustomQuestion, ...] = ()
     language: str = "en"
-    candidate_feedback: bool = False
     cv_policy: CvPolicy = CvPolicy.REQUIRED
 
     def __post_init__(self) -> None:

@@ -2,7 +2,7 @@ from datetime import UTC, datetime, timedelta
 from urllib.parse import urlencode
 from uuid import uuid5
 
-from shared_models.messaging.send_email import EmailCategory, EmailTemplate, SendEmailRequested
+from contracts.messaging.send_email import EmailCategory, EmailTemplate, SendEmailRequested
 
 from platform_core.assessment.public import Assessment, IReportNotifier
 from platform_core.identity.public import get_account

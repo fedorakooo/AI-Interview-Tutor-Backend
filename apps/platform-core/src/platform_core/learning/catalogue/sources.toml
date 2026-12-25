@@ -1,0 +1,502 @@
+# The sources for the weak topics of a report. Only this file can add a link, so no address ever comes from a model.
+# "topics" holds the key of a system template and the id of its topic. Every topic needs a source for juniors in every
+# language, because easier sources are shown at the higher levels too.
+# Change "version" together with the content. The regular check hides a link that does not open. After a person has
+# reviewed such a link, add reviewed_on = YYYY-MM-DD to its entry and raise "version" to show it again.
+version = 1
+
+[[sources]]
+url = "https://docs.python.org/3/tutorial/datastructures.html"
+title = "Python Tutorial: Data Structures"
+format = "documentation"
+level = "junior"
+language = "en"
+topics = ["python.data_structures"]
+
+[[sources]]
+url = "https://docs.python.org/3/faq/programming.html"
+title = "Python Programming FAQ"
+format = "documentation"
+level = "middle"
+language = "en"
+topics = ["python.data_structures"]
+
+[[sources]]
+url = "https://docs.python.org/3/library/collections.html"
+title = "collections: Container datatypes"
+format = "documentation"
+level = "middle"
+language = "en"
+topics = ["python.data_structures"]
+
+[[sources]]
+url = "https://wiki.python.org/moin/TimeComplexity"
+title = "Time complexity of Python operations"
+format = "article"
+level = "middle"
+language = "en"
+topics = ["python.data_structures"]
+
+[[sources]]
+url = "https://docs.python.org/3/reference/datamodel.html"
+title = "Python Data Model"
+format = "documentation"
+level = "senior"
+language = "en"
+topics = ["python.data_structures", "python.functions_objects"]
+
+[[sources]]
+url = "https://greenteapress.com/wp/think-python-3rd-edition/"
+title = "Think Python, 3rd edition"
+format = "book"
+level = "junior"
+language = "en"
+topics = ["python.data_structures", "python.functions_objects"]
+
+[[sources]]
+url = "https://docs.python.org/3/tutorial/classes.html"
+title = "Python Tutorial: Classes"
+format = "documentation"
+level = "junior"
+language = "en"
+topics = ["python.functions_objects"]
+
+[[sources]]
+url = "https://docs.python.org/3/library/typing.html"
+title = "typing: Support for type hints"
+format = "documentation"
+level = "middle"
+language = "en"
+topics = ["python.functions_objects"]
+
+[[sources]]
+url = "https://docs.python.org/3/howto/descriptor.html"
+title = "Descriptor Guide"
+format = "documentation"
+level = "senior"
+language = "en"
+topics = ["python.functions_objects"]
+
+[[sources]]
+url = "https://www.fluentpython.com/"
+title = "Fluent Python"
+format = "book"
+level = "middle"
+language = "en"
+topics = ["python.data_structures", "python.functions_objects", "python.concurrency"]
+
+[[sources]]
+url = "https://docs.python.org/3/tutorial/errors.html"
+title = "Python Tutorial: Errors and Exceptions"
+format = "documentation"
+level = "junior"
+language = "en"
+topics = ["python.errors_resources"]
+
+[[sources]]
+url = "https://docs.python.org/3/library/contextlib.html"
+title = "contextlib: Utilities for with-statement contexts"
+format = "documentation"
+level = "middle"
+language = "en"
+topics = ["python.errors_resources"]
+
+[[sources]]
+url = "https://docs.python.org/3/howto/a-conceptual-overview-of-asyncio.html"
+title = "A Conceptual Overview of asyncio"
+format = "documentation"
+level = "junior"
+language = "en"
+topics = ["python.concurrency"]
+
+[[sources]]
+url = "https://realpython.com/python-concurrency/"
+title = "Speed Up Your Python Program With Concurrency"
+format = "article"
+level = "junior"
+language = "en"
+topics = ["python.concurrency"]
+
+[[sources]]
+url = "https://docs.python.org/3/library/asyncio-task.html"
+title = "asyncio: Coroutines and Tasks"
+format = "documentation"
+level = "middle"
+language = "en"
+topics = ["python.concurrency"]
+
+[[sources]]
+url = "https://docs.python.org/3/library/concurrent.futures.html"
+title = "concurrent.futures: Launching parallel tasks"
+format = "documentation"
+level = "middle"
+language = "en"
+topics = ["python.concurrency"]
+
+[[sources]]
+url = "https://docs.pytest.org/en/stable/getting-started.html"
+title = "pytest: Get Started"
+format = "documentation"
+level = "junior"
+language = "en"
+topics = ["python.testing"]
+
+[[sources]]
+url = "https://docs.pytest.org/en/stable/how-to/fixtures.html"
+title = "pytest: How to use fixtures"
+format = "documentation"
+level = "middle"
+language = "en"
+topics = ["python.testing"]
+
+[[sources]]
+url = "https://docs.python.org/3/library/unittest.mock.html"
+title = "unittest.mock: Mock object library"
+format = "documentation"
+level = "middle"
+language = "en"
+topics = ["python.testing"]
+
+[[sources]]
+url = "https://martinfowler.com/articles/practical-test-pyramid.html"
+title = "The Practical Test Pyramid"
+format = "article"
+level = "middle"
+language = "en"
+topics = ["python.testing"]
+
+[[sources]]
+url = "https://www.postgresql.org/docs/current/tutorial-sql.html"
+title = "PostgreSQL Tutorial: The SQL Language"
+format = "documentation"
+level = "junior"
+language = "en"
+topics = ["postgresql.queries"]
+
+[[sources]]
+url = "https://www.postgresql.org/docs/current/queries.html"
+title = "PostgreSQL: Queries"
+format = "documentation"
+level = "middle"
+language = "en"
+topics = ["postgresql.queries"]
+
+[[sources]]
+url = "https://www.postgresql.org/docs/current/tutorial-window.html"
+title = "PostgreSQL Tutorial: Window Functions"
+format = "documentation"
+level = "middle"
+language = "en"
+topics = ["postgresql.queries"]
+
+[[sources]]
+url = "https://www.postgresql.org/docs/current/indexes.html"
+title = "PostgreSQL: Indexes"
+format = "documentation"
+level = "junior"
+language = "en"
+topics = ["postgresql.indexes_plans"]
+
+[[sources]]
+url = "https://www.postgresql.org/docs/current/using-explain.html"
+title = "PostgreSQL: Using EXPLAIN"
+format = "documentation"
+level = "middle"
+language = "en"
+topics = ["postgresql.indexes_plans"]
+
+[[sources]]
+url = "https://use-the-index-luke.com/"
+title = "Use The Index, Luke"
+format = "book"
+level = "junior"
+language = "en"
+topics = ["postgresql.indexes_plans"]
+
+[[sources]]
+url = "https://www.postgresql.org/docs/current/tutorial-transactions.html"
+title = "PostgreSQL Tutorial: Transactions"
+format = "documentation"
+level = "junior"
+language = "en"
+topics = ["postgresql.transactions"]
+
+[[sources]]
+url = "https://www.postgresql.org/docs/current/transaction-iso.html"
+title = "PostgreSQL: Transaction Isolation"
+format = "documentation"
+level = "middle"
+language = "en"
+topics = ["postgresql.transactions"]
+
+[[sources]]
+url = "https://www.postgresql.org/docs/current/explicit-locking.html"
+title = "PostgreSQL: Explicit Locking"
+format = "documentation"
+level = "senior"
+language = "en"
+topics = ["postgresql.transactions"]
+
+[[sources]]
+url = "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Guide"
+title = "MDN: JavaScript Guide"
+format = "documentation"
+level = "junior"
+language = "en"
+topics = ["typescript.language_basics"]
+
+[[sources]]
+url = "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Guide/Closures"
+title = "MDN: Closures"
+format = "documentation"
+level = "middle"
+language = "en"
+topics = ["typescript.language_basics"]
+
+[[sources]]
+url = "https://eloquentjavascript.net/"
+title = "Eloquent JavaScript"
+format = "book"
+level = "junior"
+language = "en"
+topics = ["typescript.language_basics", "typescript.async_code"]
+
+[[sources]]
+url = "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Guide/Using_promises"
+title = "MDN: Using promises"
+format = "documentation"
+level = "junior"
+language = "en"
+topics = ["typescript.async_code"]
+
+[[sources]]
+url = "https://javascript.info/async"
+title = "The Modern JavaScript Tutorial: Promises, async/await"
+format = "article"
+level = "junior"
+language = "en"
+topics = ["typescript.async_code"]
+
+[[sources]]
+url = "https://nodejs.org/learn/asynchronous-work/event-loop-timers-and-nexttick"
+title = "The Node.js Event Loop"
+format = "documentation"
+level = "senior"
+language = "en"
+topics = ["typescript.async_code"]
+
+[[sources]]
+url = "https://pythonworld.ru/tipy-dannyx-v-python/spiski-list-funkcii-i-metody-spiskov.html"
+title = "Списки (list). Функции и методы списков"
+format = "article"
+level = "junior"
+language = "ru"
+topics = ["python.data_structures"]
+
+[[sources]]
+url = "https://pythonworld.ru/tipy-dannyx-v-python/slovari-dict-funkcii-i-metody-slovarej.html"
+title = "Словари (dict) и работа с ними"
+format = "article"
+level = "junior"
+language = "ru"
+topics = ["python.data_structures"]
+
+[[sources]]
+url = "https://pythonworld.ru/tipy-dannyx-v-python/vse-o-funkciyax-i-ix-argumentax.html"
+title = "Функции и их аргументы"
+format = "article"
+level = "junior"
+language = "ru"
+topics = ["python.functions_objects"]
+
+[[sources]]
+url = "https://docs-python.ru/tutorial/klassy-jazyke-python/"
+title = "Классы в языке Python"
+format = "article"
+level = "junior"
+language = "ru"
+topics = ["python.functions_objects"]
+
+[[sources]]
+url = "https://pythonworld.ru/osnovy/dekoratory.html"
+title = "Декораторы"
+format = "article"
+level = "middle"
+language = "ru"
+topics = ["python.functions_objects"]
+
+[[sources]]
+url = "https://pythonworld.ru/tipy-dannyx-v-python/isklyucheniya-v-python-konstrukciya-try-except-dlya-obrabotki-isklyuchenij.html"
+title = "Исключения в Python. Конструкция try - except"
+format = "article"
+level = "junior"
+language = "ru"
+topics = ["python.errors_resources"]
+
+[[sources]]
+url = "https://pythonworld.ru/osnovy/with-as-menedzhery-konteksta.html"
+title = "With ... as: менеджеры контекста"
+format = "article"
+level = "junior"
+language = "ru"
+topics = ["python.errors_resources"]
+
+[[sources]]
+url = "https://habr.com/ru/articles/667630/"
+title = "Асинхронный python без головной боли (часть 1)"
+format = "article"
+level = "junior"
+language = "ru"
+topics = ["python.concurrency"]
+
+[[sources]]
+url = "https://habr.com/ru/companies/wunderfund/articles/700474/"
+title = "Полное руководство по модулю asyncio в Python. Часть 1"
+format = "article"
+level = "middle"
+language = "ru"
+topics = ["python.concurrency"]
+
+[[sources]]
+url = "https://pythonworld.ru/moduli/modul-unittest.html"
+title = "Модуль unittest: тестируем свои программы"
+format = "article"
+level = "junior"
+language = "ru"
+topics = ["python.testing"]
+
+[[sources]]
+url = "https://habr.com/ru/articles/269759/"
+title = "PyTest"
+format = "article"
+level = "middle"
+language = "ru"
+topics = ["python.testing"]
+
+[[sources]]
+url = "https://postgrespro.ru/docs/postgresql/current/tutorial-sql"
+title = "Документация PostgreSQL: Язык SQL"
+format = "documentation"
+level = "junior"
+language = "ru"
+topics = ["postgresql.queries"]
+
+[[sources]]
+url = "https://postgrespro.ru/docs/postgresql/current/queries"
+title = "Документация PostgreSQL: Запросы"
+format = "documentation"
+level = "middle"
+language = "ru"
+topics = ["postgresql.queries"]
+
+[[sources]]
+url = "https://postgrespro.ru/docs/postgresql/current/tutorial-window"
+title = "Документация PostgreSQL: Оконные функции"
+format = "documentation"
+level = "middle"
+language = "ru"
+topics = ["postgresql.queries"]
+
+[[sources]]
+url = "https://postgrespro.ru/education/books/sqlprimer"
+title = "PostgreSQL. Основы языка SQL"
+format = "book"
+level = "junior"
+language = "ru"
+topics = ["postgresql.queries"]
+
+[[sources]]
+url = "https://postgrespro.ru/docs/postgresql/current/indexes"
+title = "Документация PostgreSQL: Индексы"
+format = "documentation"
+level = "junior"
+language = "ru"
+topics = ["postgresql.indexes_plans"]
+
+[[sources]]
+url = "https://postgrespro.ru/docs/postgresql/current/using-explain"
+title = "Документация PostgreSQL: Использование EXPLAIN"
+format = "documentation"
+level = "middle"
+language = "ru"
+topics = ["postgresql.indexes_plans"]
+
+[[sources]]
+url = "https://postgrespro.ru/docs/postgresql/current/tutorial-transactions"
+title = "Документация PostgreSQL: Транзакции"
+format = "documentation"
+level = "junior"
+language = "ru"
+topics = ["postgresql.transactions"]
+
+[[sources]]
+url = "https://postgrespro.ru/docs/postgresql/current/transaction-iso"
+title = "Документация PostgreSQL: Изоляция транзакций"
+format = "documentation"
+level = "middle"
+language = "ru"
+topics = ["postgresql.transactions"]
+
+[[sources]]
+url = "https://postgrespro.ru/docs/postgresql/current/explicit-locking"
+title = "Документация PostgreSQL: Явные блокировки"
+format = "documentation"
+level = "senior"
+language = "ru"
+topics = ["postgresql.transactions"]
+
+[[sources]]
+url = "https://postgrespro.ru/education/books/internals"
+title = "PostgreSQL изнутри"
+format = "book"
+level = "senior"
+language = "ru"
+topics = ["postgresql.indexes_plans", "postgresql.transactions"]
+
+[[sources]]
+url = "https://developer.mozilla.org/ru/docs/Web/JavaScript/Guide"
+title = "MDN: Руководство JavaScript"
+format = "documentation"
+level = "junior"
+language = "ru"
+topics = ["typescript.language_basics"]
+
+[[sources]]
+url = "https://learn.javascript.ru/first-steps"
+title = "Современный учебник JavaScript: Основы"
+format = "article"
+level = "junior"
+language = "ru"
+topics = ["typescript.language_basics"]
+
+[[sources]]
+url = "https://learn.javascript.ru/closure"
+title = "Область видимости переменных, замыкание"
+format = "article"
+level = "middle"
+language = "ru"
+topics = ["typescript.language_basics"]
+
+[[sources]]
+url = "https://developer.mozilla.org/ru/docs/Web/JavaScript/Guide/Using_promises"
+title = "MDN: Использование промисов"
+format = "documentation"
+level = "junior"
+language = "ru"
+topics = ["typescript.async_code"]
+
+[[sources]]
+url = "https://learn.javascript.ru/async"
+title = "Современный учебник JavaScript: Промисы, async/await"
+format = "article"
+level = "junior"
+language = "ru"
+topics = ["typescript.async_code"]
+
+[[sources]]
+url = "https://learn.javascript.ru/event-loop"
+title = "Событийный цикл: микрозадачи и макрозадачи"
+format = "article"
+level = "middle"
+language = "ru"
+topics = ["typescript.async_code"]

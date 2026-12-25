@@ -1,9 +1,9 @@
 import json
 
-from shared_models.assessment import ReportTextsInput
+from contracts.assessment import ReportTextsInput
 
 # A change of the instructions or of the data needs a new version, because every report stores it.
-PROMPT_VERSION = "report-texts-1"
+PROMPT_VERSION = "report-texts-2"
 LANGUAGES = {"en": "English", "ru": "Russian"}
 QUOTE_LIMIT = 700
 
@@ -12,6 +12,13 @@ INSTRUCTIONS = (
     "Speak to this person directly, in a friendly and concrete way, and in the requested language. "
     "The results of the topics are computed already and final: never change them, contradict them or give a number. "
     "Base every statement only on the data. For every topic, explain the result and say what to improve. "
+    "'covered' lists the subtopics that the person explained somewhere in the whole interview, and it is final: never "
+    "say that one of them, or a part of it, was missing, not explained or not explained in detail. "
+    "'missed' lists the subtopics that did not come up, and only it tells what was absent: suggest them as the next "
+    "things to practise, and do not call them mistakes, because perhaps nobody asked. "
+    "The reasoning of an answer was written right after that answer, before the later ones. Use what it says about "
+    "right and wrong statements, and ignore what it says about things that were not mentioned or not explained. "
+    "Describe the topic as a whole, not what one answer lacked. "
     "Do not answer the interview questions and do not write what the right answer was. Name the subject to study. "
     "Do not quote the person, because the report shows the quotes next to your text. "
     "An answer with is_assisted was given after a hint: you may mention it, but it does not make the result worse. "

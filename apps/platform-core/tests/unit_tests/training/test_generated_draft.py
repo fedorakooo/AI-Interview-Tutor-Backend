@@ -1,15 +1,15 @@
 import pytest
+from contracts.interview import InterviewLanguage, InterviewLevel, TrainingDuration
 from pydantic import ValidationError
-from shared_models.interview import InterviewLanguage, InterviewLevel, TrainingDuration
 
-from platform_core.training.application.content import TemplateContent
+from platform_core.training.application.content import TemplateContent, check_evidence_fits
 from platform_core.training.application.generated_draft import GeneratedDraft, build_content, closest_duration
 from platform_core.training.domain.errors import EmptyDraftError
 
 
 def build(chosen: TrainingDuration | None = None, /, **draft: object) -> TemplateContent:
     return build_content(
-        GeneratedDraft.model_validate(draft),
+        GeneratedDraft.model_validate({"is_technical": True, **draft}),
         level=InterviewLevel.MIDDLE,
         language=InterviewLanguage.RU,
         duration_minutes=chosen,
@@ -70,6 +70,17 @@ def test_text_without_topics_gives_no_draft() -> None:
         build(title="A recipe", topics=[{"skill": "  "}])
 
 
+def test_topics_of_a_subject_that_is_not_technical_give_no_draft() -> None:
+    with pytest.raises(EmptyDraftError):
+        build(is_technical=False, title="Florist", topics=[{"skill": "Bouquets", "required": True}])
+
+
+def test_a_model_must_say_whether_the_subject_is_technical_before_anything_else() -> None:
+    schema = GeneratedDraft.model_json_schema()
+    assert "is_technical" in schema["required"]
+    assert next(iter(schema["properties"])) == "is_technical"
+
+
 def test_nul_character_is_removed_from_a_draft_and_refused_from_a_person() -> None:
     content = build(title="A\x00B", topics=[{"skill": "SQL\x00"}])
     assert (content.title, content.template.topics[0].skill) == ("AB", "SQL")
@@ -78,3 +89,13 @@ def test_nul_character_is_removed_from_a_draft_and_refused_from_a_person() -> No
         TemplateContent.model_validate({**values, "description": "a\x00b"})
     # The same characters as ordinary text are harmless.
     assert TemplateContent.model_validate({**values, "description": r"\u0000"}).description == r"\u0000"
+
+
+def test_generated_template_has_enough_questions_for_its_evidence() -> None:
+    topics = [{"skill": f"Topic {number}", "required": True, "min_evidence": 5, "max_questions": 5} for number in "abc"]
+    template = build(question_count=4, topics=topics).template
+    assert ([topic.min_evidence for topic in template.topics], template.question_count) == ([3, 3, 3], 9)
+    check_evidence_fits(template)
+
+    many = [{**topics[0], "skill": f"Topic {number}"} for number in range(10)]
+    check_evidence_fits(build(question_count=4, topics=many).template)

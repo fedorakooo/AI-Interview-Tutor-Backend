@@ -3,9 +3,9 @@
 import asyncio
 from typing import Any
 
+from contracts.cv.cv_data import CVData
 from langchain_core.messages import SystemMessage
 from langchain_core.prompts import ChatPromptTemplate
-from shared_models.cv.cv_data import CVData
 
 
 def create_model(provider: str, model: str, api_key: str, base_url: str | None, temperature: float) -> Any:

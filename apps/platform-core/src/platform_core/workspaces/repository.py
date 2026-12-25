@@ -22,6 +22,9 @@ from platform_core.workspaces.models import WorkspaceInvitationORM, WorkspaceMem
 # After a wait for a lock, the session must show the change of the other transaction and not the rows it read before.
 FRESH = {"populate_existing": True}
 
+# Any number that no other lock of the database uses.
+ONLY_ORGANIZATION_LOCK = 6_100_001
+
 
 class WorkspaceRepository(IWorkspaceRepository):
     def __init__(self, session: AsyncSession) -> None:
@@ -100,6 +103,46 @@ class WorkspaceRepository(IWorkspaceRepository):
             )
         )
 
+    async def find_organization_ids(self) -> list[UUID]:
+        return list(
+            await self._session.scalars(
+                select(WorkspaceORM.id).where(WorkspaceORM.kind == WorkspaceKind.ORGANIZATION).order_by(WorkspaceORM.id)
+            )
+        )
+
+    async def has_open_organization(self) -> bool:
+        await self._session.execute(select(func.pg_advisory_xact_lock(ONLY_ORGANIZATION_LOCK)))
+        found = await self._session.scalar(
+            select(WorkspaceORM.id)
+            .where(WorkspaceORM.kind == WorkspaceKind.ORGANIZATION, WorkspaceORM.status == WorkspaceStatus.ACTIVE)
+            .limit(1)
+        )
+        return found is not None
+
+    async def owns_organization(self, user_id: UUID) -> bool:
+        found = await self._session.scalar(
+            select(WorkspaceORM.id)
+            .where(WorkspaceORM.owner_user_id == user_id, WorkspaceORM.kind == WorkspaceKind.ORGANIZATION)
+            .limit(1)
+        )
+        return found is not None
+
+    async def delete(self, workspace_id: UUID) -> None:
+        await self._session.execute(
+            delete(WorkspaceORM).where(WorkspaceORM.id == workspace_id).execution_options(synchronize_session=False)
+        )
+
+    async def find_former_members(self, workspace_id: UUID, left_before: datetime) -> list[UUID]:
+        return list(
+            await self._session.scalars(
+                select(WorkspaceMemberORM.user_id).where(
+                    WorkspaceMemberORM.workspace_id == workspace_id,
+                    WorkspaceMemberORM.status == MemberStatus.INACTIVE,
+                    WorkspaceMemberORM.left_at < left_before,
+                )
+            )
+        )
+
     async def get_member(self, workspace_id: UUID, user_id: UUID) -> Member | None:
         row = await self._session.get(WorkspaceMemberORM, (workspace_id, user_id), populate_existing=True)
         return _to_member(row) if row else None
@@ -173,6 +216,13 @@ class InvitationRepository(IInvitationRepository):
         row = await self._session.get_one(WorkspaceInvitationORM, invitation.id)
         row.status = invitation.status
         await self._session.flush()
+
+    async def delete_by_email(self, email: str) -> None:
+        await self._session.execute(
+            delete(WorkspaceInvitationORM)
+            .where(func.lower(WorkspaceInvitationORM.email) == email.lower())
+            .execution_options(synchronize_session=False)
+        )
 
     async def expire(self, workspace_id: UUID, now: datetime) -> None:
         await self._session.execute(

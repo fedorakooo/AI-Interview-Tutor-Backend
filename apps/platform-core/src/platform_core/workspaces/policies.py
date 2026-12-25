@@ -5,6 +5,9 @@ from platform_core.workspaces.entities import WorkspaceKind, WorkspaceRole
 
 INVITATION_LIFETIME = timedelta(days=7)
 DEFAULT_RETENTION_DAYS = 365
+# The transcripts and the texts of the reports of a person who left. A return before it keeps them.
+FORMER_MEMBER_TEXTS_LIFETIME = timedelta(days=30)
+CLOSED_ORGANIZATION_LIFETIME = timedelta(days=30)
 PERSONAL_WORKSPACE_NAME = "Personal"
 
 
@@ -21,6 +24,8 @@ class Permission(StrEnum):
     VIEW_BILLING = auto()
     # Ask the platform team for another plan.
     REQUEST_PLAN = auto()
+    # Pay online, and change or cancel what is paid for.
+    MANAGE_PAYMENTS = auto()
     # Every member has only their own CVs. Nobody reads the CV of another person.
     MANAGE_OWN_CVS = auto()
     # Create, edit, publish and archive the training templates. Every member sees the published ones.
@@ -37,6 +42,7 @@ _PERMISSIONS = {
             Permission.VIEW_MEMBERS,
             Permission.VIEW_BILLING,
             Permission.REQUEST_PLAN,
+            Permission.MANAGE_PAYMENTS,
             Permission.MANAGE_OWN_CVS,
             Permission.TAKE_INTERVIEWS,
         }
@@ -49,6 +55,7 @@ _PERMISSIONS = {
             Permission.VIEW_MEMBERS,
             Permission.MANAGE_MEMBERS,
             Permission.VIEW_BILLING,
+            Permission.MANAGE_PAYMENTS,
             Permission.MANAGE_OWN_CVS,
             Permission.MANAGE_TEMPLATES,
             Permission.TAKE_INTERVIEWS,

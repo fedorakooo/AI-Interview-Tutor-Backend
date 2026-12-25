@@ -14,7 +14,6 @@ from jwt_handler.value_objects import AuthType, RefreshTokenPayload, TokenType
 
 from platform_core.identity.entities import User
 from platform_core.identity.errors import InvalidLinkError
-from platform_core.identity.legacy_roles import to_legacy_role
 
 
 class LinkType(StrEnum):
@@ -52,7 +51,7 @@ class LinkClaims:
 
 
 class TokenService:
-    """Issues and reads tokens. The format is shared with user-management-service and the frontend."""
+    """Issues and reads tokens. The frontend reads the claims of the access token."""
 
     def __init__(self, handler: ITokenHandler) -> None:
         self._handler = handler
@@ -64,7 +63,7 @@ class TokenService:
             access_token=self._access_tokens.generate_access_token(
                 user_id=str(user.id),
                 username=user.username,
-                user_role=to_legacy_role(user.role),
+                user_role=user.role,
                 is_blocked=user.is_blocked,
                 auth_version=user.auth_version,
             ),

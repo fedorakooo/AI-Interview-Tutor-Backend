@@ -1,19 +1,19 @@
 import hashlib
 import json
 import logging
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
 from uuid import UUID, uuid4
 
+from contracts.assessment import CvPolicy
+from contracts.interview import CvSnapshot, InterviewContext, TrainingTemplateSnapshot
 from jwt_handler.handlers import InterviewSessionTokenIssuer
-from shared_models.assessment import CvPolicy
-from shared_models.interview import CvSnapshot, InterviewContext, TrainingTemplateSnapshot
 
 from platform_core.billing.public import IInterviewUsage, ReservationNotFoundError
 from platform_core.candidate_profile.public import get_cv_snapshot
-from platform_core.identity.public import IAccountDeletionStep, get_account
+from platform_core.identity.public import get_account
 from platform_core.platform.clock import Clock
 from platform_core.platform.db.unit_of_work import SqlAlchemyUnitOfWork
 from platform_core.training.application.interfaces import (
@@ -61,6 +61,7 @@ class _Basis:
     template: TrainingTemplateSnapshot
     version: int = 1
     version_id: UUID | None = None
+    topic_reasons: Mapping[str, Mapping[str, Any]] | None = None
 
 
 class InterviewSessions(IInterviewSessions):
@@ -72,7 +73,13 @@ class InterviewSessions(IInterviewSessions):
         self._usage = usage
         self._clock = clock
 
-    async def create(self, request: NewInterviewSession, uow: SqlAlchemyUnitOfWork) -> CreatedSession:
+    async def create(
+        self,
+        request: NewInterviewSession,
+        uow: SqlAlchemyUnitOfWork,
+        *,
+        check_new: Callable[[], Awaitable[None]] | None = None,
+    ) -> CreatedSession:
         training = self._join(uow)
         workspace_id, user_id = request.workspace_id, request.user_id
         # The lock lets one creation of a person run at a time, so a parallel repeat finds the session of the first.
@@ -92,6 +99,8 @@ class InterviewSessions(IInterviewSessions):
             check_self_training(workspace)
         if active_id := await training.sessions.get_active_id(workspace_id, user_id):
             raise ActiveSessionError(active_id)
+        if check_new is not None:
+            await check_new()
 
         session = await self._build(request, request_hash, training)
         await training.sessions.add(session)
@@ -133,6 +142,7 @@ class InterviewSessions(IInterviewSessions):
             template_version_id=basis.version_id,
             source=request.source,
             context=context,
+            topic_reasons=basis.topic_reasons,
             idempotency_key=request.idempotency_key,
             request_hash=request_hash,
             created_at=now,
@@ -220,19 +230,6 @@ class ExpireSessions:
         return True
 
 
-class EraseSessionsOfAccount(IAccountDeletionStep):
-    """An organization keeps the fact of the interview, without the person and the copy of the CV.
-
-    It runs after the memberships have ended, because the workspaces are locked before the sessions.
-    """
-
-    def __init__(self, join: Callable[[SqlAlchemyUnitOfWork], ITrainingUnitOfWork]) -> None:
-        self._join = join
-
-    async def run(self, user_id: UUID, uow: SqlAlchemyUnitOfWork) -> None:
-        await self._join(uow).sessions.erase_person(user_id)
-
-
 def check_self_training(workspace: Workspace) -> None:
     """The rule is about the workspace, so it applies to the owner too."""
     if workspace.kind == WorkspaceKind.ORGANIZATION and not workspace.personal_features_enabled:
@@ -242,7 +239,11 @@ def check_self_training(workspace: Workspace) -> None:
 async def _read_version(request: NewInterviewSession, uow: ITrainingUnitOfWork) -> _Basis:
     assert request.template_version_id is not None
     version = await uow.get_published_version(
-        request.template_version_id, request.workspace_id, level=request.level, language=request.language
+        request.template_version_id,
+        request.workspace_id,
+        level=request.level,
+        language=request.language,
+        accept_archived=request.accept_archived,
     )
     return _Basis(version.title, version.snapshot, version.number, version.id)
 
@@ -258,7 +259,8 @@ async def _take_draft(request: NewInterviewSession, now: datetime, uow: ITrainin
         raise InterviewDraftNotFoundError()
     content = keep_topics(draft.content, request.draft.topic_ids)
     await uow.interview_drafts.delete(draft.id)
-    return _Basis(content.title, content.template)
+    reasons = {key: value for key, value in (draft.topic_reasons or {}).items() if key in request.draft.topic_ids}
+    return _Basis(content.title, content.template, topic_reasons=reasons or None)
 
 
 async def _require_participant(workspace_id: UUID, user_id: UUID, uow: ITrainingUnitOfWork) -> None:

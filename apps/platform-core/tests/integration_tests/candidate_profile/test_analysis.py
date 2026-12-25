@@ -50,7 +50,7 @@ async def test_task_survives_a_stopped_broker(settings: Settings, cvs: Cvs) -> N
 
 
 async def test_task_survives_a_crash_between_the_commit_and_the_publication(settings: Settings, cvs: Cvs) -> None:
-    robin = await cvs.person("robin")
+    robin = await cvs.consenting("robin")
     environment = {
         **os.environ,
         "S3_BUCKET_NAME": settings.s3.bucket_name,
@@ -60,11 +60,12 @@ async def test_task_survives_a_crash_between_the_commit_and_the_publication(sett
         sys.executable,
         "-m",
         "tests.integration_tests.candidate_profile.crashing_upload",
+        await cvs.personal(robin),
         str(robin.user_id),
         env=environment,
     )
     assert await process.wait() == CRASH_EXIT_CODE
-    status = await cvs.old_status(robin)
+    status = await cvs.newest(robin)
     assert status["status"] == "pending"
 
     await cvs.start()
@@ -99,22 +100,21 @@ async def test_result_is_stored_once_and_a_later_message_does_not_change_it(cvs:
 
 async def test_failure_is_shown_and_a_later_success_replaces_it(cvs: Cvs) -> None:
     robin = await cvs.person("robin")
-    cv = await cvs.add_old(robin)
+    cv = await cvs.add_personal(robin)
     await cvs.start()
     await cvs.wait_for_marker()
 
     async def has_status(status: str) -> bool:
-        return (await cvs.old_status(robin))["status"] == status
+        return (await cvs.newest(robin))["status"] == status
 
     await cvs.publish(failed(cv))
     await wait_until(lambda: has_status("failed"))
-    shown = await cvs.old_status(robin)
+    shown = await cvs.newest(robin)
     assert shown["error_code"] == "INVALID_PDF"
-    assert "damaged" in shown["error_message"]
 
     await cvs.publish(completed(cv))
     await wait_until(lambda: has_status("completed"))
-    assert (await cvs.old_status(robin))["error_code"] is None
+    assert (await cvs.newest(robin))["error_code"] is None
 
 
 async def test_result_of_an_unknown_cv_is_not_stored(cvs: Cvs) -> None:
@@ -126,7 +126,6 @@ async def test_result_of_an_unknown_cv_is_not_stored(cvs: Cvs) -> None:
     await cvs.publish(completed(cv["correlation_id"]))
     await cvs.wait_for_marker()
     assert await cvs.query("SELECT 1 FROM cv_documents WHERE user_id = :id", id=robin.user_id) == []
-    assert await cvs.query("SELECT 1 FROM legacy_cv_results") == []
 
 
 async def test_malformed_message_goes_to_the_dead_letters_and_the_consumer_goes_on(
@@ -157,7 +156,7 @@ async def test_results_expire_after_seven_days_in_both_queues(settings: Settings
 
 async def test_overdue_analysis_is_repeated_twice_and_then_given_up(cvs: Cvs) -> None:
     robin, boris = await cvs.person("robin"), await cvs.person("boris")
-    overdue, fresh = await cvs.add_old(robin), await cvs.add_old(boris)
+    overdue, fresh = await cvs.add_personal(robin), await cvs.add_personal(boris)
     repeat = RepeatOverdueAnalyses(cvs.unit_of_work, AnalysisRequests(cvs.settings.rabbitmq.cv_analyzer_queue_name))
 
     async def pass_time(minutes: int) -> None:
@@ -179,12 +178,12 @@ async def test_overdue_analysis_is_repeated_twice_and_then_given_up(cvs: Cvs) ->
         await repeat()
         await repeat()
         assert await count_tasks() == expected
-    assert (await cvs.old_status(robin))["status"] == "pending"
+    assert (await cvs.newest(robin))["status"] == "pending"
 
     await pass_time(16)
     await repeat()
     assert await count_tasks() == 3
-    shown = await cvs.old_status(robin)
+    shown = await cvs.newest(robin)
     assert (shown["status"], shown["error_code"]) == ("failed", "ANALYSIS_TIMEOUT")
-    assert (await cvs.old_status(boris))["correlation_id"] == fresh
-    assert (await cvs.old_status(boris))["status"] == "pending"
+    assert (await cvs.newest(boris))["correlation_id"] == fresh
+    assert (await cvs.newest(boris))["status"] == "pending"

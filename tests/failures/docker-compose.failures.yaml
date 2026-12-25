@@ -1,0 +1,14 @@
+# Overlay of the failure check. The services restart by themselves as they do in production.
+x-restart: &restart
+  restart: unless-stopped
+
+services:
+  platform-core: *restart
+  interview-service: *restart
+  ai-processing-service: *restart
+  notification-service: *restart
+  e2e-tests:
+    environment:
+      PYTHONPATH: /e2e
+    volumes:
+      - ./tests/failures:/failures

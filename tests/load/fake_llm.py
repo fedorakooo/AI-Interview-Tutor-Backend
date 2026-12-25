@@ -16,7 +16,7 @@ from io import BufferedIOBase
 from typing import Any
 
 from fakes import llm_server
-from fakes.llm_server import LlmHandler, UnexpectedRequestError, response_object
+from fakes.llm_server import LlmHandler, UnexpectedRequestError, output_schema, response_object, text_output
 
 from load.config import LATENCY_FIELDS, PRESETS, Latency, LoadConfig
 from load.dialogue import last_answer, question_text
@@ -120,8 +120,8 @@ class LoadLlmHandler(LlmHandler):
         tools = body.get("tools") or []
         if body.get("stream") and not tools:
             self._reply(body, prompt)
-        elif len(tools) == 1 and "answer_was_complete" in tools[0]["parameters"]["properties"]:
-            self._evaluation(body, tools[0]["name"], prompt)
+        elif "answer_was_complete" in (output_schema(body) or {}).get("properties", {}):
+            self._evaluation(body, prompt)
         else:
             super()._response(body, prompt)
 
@@ -147,7 +147,7 @@ class LoadLlmHandler(LlmHandler):
         finally:
             self.wfile = target
 
-    def _evaluation(self, body: dict, tool: str, prompt: str) -> None:
+    def _evaluation(self, body: dict, prompt: str) -> None:
         answer, focus = last_answer(prompt), FOCUS_PATTERN.search(prompt)
         if answer is None or focus is None:
             raise UnexpectedRequestError("evaluation without a marked answer or a target focus id")
@@ -163,21 +163,13 @@ class LoadLlmHandler(LlmHandler):
             "quotes": [quote],
             "reasoning": "Describes a decision and how it was checked.",
         }
-        arguments = {
+        result = {
             "answer_was_complete": call.evidence,
             "evidence": [evidence] if call.evidence else [],
             "covered_must_cover": [],
         }
-        function_call = {
-            "type": "function_call",
-            "id": "fc_load",
-            "call_id": "call_load",
-            "name": tool,
-            "arguments": json.dumps(arguments),
-            "status": "completed",
-        }
         time.sleep(max(self._started + config.evaluation_latency.sample(rng) - time.monotonic(), 0))
-        self.send_json(response_object(body, [function_call]))
+        self.send_json(response_object(body, [text_output(json.dumps(result))]))
         call.first_output = time.monotonic()
 
 

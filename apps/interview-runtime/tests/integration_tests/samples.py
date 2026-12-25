@@ -3,21 +3,18 @@ from datetime import UTC, datetime, timedelta
 from uuid import UUID, uuid4
 
 from src.app.storage import Storage
-from src.domain.entities.assessment import Assessment
-from src.domain.entities.feedback_entry import FeedbackEntry
-from src.domain.entities.review_entry import ReviewEntry
 from src.domain.enums.pause_reason import PauseReason
-from src.domain.enums.verdict import Verdict
-from src.domain.events.assessment_completed import AssessmentCompleted
 from src.domain.events.candidate_message import CandidateMessage
+from src.domain.events.core_event import CoreEvent
 from src.domain.events.hint_given import HintGiven
+from src.domain.events.interview_completed import InterviewCompleted
 from src.domain.events.interviewer_message import InterviewerMessage
 from src.domain.events.session_abandoned import SessionAbandoned
 from src.domain.events.session_event import SessionEvent
 from src.domain.events.session_failed import SessionFailed
 from src.domain.events.session_paused import SessionPaused
 
-from tests.fakes.builders import build_assessment, build_events
+from tests.fakes.builders import build_events
 
 NOW = datetime(2026, 12, 1, 9, 30, 15, 123456, tzinfo=UTC)
 
@@ -68,7 +65,7 @@ async def write(storage: Storage, *events: SessionEvent) -> None:
         await storage.events.append_many(session_id, epoch, [event])
 
 
-async def send(storage: Storage, *messages: AssessmentCompleted) -> None:
+async def send(storage: Storage, *messages: CoreEvent) -> None:
     """Put messages into the outbox one after another, as a new connection of some session."""
     session_id = uuid4()
     epoch = await storage.events.claim_epoch(session_id)
@@ -76,38 +73,16 @@ async def send(storage: Storage, *messages: AssessmentCompleted) -> None:
         await storage.events.append_many(session_id, epoch, [], [message])
 
 
-def report(session_id: UUID) -> Assessment:
-    return replace(build_assessment(), session_id=session_id)
-
-
-def review(comment: str, minute: int = 0) -> ReviewEntry:
-    return ReviewEntry(
-        review_id=uuid4(),
-        author_id=uuid4(),
-        created_at=NOW + timedelta(minutes=minute),
-        comment=comment,
-        manual_verdict=Verdict.ADEQUATE,
-    )
-
-
-def feedback(session_id: UUID, version: int) -> FeedbackEntry:
-    return FeedbackEntry(
-        session_id=session_id,
-        version=version,
-        text=f"Text {version}",
-        source="edited",
-        created_at=NOW,
-        editor_id=uuid4(),
-    )
-
-
-def completion(minute: int = 0) -> AssessmentCompleted:
-    session_id = uuid4()
-    return AssessmentCompleted(
+def completion(minute: int = 0) -> CoreEvent:
+    return InterviewCompleted(
         event_id=uuid4(),
         occurred_at=NOW + timedelta(minutes=minute),
         correlation_id=uuid4(),
-        session_id=session_id,
-        source_reference={key: str(uuid4()) for key in ("organization_id", "vacancy_id", "invitation_id")},
-        report_reference=f"interview-report:{session_id}",
+        workspace_id=uuid4(),
+        session_id=uuid4(),
+        has_answers=True,
     )
+
+
+async def pending(storage: Storage) -> list[UUID]:
+    return [UUID(message.body["event_id"]) for message in await storage.event_outbox.list_pending(10)]

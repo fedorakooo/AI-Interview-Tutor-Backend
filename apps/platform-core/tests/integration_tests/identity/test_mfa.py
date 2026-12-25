@@ -5,7 +5,7 @@ from tests.integration_tests.identity.conftest import Identity
 
 
 async def test_second_factor_is_required_after_the_setup(identity: Identity) -> None:
-    admin = await identity.sign_up(role="ADMIN")
+    admin = await identity.sign_up(role="PLATFORM_ADMIN")
     early = await admin.request("POST", "/auth/mfa/verify", json={"code": "123456"})
     assert (early.status_code, early.json()["detail"]) == (400, "MFA is not configured for this account")
     setup = await admin.request("POST", "/auth/mfa/setup")

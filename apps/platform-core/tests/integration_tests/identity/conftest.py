@@ -95,7 +95,9 @@ class Identity:
 
 async def clear(engine: AsyncEngine) -> None:
     async with engine.begin() as connection:
-        await connection.execute(text("TRUNCATE users, outbox_messages, audit_records CASCADE"))
+        await connection.execute(
+            text("TRUNCATE users, outbox_messages, audit_records, account_deletions, runtime_erasures CASCADE")
+        )
 
 
 @asynccontextmanager

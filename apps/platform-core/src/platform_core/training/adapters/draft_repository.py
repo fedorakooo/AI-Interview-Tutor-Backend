@@ -31,6 +31,7 @@ class InterviewDraftRepository(IInterviewDraftRepository):
             content=TemplateContent.model_validate(row.content),
             created_at=row.created_at,
             expires_at=row.expires_at,
+            topic_reasons=row.topic_reasons,
         )
 
     async def add(self, draft: Draft) -> None:
@@ -42,6 +43,7 @@ class InterviewDraftRepository(IInterviewDraftRepository):
                 content=draft.content.model_dump(mode="json"),
                 created_at=draft.created_at,
                 expires_at=draft.expires_at,
+                topic_reasons=draft.topic_reasons,
             )
         )
         await self._session.flush()

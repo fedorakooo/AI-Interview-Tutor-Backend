@@ -16,7 +16,8 @@ The stack runs PostgreSQL 18.7. [The init script](../../infra/postgres/init/01-r
 | Role | Access | Password variable |
 | --- | --- | --- |
 | `migrator` | Owns all schemas and tables, runs the migrations | `POSTGRES_MIGRATOR_PASSWORD` |
-| `core_app` | Reads and writes data in `public` | `POSTGRES_CORE_APP_PASSWORD` |
+| `core_app` | Reads and writes data in `public`. Row-level security shows it one workspace at a time | `POSTGRES_CORE_APP_PASSWORD` |
+| `core_service` | The background work of Platform Core over all workspaces | `POSTGRES_CORE_SERVICE_PASSWORD` |
 | `interview_app` | Reads and writes data in `interview` | `POSTGRES_INTERVIEW_APP_PASSWORD` |
 | `notification_app` | Reads and writes data in `notification` | `POSTGRES_NOTIFICATION_APP_PASSWORD` |
 
@@ -35,6 +36,22 @@ docker volume rm ai-interview-tutor_postgres_data
 ```
 
 Then start the stack again. With the Infra repository, the volume is `interview-tutor-infra_postgres_data`; stop that stack first with its own `down` command.
+
+## Update from a version with the hiring flow
+
+The migrations of this version delete the tables of the hiring flow, and with them the vacancies, invitations, attempts and reports of candidates. **This cannot be undone**, so first stop the applications, keep PostgreSQL running, and make a checked copy:
+
+```bash
+bash scripts/ops/backup.sh ../before-update.dump --check
+```
+
+With the Infra repository, set `COMPOSE_PROJECT_NAME` to the name of its stack for this script. The files of the CVs are in S3 and are not in the copy. `scripts/ops/files.sh save` copies them, and `scripts/ops/restore.sh` puts a copy of the database back.
+
+1. The migration of Platform Core stops when an organization or a member of the hiring flow has no copy in the workspaces. Nothing is changed then.
+2. Remove the container of the old service with `docker compose down --remove-orphans`. This keeps all volumes.
+3. Administrators of the platform must log in again, because their role has a new name.
+
+To go back, restore the copy and start the previous images. The downgrade of the migrations creates the tables again, but they are empty.
 
 ## Update from a version with MongoDB
 

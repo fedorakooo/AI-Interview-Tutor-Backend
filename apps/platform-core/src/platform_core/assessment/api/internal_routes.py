@@ -1,7 +1,7 @@
 from uuid import UUID
 
+from contracts.assessment import ReportTextsInput
 from fastapi import APIRouter
-from shared_models.assessment import ReportTextsInput
 
 from platform_core.assessment.application.texts import GetTextsInput
 from platform_core.platform.http.internal import InternalServiceGuard

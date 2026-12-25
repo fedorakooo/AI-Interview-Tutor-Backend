@@ -13,7 +13,7 @@ from ai_providers import (
     AiUnavailableError,
 )
 from ai_providers.testing import FakeAiModels
-from shared_models.cv.cv_data import CVData
+from contracts.cv.cv_data import CVData
 from src.agent.cv_analyzer import CVAnalyzer
 from src.agent.prompts import SYSTEM_CV_PARSER_PROMPT
 from src.domain.errors import CVAnalysisError, LLMParseError, LLMRateLimitError, TransientAnalysisError

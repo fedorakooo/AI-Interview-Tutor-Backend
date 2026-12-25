@@ -9,10 +9,12 @@ import pytest
 import pytest_asyncio
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 
+from platform_core.billing.adapters.payment_lock import PaymentLock
 from platform_core.billing.adapters.unit_of_work import BillingUnitOfWork
 from platform_core.billing.application.background import CheckUsage, NotifyAboutPlanEnds
 from platform_core.billing.application.entitlements import Entitlements, GetEntitlements
 from platform_core.billing.application.interview_usage import InterviewUsage
+from platform_core.billing.application.payments import PaymentTools
 from platform_core.billing.application.plan_assignment import AssignPlan
 from platform_core.billing.domain.plans import Plan, PlanLimits
 from platform_core.billing.domain.reservation import Reservation
@@ -71,7 +73,7 @@ def answer(response: httpx.Response) -> tuple[int, str]:
 @pytest_asyncio.fixture
 async def billing(settings: Settings, engine: AsyncEngine) -> AsyncIterator[Billing]:
     async with running_identity(settings, engine) as identity:
-        yield Billing(identity, await identity.sign_up("admin", role="ADMIN"))
+        yield Billing(identity, await identity.sign_up("admin", role="PLATFORM_ADMIN"))
 
 
 PLAN_PAGE = "http://localhost:3000/workspace-plan"
@@ -103,7 +105,8 @@ class Usage:
     ) -> None:
         if plan != Plan.TEAM_PILOT:
             end = end or self.now + timedelta(days=365)
-        assign_plan = AssignPlan(self.unit_of_work, self.limits, self.clock)
+        lock = PaymentLock(self.session_factory)
+        assign_plan = AssignPlan(PaymentTools(self.unit_of_work, lock, None, {}, {}, self.limits, self.clock))
         admin_user_id = self.billing.admin.user_id
         await assign_plan(UUID(workspace_id), plan, PlanTerms(seats, end), actor_user_id=admin_user_id)
 

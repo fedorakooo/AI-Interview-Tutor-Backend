@@ -11,9 +11,9 @@ from uuid import uuid4
 from interview_client import InterviewClient
 from websockets.exceptions import ConnectionClosed
 
-from load.attempts import Attempt
 from load.config import LoadConfig
 from load.dialogue import answer_text
+from load.interviews import Interview
 
 FRAME_TIMEOUT_SECONDS = 60
 CONNECT_ATTEMPTS = 5
@@ -52,6 +52,8 @@ class Answer:
     completed_ms: float | None = None
     # The connection was lost or the answer was sent again, so the time of the reply says nothing about the service.
     disturbed: bool = False
+    # Seconds of the monotonic clock, which the fake LLM shares because all containers run on one kernel.
+    sent_at: float | None = None
 
 
 @dataclass
@@ -99,13 +101,13 @@ def plan_drops(config: LoadConfig, number: int) -> dict[int, Drop]:
 
 
 class InterviewSession:
-    """Plays one candidate from the first question to the end of the interview."""
+    """Plays one person from the first question to the end of the interview."""
 
-    def __init__(self, config: LoadConfig, number: int, attempt: Attempt) -> None:
-        self.result = SessionResult(number=number, session_id=attempt.id)
+    def __init__(self, config: LoadConfig, number: int, interview: Interview) -> None:
+        self.result = SessionResult(number=number, session_id=interview.id)
         self.opened = threading.Event()
         self._config = config
-        self._issue_token = attempt.issue_interview_token
+        self._issue_token = interview.issue_token
         self._rng = random.Random(f"{config.seed}:pace:{number}")
         self._drops = plan_drops(config, number)
         self.result.planned_drops = len(self._drops)
@@ -160,11 +162,11 @@ class InterviewSession:
         answer = Answer(turn, str(uuid4()), answer_text(self._config.seed, self.result.number, turn))
         self.result.answers.append(answer)
         if turn == self._config.answer_count:
-            # Issue a fresh token while the attempt still allows it, before the final reply can complete it.
+            # Issue a fresh token while the interview still allows it, before the final reply can complete it.
             self._replay_token = self._issue_token()
-        sent_at = time.monotonic()
+        answer.sent_at = time.monotonic()
         self._current_client.send_answer(answer.text, answer.turn_id)
-        self._wait_for_reply(answer, sent_at, drop if drop == Drop.DURING_REPLY else None)
+        self._wait_for_reply(answer, answer.sent_at, drop if drop == Drop.DURING_REPLY else None)
 
     def _wait_for_reply(self, answer: Answer | None, sent_at: float = 0.0, drop: Drop | None = None) -> None:
         """Read until the next interviewer message is complete, then until the server has nothing more to send."""
@@ -284,7 +286,7 @@ class InterviewSession:
     def _connect(self) -> None:
         for attempt in range(1, CONNECT_ATTEMPTS + 1):
             try:
-                # A token lives for 30 minutes, so every connection asks for a new one, as a reloaded page would.
+                # A token lives for 10 minutes, so every connection asks for a new one, as a reloaded page would.
                 token = self._issue_token()
                 self._client = LoadClient(token, self._last_event_id)
                 self._replay_token = token

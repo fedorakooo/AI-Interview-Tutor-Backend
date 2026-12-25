@@ -2,7 +2,7 @@ from abc import ABC, abstractmethod
 from collections.abc import Sequence
 from uuid import UUID
 
-from src.domain.events.outbound_event import OutboundEvent
+from src.domain.events.core_event import CoreEvent
 from src.domain.events.session_event import SessionEvent
 
 
@@ -19,7 +19,7 @@ class IInterviewEventRepository(ABC):
 
     @abstractmethod
     async def append_many(
-        self, session_id: UUID, epoch: int, events: Sequence[SessionEvent], messages: Sequence[OutboundEvent] = ()
+        self, session_id: UUID, epoch: int, events: Sequence[SessionEvent], messages: Sequence[CoreEvent] = ()
     ) -> None:
         """Store events and outgoing messages together, rejecting an old epoch and a duplicate sequence number."""
 

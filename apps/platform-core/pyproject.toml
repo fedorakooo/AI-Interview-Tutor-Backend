@@ -22,7 +22,7 @@ httpx = "^0.28.1"
 python-multipart = "^0.0.20"
 ai-providers = { path = "../../libs/ai_providers", develop = true }
 jwt-handler = { path = "../../libs/jwt_handler", develop = true }
-shared-models = { path = "../../libs/contracts", develop = true }
+contracts = { path = "../../libs/contracts", develop = true }
 
 [tool.poetry.group.dev.dependencies]
 pytest = "^8.4.2"

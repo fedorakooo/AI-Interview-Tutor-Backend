@@ -11,6 +11,8 @@ DEFAULTS = {
     "POSTGRES_USER": "postgres",
     "POSTGRES_PASSWORD": "postgres",
     "POSTGRES_NAME": "platform_core_test",
+    "POSTGRES_SERVICE_USER": "postgres",
+    "POSTGRES_SERVICE_PASSWORD": "postgres",
     "REDIS_HOST": "localhost",
     "REDIS_USER": "default",
     "REDIS_PASSWORD": "",

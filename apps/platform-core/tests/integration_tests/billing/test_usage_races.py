@@ -7,6 +7,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 from uuid import uuid4
 
+import httpx
 import pytest
 
 from platform_core.billing.adapters.usage_repository import ReservationRepository, UsagePeriodRepository
@@ -164,14 +165,16 @@ async def test_account_deletion_waits_for_the_usage(billing: Billing, usage: Usa
     alice = await billing.person("alice")
     personal = await billing.personal(alice)
     reserved = await usage.reserve(personal)
-    deleted, *others = await asyncio.gather(
+    results: tuple[httpx.Response | BaseException, Reservation | BaseException, Reservation | BaseException]
+    results = await asyncio.gather(
         alice.request("DELETE", "/user/me/"),
         usage.settle(reserved.operation_id),
         usage.reserve(personal),
         return_exceptions=True,
     )
+    deleted, settled, reserved_again = results
     assert not isinstance(deleted, BaseException) and deleted.status_code == 204
     # The other two either finish before the deletion or find nothing.
-    errors = [item for item in others if isinstance(item, BaseException)]
+    errors = [item for item in (settled, reserved_again) if isinstance(item, BaseException)]
     assert all(isinstance(item, ReservationNotFoundError | WorkspaceNotFoundError) for item in errors), errors
     assert await usage.periods(personal) == []

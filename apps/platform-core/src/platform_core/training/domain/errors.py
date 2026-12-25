@@ -30,6 +30,16 @@ class TemplateChoiceFixedError(Exception):
     """The version of an organization sets the level and the language."""
 
 
+class EvidenceDoesNotFitError(Exception):
+    """The required topics need more evidence than the interview has questions, so its report has no overall score."""
+
+    def __init__(self, required_evidence: int, question_count: int) -> None:
+        super().__init__(
+            f"The required topics need {required_evidence} answers with evidence, but the interview has only "
+            f"{question_count} questions. Add questions or lower the evidence"
+        )
+
+
 class SessionNotFoundError(Exception):
     """There is no such session, or it belongs to another person or workspace. The answer never tells which."""
 
@@ -40,6 +50,14 @@ class SessionExpiredError(Exception):
 
 class SessionFinishedError(Exception):
     """The interview has ended, so nobody can connect to it again."""
+
+
+class SessionNotFinishedError(Exception):
+    """The interview can still start or go on, so it cannot be deleted yet."""
+
+
+class SessionKeptByOrganizationError(Exception):
+    """An organization keeps the results of its members until the end of their term."""
 
 
 class SelfTrainingDisabledError(Exception):

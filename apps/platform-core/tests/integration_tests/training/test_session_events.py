@@ -10,9 +10,9 @@ import pytest
 import pytest_asyncio
 from aio_pika import Message
 from aio_pika.abc import AbstractChannel
-from shared_models.messaging.delayed_retry import RejectedMessageError
-from shared_models.messaging.envelope import EventEnvelope
-from shared_models.messaging.interview_events import (
+from contracts.messaging.delayed_retry import RejectedMessageError
+from contracts.messaging.envelope import EventEnvelope
+from contracts.messaging.interview_events import (
     InterviewAbandoned,
     InterviewAbandonedPayload,
     InterviewCompleted,
@@ -50,12 +50,14 @@ def ended(session_id: str, outcome: str, at: datetime, *, has_answers: bool = Tr
     return InterviewFailed(payload=InterviewFailedPayload(session_id=found, error_code="x"), occurred_at=at)
 
 
-def usage(session_id: str, workspace_id: str, at: datetime, input_tokens: int | None, output_tokens: int) -> Event:
+def usage(
+    session_id: str | None, workspace_id: str, at: datetime, input_tokens: int | None, output_tokens: int
+) -> Event:
     return ModelUsageRecorded(
         workspace_id=UUID(workspace_id),
         occurred_at=at,
         payload=ModelUsageRecordedPayload(
-            session_id=UUID(session_id),
+            session_id=UUID(session_id) if session_id else None,
             agent="interviewer",
             provider="openai",
             model="gpt-4o-mini",
@@ -260,3 +262,13 @@ async def test_queue_delivers_to_the_handlers_and_a_broken_message_goes_to_the_d
 
     assert message is not None and message.headers["x-dead-letter-reason"] == "invalid_format"
     assert await interviews.counters(personal) == (1, 0)
+
+
+async def test_model_usage_outside_an_interview_charges_nobody(interviews: Interviews) -> None:
+    _, personal, _ = await prepare(interviews)
+
+    await interviews.handle(usage(None, personal, datetime.now(UTC), 1000, 100))
+
+    [entry] = await ledger(interviews, personal)
+    assert (entry.kind, entry.interviews, entry.input_tokens, entry.operation_id) == ("model_usage", 0, 1000, None)
+    assert await interviews.counters(personal) == (0, 0)

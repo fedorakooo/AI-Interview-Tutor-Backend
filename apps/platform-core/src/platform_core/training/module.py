@@ -2,10 +2,11 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import timedelta
 
+import httpx
 from ai_providers import AiModels, AiProviderSettings
+from contracts.interview import INTERVIEW_SESSION_AUDIENCE
 from fastapi import APIRouter
 from jwt_handler.handlers import InterviewSessionTokenIssuer
-from shared_models.interview import INTERVIEW_SESSION_AUDIENCE
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from platform_core.billing.public import IInterviewUsage
@@ -17,7 +18,8 @@ from platform_core.platform.http.errors import ErrorTable
 from platform_core.platform.http.internal import InternalServiceGuard
 from platform_core.platform.messaging.consumer import Subscription
 from platform_core.training.adapters.catalogue_files import read_catalogue
-from platform_core.training.adapters.template_drafter import AiTemplateDrafter
+from platform_core.training.adapters.runtime_erasure import RuntimeData
+from platform_core.training.adapters.template_drafter import AiTemplateDrafter, AiTopicWriter
 from platform_core.training.adapters.unit_of_work import TrainingUnitOfWork
 from platform_core.training.api.draft_routes import create_interview_drafts_router
 from platform_core.training.api.errors import TRAINING_ERRORS
@@ -25,11 +27,17 @@ from platform_core.training.api.routes import create_catalogue_router, create_te
 from platform_core.training.api.session_routes import create_internal_sessions_router, create_sessions_router
 from platform_core.training.application.catalogue import ListCatalogue, LoadCatalogue
 from platform_core.training.application.drafting import Drafting, DraftLimit
-from platform_core.training.application.interfaces import IInterviewSessions
-from platform_core.training.application.interview_drafts import DeleteOldDrafts, DraftInterview
+from platform_core.training.application.erasure import (
+    DeleteInterview,
+    DeleteOldSessions,
+    EraseRuntimeData,
+    EraseSessionsOfAccount,
+    LimitSessionsOfFormerMember,
+)
+from platform_core.training.application.interfaces import IInterviewDrafts, IInterviewSessions
+from platform_core.training.application.interview_drafts import DeleteOldDrafts, DraftChosenTopics, DraftInterview
 from platform_core.training.application.session_events import SessionEvents
 from platform_core.training.application.sessions import (
-    EraseSessionsOfAccount,
     ExpireSessions,
     GetSessionContext,
     InterviewSessions,
@@ -47,6 +55,7 @@ from platform_core.training.application.templates import (
     PublishTemplate,
     SaveDraft,
 )
+from platform_core.workspaces.public import IRetentionStep, IWorkspaceStep
 
 
 @dataclass(frozen=True)
@@ -56,17 +65,30 @@ class TrainingModule:
     background_tasks: Sequence[BackgroundTask]
     subscription: Subscription
     sessions: IInterviewSessions
+    interview_drafts: IInterviewDrafts
     deletion_step: IAccountDeletionStep
+    workspace_step: IWorkspaceStep
+    retention_step: IRetentionStep
 
 
 def build_training(
     settings: Settings,
     session_factory: async_sessionmaker[AsyncSession],
+    service_session_factory: async_sessionmaker[AsyncSession],
     usage: IInterviewUsage,
+    runtime: httpx.AsyncClient,
     clock: Clock = utc_now,
 ) -> TrainingModule:
+    """A session is protected by its workspace, so the work without one uses ``service_session_factory``.
+
+    ``runtime`` is a client of the internal API of Interview Runtime. The caller closes it.
+    """
+
     def unit_of_work() -> TrainingUnitOfWork:
         return TrainingUnitOfWork(session_factory)
+
+    def service_unit_of_work() -> TrainingUnitOfWork:
+        return TrainingUnitOfWork(service_session_factory)
 
     # A missing key does not stop Core. It only switches off the drafts from text.
     models = AiModels(settings.training.draft_models, AiProviderSettings())
@@ -94,14 +116,20 @@ def build_training(
         )
     )
     start_session = StartSession(unit_of_work, sessions)
-    public.include_router(create_sessions_router(start_session, IssueConnectionToken(unit_of_work, issuer, clock)))
+    public.include_router(
+        create_sessions_router(
+            start_session,
+            IssueConnectionToken(unit_of_work, issuer, clock),
+            DeleteInterview(unit_of_work, clock),
+        )
+    )
     draft_interview = DraftInterview(unit_of_work, drafting, usage, draft_lifetime, clock)
     public.include_router(create_interview_drafts_router(draft_interview, start_session))
     router = APIRouter()
     router.include_router(public)
     router.include_router(
         create_internal_sessions_router(
-            GetSessionContext(unit_of_work), InternalServiceGuard(settings.internal_service_token)
+            GetSessionContext(service_unit_of_work), InternalServiceGuard(settings.internal_service_token)
         )
     )
     load_catalogue = LoadCatalogue(unit_of_work, read_catalogue)
@@ -111,15 +139,30 @@ def build_training(
         background_tasks=(
             BackgroundTask("training catalogue", load_catalogue, interval_seconds=3600),
             BackgroundTask(
-                "overdue interview sessions", ExpireSessions(unit_of_work, usage, clock), interval_seconds=30
+                "overdue interview sessions", ExpireSessions(service_unit_of_work, usage, clock), interval_seconds=30
             ),
             BackgroundTask(
-                "old interview drafts", DeleteOldDrafts(unit_of_work, limit.period, clock), interval_seconds=600
+                "old interview drafts", DeleteOldDrafts(service_unit_of_work, limit.period, clock), interval_seconds=600
+            ),
+            BackgroundTask(
+                "interview data erasure",
+                EraseRuntimeData(service_unit_of_work, RuntimeData(runtime), clock),
+                interval_seconds=5,
             ),
         ),
         subscription=SessionEvents(TrainingUnitOfWork.sharing, usage).subscription(
             settings.rabbitmq.interview_events_queue_name
         ),
         sessions=sessions,
-        deletion_step=EraseSessionsOfAccount(TrainingUnitOfWork.sharing),
+        interview_drafts=DraftChosenTopics(
+            unit_of_work,
+            drafting,
+            AiTopicWriter(models, settings.training.draft_timeout_seconds),
+            usage,
+            draft_lifetime,
+            clock,
+        ),
+        deletion_step=EraseSessionsOfAccount(TrainingUnitOfWork.sharing, clock),
+        workspace_step=LimitSessionsOfFormerMember(TrainingUnitOfWork.sharing, clock),
+        retention_step=DeleteOldSessions(TrainingUnitOfWork.sharing, clock),
     )

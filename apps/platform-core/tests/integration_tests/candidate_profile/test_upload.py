@@ -49,8 +49,6 @@ async def test_wrong_file_is_refused_with_a_code(
 ) -> None:
     robin = await cvs.consenting("robin")
     assert code(await cvs.upload(await cvs.personal(robin), robin, content, content_type)) == expected
-    files = {"file": ("robin.pdf", content, content_type)}
-    assert code(await robin.request("POST", "/user/me/cv/", files=files)) == expected
     assert await cvs.bucket.keys() == set()
 
 
@@ -167,38 +165,3 @@ async def test_cv_is_visible_only_to_its_owner_in_its_workspace(cvs: Cvs) -> Non
             assert code(response) == (404, "CV_NOT_FOUND")
         assert code(await manager.request("GET", f"/workspaces/{personal}/cvs")) == (404, "WORKSPACE_NOT_FOUND")
         assert code(await cvs.upload(personal, manager)) == (404, "WORKSPACE_NOT_FOUND")
-
-
-async def test_old_routes_work_with_the_personal_workspace_without_a_consent(cvs: Cvs) -> None:
-    robin = await cvs.person("robin")
-    assert code(await robin.request("GET", "/user/me/cv/status")) == (404, "CV_NOT_FOUND")
-
-    accepted = []
-    for name in ("first.pdf", "second.pdf"):
-        response = await robin.request("POST", "/user/me/cv/", files={"file": (name, PDF, "application/pdf")})
-        assert response.status_code == 202
-        accepted.append(response.json())
-    first, second = accepted
-    assert first == {
-        "correlation_id": first["correlation_id"],
-        "status": "pending",
-        "message": "CV upload accepted for analysis",
-    }
-
-    newest = (await robin.request("GET", "/user/me/cv/status")).json()
-    assert (newest["correlation_id"], newest["original_filename"]) == (second["correlation_id"], "second.pdf")
-    assert newest.keys() == {
-        "correlation_id",
-        "status",
-        "original_filename",
-        "error_code",
-        "error_message",
-        "created_at",
-        "updated_at",
-    }
-    url = f"/user/me/cv/status?correlation_id={first['correlation_id']}"
-    assert (await robin.request("GET", url)).json()["original_filename"] == "first.pdf"
-    other = await cvs.person("boris")
-    assert code(await other.request("GET", url)) == (404, "CV_NOT_FOUND")
-    listed = (await robin.request("GET", f"/workspaces/{await cvs.personal(robin)}/cvs")).json()
-    assert [cv["correlation_id"] for cv in listed] == [second["correlation_id"], first["correlation_id"]]

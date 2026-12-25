@@ -16,6 +16,7 @@ from platform_core.identity.interfaces import IOAuthStateStore
 from platform_core.identity.mfa.use_cases import require_mfa_code
 from platform_core.identity.oauth.providers import IOAuthProvider, OAuthProfile
 from platform_core.identity.password_hashing import hash_password
+from platform_core.identity.profile.inactivity import RecordActivity
 from platform_core.identity.registration.steps import IRegistrationStep, create_user
 from platform_core.identity.tokens import TokenService
 from platform_core.identity.unit_of_work import IdentityUnitOfWork
@@ -52,12 +53,14 @@ class CompleteOAuth:
         providers: Mapping[str, IOAuthProvider],
         states: IOAuthStateStore,
         tokens: TokenService,
+        record_activity: RecordActivity,
         steps: Sequence[IRegistrationStep] = (),
     ) -> None:
         self._unit_of_work = unit_of_work
         self._providers = providers
         self._states = states
         self._tokens = tokens
+        self._record_activity = record_activity
         self._steps = steps
 
     async def __call__(self, provider_name: str, code: str, state: str, totp_code: str | None = None) -> TokenInfoDTO:
@@ -77,6 +80,7 @@ class CompleteOAuth:
                 # Somebody else could have registered this address before its owner.
                 raise OAuthAccountNotVerifiedError()
         require_mfa_code(user, totp_code)
+        await self._record_activity(user)
         return self._tokens.issue(user)
 
 

@@ -41,6 +41,8 @@ class Evidence:
     quotes: tuple[Quote, ...] = field(repr=False)
     reasoning: str = field(repr=False)
     is_assisted: bool = False
+    # The question was about another topic.
+    is_side: bool = False
 
 
 @dataclass(frozen=True, kw_only=True)

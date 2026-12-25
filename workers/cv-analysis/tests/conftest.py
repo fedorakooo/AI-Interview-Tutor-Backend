@@ -3,7 +3,7 @@ from datetime import UTC, datetime
 from uuid import uuid4
 
 import pytest
-from shared_models.messaging import CVAnalysisJobMessage
+from contracts.messaging import CVAnalysisJobMessage
 
 os.environ.setdefault("RABBITMQ_USER", "guest")
 os.environ.setdefault("RABBITMQ_PASSWORD", "guest")

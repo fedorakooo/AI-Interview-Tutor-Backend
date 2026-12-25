@@ -44,11 +44,11 @@ LOAD_HOST="$(uname -srm)"
 LOAD_DOCKER="$(docker version --format '{{.Server.Version}}')"
 export PUBLIC_KEY PRIVATE_KEY LOAD_STARTED_AT LOAD_RUN_ID LOAD_COMMIT LOAD_HOST LOAD_DOCKER
 
-# Candidates have no CV here, so the CV analysis and its large images are not needed.
-services=(platform-core user-management interview-service notification-service fake-llm fake-ses)
-images=(platform-core-migrations platform-core user-management interview-migrations interview-service notification-service
+# The interviews have no CV here, so the CV analysis and its large images are not needed.
+services=(platform-core interview-service notification-service fake-llm fake-ses)
+images=(platform-core-migrations platform-core interview-migrations interview-service notification-service
   e2e-tests)
-logged_services=(interview-service user-management platform-core)
+logged_services=(interview-service platform-core)
 results="tests/load/results/$LOAD_RUN_ID"
 
 # --env-file keeps Compose from reading the developer's own .env file.

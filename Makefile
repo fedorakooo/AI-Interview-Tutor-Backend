@@ -4,13 +4,12 @@ SHELL := /bin/bash
 # Let Poetry select a separate environment in each project.
 unexport VIRTUAL_ENV
 
-apps := platform-core interview-runtime user-management-service cv-analysis-worker ai-processing-worker notification-worker
+apps := platform-core interview-runtime cv-analysis-worker ai-processing-worker notification-worker
 libs := contracts ai-providers jwt-handler
 services := $(apps) $(libs)
 
 dir.platform-core := apps/platform-core
 dir.interview-runtime := apps/interview-runtime
-dir.user-management-service := user-management-service
 dir.cv-analysis-worker := workers/cv-analysis
 dir.ai-processing-worker := workers/ai-processing
 dir.notification-worker := workers/notification
@@ -20,7 +19,6 @@ dir.jwt-handler := libs/jwt_handler
 
 db.platform-core := platform_core_test
 db.interview-runtime := interview_test
-db.user-management-service := user_management_test
 db.cv-analysis-worker := cv_analysis_test
 db.ai-processing-worker := ai_processing_test
 db.notification-worker := notification_test
@@ -35,9 +33,9 @@ endif
 endif
 
 selected := $(if $(SERVICE),$(SERVICE),$(services))
-scope := $(if $(SERVICE),$(dir.$(SERVICE)),apps libs workers user-management-service scripts tests)
+scope := $(if $(SERVICE),$(dir.$(SERVICE)),apps libs workers scripts tests)
 
-.PHONY: help setup dev lint format format-check typecheck architecture conventions check-fast check
+.PHONY: help setup dev lint format format-check typecheck architecture conventions ops check-fast check
 .PHONY: test test-unit test-integration test-e2e
 
 help:
@@ -54,7 +52,7 @@ setup: ## Install root tools and selected component dependencies
 
 dev: ## Start the direct-access backend using Docker Compose
 	docker compose -f docker-compose.yaml -f docker-compose.dev-direct.yaml up --build -d \
-		user-management interview-service platform-core analyze-service ai-processing-service notification-service
+		interview-service platform-core analyze-service ai-processing-service notification-service
 
 lint: ## Check Python with Ruff without applying fixes
 	poetry run ruff check --no-fix --extend-exclude .venv $(scope)
@@ -74,9 +72,12 @@ architecture: ## Verify repository-wide architecture rules
 conventions: ## Verify repository-wide code conventions
 	poetry run pytest tests/conventions -q
 
+ops: ## Run operational script tests
+	poetry run pytest tests/ops -q
+
 check-fast: lint format-check architecture conventions ## Check lint, formatting, architecture and conventions
 
-check: check-fast typecheck test-unit ## Run static checks and unit tests
+check: check-fast ops typecheck test-unit ## Run static checks and unit tests
 
 test: test-unit ## Alias for test-unit
 

@@ -2,7 +2,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from html import escape
 
-from shared_models.messaging.send_email import EmailTemplate
+from contracts.messaging.send_email import EmailTemplate
 
 from src.domain.entities import Email
 
@@ -62,11 +62,6 @@ TEMPLATES: Mapping[EmailTemplate, Template] = {
         "Your account and its data will be deleted on {deletes_on}.\nSign in before this date to keep them.",
         "Sign in",
     ),
-    # TEMP(step-5.12): the emails of the old hiring flow.
-    EmailTemplate.ASSESSMENT_COMPLETED: Template(
-        "An interview is complete", "A candidate completed an interview for {workspace_name}. The report is ready."
-    ),
-    EmailTemplate.CANDIDATE_FEEDBACK: Template("Feedback on your interview", "{text}"),
 }
 
 

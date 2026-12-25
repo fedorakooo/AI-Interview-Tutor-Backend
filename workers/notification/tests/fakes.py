@@ -1,7 +1,7 @@
 from typing import Any
 from uuid import UUID, uuid4
 
-from shared_models.messaging.send_email import SendEmailRequested
+from contracts.messaging.send_email import SendEmailRequested
 from src.domain.entities import Email
 from src.domain.errors import DeliveryInProgressError
 from src.domain.interfaces import IDeliveryRepository, IEmailSender

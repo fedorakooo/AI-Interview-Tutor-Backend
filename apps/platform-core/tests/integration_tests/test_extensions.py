@@ -116,6 +116,13 @@ def free_port() -> int:
         return int(sock.getsockname()[1])
 
 
+async def is_ready(client: httpx.AsyncClient) -> bool:
+    try:
+        return (await client.get("/health/ready")).status_code == 200
+    except httpx.TransportError:
+        return False
+
+
 @asynccontextmanager
 async def running_core(*extensions: str) -> AsyncIterator[httpx.AsyncClient]:
     port = free_port()
@@ -125,15 +132,13 @@ async def running_core(*extensions: str) -> AsyncIterator[httpx.AsyncClient]:
         env=environment(*extensions),
     )
     try:
-        async with httpx.AsyncClient(base_url=f"http://127.0.0.1:{port}") as client, asyncio.timeout(30):
-            while True:
-                try:
-                    if (await client.get("/health/ready")).status_code == 200:
-                        break
-                except httpx.TransportError:
+        async with httpx.AsyncClient(base_url=f"http://127.0.0.1:{port}") as client:
+            async with asyncio.timeout(60):
+                while not await is_ready(client):
                     assert process.returncode is None
-                await asyncio.sleep(0.1)
-            yield client
+                    await asyncio.sleep(0.1)
+            async with asyncio.timeout(30):
+                yield client
     finally:
         process.terminate()
         await process.wait()

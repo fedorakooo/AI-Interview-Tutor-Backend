@@ -43,6 +43,6 @@ def test_source_scope(tmp_path: Path) -> None:
 
 def test_repository() -> None:
     files = set(source_files(ROOT))
-    assert ROOT / "libs/contracts/shared_models/__init__.py" in files
+    assert ROOT / "libs/contracts/contracts/__init__.py" in files
     errors = [error for path in sorted(files) for error in check_file(path)]
     assert not errors, "\n" + "\n".join(errors)

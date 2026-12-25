@@ -10,7 +10,7 @@ aio-pika = "^9.5.7"
 httpx = "^0.28.1"
 pydantic-settings = "^2.10.1"
 ai-providers = { path = "../../libs/ai_providers", develop = true }
-shared-models = { path = "../../libs/contracts", develop = true }
+contracts = { path = "../../libs/contracts", develop = true }
 
 [tool.poetry.group.dev.dependencies]
 pytest = "^8.4.2"

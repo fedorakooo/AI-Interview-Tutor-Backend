@@ -11,7 +11,7 @@ import pytest
 import pytest_asyncio
 from aio_pika import ExchangeType, Message
 from aio_pika.abc import AbstractChannel, AbstractIncomingMessage, AbstractQueue
-from shared_models.messaging import CvAnalysisCompleted, CvAnalysisFailed, CVAnalysisJobMessage
+from contracts.messaging import CvAnalysisCompleted, CvAnalysisFailed, CVAnalysisJobMessage
 from src.adapters.broker import connect
 from src.adapters.file_storage import S3FileStorage
 from src.adapters.job_consumer import JobConsumer

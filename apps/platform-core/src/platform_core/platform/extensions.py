@@ -7,6 +7,7 @@ from typing import Any
 
 from fastapi import APIRouter
 
+from platform_core.platform.background import BackgroundTask
 from platform_core.platform.db.unit_of_work import SqlAlchemyUnitOfWork
 from platform_core.platform.http.errors import ErrorTable
 from platform_core.platform.messaging.consumer import Subscription
@@ -16,15 +17,24 @@ class ExtensionError(Exception):
     """An extension from the configuration cannot be used, so Core does not start."""
 
 
+def _no_service_access() -> SqlAlchemyUnitOfWork:
+    raise ExtensionError("Core has given no access to the rows of all workspaces")
+
+
 @dataclass(frozen=True)
 class ExtensionContext:
     """What Core gives to an extension. Everything else comes from the public.py files of the modules.
 
     ``services`` maps an interface from such a file to the implementation that Core has wired.
+
+    ``unit_of_work`` is for the requests: a protected table looks empty until ``require_access`` or
+    ``enter_workspace``. ``service_unit_of_work`` sees all workspaces and is only for background work. The handlers of
+    the subscriptions get such a unit of work already.
     """
 
     unit_of_work: Callable[[], SqlAlchemyUnitOfWork]
     services: Mapping[type[Any], object] = field(default_factory=dict)
+    service_unit_of_work: Callable[[], SqlAlchemyUnitOfWork] = _no_service_access
 
     def service[T](self, interface: type[T]) -> T:
         implementation = self.services.get(interface)
@@ -35,12 +45,18 @@ class ExtensionContext:
 
 @dataclass(frozen=True)
 class Registration:
-    """What an extension adds to Core. ``dependencies`` maps an interface of Core to its implementation."""
+    """What an extension adds to Core. ``dependencies`` maps an interface of Core to its implementation.
+
+    ``steps`` implement ``IWorkspaceStep`` or ``IAccountDeletionStep``. Several extensions can have steps of one
+    interface, and all of them run after the steps of Core. ``background_tasks`` start and stop together with Core.
+    """
 
     routers: Sequence[APIRouter] = ()
     subscriptions: Sequence[Subscription] = ()
     errors: ErrorTable = field(default_factory=dict)
     dependencies: Mapping[type[Any], object] = field(default_factory=dict)
+    steps: Sequence[object] = ()
+    background_tasks: Sequence[BackgroundTask] = ()
 
 
 @dataclass(frozen=True)
@@ -87,6 +103,13 @@ def merge_dependencies(registrations: Iterable[Registration]) -> dict[type[Any],
                 raise ExtensionError(f"{type(implementation).__name__} does not implement {interface.__name__}")
             merged[interface] = implementation
     return merged
+
+
+def check_steps(steps: Iterable[object], interfaces: tuple[type[Any], ...]) -> None:
+    """A step that Core never calls would be a silent mistake."""
+    for step in steps:
+        if not isinstance(step, interfaces):
+            raise ExtensionError(f"Core has no use for the step {type(step).__name__}")
 
 
 def check_queues(subscriptions: Iterable[Subscription]) -> None:

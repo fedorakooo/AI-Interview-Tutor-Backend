@@ -3,7 +3,7 @@ from collections.abc import Callable
 from uuid import UUID
 
 import pytest
-from shared_models.interview import InterviewLanguage, InterviewLevel
+from contracts.interview import InterviewLanguage, InterviewLevel
 
 from platform_core.training.adapters.catalogue_files import read_catalogue
 from platform_core.training.adapters.unit_of_work import TrainingUnitOfWork

@@ -3,10 +3,18 @@ from typing import Any
 from uuid import UUID
 
 import pytest
+from contracts.assessment.contracts import CvPolicy
+from contracts.interview import InterviewContext
 from pydantic import ValidationError
-from shared_models.assessment.contracts import CvPolicy
-from shared_models.assessment.mocks import mock_template
-from shared_models.interview import InterviewContext
+
+TEMPLATE = {
+    "level": "middle",
+    "language": "ru",
+    "duration_minutes": 30,
+    "mode": "technical",
+    "question_count": 8,
+    "topics": [{"id": "sql", "skill": "SQL", "required": True, "weight": 100}],
+}
 
 
 def payload(policy: CvPolicy = CvPolicy.REQUIRED, **changes: Any) -> dict[str, Any]:
@@ -15,7 +23,7 @@ def payload(policy: CvPolicy = CvPolicy.REQUIRED, **changes: Any) -> dict[str, A
         "schema_version": 3,
         "session_id": str(UUID(int=1)),
         "workspace_id": str(UUID(int=2)),
-        "template": mock_template(policy).model_dump(mode="json"),
+        "template": {**TEMPLATE, "cv_policy": policy.value},
         "template_version": 4,
         "level": "middle",
         "cv_policy": policy.value,
@@ -48,6 +56,7 @@ def test_level_and_locale_may_be_missing() -> None:
         {"cv": None},
         {"cv_policy": "optional"},
         {"start_deadline": "2026-12-16T10:30:00"},
+        {"template": {**TEMPLATE, "cv_policy": "required", "schema_version": 2}},
     ],
 )
 def test_inconsistent_context_is_rejected(changes: dict[str, Any]) -> None:

@@ -60,8 +60,7 @@ def _error(
 ) -> JSONResponse:
     return JSONResponse(
         status_code=status,
-        # TEMP(step-5.12): the frontend reads the code from "error_code".
-        content={"code": code, "detail": detail, "error_code": code, **(fields or {})},
+        content={"code": code, "detail": detail, **(fields or {})},
         headers=headers,
     )
 

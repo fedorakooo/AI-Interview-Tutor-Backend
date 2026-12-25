@@ -2,12 +2,12 @@ from datetime import UTC, datetime
 from uuid import uuid4
 
 import pytest
-from pydantic import ValidationError
-from shared_models.cv.cv_data import CVData
-from shared_models.cv.cv_items import SkillItem
-from shared_models.messaging.cv_analysis import (
+from contracts.cv.cv_data import CVData
+from contracts.cv.cv_items import SkillItem
+from contracts.messaging.cv_analysis import (
     CVAnalysisJobMessage,
 )
+from pydantic import ValidationError
 
 
 class TestCVAnalysisJobMessage:

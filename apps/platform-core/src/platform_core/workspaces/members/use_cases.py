@@ -36,7 +36,16 @@ class ChangeMemberRole:
 
     async def __call__(self, workspace_id: UUID, user_id: UUID, member_user_id: UUID, role: WorkspaceRole) -> Member:
         async with self._unit_of_work() as uow:
-            return await change_role(uow, workspace_id, user_id, member_user_id, role)
+            await require_access(workspace_id, user_id, Permission.MANAGE_ADMINS, uow, for_update=True)
+            member = await get_active_member(uow, workspace_id, member_user_id)
+            if member.role == WorkspaceRole.OWNER:
+                raise OwnerRequiredError()
+            if member.role != role:
+                former_role, member.role = member.role, role
+                await uow.workspaces.save_member(member)
+                details = {"from": former_role, "to": role}
+                record_member_change(uow, "workspace.member_role_changed", member, user_id, **details)
+            return member
 
 
 class RemoveMember:
@@ -82,7 +91,6 @@ class TransferOwnership:
             record_member_change(
                 uow, "workspace.ownership_transferred", new_owner, user_id, former_owner_user_id=str(user_id)
             )
-            await uow.legacy_copy.refresh(workspace_id)
             return WorkspaceAccess(access.workspace, former_owner.role)
 
 
@@ -90,19 +98,4 @@ async def get_active_member(uow: WorkspacesUnitOfWork, workspace_id: UUID, user_
     member = await uow.workspaces.get_member(workspace_id, user_id)
     if member is None or member.status != MemberStatus.ACTIVE:
         raise MemberNotFoundError()
-    return member
-
-
-async def change_role(
-    uow: WorkspacesUnitOfWork, workspace_id: UUID, user_id: UUID, member_user_id: UUID, role: WorkspaceRole
-) -> Member:
-    await require_access(workspace_id, user_id, Permission.MANAGE_ADMINS, uow, for_update=True)
-    member = await get_active_member(uow, workspace_id, member_user_id)
-    if member.role == WorkspaceRole.OWNER:
-        raise OwnerRequiredError()
-    if member.role != role:
-        former_role, member.role = member.role, role
-        await uow.workspaces.save_member(member)
-        record_member_change(uow, "workspace.member_role_changed", member, user_id, **{"from": former_role, "to": role})
-        await uow.legacy_copy.refresh(workspace_id)
     return member

@@ -8,8 +8,11 @@ from typing import Any, Self
 # Standard normal quantile of 95 %.
 Z95 = 1.6449
 MAX_LATENCY_SECONDS = 25.0
-# The assessment template allows no more questions than this.
+# A training template allows no more questions and minutes than this.
 MAX_QUESTIONS = 30
+TEMPLATE_MINUTES = 60
+# The template must not end an interview by time before the planned questions are asked.
+SPARE_MINUTES = 15
 
 
 @dataclass(frozen=True)
@@ -53,7 +56,7 @@ class LoadConfig:
 
     @property
     def question_count(self) -> int:
-        """Questions of the template. The introduction comes on top, because the attempts have no CV."""
+        """Questions of the template. The introduction comes on top, because the interviews have no CV."""
         return min(max(round(self.duration_seconds / self.turn_seconds) - 1, 1), MAX_QUESTIONS)
 
     @property
@@ -93,7 +96,7 @@ LATENCY_FIELDS = ("evaluation_latency", "first_token_latency", "token_interval")
 PRESETS = {
     "full": LoadConfig("full", sessions=20, duration_seconds=1800, turn_seconds=60, ramp_seconds=30),
     "headroom": LoadConfig("headroom", sessions=50, duration_seconds=300, turn_seconds=30, ramp_seconds=20),
-    "smoke": LoadConfig("smoke", sessions=4, duration_seconds=60, turn_seconds=12, ramp_seconds=3),
+    "smoke": LoadConfig("smoke", sessions=4, duration_seconds=60, turn_seconds=10, ramp_seconds=3),
 }
 
 
@@ -116,9 +119,9 @@ def parse_config(arguments: list[str]) -> LoadConfig:
 
     if not 1 <= config.sessions <= 200:
         parser.error("--sessions must be between 1 and 200")
-    # The candidate token lives for four hours, and the template allows an interview of at most three.
-    if not 30 <= config.duration_seconds <= 2 * 3600:
-        parser.error("--duration must be between 30 and 7200 seconds")
+    longest = (TEMPLATE_MINUTES - SPARE_MINUTES) * 60
+    if not 30 <= config.duration_seconds <= longest:
+        parser.error(f"--duration must be between 30 and {longest} seconds")
     if config.turn_seconds < 5:
         parser.error("--turn-seconds must be at least 5")
     if not 0 <= config.ramp_seconds <= config.duration_seconds / 2:

@@ -1,6 +1,7 @@
 import pytest
-from shared_models import interview
-from shared_models.assessment import contracts, evidence
+from contracts import interview
+from contracts.assessment import contracts as template
+from contracts.assessment import evidence
 from src.domain.enums.assessment_mode import AssessmentMode
 from src.domain.enums.completion_reason import CompletionReason
 from src.domain.enums.coverage_status import CoverageStatus
@@ -10,15 +11,13 @@ from src.domain.enums.focus_method import FocusMethod
 from src.domain.enums.interview_level import InterviewLevel
 from src.domain.enums.message_kind import MessageKind
 from src.domain.enums.pause_reason import PauseReason
-from src.domain.enums.verdict import Verdict
 from src.infrastructure.documents import session_event_document as session_events
 
 PAIRS = [
-    (Verdict, evidence.Verdict),
     (EvidenceLevel, evidence.EvidenceLevel),
-    (CvPolicy, contracts.CvPolicy),
-    (AssessmentMode, contracts.AssessmentMode),
-    (FocusMethod, contracts.FocusMethod),
+    (CvPolicy, template.CvPolicy),
+    (AssessmentMode, template.AssessmentMode),
+    (FocusMethod, template.FocusMethod),
     (InterviewLevel, interview.InterviewLevel),
     (MessageKind, session_events.MessageKind),
     (CoverageStatus, session_events.CoverageStatus),

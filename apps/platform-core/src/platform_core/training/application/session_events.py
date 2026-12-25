@@ -1,10 +1,11 @@
+import contextlib
 import logging
 from collections.abc import Awaitable, Callable
 from uuid import UUID
 
-from shared_models.messaging.delayed_retry import RejectedMessageError
-from shared_models.messaging.envelope import EventEnvelope
-from shared_models.messaging.interview_events import (
+from contracts.messaging.delayed_retry import RejectedMessageError
+from contracts.messaging.envelope import EventEnvelope
+from contracts.messaging.interview_events import (
     InterviewAbandoned,
     InterviewAbandonedPayload,
     InterviewCompleted,
@@ -21,7 +22,8 @@ from platform_core.billing.public import IInterviewUsage, ModelUsage, Reservatio
 from platform_core.identity.public import get_account
 from platform_core.platform.db.unit_of_work import SqlAlchemyUnitOfWork
 from platform_core.platform.messaging.consumer import EventHandler, Subscription
-from platform_core.training.application.interfaces import ITrainingUnitOfWork
+from platform_core.training.application.events import InterviewSessionEnded, InterviewSessionEndedPayload
+from platform_core.training.application.interfaces import ITrainingUnitOfWork, Session
 from platform_core.training.domain.session import SessionOutcome, SessionStatus
 
 logger = logging.getLogger(__name__)
@@ -59,7 +61,10 @@ class SessionEvents:
             await get_account(found.user_id, uow, for_update=True)
         session = await training.sessions.get(session_id, for_update=True)
         if session is None:
+            # The person may have deleted an interview that Core took for expired. It still counts as used.
             _log_unknown(event.event_type, session_id)
+            with contextlib.suppress(ReservationNotFoundError):
+                await self._usage.settle(session_id, uow, started_at=event.occurred_at)
             return
         active_id = None
         if session.user_id is not None:
@@ -120,8 +125,22 @@ class SessionEvents:
             return False
         if session.finish(outcome, event.occurred_at):
             await training.sessions.save(session)
+            await training.outbox.add_event(_to_event(session))
             logger.info("Interview session ended session_id=%s status=%s", session_id, outcome)
         return True
+
+
+def _to_event(session: Session) -> InterviewSessionEnded:
+    source = session.source
+    return InterviewSessionEnded(
+        workspace_id=session.workspace_id,
+        payload=InterviewSessionEndedPayload(
+            session_id=session.id,
+            status=session.status,
+            source_kind=source.kind if source else None,
+            source_id=source.id if source else None,
+        ),
+    )
 
 
 async def _with_reservation(session_id: UUID, change: Awaitable[Reservation]) -> None:

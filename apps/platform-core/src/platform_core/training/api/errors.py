@@ -8,6 +8,7 @@ from platform_core.training.domain.errors import (
     DraftTextTooLongError,
     DraftUnavailableError,
     EmptyDraftError,
+    EvidenceDoesNotFitError,
     IdempotencyConflictError,
     InterviewDraftNotFoundError,
     SelfTrainingDisabledError,
@@ -15,6 +16,8 @@ from platform_core.training.domain.errors import (
     SessionCvRequiredError,
     SessionExpiredError,
     SessionFinishedError,
+    SessionKeptByOrganizationError,
+    SessionNotFinishedError,
     SessionNotFoundError,
     TemplateArchivedError,
     TemplateChoiceFixedError,
@@ -43,6 +46,7 @@ TRAINING_ERRORS: ErrorTable = {
     TemplateChoiceFixedError: ErrorResponse(
         422, "TRAINING_TEMPLATE_CHOICE_FIXED", "The template already sets the level and the language"
     ),
+    EvidenceDoesNotFitError: ErrorResponse(422, "TRAINING_TEMPLATE_EVIDENCE_DOES_NOT_FIT"),
     EmptyDraftError: ErrorResponse(
         422, "TRAINING_TEMPLATE_TEXT_UNSUITABLE", "The text gives no topics for a technical interview"
     ),
@@ -63,6 +67,10 @@ TRAINING_ERRORS: ErrorTable = {
     SessionNotFoundError: ErrorResponse(404, "INTERVIEW_SESSION_NOT_FOUND", "Interview session not found"),
     SessionExpiredError: ErrorResponse(409, "INTERVIEW_SESSION_EXPIRED", "The interview did not start in time"),
     SessionFinishedError: ErrorResponse(409, "INTERVIEW_SESSION_FINISHED", "The interview has ended"),
+    SessionNotFinishedError: ErrorResponse(409, "INTERVIEW_SESSION_NOT_FINISHED", "Finish the interview first"),
+    SessionKeptByOrganizationError: ErrorResponse(
+        403, "INTERVIEW_KEPT_BY_ORGANIZATION", "Only an interview of the personal workspace can be deleted"
+    ),
     ActiveSessionError: ErrorResponse(
         409, "INTERVIEW_SESSION_ACTIVE", "Finish the active interview first", fields=("active_session_id",)
     ),

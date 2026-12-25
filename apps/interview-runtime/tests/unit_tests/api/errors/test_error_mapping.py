@@ -7,7 +7,6 @@ from uuid import UUID
 import pytest
 from fastapi import FastAPI, status
 from fastapi.testclient import TestClient
-from shared_models.feature_flags.flags import feature_enabled
 from src.api.errors.error_mapping import ERROR_MAPPING, INTERNAL_ERROR_SPEC, resolve_error_spec
 from src.api.exception_handler import exception_container
 from src.api.v1.router import router
@@ -16,28 +15,24 @@ from src.config import settings
 from src.domain import exceptions
 from src.domain.enums.cv_policy import CvPolicy
 from src.domain.events.candidate_message import CandidateMessage
-from src.domain.events.outbound_event import OutboundEvent
+from src.domain.events.core_event import CoreEvent
 from src.domain.events.session_event import SessionEvent
-from src.domain.exceptions.feedback_errors import FeedbackError
 from src.domain.exceptions.interview_context_errors import InterviewContextError
 from src.domain.exceptions.interview_service_error import InterviewServiceError
-from src.domain.exceptions.report_errors import ReportError
 from src.domain.exceptions.session_errors import EventSeqConflictError, SessionError
-from src.domain.exceptions.spec_errors import SpecDraftError
+from src.domain.exceptions.session_result_errors import SessionResultError
 from src.domain.value_objects.interview_context import InterviewContext
 
 from tests.conftest import PUBLIC_KEY
 from tests.fakes.builders import build_context
 from tests.fakes.stack import FakeStack
-from tests.fakes.tokens import mint_interview_token
+from tests.fakes.tokens import mint_session_token
 
 EXCLUDED_BASES = {
     InterviewServiceError,
     InterviewContextError,
-    FeedbackError,
-    ReportError,
     SessionError,
-    SpecDraftError,
+    SessionResultError,
 }
 
 
@@ -97,9 +92,7 @@ def context() -> InterviewContext:
 def test_websocket_reports_a_seq_conflict_as_retryable_and_stays_open(
     context: InterviewContext, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setenv("FEATURE_EMPLOYER_ASSESSMENT_DEMO", "true")
     monkeypatch.setattr(settings.jwt_settings, "public_key", PUBLIC_KEY)
-    feature_enabled.cache_clear()
     stack = FakeStack(context=context)
     app = FastAPI()
     app.include_router(router)
@@ -108,27 +101,22 @@ def test_websocket_reports_a_seq_conflict_as_retryable_and_stays_open(
     append_many = stack.event_repository.append_many
 
     async def append_or_conflict(
-        session_id: UUID, epoch: int, events: Sequence[SessionEvent], messages: Sequence[OutboundEvent] = ()
+        session_id: UUID, epoch: int, events: Sequence[SessionEvent], messages: Sequence[CoreEvent] = ()
     ) -> None:
         if isinstance(events[0], CandidateMessage):
             raise EventSeqConflictError()
         await append_many(session_id, epoch, events, messages)
 
     monkeypatch.setattr(stack.event_repository, "append_many", append_or_conflict)
-    try:
-        with TestClient(app).websocket_connect("/api/v1/interview/ws") as websocket:
-            websocket.send_json(
-                {"type": "hello", "protocol_version": 1, "token": mint_interview_token(context.session_id)}
-            )
-            while websocket.receive_json()["type"] != "interviewer_message_completed":
-                pass
-            websocket.send_json(
-                {"type": "candidate_message", "turn_id": "5f0c1c58-6c1e-4d4c-8c35-8d5f4f0a1b11", "text": "x"}
-            )
-            error = websocket.receive_json()
-            websocket.send_json({"type": "ping"})
-            pong = websocket.receive_json()
-    finally:
-        feature_enabled.cache_clear()
+    with TestClient(app).websocket_connect("/api/v1/interview/ws") as websocket:
+        websocket.send_json({"type": "hello", "protocol_version": 1, "token": mint_session_token(context.session_id)})
+        while websocket.receive_json()["type"] != "interviewer_message_completed":
+            pass
+        websocket.send_json(
+            {"type": "candidate_message", "turn_id": "5f0c1c58-6c1e-4d4c-8c35-8d5f4f0a1b11", "text": "x"}
+        )
+        error = websocket.receive_json()
+        websocket.send_json({"type": "ping"})
+        pong = websocket.receive_json()
 
     assert (error["code"], error["retryable"], pong["type"]) == ("session_busy", True, "pong")

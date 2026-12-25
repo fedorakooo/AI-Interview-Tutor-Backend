@@ -9,15 +9,24 @@ from uuid import uuid4
 import pytest_asyncio
 from aio_pika import ExchangeType, Message
 from aio_pika.abc import AbstractChannel, AbstractIncomingMessage, AbstractQueue
-from shared_models.messaging import ReportTextsCompleted, ReportTextsFailed, ReportTextsRequested
+from contracts.messaging import (
+    QuizGenerated,
+    QuizRequested,
+    ReportTextsCompleted,
+    ReportTextsFailed,
+    ReportTextsRequested,
+)
 from src.adapters.broker import connect
 from src.adapters.event_publisher import EVENTS_EXCHANGE, EventPublisher
 from src.adapters.task_consumer import TaskConsumer
-from src.application.errors import ReportTextsError
+from src.application.errors import WritingError
+from src.application.quiz_tasks import WriteQuiz
 from src.application.write_report_texts import WriteReportTexts
 from src.config import RabbitMQSettings
 
 from tests.fakes import TEXTS, FakeSource, FakeWriter, make_report
+from tests.unit_tests.test_quiz_agents import QUIZ
+from tests.unit_tests.test_quiz_tasks import CARD, FakeQuizzes
 
 DELAYS = (timedelta(milliseconds=100), timedelta(milliseconds=200))
 REPORT = make_report()
@@ -34,7 +43,9 @@ class Stand:
 
     def start(self, writer: FakeWriter) -> None:
         write_texts = WriteReportTexts(FakeSource(REPORT), writer, self.publisher)
-        self.task = asyncio.create_task(TaskConsumer(self.settings, write_texts, DELAYS).run())
+        queue = self.settings.report_writer_queue_name
+        consumer = TaskConsumer(self.settings, queue, ReportTextsRequested, write_texts, DELAYS)
+        self.task = asyncio.create_task(consumer.run())
 
     async def stop(self) -> None:
         if self.task is not None:
@@ -94,7 +105,7 @@ async def test_texts_are_an_event_in_the_common_exchange(stand: Stand) -> None:
 
 
 async def test_temporary_failure_is_repeated_before_one_result(stand: Stand) -> None:
-    writer = FakeWriter(*[ReportTextsError("AI_TIMEOUT", retryable=True)] * 2)
+    writer = FakeWriter(*[WritingError("AI_TIMEOUT", retryable=True)] * 2)
     stand.start(writer)
     await stand.send(BODY)
 
@@ -104,7 +115,7 @@ async def test_temporary_failure_is_repeated_before_one_result(stand: Stand) -> 
 
 
 async def test_last_failure_is_published_and_the_task_goes_to_the_dlq(stand: Stand) -> None:
-    stand.start(FakeWriter(*[ReportTextsError("AI_TIMEOUT", retryable=True)] * 3))
+    stand.start(FakeWriter(*[WritingError("AI_TIMEOUT", retryable=True)] * 3))
     await stand.send(BODY)
 
     event = ReportTextsFailed.model_validate_json((await stand.result()).body)
@@ -119,3 +130,23 @@ async def test_malformed_task_does_not_stop_the_worker(stand: Stand) -> None:
 
     assert json.loads((await stand.result()).body)["event_type"] == "report_texts.completed"
     assert (await stand.dead_letter()).body == b"not json"
+
+
+async def test_quiz_goes_through_the_broker_in_both_directions(stand: Stand) -> None:
+    quizzes = FakeQuizzes()
+    name = f"test.quizzes.{uuid4()}"
+    exchange = await stand.channel.get_exchange(EVENTS_EXCHANGE)
+    results = await stand.channel.declare_queue(f"test.quiz-results.{uuid4()}", exclusive=True)
+    await results.bind(exchange, "quiz.*")
+    consumer = TaskConsumer(stand.settings, name, QuizRequested, WriteQuiz(quizzes, quizzes, stand.publisher), DELAYS)
+    stand.task = asyncio.create_task(consumer.run())
+    await stand.channel.declare_queue(name, durable=True)
+    task = QuizRequested(quiz_id=QUIZ.quiz_id).model_dump_json().encode()
+    await stand.channel.default_exchange.publish(Message(task), routing_key=name)
+
+    event = QuizGenerated.model_validate_json((await take(results)).body)
+
+    assert (event.payload.quiz_id, event.payload.questions) == (QUIZ.quiz_id, [CARD])
+    await stand.stop()
+    for queue in (name, f"{name}.dlq", f"{name}.retry.100ms", f"{name}.retry.200ms"):
+        await stand.channel.queue_delete(queue)

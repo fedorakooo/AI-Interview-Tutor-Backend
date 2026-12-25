@@ -8,7 +8,10 @@ class EvidenceDraftSchema(BaseModel):
     level: EvidenceLevel
     matched_signals: list[str] = Field(default_factory=list)
     quotes: list[str] = Field(min_length=1)
-    reasoning: str = Field(min_length=1)
+    reasoning: str = Field(
+        min_length=1,
+        description="What is right and what is wrong in the answer. Do not list what the question did not ask about.",
+    )
 
 
 class EvaluationResultSchema(BaseModel):

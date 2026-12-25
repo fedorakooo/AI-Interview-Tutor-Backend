@@ -1,6 +1,6 @@
 import pytest
-from shared_models.messaging import ReportTextsRequested
-from src.application.errors import ReportGoneError, ReportTextsError
+from contracts.messaging import ReportTextsRequested
+from src.application.errors import TaskGoneError, WritingError
 from src.application.write_report_texts import WriteReportTexts
 
 from tests.fakes import CALL, TEXTS, FakePublisher, FakeSource, FakeWriter, make_report
@@ -28,16 +28,16 @@ async def test_texts_and_usage_are_published() -> None:
 async def test_report_that_needs_no_texts_costs_nothing() -> None:
     publisher, writer = FakePublisher(), FakeWriter()
 
-    await WriteReportTexts(FakeSource(ReportGoneError()), writer, publisher)(TASK, is_last_attempt=True)
+    await WriteReportTexts(FakeSource(TaskGoneError()), writer, publisher)(TASK, is_last_attempt=True)
 
     assert (publisher.events, writer.call_count) == ([], 0)
 
 
 async def test_temporary_failure_is_raised_and_its_usage_is_kept() -> None:
     publisher = FakePublisher()
-    writer = FakeWriter(ReportTextsError("AI_TIMEOUT", retryable=True, calls=[CALL]))
+    writer = FakeWriter(WritingError("AI_TIMEOUT", retryable=True, calls=[CALL]))
 
-    with pytest.raises(ReportTextsError):
+    with pytest.raises(WritingError):
         await WriteReportTexts(FakeSource(REPORT), writer, publisher)(TASK, is_last_attempt=False)
 
     assert [event.event_type for event in publisher.events] == ["model_usage.recorded"]
@@ -46,7 +46,7 @@ async def test_temporary_failure_is_raised_and_its_usage_is_kept() -> None:
 @pytest.mark.parametrize(
     ("error", "code"),
     [
-        (ReportTextsError("AI_TIMEOUT", retryable=True), "AI_TIMEOUT"),
+        (WritingError("AI_TIMEOUT", retryable=True), "AI_TIMEOUT"),
         (RuntimeError("secret text"), "REPORT_TEXTS_ERROR"),
     ],
 )
@@ -63,7 +63,7 @@ async def test_failure_of_the_last_attempt_is_published(error: Exception, code: 
 
 async def test_final_failure_is_published_at_once_and_not_repeated() -> None:
     publisher = FakePublisher()
-    writer = FakeWriter(ReportTextsError("AI_CONFIGURATION", retryable=False))
+    writer = FakeWriter(WritingError("AI_CONFIGURATION", retryable=False))
 
     await WriteReportTexts(FakeSource(REPORT), writer, publisher)(TASK, is_last_attempt=False)
 

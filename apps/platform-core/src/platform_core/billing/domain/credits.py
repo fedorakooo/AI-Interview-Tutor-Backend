@@ -47,13 +47,17 @@ class LedgerEntryKind(StrEnum):
 
 @dataclass(frozen=True)
 class LedgerEntry:
-    """``amount`` is in microdollars, and it is empty for usage without a known price."""
+    """``amount`` is in microdollars, and it is empty for usage without a known price.
+
+    With ``pack_id``, the interviews were taken from the pack and not from the period.
+    """
 
     entry_id: UUID
     kind: LedgerEntryKind
     workspace_id: UUID
     occurred_at: datetime
     period_id: UUID | None = None
+    pack_id: UUID | None = None
     operation_id: UUID | None = None
     interviews: int = 0
     amount: int | None = 0

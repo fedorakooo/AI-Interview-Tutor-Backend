@@ -1,7 +1,7 @@
 # End-to-end tests
 
-The suite runs the employer flow, the personal flow, the OpenAPI checks and the checks of the database roles against a
-disposable Compose stack.
+The suite runs the personal flow, the interviews, the organizations, the OpenAPI checks and the checks of the
+database roles against a disposable Compose stack.
 It guards current behaviour, so a failure means that behaviour or a public contract changed.
 
 ## Run
@@ -43,7 +43,7 @@ bash scripts/run_e2e.sh --update-snapshots
 git diff tests/e2e/snapshots
 ```
 
-OpenAPI does not describe the interview WebSocket. The employer flow checks that protocol.
+OpenAPI does not describe the interview WebSocket. `test_interview_reconnect.py` checks that protocol.
 
 ## What replaces the external services
 
@@ -69,7 +69,7 @@ Check it with, for example, `bash scripts/run_e2e.sh --no-build --stop interview
 
 - OCR and table recognition are off, because they need more models. The CV is a generated PDF with a text layer.
 - The fake LLM checks the wiring and the stored results, not the quality of prompts.
-- The flow reconnects once after a TCP reset and once while the server still holds the old connection. If a reply takes
+- `test_interview_reconnect.py` reconnects once after a TCP reset and once while the server still holds the old connection. If a reply takes
   more than 2 seconds after such a reconnect, the server answers with the retryable error `session_busy` instead, and
   the client must send the turn again or reconnect. The suite does not cover that case.
 - CI frees disk space before the build and removes the build cache after it, because of the analyze-service image.

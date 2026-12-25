@@ -59,8 +59,6 @@ def usage(outbox: InMemoryEventOutboxRepository) -> list[ModelUsageRecorded]:
 def test_operation_id_names_the_session_and_its_workspace() -> None:
     assert ModelOperation.parse(OPERATION.id) == OPERATION
     assert ModelOperation.parse(str(uuid4())) is None
-    old_path = ModelOperation(session_id=uuid4(), workspace_id=None, step_id=uuid4())
-    assert old_path.id == str(old_path.step_id)
 
 
 async def test_every_call_is_stored_also_with_the_same_operation(
@@ -76,7 +74,7 @@ async def test_every_call_is_stored_also_with_the_same_operation(
     assert {(e.session_id, e.workspace_id) for e in usage(outbox)} == {(OPERATION.session_id, OPERATION.workspace_id)}
 
 
-async def test_call_of_the_old_path_is_only_logged(
+async def test_call_without_a_session_is_only_logged(
     recorder: UsageRecorder, writer: ModelUsageWriter, outbox: InMemoryEventOutboxRepository
 ) -> None:
     recorder.record(model_call(str(uuid4())))

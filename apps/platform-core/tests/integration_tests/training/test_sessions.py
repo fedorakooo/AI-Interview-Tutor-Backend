@@ -7,8 +7,8 @@ from uuid import UUID, uuid4
 
 import httpx
 import pytest
+from contracts.interview import INTERVIEW_SESSION_AUDIENCE, InterviewContext, TrainingTemplateSnapshot
 from jwt_handler.handlers import InterviewSessionTokenVerifier
-from shared_models.interview import INTERVIEW_SESSION_AUDIENCE, InterviewContext, TrainingTemplateSnapshot
 from sqlalchemy.exc import IntegrityError
 
 from platform_core.billing.application.interview_usage import InterviewUsage

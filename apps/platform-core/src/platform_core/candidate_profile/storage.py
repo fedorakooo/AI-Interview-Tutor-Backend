@@ -26,9 +26,19 @@ class S3CvStorage(ICvStorage):
             ),
         }
 
-    async def put(self, key: str, content: bytes) -> None:
+    async def put(self, key: str, content: bytes, content_type: str = "application/pdf") -> None:
         async with self._client() as s3:
-            await s3.put_object(Bucket=self._bucket_name, Key=key, Body=content, ContentType="application/pdf")
+            await s3.put_object(Bucket=self._bucket_name, Key=key, Body=content, ContentType=content_type)
+
+    async def get(self, key: str) -> bytes | None:
+        async with self._client() as s3:
+            try:
+                found = await s3.get_object(Bucket=self._bucket_name, Key=key)
+            except s3.exceptions.NoSuchKey:
+                return None
+            async with found["Body"] as body:
+                content: bytes = await body.read()
+            return content
 
     async def delete(self, key: str) -> None:
         async with self._client() as s3:

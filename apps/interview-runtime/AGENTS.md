@@ -5,7 +5,7 @@ from the repository root. Check [layer constraints](tests/unit_tests/test_archit
 
 ## Boundaries
 
-- Keep employer and vacancy concepts in legacy adapters. Use session_id internally.
+- Use session_id internally.
 - Use I-prefixed ports and inject dependencies through the composition root. Keep public services independent.
 - Preserve the original session context on reconnect. Check access again and reject erased sessions.
 - Only the latest connection epoch may write. Redis locks alone cannot guarantee this.
@@ -22,6 +22,4 @@ from the repository root. Check [layer constraints](tests/unit_tests/test_archit
 - Keep logging outside domain. Use tests/fakes for new ports and substitute the model in agent tests.
 - Test WebSocket behavior with the application container and fakes.
 - Integration tests erase the target database. Use isolated PostgreSQL and Redis and a database ending in _test.
-- Until step 5.12, verify verdict changes against [shared cases](../../libs/contracts/tests/session_results/verdicts.json)
-  in both Core and Runtime. Regenerate intentionally with `poetry run python -m tests.fakes.verdict_samples`
-  from this directory when the rules change.
+- Keep verdict rules in Core. Runtime exposes results only for ended sessions.

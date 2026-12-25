@@ -4,7 +4,6 @@ from uuid import uuid4
 
 from src.application.dtos.session_output import SessionOutput
 from src.application.mappers.session_output_mapper import SessionOutputMapper
-from src.application.services.completion_publisher import CompletionPublisher
 from src.domain.entities.interview_connection import InterviewConnection
 from src.domain.enums.completion_reason import CompletionReason
 from src.domain.events.candidate_message import CandidateMessage
@@ -16,14 +15,8 @@ from src.domain.services.core_event_builder import CoreEventBuilder
 
 
 class SessionCloser:
-    def __init__(
-        self,
-        event_repository: IInterviewEventRepository,
-        completion_publisher: CompletionPublisher,
-        clock: Callable[[], datetime],
-    ) -> None:
+    def __init__(self, event_repository: IInterviewEventRepository, clock: Callable[[], datetime]) -> None:
         self._event_repository = event_repository
-        self._completion_publisher = completion_publisher
         self._clock = clock
 
     async def complete(
@@ -43,12 +36,8 @@ class SessionCloser:
         new_events: list[SessionEvent] = [completed] if closing is None else [closing, completed]
         has_answers = any(isinstance(event, CandidateMessage) for event in events)
         core_events = CoreEventBuilder.completed(connection.context, completed.occurred_at, has_answers=has_answers)
-        legacy_messages = self._completion_publisher.build(connection)
-        await self._event_repository.append_many(
-            connection.session_id, connection.epoch, new_events, [*legacy_messages, *core_events]
-        )
+        await self._event_repository.append_many(connection.session_id, connection.epoch, new_events, core_events)
         events.extend(new_events)
         if closing is not None:
             yield SessionOutputMapper.message_completed(closing)
         yield SessionOutputMapper.session_finished(completed)
-        await self._completion_publisher.publish(legacy_messages)

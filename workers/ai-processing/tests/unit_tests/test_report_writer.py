@@ -3,7 +3,7 @@ from ai_providers import AiConfigurationError, AiTimeoutError
 from ai_providers.testing import FakeAiModels
 from src.agent.prompts import PROMPT_VERSION
 from src.agent.report_writer import ReportWriter
-from src.application.errors import ReportTextsError
+from src.application.errors import WritingError
 
 from tests.fakes import QUOTE, make_report
 
@@ -48,14 +48,14 @@ async def test_fallback_model_is_the_stored_author() -> None:
 
 @pytest.mark.parametrize("topic_ids", [("unknown",), ("lists", "lists"), ("lists", "unknown")])
 async def test_wrong_topics_are_refused(topic_ids: tuple[str, ...]) -> None:
-    with pytest.raises(ReportTextsError) as caught:
+    with pytest.raises(WritingError) as caught:
         await ReportWriter(FakeAiModels([reply(*topic_ids)])).write(make_report())
 
     assert (caught.value.retryable, len(caught.value.calls)) == (True, 1)
 
 
 async def test_text_of_nothing_is_refused() -> None:
-    with pytest.raises(ReportTextsError) as caught:
+    with pytest.raises(WritingError) as caught:
         await ReportWriter(FakeAiModels([reply("lists", summary="\x00")])).write(make_report())
 
     assert (caught.value.code, caught.value.retryable) == ("INVALID_TEXTS", True)
@@ -63,7 +63,7 @@ async def test_text_of_nothing_is_refused() -> None:
 
 @pytest.mark.parametrize(("error", "is_retryable"), [(AiTimeoutError(), True), (AiConfigurationError(), False)])
 async def test_failure_of_the_models_keeps_its_code(error: AiTimeoutError, is_retryable: bool) -> None:
-    with pytest.raises(ReportTextsError) as caught:
+    with pytest.raises(WritingError) as caught:
         await ReportWriter(FakeAiModels([error])).write(make_report())
 
     assert (caught.value.code, caught.value.retryable) == (error.code, is_retryable)
@@ -71,7 +71,18 @@ async def test_failure_of_the_models_keeps_its_code(error: AiTimeoutError, is_re
 
 
 async def test_reply_without_the_schema_can_be_repeated() -> None:
-    with pytest.raises(ReportTextsError) as caught:
+    with pytest.raises(WritingError) as caught:
         await ReportWriter(FakeAiModels([{"summary": ""}, {"summary": ""}])).write(make_report())
 
     assert (caught.value.code, caught.value.retryable) == ("AI_INVALID_OUTPUT", True)
+
+
+async def test_prompt_explains_that_the_coverage_is_newer_than_the_reasoning() -> None:
+    models = FakeAiModels([reply("lists")])
+
+    await ReportWriter(models).write(make_report())
+
+    [prompt] = models.prompts
+    assert "'covered' lists the subtopics" in prompt and "it is final" in prompt
+    assert "ignore what it says about things that were not mentioned" in prompt
+    assert '"covered": ' in prompt and '"missed": ' in prompt

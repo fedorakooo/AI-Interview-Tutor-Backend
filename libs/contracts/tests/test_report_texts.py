@@ -1,10 +1,10 @@
 from uuid import UUID
 
 import pytest
+from contracts.assessment.report_texts import ReportTexts, ReportTopicText
+from contracts.assessment.views import SessionMessageView
+from contracts.messaging import ReportTextsCompleted, ReportTextsCompletedPayload, ReportTextsRequested
 from pydantic import ValidationError
-from shared_models.assessment.report_texts import ReportTexts, ReportTopicText
-from shared_models.assessment.views import SessionMessageView
-from shared_models.messaging import ReportTextsCompleted, ReportTextsCompletedPayload, ReportTextsRequested
 
 ASSESSMENT_ID = UUID(int=1)
 

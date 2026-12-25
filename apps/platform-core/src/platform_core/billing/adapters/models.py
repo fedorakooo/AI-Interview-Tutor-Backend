@@ -43,6 +43,8 @@ class SubscriptionORM(Base):
     period_end: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     seats: Mapped[int | None]
     interviews_per_seat: Mapped[int | None]
+    # The online subscription that gave the plan. It is empty when the platform team gave it.
+    paid_subscription_id: Mapped[str | None] = mapped_column(ForeignKey("paid_subscriptions.id"))
     # The end of the plan that the owner and the admins were already told about.
     end_notice_for: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
@@ -127,11 +129,14 @@ class UsageReservationORM(Base):
         CheckConstraint("amount > 0", name="ck_usage_reservations_amount"),
         UniqueConstraint("operation_id", name="uq_usage_reservations_operation_id"),
         Index("ix_usage_reservations_period_id", "period_id"),
+        Index("ix_usage_reservations_pack_id", "pack_id"),
     )
 
     id: Mapped[UUID] = mapped_column(primary_key=True)
     operation_id: Mapped[UUID]
     period_id: Mapped[UUID] = mapped_column(ForeignKey("usage_periods.id", ondelete="CASCADE"))
+    # The interview is counted in this pack and not in the period.
+    pack_id: Mapped[UUID | None] = mapped_column(ForeignKey("interview_packs.id", ondelete="CASCADE"))
     amount: Mapped[int]
     status: Mapped[str] = mapped_column(String(16))
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
@@ -139,6 +144,18 @@ class UsageReservationORM(Base):
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
     )
+
+
+class QuizUseORM(Base):
+    """A quiz that counts in a period. There is no key of the quiz, because its use outlives the deleted quiz."""
+
+    __tablename__ = "quiz_uses"
+    __table_args__ = (Index("ix_quiz_uses_period_id", "period_id"),)
+
+    quiz_id: Mapped[UUID] = mapped_column(primary_key=True)
+    period_id: Mapped[UUID] = mapped_column(ForeignKey("usage_periods.id", ondelete="CASCADE"))
+    is_returned: Mapped[bool] = mapped_column(server_default=text("false"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
 class CreditLedgerORM(Base):
@@ -167,6 +184,7 @@ class CreditLedgerORM(Base):
         CheckConstraint("unpriced = (amount_microdollars IS NULL)", name="ck_credit_ledger_unpriced"),
         UniqueConstraint("entry_id", name="uq_credit_ledger_entry_id"),
         Index("ix_credit_ledger_period_id", "period_id"),
+        Index("ix_credit_ledger_pack_id", "pack_id"),
         Index("ix_credit_ledger_workspace_id", "workspace_id"),
     )
 
@@ -175,6 +193,7 @@ class CreditLedgerORM(Base):
     kind: Mapped[str] = mapped_column(String(32))
     workspace_id: Mapped[UUID]
     period_id: Mapped[UUID | None]
+    pack_id: Mapped[UUID | None]
     operation_id: Mapped[UUID | None]
     interviews: Mapped[int] = mapped_column(server_default=text("0"))
     provider: Mapped[str | None] = mapped_column(String(64))

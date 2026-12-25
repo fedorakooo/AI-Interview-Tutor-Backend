@@ -1,0 +1,43 @@
+{
+  "event_id": "00000000-0000-4000-8000-000000000043",
+  "event_type": "quiz.generated",
+  "schema_version": 1,
+  "occurred_at": "2026-12-23T10:01:00Z",
+  "correlation_id": "00000000-0000-4000-8000-000000000041",
+  "workspace_id": "00000000-0000-4000-8000-000000000003",
+  "payload": {
+    "quiz_id": "00000000-0000-4000-8000-000000000041",
+    "questions": [
+      {
+        "type": "single_choice",
+        "prompt": "Which type keeps the order of its items?",
+        "choices": [
+          {
+            "text": "list",
+            "is_correct": true
+          },
+          {
+            "text": "set",
+            "is_correct": false
+          }
+        ],
+        "reference_answer": null,
+        "rubric": [],
+        "explanation": "A list keeps the order of insertion."
+      },
+      {
+        "type": "open_question",
+        "prompt": "When is a tuple better than a list?",
+        "choices": [],
+        "reference_answer": "When the items must not change.",
+        "rubric": [
+          "Names immutability",
+          "Names a use as a key"
+        ],
+        "explanation": null
+      }
+    ],
+    "prompt_version": "quiz-1",
+    "model": "openai:gpt-4o-mini"
+  }
+}

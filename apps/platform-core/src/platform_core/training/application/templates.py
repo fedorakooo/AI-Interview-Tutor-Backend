@@ -2,7 +2,7 @@ from collections.abc import Callable
 from datetime import UTC, datetime
 from uuid import UUID
 
-from platform_core.training.application.content import TemplateContent
+from platform_core.training.application.content import TemplateContent, check_evidence_fits
 from platform_core.training.application.drafting import Drafting
 from platform_core.training.application.generated_draft import build_content
 from platform_core.training.application.interfaces import (
@@ -70,6 +70,7 @@ class CreateTemplate(_UseCase):
     async def __call__(self, workspace_id: UUID, user_id: UUID, content: TemplateContent) -> TemplateDetails:
         async with self._unit_of_work() as uow:
             await require_access(workspace_id, user_id, Permission.MANAGE_TEMPLATES, uow)
+            check_evidence_fits(content.template)
             return await _create(workspace_id, user_id, content, uow, is_generated=False)
 
 
@@ -102,6 +103,7 @@ class SaveDraft(_UseCase):
         async with self._unit_of_work() as uow:
             await require_access(workspace_id, user_id, Permission.MANAGE_TEMPLATES, uow)
             template = await _get(workspace_id, template_id, uow, for_update=True)
+            check_evidence_fits(content.template)
             template.save_draft(content, datetime.now(UTC))
             await uow.templates.save(template)
             _record(uow, "training.template_draft_saved", template, user_id)
@@ -114,6 +116,7 @@ class PublishTemplate(_UseCase):
             await require_access(workspace_id, user_id, Permission.MANAGE_TEMPLATES, uow)
             template = await _get(workspace_id, template_id, uow, for_update=True)
             version = template.publish(user_id, datetime.now(UTC))
+            check_evidence_fits(version.content.template)
             await uow.templates.add_version(version)
             await uow.templates.save(template)
             _record(uow, "training.template_published", template, user_id, version=version.number)

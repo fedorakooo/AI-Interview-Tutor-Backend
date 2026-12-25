@@ -1,7 +1,14 @@
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import datetime, timedelta
 from enum import StrEnum
+from typing import Final
 from uuid import UUID, uuid4
+
+# 24 months with a leap day.
+INACTIVE_ACCOUNT_LIFETIME: Final = timedelta(days=731)
+INACTIVITY_NOTICE_PERIOD: Final = timedelta(days=30)
+# The activity is stored at most this often, so an active person causes no write on every sign-in.
+ACTIVITY_PRECISION: Final = timedelta(days=1)
 
 
 class PlatformRole(StrEnum):
@@ -22,6 +29,21 @@ class Consent:
     kind: ConsentKind
     document_version: str
     accepted_at: datetime
+
+
+class DeletionReason(StrEnum):
+    REQUESTED = "requested"
+    INACTIVE = "inactive"
+
+
+@dataclass(frozen=True)
+class AccountDeletion:
+    """A deleted account whose files and interviews are still being erased outside the database."""
+
+    id: UUID
+    user_id: UUID
+    reason: DeletionReason
+    requested_at: datetime
 
 
 @dataclass(frozen=True)
@@ -50,11 +72,16 @@ class User:
     role: PlatformRole
     is_blocked: bool
     is_email_verified: bool
-    subscription_tier: str
     mfa_secret: str | None
     auth_version: int
     created_at: datetime
     modified_at: datetime
+    last_active_at: datetime
+    inactivity_notice_at: datetime | None
+
+    def deletes_at(self, notice_at: datetime) -> datetime:
+        """Return when the account ends if nobody signs in. A late notice moves the end too."""
+        return max(self.last_active_at + INACTIVE_ACCOUNT_LIFETIME, notice_at + INACTIVITY_NOTICE_PERIOD)
 
     def set_password(self, hashed_password: str) -> None:
         self.hashed_password = hashed_password
@@ -70,6 +97,13 @@ class User:
         if is_blocked != self.is_blocked:
             self.is_blocked = is_blocked
             self.auth_version += 1
+
+    def make_administrator(self) -> bool:
+        if self.role == PlatformRole.PLATFORM_ADMIN:
+            return False
+        self.role = PlatformRole.PLATFORM_ADMIN
+        self.auth_version += 1
+        return True
 
     def set_mfa_secret(self, secret: str) -> None:
         self.mfa_secret = secret

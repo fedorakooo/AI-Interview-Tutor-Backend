@@ -1,5 +1,5 @@
 import pytest
-from shared_models.messaging.send_email import REQUIRED_EMAIL_PARAMS, EmailTemplate
+from contracts.messaging.send_email import REQUIRED_EMAIL_PARAMS, EmailTemplate
 from src.application.templates import TEMPLATES, render
 
 LINK = "https://example.com/page?token=a&b=1"
@@ -34,10 +34,10 @@ def test_values_cannot_add_markup_headers_or_placeholders() -> None:
     assert "{link}" in email.subject
 
 
-def test_feedback_keeps_its_paragraphs() -> None:
-    email = render(EmailTemplate.CANDIDATE_FEEDBACK, {"text": "Great work!\n\nGood luck"})
-    assert email.text == "Great work!\n\nGood luck"
-    assert "<p>Great work!</p><p>Good luck</p>" in email.html
+def test_lines_of_a_template_become_paragraphs() -> None:
+    email = render(EmailTemplate.PASSWORD_RESET, {"link": LINK})
+    assert "reset your password.\n\nIf it was not you" in email.text
+    assert "reset your password.</p><p>If it was not you" in email.html
 
 
 def test_repr_hides_the_content() -> None:

@@ -7,33 +7,28 @@ from uuid import uuid4
 import httpx
 
 PLATFORM_CORE_URL = "http://platform-core:8000"
-USER_MANAGEMENT_URL = "http://user-management:8000"
 INTERVIEW_URL = "http://interview-service:8001"
 INTERVIEW_WS_URL = "ws://interview-service:8001/api/v1/interview/ws"
 FAKE_LLM_URL = "http://fake-llm:8080"
 FAKE_SES_URL = "http://fake-ses:8080"
 
-# The routes of the gateway in the Infra repository; the longest matching prefix wins there and here.
-ROUTES = {
-    "/api/v1/auth/": PLATFORM_CORE_URL,
-    "/api/v1/user/": PLATFORM_CORE_URL,
-    "/api/v1/users": PLATFORM_CORE_URL,
-    "/api/v1/billing/": PLATFORM_CORE_URL,
-    "/api/v1/privacy/": USER_MANAGEMENT_URL,
-    "/api/v1/admin/": USER_MANAGEMENT_URL,
-    "/api/v1/workspaces": PLATFORM_CORE_URL,
-    "/api/v1/workspace-invitations/": PLATFORM_CORE_URL,
-    "/api/v1/orgs": PLATFORM_CORE_URL,
-    "/api/v1/organizations/": USER_MANAGEMENT_URL,
-    "/api/public/": USER_MANAGEMENT_URL,
-}
+# The routes of the gateway in the Infra repository.
+ROUTES = (
+    "/api/v1/auth/",
+    "/api/v1/user/",
+    "/api/v1/users",
+    "/api/v1/billing/",
+    "/api/v1/workspaces",
+    "/api/v1/workspace-invitations/",
+)
 
 PASSWORD = "E2e-Passw0rd"
 
 
 def absolute_url(path: str) -> str:
-    """Choose the service that the gateway would choose."""
-    return ROUTES[max((prefix for prefix in ROUTES if path.startswith(prefix)), key=len)] + path
+    """Return the address behind the gateway, which sends only the known routes to Platform Core."""
+    assert path.startswith(ROUTES), f"The gateway has no route for {path}"
+    return PLATFORM_CORE_URL + path
 
 
 class ApiClient:
@@ -99,6 +94,20 @@ class ApiClient:
         user = self.sign_up()
         self.call("POST", f"/api/v1/auth/verify-email/{self.wait_for_email_token(user['email'])}")
         return user, self.log_in(user["username"])["access_token"]
+
+    def upload_cv(self, token: str, workspace_id: str, file: tuple[str, bytes, str]) -> dict[str, Any]:
+        """Agree to the analysis, upload a CV and return the finished analysis."""
+        [consent] = self.call("GET", "/api/v1/user/me/consents", token=token)
+        accepted = {"kind": consent["kind"], "document_version": consent["document_version"]}
+        self.call("POST", "/api/v1/user/me/consents", expect=201, token=token, json=accepted)
+        url = f"/api/v1/workspaces/{workspace_id}/cvs"
+        cv = self.call("POST", url, expect=202, token=token, files={"file": file})
+
+        def finished() -> dict[str, Any] | None:
+            found = self.call("GET", f"{url}/{cv['id']}", token=token)
+            return found if found["status"] != "pending" else None
+
+        return wait_until(finished, description="the CV analysis", timeout=180)
 
     def count_llm_tokens(self) -> tuple[int, int]:
         """Return the input and the output tokens of all the replies of the fake LLM server."""

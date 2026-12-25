@@ -15,7 +15,7 @@ class ReservationStatus(StrEnum):
 
 @dataclass
 class Reservation:
-    """Interviews that one operation holds in the period where it was created.
+    """Interviews that one operation holds in the period where it was created, or in a pack when ``pack_id`` is set.
 
     The messages about an interview come in any order and more than once, and every order gives the same result: a
     refund is final, a charge wins over a release, and a repeated change does nothing. Every method returns the change
@@ -28,6 +28,7 @@ class Reservation:
     amount: int
     expires_at: datetime
     status: ReservationStatus = ReservationStatus.RESERVED
+    pack_id: UUID | None = None
     id: UUID = field(default_factory=uuid4)
 
     def settle(self, started_at: datetime) -> UsageChange | None:
