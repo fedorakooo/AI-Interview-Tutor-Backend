@@ -7,8 +7,6 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class PostgresSettings(BaseSettings):
-    """Postgres connection settings."""
-
     user: str
     host: str
     port: str
@@ -23,8 +21,6 @@ class PostgresSettings(BaseSettings):
 
 
 class SQLAlchemySettings(BaseSettings):
-    """SQLAlchemy configuration settings."""
-
     echo: bool = False
     pool_size: int = 5
     max_overflow: int = 10
@@ -32,8 +28,6 @@ class SQLAlchemySettings(BaseSettings):
 
 
 class LoggerSettings(BaseSettings):
-    """Logging configuration settings."""
-
     logging_config: dict[str, Any] = {}
 
     @classmethod
@@ -49,8 +43,6 @@ class LoggerSettings(BaseSettings):
 
 
 class JWTSettings(BaseSettings):
-    """JWT settings."""
-
     public_key: str
     private_key: str
 
@@ -93,8 +85,6 @@ class PlatformCoreSettings(BaseSettings):
 
 
 class S3Settings(BaseSettings):
-    """S3 connection settings."""
-
     access_key: str = ""
     secret_access_key: str = ""
     endpoint_url: str = "http://localstack:4566"
@@ -106,8 +96,6 @@ class S3Settings(BaseSettings):
 
 
 class RabbitMQSettings(BaseSettings):
-    """RabbitMQ connection settings."""
-
     port: int
     host: str
     user: str
@@ -128,8 +116,6 @@ class RabbitMQSettings(BaseSettings):
 
 
 class Settings(BaseSettings):
-    """Application settings container."""
-
     environment: str = "development"
     debug: bool = True
     cors_allowed_origins: list[str] = Field(default_factory=lambda: ["http://localhost:3000", "http://localhost"])

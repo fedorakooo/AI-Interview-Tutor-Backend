@@ -1,5 +1,3 @@
-"""Authentication for non-browser service-to-service calls."""
-
 from __future__ import annotations
 
 import hmac

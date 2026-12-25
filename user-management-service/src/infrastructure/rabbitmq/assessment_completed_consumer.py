@@ -1,5 +1,3 @@
-"""Consume authoritative Interview Service assessment completion events."""
-
 import asyncio
 import logging
 

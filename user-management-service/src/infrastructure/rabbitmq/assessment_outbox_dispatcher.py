@@ -1,5 +1,3 @@
-"""Publish the messages of the durable assessment outbox."""
-
 import asyncio
 import logging
 from uuid import UUID

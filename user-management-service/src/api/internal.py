@@ -1,5 +1,3 @@
-"""Private API consumed by trusted backend services, never by browsers."""
-
 from typing import Annotated
 from uuid import UUID
 

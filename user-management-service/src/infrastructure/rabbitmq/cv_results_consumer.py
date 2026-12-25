@@ -1,5 +1,3 @@
-"""Consume the results of the CV worker for the attempts of the hiring flow."""
-
 import asyncio
 import logging
 from datetime import timedelta
