@@ -1,4 +1,4 @@
-"""TEMP(step-5.12): events of the old hiring flow."""
+# TEMP(step-5.12): events of the old hiring flow.
 
 from typing import Literal
 from uuid import UUID
