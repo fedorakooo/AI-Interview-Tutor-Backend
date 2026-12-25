@@ -1,5 +1,3 @@
-"""Texts of the emails from section 8 of docs/mvp-spec.md."""
-
 from collections.abc import Mapping
 from dataclasses import dataclass
 from html import escape
