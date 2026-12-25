@@ -17,7 +17,7 @@ async def transcript(admin: Session, feedback_id: str) -> httpx.Response:
 
 
 async def test_complaint_reaches_the_platform_team_and_changes_no_score(reports: Reports) -> None:
-    robin, admin = await reports.person("robin"), await reports.identity.sign_up("admin", role="ADMIN")
+    robin, admin = await reports.person("robin"), await reports.identity.sign_up("admin", role="PLATFORM_ADMIN")
     personal = await reports.personal(robin)
     session_id = await reports.finished_report(robin)
     before = (await reports.assessment(session_id), await reports.details(session_id))
@@ -36,7 +36,7 @@ async def test_complaint_reaches_the_platform_team_and_changes_no_score(reports:
 
 
 async def test_transcript_needs_the_permission_of_the_author(reports: Reports) -> None:
-    robin, admin = await reports.person("robin"), await reports.identity.sign_up("admin", role="ADMIN")
+    robin, admin = await reports.person("robin"), await reports.identity.sign_up("admin", role="PLATFORM_ADMIN")
     personal = await reports.personal(robin)
     session_id = await reports.finished_report(robin)
     feedback_id = (await reports.complain(personal, robin, session_id)).json()["id"]
@@ -62,7 +62,7 @@ async def test_transcript_needs_the_permission_of_the_author(reports: Reports) -
 
 
 async def test_permission_that_is_taken_back_during_the_request_counts(reports: Reports) -> None:
-    robin, admin = await reports.person("robin"), await reports.identity.sign_up("admin", role="ADMIN")
+    robin, admin = await reports.person("robin"), await reports.identity.sign_up("admin", role="PLATFORM_ADMIN")
     personal = await reports.personal(robin)
     session_id = await reports.finished_report(robin)
     created = await reports.complain(personal, robin, session_id, transcript_access_granted=True)
@@ -77,7 +77,7 @@ async def test_permission_that_is_taken_back_during_the_request_counts(reports: 
 
 
 async def test_transcript_that_cannot_be_read_is_not_recorded_as_opened(reports: Reports) -> None:
-    robin, admin = await reports.person("robin"), await reports.identity.sign_up("admin", role="ADMIN")
+    robin, admin = await reports.person("robin"), await reports.identity.sign_up("admin", role="PLATFORM_ADMIN")
     session_id = await reports.finished_report(robin)
     created = await reports.complain(await reports.personal(robin), robin, session_id, transcript_access_granted=True)
     feedback_id = created.json()["id"]

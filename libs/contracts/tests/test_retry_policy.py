@@ -1,4 +1,4 @@
-from shared_models.messaging.retry_policy import get_retry_count
+from contracts.messaging.retry_policy import get_retry_count
 
 
 class TestGetRetryCount:

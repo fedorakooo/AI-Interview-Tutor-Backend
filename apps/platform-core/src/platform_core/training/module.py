@@ -6,9 +6,9 @@ from datetime import timedelta
 
 import httpx
 from ai_providers import AiModels, AiProviderSettings
+from contracts.interview import INTERVIEW_SESSION_AUDIENCE
 from fastapi import APIRouter
 from jwt_handler.handlers import InterviewSessionTokenIssuer
-from shared_models.interview import INTERVIEW_SESSION_AUDIENCE
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from platform_core.billing.public import IInterviewUsage
@@ -21,7 +21,7 @@ from platform_core.platform.http.internal import InternalServiceGuard
 from platform_core.platform.messaging.consumer import Subscription
 from platform_core.training.adapters.catalogue_files import read_catalogue
 from platform_core.training.adapters.runtime_erasure import RuntimeData
-from platform_core.training.adapters.template_drafter import AiTemplateDrafter
+from platform_core.training.adapters.template_drafter import AiTemplateDrafter, AiTopicWriter
 from platform_core.training.adapters.unit_of_work import TrainingUnitOfWork
 from platform_core.training.api.draft_routes import create_interview_drafts_router
 from platform_core.training.api.errors import TRAINING_ERRORS
@@ -36,8 +36,8 @@ from platform_core.training.application.erasure import (
     EraseSessionsOfAccount,
     LimitSessionsOfFormerMember,
 )
-from platform_core.training.application.interfaces import IInterviewSessions
-from platform_core.training.application.interview_drafts import DeleteOldDrafts, DraftInterview
+from platform_core.training.application.interfaces import IInterviewDrafts, IInterviewSessions
+from platform_core.training.application.interview_drafts import DeleteOldDrafts, DraftChosenTopics, DraftInterview
 from platform_core.training.application.session_events import SessionEvents
 from platform_core.training.application.sessions import (
     ExpireSessions,
@@ -67,6 +67,7 @@ class TrainingModule:
     background_tasks: Sequence[BackgroundTask]
     subscription: Subscription
     sessions: IInterviewSessions
+    interview_drafts: IInterviewDrafts
     deletion_step: IAccountDeletionStep
     workspace_step: IWorkspaceStep
     retention_step: IRetentionStep
@@ -155,6 +156,14 @@ def build_training(
             settings.rabbitmq.interview_events_queue_name
         ),
         sessions=sessions,
+        interview_drafts=DraftChosenTopics(
+            unit_of_work,
+            drafting,
+            AiTopicWriter(models, settings.training.draft_timeout_seconds),
+            usage,
+            draft_lifetime,
+            clock,
+        ),
         deletion_step=EraseSessionsOfAccount(TrainingUnitOfWork.sharing, clock),
         workspace_step=LimitSessionsOfFormerMember(TrainingUnitOfWork.sharing, clock),
         retention_step=DeleteOldSessions(TrainingUnitOfWork.sharing, clock),

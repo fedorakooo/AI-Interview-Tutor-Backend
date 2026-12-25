@@ -1,10 +1,10 @@
 from datetime import datetime
 from uuid import UUID
 
-from sqlalchemy import CheckConstraint, DateTime, ForeignKey, Index, String, UniqueConstraint, func, text
+from sqlalchemy import CheckConstraint, DateTime, Enum, ForeignKey, Index, String, UniqueConstraint, func, text
 from sqlalchemy.orm import Mapped, mapped_column
 
-from platform_core.identity.legacy_roles import UserRole
+from platform_core.identity.entities import PlatformRole
 from platform_core.platform.db.base import Base
 
 UTC_NOW = text("TIMEZONE('utc', now())")
@@ -21,10 +21,9 @@ class UserORM(Base):
     hashed_password: Mapped[str]
     phone_number: Mapped[str] = mapped_column(unique=True)
     email: Mapped[str] = mapped_column(unique=True)
-    role: Mapped[UserRole]
+    role: Mapped[PlatformRole] = mapped_column(Enum(PlatformRole, name="userrole"))
     is_blocked: Mapped[bool] = mapped_column(default=False)
     is_email_verified: Mapped[bool] = mapped_column(server_default=text("false"))
-    subscription_tier: Mapped[str] = mapped_column(String(32), server_default="free")
     mfa_secret: Mapped[str | None] = mapped_column(String(128))
     auth_version: Mapped[int] = mapped_column(server_default="0")
     created_at: Mapped[datetime] = mapped_column(server_default=UTC_NOW)

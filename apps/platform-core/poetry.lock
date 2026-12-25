@@ -900,6 +900,24 @@ files = [
 ]
 
 [[package]]
+name = "contracts"
+version = "0.1.0"
+description = "Contracts between Platform Core, Interview Runtime and the workers"
+optional = false
+python-versions = ">=3.12,<4"
+groups = ["main"]
+files = []
+develop = true
+
+[package.dependencies]
+aio-pika = "^9.5.7"
+pydantic = "^2.11.7"
+
+[package.source]
+type = "directory"
+url = "../../libs/contracts"
+
+[[package]]
 name = "cryptography"
 version = "51.0.1"
 description = "cryptography is a package which provides cryptographic recipes and primitives to Python developers."
@@ -973,8 +991,8 @@ files = [
 
 [package.dependencies]
 cffi = [
+    {version = ">=2.0.0", markers = "platform_python_implementation != \"PyPy\""},
     {version = ">=2.1.1", markers = "python_full_version >= \"3.15.0\" and platform_python_implementation != \"PyPy\""},
-    {version = ">=2.0.0", markers = "python_full_version < \"3.15.0\" and platform_python_implementation != \"PyPy\""},
 ]
 
 [package.extras]
@@ -1206,8 +1224,8 @@ files = [
 [package.dependencies]
 httpx2 = ">=2.0"
 pydantic = [
-    {version = ">=2.14", markers = "python_version >= \"3.15\""},
     {version = ">=2.10"},
+    {version = ">=2.14", markers = "python_version >= \"3.15\""},
 ]
 
 [package.extras]
@@ -1227,8 +1245,8 @@ files = [
 
 [package.dependencies]
 cryptography = [
-    {version = ">=41.0.5", markers = "python_version >= \"3.14\""},
     {version = ">=38.0.3", markers = "python_version < \"3.14\""},
+    {version = ">=41.0.5", markers = "python_version >= \"3.14\""},
 ]
 pyasn1-modules = ">=0.2.1"
 requests = {version = ">=2.30.0,<3.0.0", optional = true, markers = "extra == \"requests\""}
@@ -3006,24 +3024,6 @@ botocore = ">=1.37.4,<2.0a.0"
 crt = ["botocore[crt] (>=1.37.4,<2.0a.0)"]
 
 [[package]]
-name = "shared-models"
-version = "0.1.0"
-description = "Shared CV and messaging models for AI Interview Tutor microservices"
-optional = false
-python-versions = ">=3.12,<4"
-groups = ["main"]
-files = []
-develop = true
-
-[package.dependencies]
-aio-pika = "^9.5.7"
-pydantic = "^2.11.7"
-
-[package.source]
-type = "directory"
-url = "../../libs/contracts"
-
-[[package]]
 name = "six"
 version = "1.17.0"
 description = "Python 2 and 3 compatibility utilities"
@@ -3749,4 +3749,4 @@ propcache = ">=0.2.1"
 [metadata]
 lock-version = "2.1"
 python-versions = "^3.12"
-content-hash = "248707ab9728ed26aa9764d747cae70580f408788bedbc0e9b02d5f6680243c1"
+content-hash = "931147456b2b53e51cc57d75564962db436b9afea0afd4c7ca4ab1884d65b9d3"

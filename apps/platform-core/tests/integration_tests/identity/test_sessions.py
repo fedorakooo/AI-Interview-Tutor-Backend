@@ -50,7 +50,7 @@ async def test_refresh_token_works_once_when_two_requests_race(identity: Identit
 
 
 async def test_token_kinds_are_not_interchangeable(identity: Identity) -> None:
-    admin = await identity.sign_up(role="ADMIN")
+    admin = await identity.sign_up(role="PLATFORM_ADMIN")
     access_token, admin.access_token = admin.access_token, admin.refresh_token
     for method, path in (
         ("GET", "/user/me/"),
@@ -88,7 +88,7 @@ async def test_request_without_a_usable_token_is_rejected(identity: Identity, to
 
 
 @pytest.mark.parametrize("version", [{}, {"auth_version": 0}])
-async def test_tokens_issued_by_the_old_service_still_work(
+async def test_tokens_with_the_oldest_claims_still_work(
     identity: Identity, token_handler: JWTTokenHandler, version: dict[str, int]
 ) -> None:
     """The claims are written out, so a change of the format in Core fails here."""
@@ -100,14 +100,30 @@ async def test_tokens_issued_by_the_old_service_still_work(
     assert (await robin.refresh()).status_code == 200
 
 
-async def test_new_tokens_keep_the_old_format(identity: Identity, token_handler: JWTTokenHandler) -> None:
-    admin = await identity.sign_up(role="ADMIN")
+async def test_tokens_hold_only_these_claims(identity: Identity, token_handler: JWTTokenHandler) -> None:
+    admin = await identity.sign_up(role="PLATFORM_ADMIN")
     base = {"id": str(admin.user_id), "username": "robin", "auth_version": 0}
     claims = [dict(token_handler.decode_jwt(token)) for token in (admin.access_token, admin.refresh_token)]
     for item in claims:
         assert item.pop("exp") and item.pop("iat") and item.pop("jti")
-    # The old service and the frontend know the platform administrator as ADMIN.
     assert claims == [
-        {**base, "type": "ACCESS", "role": "ADMIN", "is_blocked": False},
+        {**base, "type": "ACCESS", "role": "PLATFORM_ADMIN", "is_blocked": False},
         {**base, "type": "REFRESH"},
     ]
+
+
+async def test_tokens_from_before_the_new_role_names_require_a_new_login(
+    identity: Identity, token_handler: JWTTokenHandler
+) -> None:
+    """The migration d0f2a4b6c8e1 renames ADMIN and raises ``auth_version`` of the platform administrators."""
+    admin = await identity.sign_up(role="PLATFORM_ADMIN")
+    base = {"id": str(admin.user_id), "username": "robin", "auth_version": 0}
+    admin.access_token = encode(token_handler, {**base, "role": "ADMIN", "is_blocked": False, "type": "ACCESS"})
+    admin.refresh_token = encode(token_handler, {**base, "type": "REFRESH"})
+    await identity.query("UPDATE users SET auth_version = 1")
+
+    assert (await admin.request("GET", "/users")).status_code == 401
+    assert (await admin.refresh()).status_code == 401
+    await admin.log_in()
+    assert token_handler.decode_jwt(admin.access_token)["role"] == "PLATFORM_ADMIN"
+    assert (await admin.request("GET", "/users")).status_code == 200

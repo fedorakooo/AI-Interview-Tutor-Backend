@@ -2,6 +2,7 @@
 
 # Live: Other documents
 
+- [Спецификация MVP: Personal и Team](mvp-spec.md) - Target behaviour of the MVP for the Personal and Team editions, with the decisions behind it. (active)
 - [План перехода бекенда AI Interview Tutor на целевую архитектуру](migration-plan.md) - Steps of the backend migration to Platform Core with the state and the proven acceptance criteria of each one. (active)
 
 # No status: docs
@@ -12,7 +13,6 @@
 - [Test baseline (migration step 0.2)](baseline.md)
 - [Candidate Beta — Agent Specification](candidate-beta-spec.md)
 - [Candidate Beta — Codebase Gap Analysis](mvp-gap-analysis.md)
-- [Спецификация MVP: Personal и Team](mvp-spec.md)
 
 # No status: docs/adr
 
@@ -28,3 +28,7 @@
 - [Domain Docs](agents/domain.md)
 - [Issue tracker: GitHub](agents/issue-tracker.md)
 - [Triage Labels](agents/triage-labels.md)
+
+# Archive
+
+- [Load test (migration step 4.4)](load-test.md) - Results of the load test of the interviews, the faults it found and what it does not cover. (done)

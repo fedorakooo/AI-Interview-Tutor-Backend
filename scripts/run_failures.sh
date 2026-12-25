@@ -41,9 +41,9 @@ scenario() {
   compose run --rm --no-deps -T e2e-tests python /failures/failures.py "$@"
 }
 
-services=(platform-core user-management interview-service ai-processing-service notification-service fake-llm fake-ses)
+services=(platform-core interview-service ai-processing-service notification-service fake-llm fake-ses)
 if [[ "$build" == true ]]; then
-  compose build platform-core-migrations platform-core user-management interview-migrations interview-service \
+  compose build platform-core-migrations platform-core interview-migrations interview-service \
     ai-processing-service notification-service e2e-tests
 fi
 if [[ "${KEEP_STACK:-false}" != true ]]; then

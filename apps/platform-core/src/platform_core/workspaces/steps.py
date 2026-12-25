@@ -32,10 +32,6 @@ class IWorkspaceStep(ABC):
         """An accepted invitation gives its seat to the member, so it does not take another one."""
 
     @abstractmethod
-    async def member_added(self, workspace_id: UUID, user_id: UUID, uow: SqlAlchemyUnitOfWork) -> None:
-        """TEMP(step-5.12): follows ``member_joined`` when the old route adds a person without an invitation."""
-
-    @abstractmethod
     async def member_left(self, workspace_id: UUID, user_id: UUID, uow: SqlAlchemyUnitOfWork) -> None: ...
 
 

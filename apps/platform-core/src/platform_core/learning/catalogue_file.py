@@ -6,8 +6,8 @@ from datetime import date
 from pathlib import Path
 from typing import Annotated, Final, Self
 
+from contracts.interview import InterviewLanguage, InterviewLevel
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field, StringConstraints, model_validator
-from shared_models.interview import InterviewLanguage, InterviewLevel
 
 from platform_core.learning.addresses import get_public_host
 from platform_core.learning.entities import SourceFormat

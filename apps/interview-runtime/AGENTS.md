@@ -2,15 +2,15 @@
 
 ## 1. Purpose and boundaries
 
-Runs the AI-led structured interview of a candidate over WebSocket and builds the assessment report.
+Runs the AI-led structured training interview over WebSocket and keeps its journal. Platform Core creates the session and builds the report.
 
 | In scope | Out of scope |
 |---|---|
-| Interview session lifecycle, event journal, turn flow | Vacancies, templates, users, invitations (user-management-service) |
-| Evidence collection, assessment report, candidate feedback | CV analysis (analyze-service) and the storage of its results (Platform Core, read over HTTP) |
-| Template draft generation from recruiter text | Notifications (notification-service) |
+| Interview session lifecycle, event journal, turn flow | Users, workspaces, templates, limits, reports (Platform Core) |
+| Evidence collection and coverage of the topics | CV analysis (analyze-service) and the storage of its results (Platform Core, read over HTTP) |
+| Hints, and the cost of the model calls | Texts of the reports (ai-processing-service), notifications (notification-service) |
 
-Cross-service contracts live in `libs/contracts` (Python package `shared_models`) (template, context, `AssessmentCompleted`, views and requests, the `Verdict` and `EvidenceLevel` enums). The session journal, evidence and the assessment are the internal model of this service: the model lives in `domain` and the stored documents are described by pydantic schemas in `infrastructure/documents/`. The report views in `shared_models` (`EvidenceView`, `FocusAssessmentView` and others) are separate wire models with the same JSON shape.
+Cross-service contracts live in `libs/contracts` (Python package `contracts`): the interview context and template, the messages for Core and the `EvidenceLevel` enum. The session journal and the evidence are the internal model of this service: the model lives in `domain` and the stored documents are described by pydantic schemas in `infrastructure/documents/`.
 
 ## 2. Layer map
 
@@ -29,7 +29,7 @@ src/
 
 Allowed imports (row imports column):
 
-| | domain | application | agents | infrastructure | api | app | shared_models | third-party |
+| | domain | application | agents | infrastructure | api | app | contracts | third-party |
 |---|---|---|---|---|---|---|---|---|
 | **domain** | yes | no | no | no | no | no | **no** | **no (stdlib only)** |
 | **application** | yes | yes | no | no | no | no | views and requests only | no AI libraries, no drivers |
@@ -44,9 +44,8 @@ Top-level modules `src/config.py`, `src/logger.py` and `src/main.py` stay where 
 - `src.logger` configures logging and is imported only by `src.main` and `app`.
 - `src.main` is the entry point and may import any layer; nothing imports it.
 
-- Libraries from `libs/` other than `shared_models` (for example `jwt_handler`) are imported only by `infrastructure` and `app`. Tokens are verified by an adapter behind a port.
+- Libraries from `libs/` other than `contracts` (for example `jwt_handler`) are imported only by `infrastructure` and `app`. Tokens are verified by an adapter behind a port.
 - `api` receives services through the `ApiContainer` protocol in `api/dependencies/`, not by importing `app`.
-- `api` maps service DTOs to contract schemas (for example the template draft DTO to `AssessmentTemplateSnapshot`), so `application` does not import the contract template.
 
 `tests/unit_tests/test_architecture.py` enforces this table.
 
@@ -65,22 +64,22 @@ Top-level modules `src/config.py`, `src/logger.py` and `src/main.py` stay where 
 | Service interface | `application/interfaces/` | `I…Service`, the only thing `api` depends on |
 | Internal helper | `application/services/` | Turn flow steps, `ContextLoader`, `CompletionPublisher`, `ReportLoader`, `CompletionOutboxDispatcher`; not exposed to `api` |
 | DTO | `application/dtos/` | Stream outputs such as `MessageDelta`, `SessionOutput` |
-| Mapper | `application/mappers/` | Domain to contract views, draft to template, assessment to feedback digest |
+| Mapper | `application/mappers/` | Domain objects to DTOs |
 | Repository | `infrastructure/postgres/repositories/` | Maps stored rows to domain objects. The repositories and their fakes pass the same `tests/integration_tests/test_storage_contract.py` |
 | Storage | `app/storage.py` | All PostgreSQL repositories with `ping` and `close` of their engine |
 | PostgreSQL table | `infrastructure/postgres/tables.py` | Schema `interview`; every change needs a migration in `migrations/`, applied by the `interview-migrations` job as the `migrator` role |
-| Adapter | `infrastructure/{redis,rabbitmq,user_management,platform_core,jwt}/` | Implements a port; uses the mappers for contract types |
-| Document schema | `infrastructure/documents/` | Pydantic schemas of the stored journal events, evidence and assessment; the document format is fixed, change it only with a migration |
-| Infrastructure mapper | `infrastructure/mappers/` | Contract and document schemas to domain types and back, one class per aggregate (`to_model` builds a document schema, `to_domain` reads it); `AssessmentCompleted` has one mapper shared by the publisher and the outbox repository |
+| Adapter | `infrastructure/{redis,rabbitmq,platform_core,jwt}/` | Implements a port; uses the mappers for contract types |
+| Document schema | `infrastructure/documents/` | Pydantic schemas of the stored journal events, evidence and context; the document format is fixed, change it only with a migration |
+| Infrastructure mapper | `infrastructure/mappers/` | Contract and document schemas to domain types and back, one class per aggregate (`to_model` builds a document schema, `to_domain` reads it) |
 | LLM agent | `agents/<role>/` | `agent.py` and `prompts.py`; `schemas.py` (pydantic output schema) and `mapper.py` (schema to domain) only when the agent returns structured output |
 | API schema | `api/v1/schemas/` | WebSocket protocol and HTTP bodies |
 | Error mapping | `api/errors/error_mapping.py` | One table for HTTP and WebSocket |
 
-Every write of the journal goes through `append_many`: one transaction checks the connection epoch, stores the events and puts outgoing messages into the outbox. Evidence is written together with the coverage change, and the closing message together with `SessionCompleted` and its message; the client hears about the end only after the commit. Because of this, no code recovers evidence without coverage, a closing message without `SessionCompleted` or a lost completion message: these states cannot be stored. A message that could not be published stays in the outbox, and `CompletionOutboxDispatcher` sends it later. Further message types join the `OutboundEvent` union and `OutboxMessageRowMapper`.
+Every write of the journal goes through `append_many`: one transaction checks the connection epoch, stores the events and puts outgoing messages into the outbox. Evidence is written together with the coverage change, and the closing message together with `SessionCompleted` and its message; the client hears about the end only after the commit. Because of this, no code recovers evidence without coverage, a closing message without `SessionCompleted` or a lost completion message: these states cannot be stored. A message that could not be published stays in the outbox, and `EventDispatcher` sends it later. Further message types join the `OutboundEvent` union and `OutboxMessageRowMapper`.
 
-Core learns about its sessions from events that `CoreEventBuilder` creates with `uuid5` ids: `InterviewStarted` is stored with the first answer, and `InterviewCompleted`, `InterviewAbandoned` or `InterviewFailed` with the event that ends the session. `EventDispatcher` publishes them. `ModelUsageRecorded` has its own transaction without the epoch, because the tokens of a discarded reply cost money too. Sessions of the old path send none of these events.
+Core learns about its sessions from events that `CoreEventBuilder` creates with `uuid5` ids: `InterviewStarted` is stored with the first answer, and `InterviewCompleted`, `InterviewAbandoned` or `InterviewFailed` with the event that ends the session. `EventDispatcher` publishes them. `ModelUsageRecorded` has its own transaction without the epoch, because the tokens of a discarded reply cost money too.
 
-Core creates the reports of its sessions. It reads the messages, the evidence and the coverage from `GET /api/internal/session-results/{session_id}`, which answers only for ended sessions of Core. The verdict rules exist here and in Core until step 5.12. `python -m tests.fakes.verdict_samples` writes the cases that both sides must pass, so run it after a change of the rules.
+Core creates the reports of its sessions. It reads the messages, the evidence and the coverage from `GET /api/internal/session-results/{session_id}`, which answers only for ended sessions of Core. The verdict rules exist only in Core.
 
 `InactiveSessionCloser` ends sessions after 24 hours without activity. It claims the epoch like a new connection, so several instances and a returning candidate cannot both write. `ReplyFailureHandler` defines when a session is `failed`; nothing else may refund an interview.
 
@@ -90,7 +89,7 @@ Only the newest connection of a session may write. `claim_epoch` increases `sess
 
 The payload holds only the fields of the event type; the common fields have columns. JSONB cannot store the zero character, so `storable` replaces it by U+FFFD, and `AnswerText.normalize` does the same before an answer is compared with the stored one.
 
-The engine does not know who ordered an interview. `ContextLoader` picks the source of the `InterviewContext` by the token type: `CoreSessionTokenVerifier` with `CoreInterviewContextClient`, or `LegacyAttemptTokenVerifier` with `LegacyAssessmentContextClient` (`TEMP(step-5.12)`, also holds the `EMPLOYER_ASSESSMENT_DEMO` flag). The words of the old path (vacancy, invitation, organization) stay in `infrastructure`. `SessionStarted` stores the context, and the stored one always wins over a newly fetched one. Inside `domain` and `application` the id is `session_id`; `attempt_id` remains only in stored documents and external messages of the old path.
+The engine does not know who ordered an interview. `ContextLoader` fetches the `InterviewContext` from Core, and `CoreSessionTokenVerifier` checks the session token. `SessionStarted` stores the context, and the stored one always wins over a newly fetched one. The id is `session_id` everywhere; only one message of the WebSocket protocol still carries it as `attempt_id`.
 
 ## 4. Naming and file layout
 
@@ -102,7 +101,7 @@ The engine does not know who ordered an interview. `ContextLoader` picks the sou
 - Infrastructure implementations keep the port name without the prefix (`InterviewEventRepository`).
 - Application services do not call each other's public methods; shared logic goes to internal helpers.
 - A service is split when it exceeds 6 public methods or 250 lines.
-- A service shared by several areas is not called through its public methods; the shared part is an internal helper (`ReportLoader`).
+- A service shared by several areas is not called through its public methods; the shared part is an internal helper.
 
 ## 5. Error handling and logging
 

@@ -113,29 +113,3 @@ async def test_organization_without_a_plan_in_force_cannot_invite(billing: Billi
     assert answer(await billing.try_invite(acme, owner, "guest")) == (409, "PLAN_REQUIRED")
     # The invitation was sent while the plan was in force, and its seat is already taken.
     assert (await robin.request("POST", f"/workspace-invitations/{token}/accept")).status_code == 200
-
-
-async def test_old_route_adds_members_without_a_plan_and_follows_a_plan(billing: Billing) -> None:
-    """TEMP(step-5.12): the hiring flow works in organizations that never had a plan."""
-    owner = await billing.person("alice")
-    acme = await billing.organization(owner, seats=None)
-    for name in ("boris", "clara", "denis"):
-        await billing.person(name)
-
-    async def add(name: str) -> tuple[int, str | None]:
-        body = {"email": f"{name}@example.com", "role": "recruiter"}
-        response = await owner.request("POST", f"/orgs/{acme}/members", json=body)
-        return response.status_code, response.json().get("code")
-
-    assert await add("boris") == (201, None)
-    await billing.set_seats(acme, 2)
-    assert await add("clara") == (409, "SEAT_LIMIT_REACHED")
-    await billing.set_seats(acme, 4)
-    # The pending invitation of the same person does not take a second seat.
-    await billing.invite(acme, owner, "clara@example.com")
-    await billing.invite(acme, owner, "guest@example.com")
-    assert await add("clara") == (201, None)
-    await billing.set_seats(acme, 10)
-    await billing.end_plan(acme)
-    assert await add("denis") == (409, "PLAN_REQUIRED")
-    assert len(await billing.legacy_members(acme)) == 3

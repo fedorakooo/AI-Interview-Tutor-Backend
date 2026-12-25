@@ -30,7 +30,6 @@ async def join(
     member = Member(workspace_id, user_id, role, joined_at=datetime.now(UTC))
     await uow.workspaces.save_member(member)
     record_member_change(uow, "workspace.member_joined", member, actor_user_id, role=role)
-    await uow.legacy_copy.refresh(workspace_id)
     await enter_workspace(workspace_id, uow.session)
     for step in steps:
         await step.member_joined(workspace_id, user_id, uow)
@@ -43,7 +42,6 @@ async def leave(
     member.status, member.left_at = MemberStatus.INACTIVE, datetime.now(UTC)
     await uow.workspaces.save_member(member)
     record_member_change(uow, "workspace.member_removed", member, actor_user_id, role=member.role)
-    await uow.legacy_copy.refresh(member.workspace_id)
     await enter_workspace(member.workspace_id, uow.session)
     for step in steps:
         await step.member_left(member.workspace_id, member.user_id, uow)

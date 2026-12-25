@@ -55,8 +55,14 @@ jobs:
       - name: Install root dev dependencies
         run: poetry install --no-interaction --no-ansi
 
+      - name: Check that the sources hold no paid module
+        run: python scripts/release/check_open_edition.py
+
       - name: Run architecture tests
         run: poetry run pytest tests/architecture -q
+
+      - name: Run the tests of the operation scripts
+        run: poetry run pytest tests/ops -q
 
       - name: Run pre-commit
         run: poetry run pre-commit run --all-files
@@ -68,7 +74,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - name: shared-models
+          - name: contracts
             working-directory: libs/contracts
             pytest-args: tests
           - name: jwt-handler
@@ -76,9 +82,6 @@ jobs:
             pytest-args: tests
           - name: platform-core
             working-directory: apps/platform-core
-            pytest-args: tests/unit_tests
-          - name: user-management
-            working-directory: user-management-service
             pytest-args: tests/unit_tests
           - name: interview
             working-directory: apps/interview-runtime
@@ -146,9 +149,6 @@ jobs:
             database: platform_core_test
             test-timeout: 15
             pytest-args: -v --durations=10
-          - name: user-management
-            working-directory: user-management-service
-            database: user_management_test
           - name: interview
             working-directory: apps/interview-runtime
             database: interview_test
@@ -311,8 +311,6 @@ jobs:
         include:
           - service: platform-core
             directory: apps/platform-core
-          - service: user-management-service
-            directory: user-management-service
           - service: interview-service
             directory: apps/interview-runtime
           - service: analyze-service
@@ -334,9 +332,14 @@ jobs:
           context: .
           file: ${{ matrix.directory }}/Dockerfile
           push: false
+          # The next step runs the image.
+          load: true
           tags: ai-interview-tutor/${{ matrix.service }}:ci
           # Per-service scope avoids cross-matrix cache collisions; ignore-error
           # prevents BlobNotFound flakiness from stale GHA cache entries.
           # mode=min keeps export fast (analyze/docling layers are huge with mode=max).
           cache-from: type=gha,scope=${{ matrix.service }},ignore-error=true
           cache-to: type=gha,mode=min,scope=${{ matrix.service }},ignore-error=true
+
+      - name: Check that the image holds no paid module
+        run: python scripts/release/check_open_edition.py ${{ matrix.service }}=ai-interview-tutor/${{ matrix.service }}:ci

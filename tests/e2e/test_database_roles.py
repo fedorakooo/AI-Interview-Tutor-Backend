@@ -24,6 +24,12 @@ ISOLATED_TABLES = {
     "cv_documents",
     "interview_drafts",
     "interview_sessions",
+    "knowledge_profiles",
+    "quiz_attempts",
+    "quiz_questions",
+    "quizzes",
+    "skill_evidence",
+    "skills",
 }
 
 
@@ -77,8 +83,7 @@ def test_migrator_owns_every_migrated_table() -> None:
 
 
 def test_applications_connect_with_their_own_roles(api: ApiClient) -> None:
-    token = api.log_in(api.sign_up()["username"])["access_token"]
-    api.call("GET", "/api/v1/privacy/export", token=token)
+    api.sign_up()
     # The readiness check of the interview opens its connection.
     assert api.call("GET", f"{INTERVIEW_URL}/health/ready") == {
         "status": "ready",

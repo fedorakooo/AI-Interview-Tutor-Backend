@@ -260,15 +260,15 @@ async def test_client_learns_about_the_end_only_after_everything_is_stored() -> 
     async for output in outputs:
         if not isinstance(output, MessageDelta):
             assert (await harness.state()).status == SessionStatus.COMPLETED
-            assert len(harness.outbox.events) == 1
-            assert harness.publisher.events == []
+            assert harness.core_events == ["InterviewStarted", "InterviewCompleted"]
 
 
 async def test_end_that_cannot_be_stored_is_not_sent() -> None:
     harness = Harness()
     await harness.open()
+    await harness.answer()
     harness.now += timedelta(minutes=harness.context.template.duration_minutes + 1)
-    harness.outbox.unavailable = True
+    harness.event_outbox.unavailable = True
     received = []
 
     with pytest.raises(DependencyUnavailableError):
@@ -278,10 +278,10 @@ async def test_end_that_cannot_be_stored_is_not_sent() -> None:
     assert received and all(isinstance(output, MessageDelta) for output in received)
     assert isinstance(journal(harness)[-1], FocusCoverageChanged)
 
-    harness.outbox.unavailable = False
+    harness.event_outbox.unavailable = False
     outputs = await reconnect(harness, journal(harness)[-1].event_id)
     assert isinstance(outputs[-1], SessionFinished)
-    assert len(harness.publisher.events) == 1
+    assert harness.core_events[-1] == "InterviewCompleted"
 
 
 async def play(harness: Harness, stop_at: int, is_stored: bool, monkeypatch: pytest.MonkeyPatch) -> bool:
@@ -325,7 +325,7 @@ async def test_stop_at_any_write_loses_and_repeats_nothing(is_stored: bool, monk
         was_stopped = await play(harness, stop_at, is_stored, monkeypatch)
 
         assert content(journal(harness)) == content(journal(expected)), f"stopped at write {stop_at}"
-        assert len(harness.outbox.events) == 1
+        assert harness.core_events == ["InterviewStarted", "InterviewCompleted"]
         if not was_stopped:
             assert stop_at > 5
             return

@@ -1,15 +1,15 @@
 from uuid import UUID, uuid4
 
 from ai_providers import CallOutcome, ModelCall
-from pydantic import BaseModel
-from shared_models.assessment import (
+from contracts.assessment import (
     ReportEvidenceInput,
     ReportTexts,
     ReportTextsInput,
     ReportTopicInput,
     ReportTopicText,
 )
-from shared_models.messaging import EventEnvelope, TextTaskInput
+from contracts.messaging import EventEnvelope, TextTaskInput
+from pydantic import BaseModel
 from src.application.interfaces import (
     IEventPublisher,
     IReportSource,

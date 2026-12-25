@@ -9,6 +9,7 @@ from src.application.errors import TaskGoneError, WritingError
 from src.config import PlatformCoreSettings
 
 from tests.fakes import QUOTE, TEXT_TASK, make_report
+from tests.unit_tests.test_quiz_agents import ANSWER, QUIZ
 
 
 def source(handler: Callable[[httpx.Request], httpx.Response]) -> PlatformCoreTasks:
@@ -36,6 +37,17 @@ async def test_text_task_is_read_from_the_internal_api() -> None:
 
     assert await source(answer).get_text_task(TEXT_TASK.task_id) == TEXT_TASK
     assert paths == [f"/api/internal/text-tasks/{TEXT_TASK.task_id}"]
+
+
+async def test_inputs_of_the_quizzes_are_read_from_the_internal_api() -> None:
+    inputs = {
+        f"/api/internal/quizzes/{QUIZ.quiz_id}/generation-input": QUIZ,
+        f"/api/internal/quiz-attempts/{ANSWER.attempt_id}/check-input": ANSWER,
+    }
+    tasks = source(lambda request: httpx.Response(200, text=inputs[request.url.path].model_dump_json()))
+
+    assert await tasks.get_quiz(QUIZ.quiz_id) == QUIZ
+    assert await tasks.get_answer(ANSWER.attempt_id) == ANSWER
 
 
 async def test_client_sends_the_token_of_the_service() -> None:

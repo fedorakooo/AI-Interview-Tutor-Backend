@@ -10,8 +10,8 @@ import aio_pika
 import pytest
 import pytest_asyncio
 from aio_pika.abc import AbstractChannel, AbstractIncomingMessage
+from contracts.messaging.envelope import EventEnvelope
 from pydantic import BaseModel
-from shared_models.messaging.envelope import EventEnvelope
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 

@@ -1,6 +1,6 @@
 from uuid import UUID
 
-from shared_models.interview import InterviewLanguage, InterviewLevel
+from contracts.interview import InterviewLanguage, InterviewLevel
 
 from platform_core.platform.audit.log import IAuditLog, SqlAlchemyAuditLog
 from platform_core.platform.messaging.interfaces import IOutbox

@@ -1,7 +1,7 @@
 from uuid import uuid4
 
+from contracts.messaging.send_email import EmailCategory, EmailTemplate, SendEmailRequested
 from pydantic import SecretStr
-from shared_models.messaging.send_email import EmailCategory, EmailTemplate, SendEmailRequested
 
 from platform_core.platform.db.unit_of_work import SqlAlchemyUnitOfWork
 from platform_core.platform.messaging.outbox import SqlAlchemyOutbox

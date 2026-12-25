@@ -1,5 +1,3 @@
-from uuid import uuid4
-
 from tests.integration_tests.identity.conftest import Identity
 
 
@@ -20,16 +18,3 @@ async def test_deleted_account_is_gone(identity: Identity) -> None:
     assert (response.status_code, response.content) == (204, b"")
     assert (await robin.request("GET", "/user/me/")).status_code == 401
     assert (await robin.refresh()).status_code == 401
-
-
-async def test_account_with_retained_records_is_not_deleted(identity: Identity) -> None:
-    robin = await identity.sign_up()
-    await identity.query(
-        "INSERT INTO organizations (id, name, owner_user_id) VALUES (:id, 'Retained', :owner)",
-        id=uuid4(),
-        owner=robin.user_id,
-    )
-    response = await robin.request("DELETE", "/user/me/")
-    assert response.status_code == 409
-    assert response.json()["detail"].startswith("Account is referenced by retained records")
-    assert (await robin.request("GET", "/user/me/")).status_code == 200

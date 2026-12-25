@@ -1,7 +1,7 @@
 from datetime import datetime
 from uuid import UUID
 
-from shared_models.interview import CvSnapshot, InterviewContext
+from contracts.interview import CvSnapshot, InterviewContext
 from sqlalchemy import Text, case, cast, delete, func, literal, select, update
 from sqlalchemy.dialects.postgresql import ARRAY, JSONB
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -69,6 +69,7 @@ class SessionRepository(ISessionRepository):
                 source_kind=session.source.kind if session.source else None,
                 source_id=session.source.id if session.source else None,
                 context=session.context.model_dump(mode="json"),
+                topic_reasons=session.topic_reasons,
                 idempotency_key=session.idempotency_key,
                 request_hash=session.request_hash,
                 created_at=session.created_at,
@@ -90,7 +91,9 @@ class SessionRepository(ISessionRepository):
         return await self._change(
             update(InterviewSessionORM)
             .where(InterviewSessionORM.user_id == user_id)
-            .values(user_id=None, context=None, title=title, texts_expire_at=None, texts_erased_at=now)
+            .values(
+                user_id=None, context=None, topic_reasons=None, title=title, texts_expire_at=None, texts_erased_at=now
+            )
             .returning(InterviewSessionORM.id)
         )
 
@@ -134,7 +137,7 @@ class SessionRepository(ISessionRepository):
         return await self._change(
             update(InterviewSessionORM)
             .where(InterviewSessionORM.id.in_(expired))
-            .values(texts_expire_at=None, texts_erased_at=now)
+            .values(topic_reasons=None, texts_expire_at=None, texts_erased_at=now)
             .returning(InterviewSessionORM.id)
         )
 
@@ -174,6 +177,7 @@ def _to_session(row: InterviewSessionORM) -> Session:
         template_version_id=row.template_version_id,
         source=source,
         context=InterviewContext.model_validate(row.context) if row.context is not None else None,
+        topic_reasons=row.topic_reasons,
         idempotency_key=row.idempotency_key,
         request_hash=row.request_hash,
         created_at=row.created_at,

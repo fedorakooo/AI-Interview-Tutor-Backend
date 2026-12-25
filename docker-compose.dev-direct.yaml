@@ -6,10 +6,6 @@ services:
     ports:
       - "${PLATFORM_CORE_PUBLISHED_PORT:-8002}:8000"
 
-  user-management:
-    ports:
-      - "${USER_MANAGEMENT_PUBLISHED_PORT:-8000}:8000"
-
   interview-service:
     ports:
       - "${INTERVIEW_SERVICE_PUBLISHED_PORT:-8001}:8001"

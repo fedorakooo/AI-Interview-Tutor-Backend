@@ -72,7 +72,6 @@ class User:
     role: PlatformRole
     is_blocked: bool
     is_email_verified: bool
-    subscription_tier: str
     mfa_secret: str | None
     auth_version: int
     created_at: datetime
@@ -98,6 +97,13 @@ class User:
         if is_blocked != self.is_blocked:
             self.is_blocked = is_blocked
             self.auth_version += 1
+
+    def make_administrator(self) -> bool:
+        if self.role == PlatformRole.PLATFORM_ADMIN:
+            return False
+        self.role = PlatformRole.PLATFORM_ADMIN
+        self.auth_version += 1
+        return True
 
     def set_mfa_secret(self, secret: str) -> None:
         self.mfa_secret = secret

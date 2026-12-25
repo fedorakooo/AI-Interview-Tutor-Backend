@@ -41,7 +41,6 @@ class SessionEventMapper:
         if isinstance(event, SessionStarted):
             return document_model.SessionStartedDocument(
                 **base,
-                attempt_id=event.session_id,
                 template_version=event.template_version,
                 cv_attached=event.cv_attached,
                 context=InterviewContextMapper.to_model(event.context) if event.context else None,

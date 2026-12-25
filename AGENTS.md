@@ -15,7 +15,6 @@
   | `cv-analysis-worker` | `workers/cv-analysis` |
   | `ai-processing-worker` | `workers/ai-processing` |
   | `notification-worker` | `workers/notification` |
-  | `user-management-service` | `user-management-service` |
   | `contracts` | `libs/contracts` |
   | `ai-providers` | `libs/ai_providers` |
   | `jwt-handler` | `libs/jwt_handler` |
@@ -40,7 +39,7 @@ Examples:
 ```text
 feat(cv-analysis-worker): Extract and validate detailed CV data
 feat(contracts): Add detailed CV experience models
-fix(user-management-service): Validate upload ownership
+fix(platform-core): Validate upload ownership
 refactor(interview-runtime): Simplify report generation
 ```
 
@@ -50,6 +49,8 @@ refactor(interview-runtime): Simplify report generation
   Run `python tests/architecture/checker.py` before a commit.
 - Known violations are in `tests/architecture/exceptions.toml`. Do not add new
   ones, and remove an entry together with its violation.
+- Every check of a plan limit reads the plan with `read_subscription`, or the
+  self-hosted mode of one organization would enforce it.
 - When a message contract changes, add a sample to
   `libs/contracts/tests/message_samples`. Never edit a stored sample.
 

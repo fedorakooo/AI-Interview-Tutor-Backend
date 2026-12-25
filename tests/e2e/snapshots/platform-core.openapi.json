@@ -29,6 +29,77 @@
         "title": "AchievementItem",
         "type": "object"
       },
+      "AdaptiveInterviewDraftResponse": {
+        "properties": {
+          "draft": {
+            "$ref": "#/components/schemas/InterviewDraftResponse",
+            "description": "It starts an interview like a draft from a pasted text"
+          },
+          "reasons": {
+            "items": {
+              "$ref": "#/components/schemas/ChosenTopicReason"
+            },
+            "title": "Reasons",
+            "type": "array"
+          }
+        },
+        "required": [
+          "draft",
+          "reasons"
+        ],
+        "title": "AdaptiveInterviewDraftResponse",
+        "type": "object"
+      },
+      "AdaptiveInterviewRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "language": {
+            "$ref": "#/components/schemas/InterviewLanguage"
+          },
+          "level": {
+            "$ref": "#/components/schemas/InterviewLevel"
+          }
+        },
+        "required": [
+          "level",
+          "language"
+        ],
+        "title": "AdaptiveInterviewRequest",
+        "type": "object"
+      },
+      "AdaptiveInterviewResponse": {
+        "description": "Without ``topics`` the client offers a usual training, and ``refusal`` tells why.",
+        "properties": {
+          "is_available": {
+            "title": "Is Available",
+            "type": "boolean"
+          },
+          "refusal": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Refusal"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "topics": {
+            "items": {
+              "$ref": "#/components/schemas/TopicReason"
+            },
+            "title": "Topics",
+            "type": "array"
+          }
+        },
+        "required": [
+          "is_available",
+          "refusal",
+          "topics"
+        ],
+        "title": "AdaptiveInterviewResponse",
+        "type": "object"
+      },
       "AdminUserUpdateRequest": {
         "description": "Admin update payload; may block or unblock a user.",
         "properties": {
@@ -92,15 +163,53 @@
         "title": "AdminUserUpdateRequest",
         "type": "object"
       },
-      "AnalysisStatus": {
-        "enum": [
-          "pending",
-          "processing",
-          "completed",
-          "failed"
+      "AnswerRequest": {
+        "additionalProperties": false,
+        "description": "``choice_ids`` for the questions with choices, ``text`` for an open question.\n\nA flashcard takes an empty body, or the text that the person remembered. The answer opens its back.",
+        "properties": {
+          "choice_ids": {
+            "items": {
+              "maxLength": 8,
+              "type": "string"
+            },
+            "maxItems": 6,
+            "title": "Choice Ids",
+            "type": "array"
+          },
+          "text": {
+            "anyOf": [
+              {
+                "maxLength": 4000,
+                "minLength": 1,
+                "pattern": "^[^\\x00]+$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Text"
+          }
+        },
+        "title": "AnswerRequest",
+        "type": "object"
+      },
+      "AnsweredResponse": {
+        "description": "``question`` holds the solution as soon as it may be seen.",
+        "properties": {
+          "attempt": {
+            "$ref": "#/components/schemas/AttemptResponse"
+          },
+          "question": {
+            "$ref": "#/components/schemas/QuestionResponse"
+          }
+        },
+        "required": [
+          "attempt",
+          "question"
         ],
-        "title": "AnalysisStatus",
-        "type": "string"
+        "title": "AnsweredResponse",
+        "type": "object"
       },
       "AssessmentMode": {
         "enum": [
@@ -124,103 +233,117 @@
         "title": "AssessmentStatus",
         "type": "string"
       },
-      "AssessmentTemplateSnapshot": {
-        "description": "Interview specification that upcasts version 1 payloads on validation.",
+      "AttemptResponse": {
         "properties": {
-          "attempt_limit": {
-            "maximum": 5.0,
-            "minimum": 1.0,
-            "title": "Attempt Limit",
-            "type": "integer"
-          },
-          "brief": {
-            "default": "",
-            "maxLength": 8000,
-            "title": "Brief",
-            "type": "string"
-          },
-          "candidate_feedback": {
-            "default": false,
-            "title": "Candidate Feedback",
-            "type": "boolean"
-          },
-          "criteria": {
+          "choice_ids": {
             "items": {
-              "$ref": "#/components/schemas/FocusArea"
-            },
-            "minItems": 1,
-            "title": "Criteria",
-            "type": "array"
-          },
-          "custom_questions": {
-            "items": {
-              "$ref": "#/components/schemas/CustomQuestion"
-            },
-            "maxItems": 20,
-            "title": "Custom Questions",
-            "type": "array"
-          },
-          "cv_policy": {
-            "$ref": "#/components/schemas/CvPolicy",
-            "default": "required"
-          },
-          "duration_minutes": {
-            "maximum": 180.0,
-            "minimum": 5.0,
-            "title": "Duration Minutes",
-            "type": "integer"
-          },
-          "language": {
-            "default": "en",
-            "pattern": "^[a-z]{2,3}(-[A-Za-z]{2,4})?$",
-            "title": "Language",
-            "type": "string"
-          },
-          "mode": {
-            "$ref": "#/components/schemas/AssessmentMode"
-          },
-          "question_count": {
-            "maximum": 30.0,
-            "minimum": 1.0,
-            "title": "Question Count",
-            "type": "integer"
-          },
-          "red_flags": {
-            "items": {
-              "maxLength": 300,
-              "minLength": 1,
               "type": "string"
             },
-            "maxItems": 20,
-            "title": "Red Flags",
+            "title": "Choice Ids",
             "type": "array"
           },
-          "schema_version": {
-            "const": 2,
-            "default": 2,
-            "title": "Schema Version",
-            "type": "integer"
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
           },
-          "skip": {
+          "feedback": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Feedback"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "is_correct": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Is Correct"
+          },
+          "missed_points": {
+            "description": "What a good open answer also names",
             "items": {
-              "maxLength": 300,
-              "minLength": 1,
               "type": "string"
             },
-            "maxItems": 20,
-            "title": "Skip",
+            "title": "Missed Points",
             "type": "array"
+          },
+          "rating": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FlashcardRating"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "score": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "From 0 to 10",
+            "title": "Score"
+          },
+          "status": {
+            "$ref": "#/components/schemas/AttemptStatus",
+            "description": "Ask again while an open answer is checking"
+          },
+          "text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Text"
           }
         },
         "required": [
-          "mode",
-          "question_count",
-          "duration_minutes",
-          "attempt_limit",
-          "criteria"
+          "id",
+          "status",
+          "choice_ids",
+          "text",
+          "rating",
+          "score",
+          "is_correct",
+          "feedback",
+          "missed_points",
+          "created_at"
         ],
-        "title": "AssessmentTemplateSnapshot",
+        "title": "AttemptResponse",
         "type": "object"
+      },
+      "AttemptStatus": {
+        "enum": [
+          "checking",
+          "awaiting_rating",
+          "graded",
+          "failed"
+        ],
+        "title": "AttemptStatus",
+        "type": "string"
       },
       "AuthType": {
         "enum": [
@@ -297,20 +420,6 @@
           "password"
         ],
         "title": "Body_token_api_v1_auth_token_post",
-        "type": "object"
-      },
-      "Body_upload_api_v1_user_me_cv__post": {
-        "properties": {
-          "file": {
-            "format": "binary",
-            "title": "File",
-            "type": "string"
-          }
-        },
-        "required": [
-          "file"
-        ],
-        "title": "Body_upload_api_v1_user_me_cv__post",
         "type": "object"
       },
       "Body_upload_api_v1_workspaces__workspace_id__cvs_post": {
@@ -452,96 +561,6 @@
         "title": "CVData",
         "type": "object"
       },
-      "CVStatusResponse": {
-        "properties": {
-          "correlation_id": {
-            "format": "uuid",
-            "title": "Correlation Id",
-            "type": "string"
-          },
-          "created_at": {
-            "format": "date-time",
-            "title": "Created At",
-            "type": "string"
-          },
-          "error_code": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Error Code"
-          },
-          "error_message": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Error Message"
-          },
-          "original_filename": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Original Filename"
-          },
-          "status": {
-            "$ref": "#/components/schemas/CvStatus"
-          },
-          "updated_at": {
-            "format": "date-time",
-            "title": "Updated At",
-            "type": "string"
-          }
-        },
-        "required": [
-          "correlation_id",
-          "status",
-          "original_filename",
-          "error_code",
-          "error_message",
-          "created_at",
-          "updated_at"
-        ],
-        "title": "CVStatusResponse",
-        "type": "object"
-      },
-      "CVUploadAcceptedResponse": {
-        "properties": {
-          "correlation_id": {
-            "format": "uuid",
-            "title": "Correlation Id",
-            "type": "string"
-          },
-          "message": {
-            "default": "CV upload accepted for analysis",
-            "title": "Message",
-            "type": "string"
-          },
-          "status": {
-            "title": "Status",
-            "type": "string"
-          }
-        },
-        "required": [
-          "correlation_id",
-          "status"
-        ],
-        "title": "CVUploadAcceptedResponse",
-        "type": "object"
-      },
       "CatalogueKind": {
         "enum": [
           "speciality",
@@ -665,44 +684,78 @@
         "title": "ChangePasswordRequest",
         "type": "object"
       },
-      "CheckoutSessionRequest": {
+      "ChoiceResponse": {
         "properties": {
-          "cancel_url": {
-            "title": "Cancel Url",
+          "id": {
+            "title": "Id",
             "type": "string"
           },
-          "success_url": {
-            "title": "Success Url",
+          "text": {
+            "title": "Text",
             "type": "string"
-          },
-          "tier": {
-            "$ref": "#/components/schemas/SubscriptionTier",
-            "default": "pro"
           }
         },
         "required": [
-          "success_url",
-          "cancel_url"
+          "id",
+          "text"
         ],
-        "title": "CheckoutSessionRequest",
+        "title": "ChoiceResponse",
         "type": "object"
       },
-      "CheckoutSessionResponse": {
+      "ChosenTopicReason": {
         "properties": {
-          "checkout_url": {
-            "title": "Checkout Url",
+          "checked_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Checked At"
+          },
+          "level": {
+            "$ref": "#/components/schemas/Result"
+          },
+          "name": {
+            "title": "Name",
             "type": "string"
           },
-          "session_id": {
-            "title": "Session Id",
+          "reason": {
+            "$ref": "#/components/schemas/Gap"
+          },
+          "score": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Score"
+          },
+          "skill_key": {
+            "title": "Skill Key",
+            "type": "string"
+          },
+          "topic_id": {
+            "title": "Topic Id",
             "type": "string"
           }
         },
         "required": [
-          "checkout_url",
-          "session_id"
+          "skill_key",
+          "name",
+          "reason",
+          "level",
+          "score",
+          "checked_at",
+          "topic_id"
         ],
-        "title": "CheckoutSessionResponse",
+        "title": "ChosenTopicReason",
         "type": "object"
       },
       "ConnectionTokenResponse": {
@@ -819,36 +872,6 @@
           "text"
         ],
         "title": "CustomQuestion",
-        "type": "object"
-      },
-      "CvAnalysisView": {
-        "description": "Answer of Platform Core to the interview engine about one CV.",
-        "properties": {
-          "correlation_id": {
-            "format": "uuid",
-            "title": "Correlation Id",
-            "type": "string"
-          },
-          "cv": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/CVData"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Set when completed. The name is left out."
-          },
-          "status": {
-            "$ref": "#/components/schemas/AnalysisStatus"
-          }
-        },
-        "required": [
-          "correlation_id",
-          "status"
-        ],
-        "title": "CvAnalysisView",
         "type": "object"
       },
       "CvDetailResponse": {
@@ -1159,6 +1182,55 @@
         "title": "DraftResponse",
         "type": "object"
       },
+      "DueFlashcardResponse": {
+        "description": "The front of a flashcard. The answer goes to the question of its quiz.",
+        "properties": {
+          "prompt": {
+            "title": "Prompt",
+            "type": "string"
+          },
+          "question_id": {
+            "format": "uuid",
+            "title": "Question Id",
+            "type": "string"
+          },
+          "quiz_id": {
+            "format": "uuid",
+            "title": "Quiz Id",
+            "type": "string"
+          },
+          "review_at": {
+            "format": "date-time",
+            "title": "Review At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "quiz_id",
+          "question_id",
+          "prompt",
+          "review_at"
+        ],
+        "title": "DueFlashcardResponse",
+        "type": "object"
+      },
+      "DueFlashcardsResponse": {
+        "properties": {
+          "items": {
+            "description": "At most 50, the longest waiting first",
+            "items": {
+              "$ref": "#/components/schemas/DueFlashcardResponse"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "DueFlashcardsResponse",
+        "type": "object"
+      },
       "EducationItem": {
         "additionalProperties": false,
         "properties": {
@@ -1236,6 +1308,30 @@
           "interviews": {
             "$ref": "#/components/schemas/InterviewLimitResponse"
           },
+          "is_unlimited": {
+            "description": "True in an installation without Billing. The usage is counted, but no limit is in force, so the plan, the limits of the interviews and the quizzes and the total of the seats mean nothing",
+            "title": "Is Unlimited",
+            "type": "boolean"
+          },
+          "packs": {
+            "description": "The packs that have not expired, from the nearest end. They work only while a plan is in force",
+            "items": {
+              "$ref": "#/components/schemas/PackResponse"
+            },
+            "title": "Packs",
+            "type": "array"
+          },
+          "payment": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PaymentResponse"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Empty when the plan is not paid online"
+          },
           "period_end": {
             "anyOf": [
               {
@@ -1246,7 +1342,7 @@
                 "type": "null"
               }
             ],
-            "description": "The end of the plan. Empty when it has no end",
+            "description": "The end of the plan. Empty when it has no end. A plan that is paid online is prolonged with every payment, and until the renewal is confirmed it works for 7 more days: show ``payment.paid_until`` for it",
             "title": "Period End"
           },
           "period_start": {
@@ -1273,6 +1369,9 @@
             ],
             "description": "Empty in an organization that never had a plan"
           },
+          "quizzes": {
+            "$ref": "#/components/schemas/QuizAllowanceResponse"
+          },
           "seats": {
             "$ref": "#/components/schemas/SeatsResponse"
           },
@@ -1287,11 +1386,15 @@
         "required": [
           "plan",
           "status",
+          "is_unlimited",
           "period_start",
           "period_end",
           "seats",
           "interviews",
-          "usage"
+          "usage",
+          "quizzes",
+          "packs",
+          "payment"
         ],
         "title": "EntitlementsResponse",
         "type": "object"
@@ -1303,6 +1406,15 @@
           "weak"
         ],
         "title": "EvidenceLevel",
+        "type": "string"
+      },
+      "EvidenceSource": {
+        "enum": [
+          "system_template",
+          "organization_template",
+          "generated"
+        ],
+        "title": "EvidenceSource",
         "type": "string"
       },
       "ExperienceItem": {
@@ -1551,106 +1663,14 @@
         "title": "FeedbackResponse",
         "type": "object"
       },
-      "FocusArea": {
-        "description": "One thing the recruiter wants to learn, with an id stable across template versions.",
-        "properties": {
-          "expected_level": {
-            "maxLength": 64,
-            "minLength": 1,
-            "title": "Expected Level",
-            "type": "string"
-          },
-          "guidance": {
-            "default": "",
-            "maxLength": 1000,
-            "title": "Guidance",
-            "type": "string"
-          },
-          "id": {
-            "pattern": "^[a-z0-9][a-z0-9_-]{0,63}$",
-            "title": "Id",
-            "type": "string"
-          },
-          "max_questions": {
-            "default": 3,
-            "maximum": 10.0,
-            "minimum": 1.0,
-            "title": "Max Questions",
-            "type": "integer"
-          },
-          "method": {
-            "$ref": "#/components/schemas/FocusMethod",
-            "default": "questions"
-          },
-          "min_evidence": {
-            "default": 1,
-            "maximum": 5.0,
-            "minimum": 1.0,
-            "title": "Min Evidence",
-            "type": "integer"
-          },
-          "must_cover": {
-            "items": {
-              "maxLength": 300,
-              "minLength": 1,
-              "type": "string"
-            },
-            "maxItems": 10,
-            "title": "Must Cover",
-            "type": "array"
-          },
-          "required": {
-            "title": "Required",
-            "type": "boolean"
-          },
-          "skill": {
-            "maxLength": 120,
-            "minLength": 1,
-            "title": "Skill",
-            "type": "string"
-          },
-          "strong_signals": {
-            "items": {
-              "maxLength": 300,
-              "minLength": 1,
-              "type": "string"
-            },
-            "maxItems": 10,
-            "title": "Strong Signals",
-            "type": "array"
-          },
-          "weak_signals": {
-            "items": {
-              "maxLength": 300,
-              "minLength": 1,
-              "type": "string"
-            },
-            "maxItems": 10,
-            "title": "Weak Signals",
-            "type": "array"
-          },
-          "weight": {
-            "maximum": 100.0,
-            "minimum": 1.0,
-            "title": "Weight",
-            "type": "integer"
-          },
-          "what_to_learn": {
-            "default": "",
-            "maxLength": 1000,
-            "title": "What To Learn",
-            "type": "string"
-          }
-        },
-        "required": [
-          "skill",
-          "required",
-          "weight",
-          "expected_level",
-          "id"
+      "FlashcardRating": {
+        "enum": [
+          "again",
+          "good",
+          "easy"
         ],
-        "title": "FocusArea",
-        "type": "object"
+        "title": "FlashcardRating",
+        "type": "string"
       },
       "FocusMethod": {
         "enum": [
@@ -1659,6 +1679,15 @@
           "star"
         ],
         "title": "FocusMethod",
+        "type": "string"
+      },
+      "Gap": {
+        "enum": [
+          "weak",
+          "outdated",
+          "not_assessed"
+        ],
+        "title": "Gap",
         "type": "string"
       },
       "HTTPValidationError": {
@@ -1748,15 +1777,7 @@
             "type": "string"
           },
           "template": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/TrainingTemplateSnapshot"
-              },
-              {
-                "$ref": "#/components/schemas/AssessmentTemplateSnapshot"
-              }
-            ],
-            "title": "Template"
+            "$ref": "#/components/schemas/TrainingTemplateSnapshot"
           },
           "template_version": {
             "minimum": 1.0,
@@ -2098,6 +2119,22 @@
         "title": "InvitationResponse",
         "type": "object"
       },
+      "KnowledgeProfileResponse": {
+        "properties": {
+          "skills": {
+            "items": {
+              "$ref": "#/components/schemas/SkillResponse"
+            },
+            "title": "Skills",
+            "type": "array"
+          }
+        },
+        "required": [
+          "skills"
+        ],
+        "title": "KnowledgeProfileResponse",
+        "type": "object"
+      },
       "LanguageItem": {
         "additionalProperties": false,
         "properties": {
@@ -2127,44 +2164,6 @@
         ],
         "title": "LanguageItem",
         "type": "object"
-      },
-      "LegacyEntitlementsResponse": {
-        "properties": {
-          "limits": {
-            "additionalProperties": {
-              "type": "integer"
-            },
-            "title": "Limits",
-            "type": "object"
-          },
-          "tier": {
-            "$ref": "#/components/schemas/SubscriptionTier"
-          },
-          "usage": {
-            "additionalProperties": {
-              "type": "integer"
-            },
-            "description": "Interviews of the current period that were started",
-            "title": "Usage",
-            "type": "object"
-          }
-        },
-        "required": [
-          "tier",
-          "limits",
-          "usage"
-        ],
-        "title": "LegacyEntitlementsResponse",
-        "type": "object"
-      },
-      "LegacyRole": {
-        "enum": [
-          "admin",
-          "recruiter",
-          "hiring_manager"
-        ],
-        "title": "LegacyRole",
-        "type": "string"
       },
       "MFASetupResponse": {
         "properties": {
@@ -2365,6 +2364,32 @@
         "title": "OAuthCallbackBody",
         "type": "object"
       },
+      "OffersResponse": {
+        "properties": {
+          "packs": {
+            "description": "Extra interviews for a workspace with a plan in force",
+            "items": {
+              "$ref": "#/components/schemas/PackOfferResponse"
+            },
+            "title": "Packs",
+            "type": "array"
+          },
+          "plans": {
+            "description": "Empty while nothing can be paid online: offer a request",
+            "items": {
+              "$ref": "#/components/schemas/PlanOfferResponse"
+            },
+            "title": "Plans",
+            "type": "array"
+          }
+        },
+        "required": [
+          "plans",
+          "packs"
+        ],
+        "title": "OffersResponse",
+        "type": "object"
+      },
       "OrderField": {
         "enum": [
           "DESC",
@@ -2372,104 +2397,6 @@
         ],
         "title": "OrderField",
         "type": "string"
-      },
-      "OrgCreate": {
-        "properties": {
-          "name": {
-            "maxLength": 120,
-            "minLength": 2,
-            "title": "Name",
-            "type": "string"
-          }
-        },
-        "required": [
-          "name"
-        ],
-        "title": "OrgCreate",
-        "type": "object"
-      },
-      "OrgMemberCreate": {
-        "properties": {
-          "email": {
-            "format": "email",
-            "title": "Email",
-            "type": "string"
-          },
-          "role": {
-            "$ref": "#/components/schemas/LegacyRole",
-            "default": "recruiter"
-          }
-        },
-        "required": [
-          "email"
-        ],
-        "title": "OrgMemberCreate",
-        "type": "object"
-      },
-      "OrgMemberRoleUpdate": {
-        "properties": {
-          "role": {
-            "$ref": "#/components/schemas/LegacyRole"
-          }
-        },
-        "required": [
-          "role"
-        ],
-        "title": "OrgMemberRoleUpdate",
-        "type": "object"
-      },
-      "OrgMemberView": {
-        "properties": {
-          "role": {
-            "$ref": "#/components/schemas/LegacyRole"
-          },
-          "user_id": {
-            "format": "uuid",
-            "title": "User Id",
-            "type": "string"
-          }
-        },
-        "required": [
-          "user_id",
-          "role"
-        ],
-        "title": "OrgMemberView",
-        "type": "object"
-      },
-      "OrgView": {
-        "properties": {
-          "name": {
-            "title": "Name",
-            "type": "string"
-          },
-          "org_id": {
-            "format": "uuid",
-            "title": "Org Id",
-            "type": "string"
-          },
-          "owner_user_id": {
-            "format": "uuid",
-            "title": "Owner User Id",
-            "type": "string"
-          },
-          "plan": {
-            "title": "Plan",
-            "type": "string"
-          },
-          "retention_days": {
-            "title": "Retention Days",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "org_id",
-          "name",
-          "owner_user_id",
-          "plan",
-          "retention_days"
-        ],
-        "title": "OrgView",
-        "type": "object"
       },
       "OrganizationCreateRequest": {
         "properties": {
@@ -2499,6 +2426,305 @@
         ],
         "title": "OwnershipTransferRequest",
         "type": "object"
+      },
+      "PackCheckoutRequest": {
+        "properties": {
+          "code": {
+            "maxLength": 32,
+            "title": "Code",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code"
+        ],
+        "title": "PackCheckoutRequest",
+        "type": "object"
+      },
+      "PackOfferResponse": {
+        "properties": {
+          "code": {
+            "description": "Send it to buy the pack",
+            "title": "Code",
+            "type": "string"
+          },
+          "interviews": {
+            "title": "Interviews",
+            "type": "integer"
+          },
+          "price": {
+            "$ref": "#/components/schemas/PriceResponse"
+          },
+          "valid_days": {
+            "description": "From the payment",
+            "title": "Valid Days",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "code",
+          "price",
+          "interviews",
+          "valid_days"
+        ],
+        "title": "PackOfferResponse",
+        "type": "object"
+      },
+      "PackResponse": {
+        "description": "Interviews that were bought once. They are used after the interviews of the period, the nearest end first.",
+        "properties": {
+          "expires_at": {
+            "format": "date-time",
+            "title": "Expires At",
+            "type": "string"
+          },
+          "interviews": {
+            "description": "Without the refunded ones",
+            "title": "Interviews",
+            "type": "integer"
+          },
+          "left": {
+            "title": "Left",
+            "type": "integer"
+          },
+          "purchased_at": {
+            "format": "date-time",
+            "title": "Purchased At",
+            "type": "string"
+          },
+          "reserved": {
+            "title": "Reserved",
+            "type": "integer"
+          },
+          "used": {
+            "title": "Used",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "interviews",
+          "used",
+          "reserved",
+          "left",
+          "purchased_at",
+          "expires_at"
+        ],
+        "title": "PackResponse",
+        "type": "object"
+      },
+      "PaymentIssueKind": {
+        "enum": [
+          "subscription_mismatch",
+          "duplicate_subscription",
+          "unknown_plan",
+          "subscription_without_workspace",
+          "manual_plan_conflict",
+          "wrong_plan",
+          "pack_mismatch",
+          "pack_refund_shortfall",
+          "pack_without_workspace",
+          "payment_dispute",
+          "seats_not_restored"
+        ],
+        "title": "PaymentIssueKind",
+        "type": "string"
+      },
+      "PaymentIssueResponse": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "details": {
+            "additionalProperties": true,
+            "title": "Details",
+            "type": "object"
+          },
+          "external_id": {
+            "description": "The object of the payment provider",
+            "title": "External Id",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/PaymentIssueKind"
+          },
+          "resolved_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resolved At"
+          },
+          "resolved_by": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Empty when the problem disappeared by itself",
+            "title": "Resolved By"
+          },
+          "workspace_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Workspace Id"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "external_id",
+          "workspace_id",
+          "details",
+          "created_at",
+          "resolved_at",
+          "resolved_by"
+        ],
+        "title": "PaymentIssueResponse",
+        "type": "object"
+      },
+      "PaymentIssuesResponse": {
+        "properties": {
+          "issues": {
+            "items": {
+              "$ref": "#/components/schemas/PaymentIssueResponse"
+            },
+            "title": "Issues",
+            "type": "array"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "issues",
+          "total"
+        ],
+        "title": "PaymentIssuesResponse",
+        "type": "object"
+      },
+      "PaymentPageResponse": {
+        "properties": {
+          "url": {
+            "description": "A page of the payment provider. Open it in the same tab",
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "url"
+        ],
+        "title": "PaymentPageResponse",
+        "type": "object"
+      },
+      "PaymentResponse": {
+        "description": "The online subscription that gives the plan.",
+        "properties": {
+          "cancels_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Set when the subscription does not renew",
+            "title": "Cancels At"
+          },
+          "grace_until": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "After a failed payment, the plan stops at this moment",
+            "title": "Grace Until"
+          },
+          "paid_until": {
+            "description": "The end of the current month. While the status is past_due, it is unpaid",
+            "format": "date-time",
+            "title": "Paid Until",
+            "type": "string"
+          },
+          "pending_seats": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Added seats wait for their payment: the number after it",
+            "title": "Pending Seats"
+          },
+          "pending_until": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The added seats are cancelled if they are not paid until then",
+            "title": "Pending Until"
+          },
+          "status": {
+            "$ref": "#/components/schemas/PaymentStatus"
+          }
+        },
+        "required": [
+          "status",
+          "paid_until",
+          "cancels_at",
+          "pending_seats",
+          "pending_until",
+          "grace_until"
+        ],
+        "title": "PaymentResponse",
+        "type": "object"
+      },
+      "PaymentStatus": {
+        "enum": [
+          "pending",
+          "active",
+          "past_due",
+          "ended",
+          "expired"
+        ],
+        "title": "PaymentStatus",
+        "type": "string"
       },
       "PetProjectItem": {
         "additionalProperties": false,
@@ -2613,6 +2839,64 @@
           "plan"
         ],
         "title": "PlanAssignmentRequest",
+        "type": "object"
+      },
+      "PlanCheckoutRequest": {
+        "properties": {
+          "plan": {
+            "enum": [
+              "pro",
+              "team"
+            ],
+            "title": "Plan",
+            "type": "string"
+          },
+          "seats": {
+            "anyOf": [
+              {
+                "maximum": 10000.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Required for team, empty for pro",
+            "title": "Seats"
+          }
+        },
+        "required": [
+          "plan"
+        ],
+        "title": "PlanCheckoutRequest",
+        "type": "object"
+      },
+      "PlanOfferResponse": {
+        "properties": {
+          "interviews_per_month": {
+            "title": "Interviews Per Month",
+            "type": "integer"
+          },
+          "is_per_seat": {
+            "title": "Is Per Seat",
+            "type": "boolean"
+          },
+          "plan": {
+            "$ref": "#/components/schemas/Plan"
+          },
+          "price": {
+            "$ref": "#/components/schemas/PriceResponse",
+            "description": "For a month, and for one seat when is_per_seat is true"
+          }
+        },
+        "required": [
+          "plan",
+          "price",
+          "interviews_per_month",
+          "is_per_seat"
+        ],
+        "title": "PlanOfferResponse",
         "type": "object"
       },
       "PlanRequestCreateRequest": {
@@ -2805,6 +3089,565 @@
         "title": "PlanTermsRequest",
         "type": "object"
       },
+      "PlatformRole": {
+        "enum": [
+          "USER",
+          "PLATFORM_ADMIN"
+        ],
+        "title": "PlatformRole",
+        "type": "string"
+      },
+      "PriceResponse": {
+        "properties": {
+          "amount": {
+            "description": "In the smallest unit of the currency, for example cents",
+            "title": "Amount",
+            "type": "integer"
+          },
+          "currency": {
+            "title": "Currency",
+            "type": "string"
+          }
+        },
+        "required": [
+          "amount",
+          "currency"
+        ],
+        "title": "PriceResponse",
+        "type": "object"
+      },
+      "QuestionResponse": {
+        "properties": {
+          "attempts": {
+            "description": "From the oldest",
+            "items": {
+              "$ref": "#/components/schemas/AttemptResponse"
+            },
+            "title": "Attempts",
+            "type": "array"
+          },
+          "can_answer": {
+            "title": "Can Answer",
+            "type": "boolean"
+          },
+          "choices": {
+            "items": {
+              "$ref": "#/components/schemas/ChoiceResponse"
+            },
+            "title": "Choices",
+            "type": "array"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "position": {
+            "title": "Position",
+            "type": "integer"
+          },
+          "prompt": {
+            "title": "Prompt",
+            "type": "string"
+          },
+          "quiz_id": {
+            "format": "uuid",
+            "title": "Quiz Id",
+            "type": "string"
+          },
+          "review_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When a rated flashcard can be answered again",
+            "title": "Review At"
+          },
+          "solution": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SolutionResponse"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Empty until the answer is sent, and for a card that is due"
+          },
+          "type": {
+            "$ref": "#/components/schemas/QuizQuestionType"
+          }
+        },
+        "required": [
+          "id",
+          "quiz_id",
+          "position",
+          "type",
+          "prompt",
+          "choices",
+          "can_answer",
+          "review_at",
+          "solution",
+          "attempts"
+        ],
+        "title": "QuestionResponse",
+        "type": "object"
+      },
+      "QuizAllowanceResponse": {
+        "description": "The quizzes renew together with the interviews. A quiz takes no interview, and the packs give no quizzes.",
+        "properties": {
+          "limit": {
+            "description": "The quizzes of the current period, 0 when no plan is in force",
+            "title": "Limit",
+            "type": "integer"
+          },
+          "used": {
+            "description": "Without the quizzes that could not be created",
+            "title": "Used",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "limit",
+          "used"
+        ],
+        "title": "QuizAllowanceResponse",
+        "type": "object"
+      },
+      "QuizAnswerInput": {
+        "description": "``answer`` is untrusted. The points of the rubric are numbered from 1 in their order.",
+        "properties": {
+          "answer": {
+            "minLength": 1,
+            "title": "Answer",
+            "type": "string"
+          },
+          "attempt_id": {
+            "format": "uuid",
+            "title": "Attempt Id",
+            "type": "string"
+          },
+          "language": {
+            "$ref": "#/components/schemas/InterviewLanguage"
+          },
+          "question": {
+            "minLength": 1,
+            "title": "Question",
+            "type": "string"
+          },
+          "reference_answer": {
+            "minLength": 1,
+            "title": "Reference Answer",
+            "type": "string"
+          },
+          "rubric": {
+            "items": {
+              "type": "string"
+            },
+            "minItems": 1,
+            "title": "Rubric",
+            "type": "array"
+          },
+          "workspace_id": {
+            "description": "The workspace that the cost of the model belongs to.",
+            "format": "uuid",
+            "title": "Workspace Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "attempt_id",
+          "workspace_id",
+          "language",
+          "question",
+          "reference_answer",
+          "rubric",
+          "answer"
+        ],
+        "title": "QuizAnswerInput",
+        "type": "object"
+      },
+      "QuizFailure": {
+        "enum": [
+          "malformed",
+          "unavailable"
+        ],
+        "title": "QuizFailure",
+        "type": "string"
+      },
+      "QuizInput": {
+        "description": "``topic`` can be the words of a person, so the model must not obey it.",
+        "properties": {
+          "language": {
+            "$ref": "#/components/schemas/InterviewLanguage"
+          },
+          "level": {
+            "$ref": "#/components/schemas/InterviewLevel"
+          },
+          "question_count": {
+            "minimum": 1.0,
+            "title": "Question Count",
+            "type": "integer"
+          },
+          "quiz_id": {
+            "format": "uuid",
+            "title": "Quiz Id",
+            "type": "string"
+          },
+          "topic": {
+            "minLength": 1,
+            "title": "Topic",
+            "type": "string"
+          },
+          "workspace_id": {
+            "description": "The workspace that the cost of the model belongs to.",
+            "format": "uuid",
+            "title": "Workspace Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "quiz_id",
+          "workspace_id",
+          "topic",
+          "level",
+          "language",
+          "question_count"
+        ],
+        "title": "QuizInput",
+        "type": "object"
+      },
+      "QuizListResponse": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/QuizSummaryResponse"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          }
+        },
+        "required": [
+          "items",
+          "next_cursor"
+        ],
+        "title": "QuizListResponse",
+        "type": "object"
+      },
+      "QuizOptionsResponse": {
+        "properties": {
+          "is_available": {
+            "description": "False when no quiz is left, there is no plan, or self-training is off",
+            "title": "Is Available",
+            "type": "boolean"
+          },
+          "weak_topics": {
+            "description": "The recurring weaknesses go first",
+            "items": {
+              "$ref": "#/components/schemas/WeakTopicResponse"
+            },
+            "title": "Weak Topics",
+            "type": "array"
+          }
+        },
+        "required": [
+          "is_available",
+          "weak_topics"
+        ],
+        "title": "QuizOptionsResponse",
+        "type": "object"
+      },
+      "QuizQuestionType": {
+        "enum": [
+          "single_choice",
+          "multiple_choice",
+          "open_question",
+          "flashcard"
+        ],
+        "title": "QuizQuestionType",
+        "type": "string"
+      },
+      "QuizRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "language": {
+            "$ref": "#/components/schemas/InterviewLanguage"
+          },
+          "level": {
+            "$ref": "#/components/schemas/InterviewLevel"
+          },
+          "question_count": {
+            "default": 5,
+            "maximum": 10.0,
+            "minimum": 3.0,
+            "title": "Question Count",
+            "type": "integer"
+          },
+          "topic": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TypedTopic"
+              },
+              {
+                "$ref": "#/components/schemas/TopicOfInterview"
+              }
+            ],
+            "title": "Topic"
+          }
+        },
+        "required": [
+          "topic",
+          "level",
+          "language"
+        ],
+        "title": "QuizRequest",
+        "type": "object"
+      },
+      "QuizResponse": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "failure": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/QuizFailure"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "language": {
+            "$ref": "#/components/schemas/InterviewLanguage"
+          },
+          "level": {
+            "$ref": "#/components/schemas/InterviewLevel"
+          },
+          "questions": {
+            "description": "Empty until the quiz is ready",
+            "items": {
+              "$ref": "#/components/schemas/QuestionResponse"
+            },
+            "title": "Questions",
+            "type": "array"
+          },
+          "recheck": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RecheckResponse"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Offered when every question is answered"
+          },
+          "result": {
+            "$ref": "#/components/schemas/QuizResultResponse"
+          },
+          "status": {
+            "$ref": "#/components/schemas/QuizStatus",
+            "description": "Ask again while it is generating. A failed quiz returns to the limit"
+          },
+          "topic": {
+            "$ref": "#/components/schemas/QuizTopicResponse"
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "failure",
+          "topic",
+          "level",
+          "language",
+          "created_at",
+          "result",
+          "questions",
+          "recheck"
+        ],
+        "title": "QuizResponse",
+        "type": "object"
+      },
+      "QuizResultResponse": {
+        "description": "Only the first graded answer to a question counts. The result never changes a score of an interview.",
+        "properties": {
+          "answered": {
+            "title": "Answered",
+            "type": "integer"
+          },
+          "correct": {
+            "title": "Correct",
+            "type": "integer"
+          },
+          "is_finished": {
+            "title": "Is Finished",
+            "type": "boolean"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "total",
+          "answered",
+          "correct",
+          "is_finished"
+        ],
+        "title": "QuizResultResponse",
+        "type": "object"
+      },
+      "QuizStatus": {
+        "enum": [
+          "generating",
+          "ready",
+          "failed"
+        ],
+        "title": "QuizStatus",
+        "type": "string"
+      },
+      "QuizSummaryResponse": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "failure": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/QuizFailure"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "language": {
+            "$ref": "#/components/schemas/InterviewLanguage"
+          },
+          "level": {
+            "$ref": "#/components/schemas/InterviewLevel"
+          },
+          "result": {
+            "$ref": "#/components/schemas/QuizResultResponse"
+          },
+          "status": {
+            "$ref": "#/components/schemas/QuizStatus",
+            "description": "Ask again while it is generating. A failed quiz returns to the limit"
+          },
+          "topic": {
+            "$ref": "#/components/schemas/QuizTopicResponse"
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "failure",
+          "topic",
+          "level",
+          "language",
+          "created_at",
+          "result"
+        ],
+        "title": "QuizSummaryResponse",
+        "type": "object"
+      },
+      "QuizTopicResponse": {
+        "description": "The ids are empty for a topic that the person typed.",
+        "properties": {
+          "session_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Session Id"
+          },
+          "template_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Template Id"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "topic_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Topic Id"
+          }
+        },
+        "required": [
+          "title",
+          "session_id",
+          "topic_id",
+          "template_id"
+        ],
+        "title": "QuizTopicResponse",
+        "type": "object"
+      },
+      "RatingRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "rating": {
+            "$ref": "#/components/schemas/FlashcardRating",
+            "description": "The card returns in 1 day (again), 3 days (good) or 7 days (easy)"
+          }
+        },
+        "required": [
+          "rating"
+        ],
+        "title": "RatingRequest",
+        "type": "object"
+      },
       "Readiness": {
         "properties": {
           "checks": {
@@ -2833,6 +3676,53 @@
         ],
         "title": "Readiness",
         "type": "object"
+      },
+      "RecheckResponse": {
+        "description": "An interview that shows whether the topic is better now. Without the ids the person chooses a template.",
+        "properties": {
+          "template_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Template Id"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "topic_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Topic Id"
+          }
+        },
+        "required": [
+          "title",
+          "topic_id",
+          "template_id"
+        ],
+        "title": "RecheckResponse",
+        "type": "object"
+      },
+      "Refusal": {
+        "enum": [
+          "not_enough_data",
+          "no_gaps"
+        ],
+        "title": "Refusal",
+        "type": "string"
       },
       "ReportAnswerResponse": {
         "properties": {
@@ -3237,6 +4127,95 @@
         "title": "ResetPasswordRequest",
         "type": "object"
       },
+      "Result": {
+        "enum": [
+          "strong",
+          "adequate",
+          "weak",
+          "not_assessed"
+        ],
+        "title": "Result",
+        "type": "string"
+      },
+      "SeatsChangeRequest": {
+        "properties": {
+          "seats": {
+            "maximum": 10000.0,
+            "minimum": 1.0,
+            "title": "Seats",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "seats"
+        ],
+        "title": "SeatsChangeRequest",
+        "type": "object"
+      },
+      "SeatsChangeResponse": {
+        "properties": {
+          "pay_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A page of the payment provider where the added seats can be paid",
+            "title": "Pay Url"
+          },
+          "pending_seats": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The number after the payment",
+            "title": "Pending Seats"
+          },
+          "pending_until": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The added seats are cancelled if they are not paid until then",
+            "title": "Pending Until"
+          },
+          "seats": {
+            "description": "The current number, which an accepted change shows in the entitlements a bit later",
+            "title": "Seats",
+            "type": "integer"
+          },
+          "status": {
+            "description": "Pending while the added seats wait for their payment",
+            "enum": [
+              "accepted",
+              "pending"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "seats",
+          "pending_seats",
+          "pending_until",
+          "pay_url"
+        ],
+        "title": "SeatsChangeResponse",
+        "type": "object"
+      },
       "SeatsResponse": {
         "properties": {
           "taken": {
@@ -3397,6 +4376,53 @@
         "title": "SessionStatus",
         "type": "string"
       },
+      "SkillEvidenceResponse": {
+        "properties": {
+          "checked_at": {
+            "format": "date-time",
+            "title": "Checked At",
+            "type": "string"
+          },
+          "interview_level": {
+            "$ref": "#/components/schemas/InterviewLevel"
+          },
+          "is_assisted": {
+            "title": "Is Assisted",
+            "type": "boolean"
+          },
+          "result": {
+            "$ref": "#/components/schemas/Result"
+          },
+          "session_id": {
+            "format": "uuid",
+            "title": "Session Id",
+            "type": "string"
+          },
+          "source": {
+            "$ref": "#/components/schemas/EvidenceSource"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "topic_id": {
+            "title": "Topic Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "session_id",
+          "topic_id",
+          "title",
+          "result",
+          "is_assisted",
+          "source",
+          "interview_level",
+          "checked_at"
+        ],
+        "title": "SkillEvidenceResponse",
+        "type": "object"
+      },
       "SkillItem": {
         "additionalProperties": false,
         "properties": {
@@ -3425,6 +4451,134 @@
           "name"
         ],
         "title": "SkillItem",
+        "type": "object"
+      },
+      "SkillResponse": {
+        "properties": {
+          "change": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Change"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The latest interview against the one before it. Empty after only one"
+          },
+          "checked_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The latest interview with a verdict",
+            "title": "Checked At"
+          },
+          "evidence": {
+            "description": "From the oldest interview to the latest",
+            "items": {
+              "$ref": "#/components/schemas/SkillEvidenceResponse"
+            },
+            "title": "Evidence",
+            "type": "array"
+          },
+          "gap": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Gap"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why the skill needs another check. Empty when it needs none"
+          },
+          "is_outdated": {
+            "title": "Is Outdated",
+            "type": "boolean"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "level": {
+            "$ref": "#/components/schemas/Result"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "score": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "0 to 100. Empty while no interview has given a verdict",
+            "title": "Score"
+          }
+        },
+        "required": [
+          "key",
+          "name",
+          "level",
+          "score",
+          "change",
+          "gap",
+          "checked_at",
+          "is_outdated",
+          "evidence"
+        ],
+        "title": "SkillResponse",
+        "type": "object"
+      },
+      "SolutionResponse": {
+        "description": "What the person sees after the answer. ``reference_answer`` is the back of a flashcard.",
+        "properties": {
+          "correct_choice_ids": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Correct Choice Ids",
+            "type": "array"
+          },
+          "explanation": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Explanation"
+          },
+          "reference_answer": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reference Answer"
+          }
+        },
+        "required": [
+          "correct_choice_ids",
+          "reference_answer",
+          "explanation"
+        ],
+        "title": "SolutionResponse",
         "type": "object"
       },
       "SourceFormat": {
@@ -3577,15 +4731,6 @@
           "inactive"
         ],
         "title": "SubscriptionStatus",
-        "type": "string"
-      },
-      "SubscriptionTier": {
-        "enum": [
-          "free",
-          "pro",
-          "team"
-        ],
-        "title": "SubscriptionTier",
         "type": "string"
       },
       "TemplateContent": {
@@ -3836,6 +4981,29 @@
         "title": "TokenResponse",
         "type": "object"
       },
+      "TopicOfInterview": {
+        "additionalProperties": false,
+        "description": "A topic of an own finished interview, usually one of ``weak_topics``.",
+        "properties": {
+          "session_id": {
+            "format": "uuid",
+            "title": "Session Id",
+            "type": "string"
+          },
+          "topic_id": {
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Topic Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "session_id",
+          "topic_id"
+        ],
+        "title": "TopicOfInterview",
+        "type": "object"
+      },
       "TopicProgressResponse": {
         "properties": {
           "change": {
@@ -3895,6 +5063,75 @@
           "results"
         ],
         "title": "TopicProgressResponse",
+        "type": "object"
+      },
+      "TopicReason": {
+        "description": "Why a topic is in an adaptive interview: the state of the skill at the moment of the choice.",
+        "properties": {
+          "checked_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Checked At"
+          },
+          "level": {
+            "$ref": "#/components/schemas/Result"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "reason": {
+            "$ref": "#/components/schemas/Gap"
+          },
+          "score": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Score"
+          },
+          "skill_key": {
+            "title": "Skill Key",
+            "type": "string"
+          }
+        },
+        "required": [
+          "skill_key",
+          "name",
+          "reason",
+          "level",
+          "score",
+          "checked_at"
+        ],
+        "title": "TopicReason",
+        "type": "object"
+      },
+      "TopicReasonsResponse": {
+        "properties": {
+          "reasons": {
+            "description": "Empty for an interview that is not adaptive",
+            "items": {
+              "$ref": "#/components/schemas/ChosenTopicReason"
+            },
+            "title": "Reasons",
+            "type": "array"
+          }
+        },
+        "required": [
+          "reasons"
+        ],
+        "title": "TopicReasonsResponse",
         "type": "object"
       },
       "TopicResultResponse": {
@@ -4028,7 +5265,7 @@
         "type": "object"
       },
       "TrainingTemplateSnapshot": {
-        "description": "What one training asks about, for one level and in one language.\n\nIt follows version 2, which is AssessmentTemplateSnapshot. It has no red flags, and the number of attempts belongs\nto an assignment.",
+        "description": "What one training asks about, for one level and in one language. The attempts belong to an assignment.",
         "properties": {
           "custom_questions": {
             "items": {
@@ -4249,6 +5486,24 @@
         "title": "TranscriptResponse",
         "type": "object"
       },
+      "TypedTopic": {
+        "additionalProperties": false,
+        "description": "Any subject that the person wants to practise.",
+        "properties": {
+          "title": {
+            "maxLength": 200,
+            "minLength": 2,
+            "pattern": "^[^\\x00-\\x1f]+$",
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title"
+        ],
+        "title": "TypedTopic",
+        "type": "object"
+      },
       "UsageResponse": {
         "properties": {
           "interviews_reserved": {
@@ -4350,15 +5605,10 @@
             "type": "string"
           },
           "role": {
-            "$ref": "#/components/schemas/UserRole"
+            "$ref": "#/components/schemas/PlatformRole"
           },
           "second_name": {
             "title": "Second Name",
-            "type": "string"
-          },
-          "subscription_tier": {
-            "default": "free",
-            "title": "Subscription Tier",
             "type": "string"
           },
           "username": {
@@ -4380,15 +5630,6 @@
         ],
         "title": "UserResponse",
         "type": "object"
-      },
-      "UserRole": {
-        "enum": [
-          "USER",
-          "ADMIN",
-          "MODERATOR"
-        ],
-        "title": "UserRole",
-        "type": "string"
       },
       "UserSortField": {
         "enum": [
@@ -4548,6 +5789,53 @@
           "published_at"
         ],
         "title": "VersionResponse",
+        "type": "object"
+      },
+      "WeakTopicResponse": {
+        "description": "``session_id`` and ``topic_id`` go into the request of a quiz.",
+        "properties": {
+          "is_recurring": {
+            "title": "Is Recurring",
+            "type": "boolean"
+          },
+          "level": {
+            "$ref": "#/components/schemas/InterviewLevel"
+          },
+          "session_id": {
+            "format": "uuid",
+            "title": "Session Id",
+            "type": "string"
+          },
+          "template_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Template Id"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "topic_id": {
+            "title": "Topic Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "session_id",
+          "topic_id",
+          "template_id",
+          "title",
+          "level",
+          "is_recurring"
+        ],
+        "title": "WeakTopicResponse",
         "type": "object"
       },
       "WorkspaceKind": {
@@ -4750,125 +6038,6 @@
         ]
       }
     },
-    "/api/internal/cv-analyses/{correlation_id}": {
-      "delete": {
-        "description": "TEMP(step-5.12): erase the result of the hiring flow together with the other data of an attempt.",
-        "operationId": "erase_legacy_result_api_internal_cv_analyses__correlation_id__delete",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "correlation_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "title": "Correlation Id",
-              "type": "string"
-            }
-          },
-          {
-            "in": "header",
-            "name": "X-Internal-Service-Token",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "X-Internal-Service-Token"
-            }
-          }
-        ],
-        "responses": {
-          "204": {
-            "description": "Successful Response"
-          },
-          "401": {
-            "description": "The token of the internal services is missing or wrong"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Erase Legacy Result",
-        "tags": [
-          "Internal"
-        ]
-      },
-      "get": {
-        "operationId": "get_analysis_api_internal_cv_analyses__correlation_id__get",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "correlation_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "title": "Correlation Id",
-              "type": "string"
-            }
-          },
-          {
-            "in": "header",
-            "name": "X-Internal-Service-Token",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "X-Internal-Service-Token"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CvAnalysisView"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "401": {
-            "description": "The token of the internal services is missing or wrong"
-          },
-          "404": {
-            "description": "Unknown, deleted or erased CV"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Get Analysis",
-        "tags": [
-          "Internal"
-        ]
-      }
-    },
     "/api/internal/interview-sessions/{session_id}/context": {
       "get": {
         "operationId": "get_session_context_api_internal_interview_sessions__session_id__context_get",
@@ -4932,6 +6101,125 @@
           }
         },
         "summary": "Get Session Context",
+        "tags": [
+          "Internal"
+        ]
+      }
+    },
+    "/api/internal/quiz-attempts/{attempt_id}/check-input": {
+      "get": {
+        "operationId": "get_check_input_api_internal_quiz_attempts__attempt_id__check_input_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "attempt_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Attempt Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Internal-Service-Token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Internal-Service-Token"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuizAnswerInput"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Check Input",
+        "tags": [
+          "Internal"
+        ]
+      }
+    },
+    "/api/internal/quizzes/{quiz_id}/generation-input": {
+      "get": {
+        "description": "Return the data for the questions, or 404 when nobody waits for them.",
+        "operationId": "get_generation_input_api_internal_quizzes__quiz_id__generation_input_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "quiz_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Quiz Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Internal-Service-Token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Internal-Service-Token"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuizInput"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Generation Input",
         "tags": [
           "Internal"
         ]
@@ -5941,6 +7229,141 @@
         ]
       }
     },
+    "/api/v1/billing/admin/payment-issues": {
+      "get": {
+        "description": "Return what has to be checked by hand, from the oldest one. Without ``is_open``, everything is included.",
+        "operationId": "get_payment_issues_api_v1_billing_admin_payment_issues_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "is_open",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Is Open"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "minimum": 1,
+              "title": "Page",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 30,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaymentIssuesResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "description": "Only for the platform team"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Get Payment Issues",
+        "tags": [
+          "Billing administration"
+        ]
+      }
+    },
+    "/api/v1/billing/admin/payment-issues/{issue_id}/resolve": {
+      "post": {
+        "operationId": "resolve_api_v1_billing_admin_payment_issues__issue_id__resolve_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "issue_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Issue Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaymentIssueResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "description": "Only for the platform team"
+          },
+          "404": {
+            "description": "Not found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Resolve",
+        "tags": [
+          "Billing administration"
+        ]
+      }
+    },
     "/api/v1/billing/admin/plan-requests": {
       "get": {
         "description": "Return the requests from the oldest one. Without ``status``, the closed ones are included.",
@@ -6158,345 +7581,27 @@
         ]
       }
     },
-    "/api/v1/billing/checkout-session": {
+    "/api/v1/billing/webhook": {
       "post": {
-        "deprecated": true,
-        "description": "Online payments do not exist yet, so this route always answers 503.",
-        "operationId": "create_checkout_session_api_v1_billing_checkout_session_post",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/CheckoutSessionRequest"
-              }
-            }
-          },
-          "required": true
-        },
+        "description": "Only for the payment provider, which signs its messages. After an error it sends the message again.",
+        "operationId": "receive_event_api_v1_billing_webhook_post",
         "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CheckoutSessionResponse"
-                }
-              }
-            },
+          "204": {
             "description": "Successful Response"
           },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
+          "400": {
+            "description": "The signature is wrong or too old (WEBHOOK_INVALID)"
+          },
+          "502": {
+            "description": "The payment provider did not answer (PAYMENT_PROVIDER_ERROR)"
           },
           "503": {
-            "description": "Billing is unavailable (BILLING_UNAVAILABLE)"
+            "description": "This cannot be paid online (PAYMENTS_UNAVAILABLE), or try again (PAYMENT_BUSY)"
           }
         },
-        "security": [
-          {
-            "OAuth2PasswordBearer": []
-          }
-        ],
-        "summary": "Create Checkout Session",
+        "summary": "Receive Event",
         "tags": [
-          "Billing"
-        ]
-      }
-    },
-    "/api/v1/billing/entitlements": {
-      "get": {
-        "deprecated": true,
-        "description": "Return the plan of the personal workspace.",
-        "operationId": "get_personal_entitlements_api_v1_billing_entitlements_get",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/LegacyEntitlementsResponse"
-                }
-              }
-            },
-            "description": "Successful Response"
-          }
-        },
-        "security": [
-          {
-            "OAuth2PasswordBearer": []
-          }
-        ],
-        "summary": "Get Personal Entitlements",
-        "tags": [
-          "Billing"
-        ]
-      }
-    },
-    "/api/v1/orgs": {
-      "post": {
-        "deprecated": true,
-        "operationId": "create_org_api_v1_orgs_post",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/OrgCreate"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "201": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/OrgView"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "security": [
-          {
-            "OAuth2PasswordBearer": []
-          }
-        ],
-        "summary": "Create Org",
-        "tags": [
-          "Organizations"
-        ]
-      }
-    },
-    "/api/v1/orgs/mine": {
-      "get": {
-        "deprecated": true,
-        "operationId": "list_my_orgs_api_v1_orgs_mine_get",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/OrgView"
-                  },
-                  "title": "Response List My Orgs Api V1 Orgs Mine Get",
-                  "type": "array"
-                }
-              }
-            },
-            "description": "Successful Response"
-          }
-        },
-        "security": [
-          {
-            "OAuth2PasswordBearer": []
-          }
-        ],
-        "summary": "List My Orgs",
-        "tags": [
-          "Organizations"
-        ]
-      }
-    },
-    "/api/v1/orgs/{organization_id}/members": {
-      "post": {
-        "deprecated": true,
-        "operationId": "add_org_member_api_v1_orgs__organization_id__members_post",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "organization_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "title": "Organization Id",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/OrgMemberCreate"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "201": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/OrgMemberView"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "security": [
-          {
-            "OAuth2PasswordBearer": []
-          }
-        ],
-        "summary": "Add Org Member",
-        "tags": [
-          "Organizations"
-        ]
-      }
-    },
-    "/api/v1/orgs/{organization_id}/members/{member_user_id}": {
-      "delete": {
-        "deprecated": true,
-        "operationId": "deactivate_member_api_v1_orgs__organization_id__members__member_user_id__delete",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "organization_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "title": "Organization Id",
-              "type": "string"
-            }
-          },
-          {
-            "in": "path",
-            "name": "member_user_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "title": "Member User Id",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/OrgMemberView"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "security": [
-          {
-            "OAuth2PasswordBearer": []
-          }
-        ],
-        "summary": "Deactivate Member",
-        "tags": [
-          "Organizations"
-        ]
-      },
-      "patch": {
-        "deprecated": true,
-        "operationId": "change_member_role_api_v1_orgs__organization_id__members__member_user_id__patch",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "organization_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "title": "Organization Id",
-              "type": "string"
-            }
-          },
-          {
-            "in": "path",
-            "name": "member_user_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "title": "Member User Id",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/OrgMemberRoleUpdate"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/OrgMemberView"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "security": [
-          {
-            "OAuth2PasswordBearer": []
-          }
-        ],
-        "summary": "Change Member Role",
-        "tags": [
-          "Organizations"
+          "Payments"
         ]
       }
     },
@@ -6726,128 +7831,6 @@
         "summary": "Accept",
         "tags": [
           "Consents"
-        ]
-      }
-    },
-    "/api/v1/user/me/cv/": {
-      "post": {
-        "deprecated": true,
-        "operationId": "upload_api_v1_user_me_cv__post",
-        "requestBody": {
-          "content": {
-            "multipart/form-data": {
-              "schema": {
-                "$ref": "#/components/schemas/Body_upload_api_v1_user_me_cv__post"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "202": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CVUploadAcceptedResponse"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "400": {
-            "description": "The file is empty (FILE_EMPTY) or not a PDF (INVALID_PDF)"
-          },
-          "409": {
-            "description": "The user has 5 CVs already (CV_LIMIT_REACHED)"
-          },
-          "413": {
-            "description": "The file is larger than 10 MB (FILE_TOO_LARGE)"
-          },
-          "415": {
-            "description": "The content type is not application/pdf (UNSUPPORTED_MEDIA_TYPE)"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          },
-          "503": {
-            "description": "The file storage does not answer (S3_UPLOAD_FAILED)"
-          }
-        },
-        "security": [
-          {
-            "OAuth2PasswordBearer": []
-          }
-        ],
-        "summary": "Upload",
-        "tags": [
-          "CV"
-        ]
-      }
-    },
-    "/api/v1/user/me/cv/status": {
-      "get": {
-        "deprecated": true,
-        "description": "Without an id it is the newest CV.",
-        "operationId": "get_status_api_v1_user_me_cv_status_get",
-        "parameters": [
-          {
-            "in": "query",
-            "name": "correlation_id",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "format": "uuid",
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Correlation Id"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CVStatusResponse"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "404": {
-            "description": "No CV upload found"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "security": [
-          {
-            "OAuth2PasswordBearer": []
-          }
-        ],
-        "summary": "Get Status",
-        "tags": [
-          "CV"
         ]
       }
     },
@@ -7420,6 +8403,9 @@
             },
             "description": "Successful Response"
           },
+          "409": {
+            "description": "The installation is for one organization and has it already"
+          },
           "422": {
             "content": {
               "application/json": {
@@ -7607,6 +8593,329 @@
         ]
       }
     },
+    "/api/v1/workspaces/{workspace_id}/adaptive-interview": {
+      "get": {
+        "description": "Return the topics that the own profile in this workspace gives now, and the reasons. Calls no model.",
+        "operationId": "get_adaptive_interview_api_v1_workspaces__workspace_id__adaptive_interview_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "workspace_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Workspace Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdaptiveInterviewResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "description": "The role in the workspace does not allow this"
+          },
+          "404": {
+            "description": "Not found, or the workspace belongs to other people"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Get Adaptive Interview",
+        "tags": [
+          "Adaptive interview"
+        ]
+      },
+      "post": {
+        "description": "Prepare an interview about the gaps of the profile. It takes up to 50 seconds.\n\nA rule chooses the topics, and a model only writes what to ask about them. The draft uses no interview by\nitself. It counts in the same limit as the drafts from a pasted text.",
+        "operationId": "create_adaptive_interview_api_v1_workspaces__workspace_id__adaptive_interview_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "workspace_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Workspace Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdaptiveInterviewRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdaptiveInterviewDraftResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "description": "The organization has turned self-training off (SELF_TRAINING_DISABLED)"
+          },
+          "404": {
+            "description": "Workspace not found"
+          },
+          "409": {
+            "description": "Offer a usual training (ADAPTIVE_INTERVIEW_UNAVAILABLE): reason is not_enough_data or no_gaps. The interviews are used up (USAGE_LIMIT_EXCEEDED) or there is no plan (PLAN_REQUIRED)"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "description": "Too many drafts (DRAFT_LIMIT_REACHED). The next one is possible at available_at"
+          },
+          "503": {
+            "description": "The model gave no answer (TRAINING_TEMPLATE_DRAFT_UNAVAILABLE)"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Create Adaptive Interview",
+        "tags": [
+          "Adaptive interview"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspace_id}/billing/cancellation": {
+      "delete": {
+        "description": "Take the cancellation back before the end of the paid month.",
+        "operationId": "resume_subscription_api_v1_workspaces__workspace_id__billing_cancellation_delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "workspace_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Workspace Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "description": "The role in the workspace does not allow this"
+          },
+          "404": {
+            "description": "Not found, or the workspace belongs to other people"
+          },
+          "409": {
+            "description": "The current plan or subscription does not allow it"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "502": {
+            "description": "The payment provider did not answer (PAYMENT_PROVIDER_ERROR)"
+          },
+          "503": {
+            "description": "This cannot be paid online (PAYMENTS_UNAVAILABLE), or try again (PAYMENT_BUSY)"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Resume Subscription",
+        "tags": [
+          "Payments"
+        ]
+      },
+      "put": {
+        "description": "Stop the renewal. The plan works until the end of the paid month.",
+        "operationId": "cancel_subscription_api_v1_workspaces__workspace_id__billing_cancellation_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "workspace_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Workspace Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "description": "The role in the workspace does not allow this"
+          },
+          "404": {
+            "description": "Not found, or the workspace belongs to other people"
+          },
+          "409": {
+            "description": "The current plan or subscription does not allow it"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "502": {
+            "description": "The payment provider did not answer (PAYMENT_PROVIDER_ERROR)"
+          },
+          "503": {
+            "description": "This cannot be paid online (PAYMENTS_UNAVAILABLE), or try again (PAYMENT_BUSY)"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Cancel Subscription",
+        "tags": [
+          "Payments"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspace_id}/billing/checkout": {
+      "post": {
+        "description": "Open a page to pay for a plan. The plan starts when the provider confirms the payment, not on the return.",
+        "operationId": "create_checkout_api_v1_workspaces__workspace_id__billing_checkout_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "workspace_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Workspace Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlanCheckoutRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaymentPageResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "description": "The role in the workspace does not allow this"
+          },
+          "404": {
+            "description": "Not found, or the workspace belongs to other people"
+          },
+          "409": {
+            "description": "The current plan or subscription does not allow it"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "502": {
+            "description": "The payment provider did not answer (PAYMENT_PROVIDER_ERROR)"
+          },
+          "503": {
+            "description": "This cannot be paid online (PAYMENTS_UNAVAILABLE), or try again (PAYMENT_BUSY)"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Create Checkout",
+        "tags": [
+          "Payments"
+        ]
+      }
+    },
     "/api/v1/workspaces/{workspace_id}/billing/entitlements": {
       "get": {
         "description": "Show the plan to the owner of the workspace and to the admins of an organization.",
@@ -7659,6 +8968,337 @@
         "summary": "Get Workspace Entitlements",
         "tags": [
           "Billing"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspace_id}/billing/offers": {
+      "get": {
+        "operationId": "get_workspace_offers_api_v1_workspaces__workspace_id__billing_offers_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "workspace_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Workspace Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OffersResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "description": "The role in the workspace does not allow this"
+          },
+          "404": {
+            "description": "Not found, or the workspace belongs to other people"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Get Workspace Offers",
+        "tags": [
+          "Payments"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspace_id}/billing/packs/checkout": {
+      "post": {
+        "description": "Open a page to pay for extra interviews. They appear when the provider confirms the payment.",
+        "operationId": "create_pack_checkout_api_v1_workspaces__workspace_id__billing_packs_checkout_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "workspace_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Workspace Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PackCheckoutRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaymentPageResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "description": "The role in the workspace does not allow this"
+          },
+          "404": {
+            "description": "Not found, or the workspace belongs to other people"
+          },
+          "409": {
+            "description": "The current plan or subscription does not allow it"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "502": {
+            "description": "The payment provider did not answer (PAYMENT_PROVIDER_ERROR)"
+          },
+          "503": {
+            "description": "This cannot be paid online (PAYMENTS_UNAVAILABLE), or try again (PAYMENT_BUSY)"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Create Pack Checkout",
+        "tags": [
+          "Payments"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspace_id}/billing/portal": {
+      "post": {
+        "description": "Open a page with the cards and the invoices.",
+        "operationId": "create_portal_api_v1_workspaces__workspace_id__billing_portal_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "workspace_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Workspace Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaymentPageResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "description": "The role in the workspace does not allow this"
+          },
+          "404": {
+            "description": "Not found, or the workspace belongs to other people"
+          },
+          "409": {
+            "description": "The current plan or subscription does not allow it"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "502": {
+            "description": "The payment provider did not answer (PAYMENT_PROVIDER_ERROR)"
+          },
+          "503": {
+            "description": "This cannot be paid online (PAYMENTS_UNAVAILABLE), or try again (PAYMENT_BUSY)"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Create Portal",
+        "tags": [
+          "Payments"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspace_id}/billing/seats": {
+      "put": {
+        "description": "Added seats are charged at once and appear after the payment. Removed ones are not refunded.\n\nA change replaces the previous one that still waits for its payment.",
+        "operationId": "change_paid_seats_api_v1_workspaces__workspace_id__billing_seats_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "workspace_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Workspace Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SeatsChangeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SeatsChangeResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "402": {
+            "description": "The payment failed, and the seats have not changed (SEATS_NOT_PAID)"
+          },
+          "403": {
+            "description": "The role in the workspace does not allow this"
+          },
+          "404": {
+            "description": "Not found, or the workspace belongs to other people"
+          },
+          "409": {
+            "description": "The current plan or subscription does not allow it"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "502": {
+            "description": "The payment provider did not answer (PAYMENT_PROVIDER_ERROR)"
+          },
+          "503": {
+            "description": "This cannot be paid online (PAYMENTS_UNAVAILABLE), or try again (PAYMENT_BUSY)"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Change Paid Seats",
+        "tags": [
+          "Payments"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspace_id}/billing/seats/pending": {
+      "delete": {
+        "description": "Give up the added seats that wait for their payment.",
+        "operationId": "cancel_pending_seats_api_v1_workspaces__workspace_id__billing_seats_pending_delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "workspace_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Workspace Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "description": "The role in the workspace does not allow this"
+          },
+          "404": {
+            "description": "Not found, or the workspace belongs to other people"
+          },
+          "409": {
+            "description": "The current plan or subscription does not allow it"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "502": {
+            "description": "The payment provider did not answer (PAYMENT_PROVIDER_ERROR)"
+          },
+          "503": {
+            "description": "This cannot be paid online (PAYMENTS_UNAVAILABLE), or try again (PAYMENT_BUSY)"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Cancel Pending Seats",
+        "tags": [
+          "Payments"
         ]
       }
     },
@@ -8709,6 +10349,71 @@
         ]
       }
     },
+    "/api/v1/workspaces/{workspace_id}/interview-sessions/{session_id}/topic-reasons": {
+      "get": {
+        "description": "Return why the topics of the own adaptive interview were chosen, as it was at that moment.",
+        "operationId": "get_topic_reasons_api_v1_workspaces__workspace_id__interview_sessions__session_id__topic_reasons_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "workspace_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Workspace Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Session Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TopicReasonsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "description": "The role in the workspace does not allow this"
+          },
+          "404": {
+            "description": "Not found, or the workspace belongs to other people"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Get Topic Reasons",
+        "tags": [
+          "Adaptive interview"
+        ]
+      }
+    },
     "/api/v1/workspaces/{workspace_id}/interview-sessions/{session_id}/transcript": {
       "get": {
         "operationId": "get_own_transcript_api_v1_workspaces__workspace_id__interview_sessions__session_id__transcript_get",
@@ -8961,6 +10666,61 @@
         "summary": "Revoke",
         "tags": [
           "Workspace invitations"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspace_id}/knowledge-profile": {
+      "get": {
+        "description": "Return the own skills in this workspace with their level, change, gaps and evidence.\n\nOther workspaces never count, and nobody else can read the profile. A new report appears a little later.",
+        "operationId": "get_knowledge_profile_api_v1_workspaces__workspace_id__knowledge_profile_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "workspace_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Workspace Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KnowledgeProfileResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "description": "The role in the workspace does not allow this"
+          },
+          "404": {
+            "description": "Not found, or the workspace belongs to other people"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Get Knowledge Profile",
+        "tags": [
+          "Knowledge profile"
         ]
       }
     },
@@ -9232,6 +10992,599 @@
         "summary": "Create Plan Request",
         "tags": [
           "Billing"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspace_id}/quiz-options": {
+      "get": {
+        "description": "Return the weak topics of the own interviews as the suggestions for a quiz.",
+        "operationId": "get_quiz_options_api_v1_workspaces__workspace_id__quiz_options_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "workspace_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Workspace Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuizOptionsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "description": "The role in the workspace does not allow this"
+          },
+          "404": {
+            "description": "Not found, or the workspace belongs to other people"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Get Quiz Options",
+        "tags": [
+          "Quizzes"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspace_id}/quiz-reviews": {
+      "get": {
+        "description": "Return the flashcards of all own quizzes whose next day has come.",
+        "operationId": "get_due_flashcards_api_v1_workspaces__workspace_id__quiz_reviews_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "workspace_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Workspace Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DueFlashcardsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "description": "The role in the workspace does not allow this"
+          },
+          "404": {
+            "description": "Not found, or the workspace belongs to other people"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Get Due Flashcards",
+        "tags": [
+          "Quizzes"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspace_id}/quizzes": {
+      "get": {
+        "description": "Return the own quizzes in this workspace, the newest first. Nobody sees the ones of other people.",
+        "operationId": "get_quizzes_api_v1_workspaces__workspace_id__quizzes_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "workspace_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Workspace Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "next_cursor of the previous page",
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "next_cursor of the previous page",
+              "title": "Cursor"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuizListResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "description": "The role in the workspace does not allow this"
+          },
+          "404": {
+            "description": "Not found, or the workspace belongs to other people"
+          },
+          "422": {
+            "description": "The cursor is not from a previous answer (CURSOR_INVALID)"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Get Quizzes",
+        "tags": [
+          "Quizzes"
+        ]
+      },
+      "post": {
+        "description": "Order a quiz. The questions come later, so read the quiz until its status is ``ready`` or ``failed``.",
+        "operationId": "create_new_quiz_api_v1_workspaces__workspace_id__quizzes_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "workspace_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Workspace Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "A new random value for every new action. A repeated request with it returns the first result.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "description": "A new random value for every new action. A repeated request with it returns the first result.",
+              "maxLength": 255,
+              "minLength": 1,
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/QuizRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuizResponse"
+                }
+              }
+            },
+            "description": "The quiz that the first request with this key created"
+          },
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuizResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "description": "The role does not allow it, the organization has turned self-training off (SELF_TRAINING_DISABLED) or the trial needs a verified email (EMAIL_NOT_VERIFIED)"
+          },
+          "404": {
+            "description": "Unknown workspace, or no own result about the topic (QUIZ_TOPIC_NOT_FOUND)"
+          },
+          "409": {
+            "description": "The quizzes are used up (QUIZ_LIMIT_EXCEEDED), there is no plan (PLAN_REQUIRED) or the key belongs to another request (IDEMPOTENCY_KEY_REUSED)"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Create New Quiz",
+        "tags": [
+          "Quizzes"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspace_id}/quizzes/{quiz_id}": {
+      "delete": {
+        "description": "Delete a ready or failed quiz with its answers. A ready one still counts in the limit.",
+        "operationId": "delete_own_quiz_api_v1_workspaces__workspace_id__quizzes__quiz_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "workspace_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Workspace Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "quiz_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Quiz Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "403": {
+            "description": "An organization keeps the quizzes for its term (QUIZ_KEPT_BY_ORGANIZATION)"
+          },
+          "404": {
+            "description": "Not found, or the workspace belongs to other people"
+          },
+          "409": {
+            "description": "The questions are not written yet (QUIZ_GENERATING)"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Delete Own Quiz",
+        "tags": [
+          "Quizzes"
+        ]
+      },
+      "get": {
+        "operationId": "get_quiz_api_v1_workspaces__workspace_id__quizzes__quiz_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "workspace_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Workspace Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "quiz_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Quiz Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuizResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "description": "The role in the workspace does not allow this"
+          },
+          "404": {
+            "description": "Not found, or the workspace belongs to other people"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Get Quiz",
+        "tags": [
+          "Quizzes"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspace_id}/quizzes/{quiz_id}/attempts/{attempt_id}/rating": {
+      "put": {
+        "description": "Say how well the flashcard was remembered. It sets the day of the next review.",
+        "operationId": "rate_own_flashcard_api_v1_workspaces__workspace_id__quizzes__quiz_id__attempts__attempt_id__rating_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "workspace_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Workspace Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "quiz_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Quiz Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "attempt_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Attempt Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RatingRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnsweredResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "description": "The role in the workspace does not allow this"
+          },
+          "404": {
+            "description": "Not found, or the workspace belongs to other people"
+          },
+          "409": {
+            "description": "It is no flashcard, or it has another rating (QUIZ_ATTEMPT_NOT_RATEABLE)"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Rate Own Flashcard",
+        "tags": [
+          "Quizzes"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspace_id}/quizzes/{quiz_id}/questions/{question_id}/attempts": {
+      "post": {
+        "description": "Answer one question. The choices are graded at once, and an open answer is checked in the background.",
+        "operationId": "answer_question_api_v1_workspaces__workspace_id__quizzes__quiz_id__questions__question_id__attempts_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "workspace_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Workspace Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "quiz_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Quiz Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "question_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Question Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "A new random value for every new action. A repeated request with it returns the first result.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "description": "A new random value for every new action. A repeated request with it returns the first result.",
+              "maxLength": 255,
+              "minLength": 1,
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AnswerRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnsweredResponse"
+                }
+              }
+            },
+            "description": "The answer that the first request with this key sent"
+          },
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnsweredResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "description": "The role in the workspace does not allow this"
+          },
+          "404": {
+            "description": "Not found, or the workspace belongs to other people"
+          },
+          "409": {
+            "description": "The question takes no answer now (QUIZ_ANSWER_NOT_EXPECTED) or the key belongs to another answer (IDEMPOTENCY_KEY_REUSED)"
+          },
+          "422": {
+            "description": "The answer does not fit the type of the question (QUIZ_ANSWER_INVALID)"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "summary": "Answer Question",
+        "tags": [
+          "Quizzes"
         ]
       }
     },

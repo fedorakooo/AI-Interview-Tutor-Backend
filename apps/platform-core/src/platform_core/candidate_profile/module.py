@@ -6,12 +6,10 @@ from dataclasses import dataclass
 from fastapi import APIRouter
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from platform_core.candidate_profile.analysis.internal_routes import create_internal_cv_router
 from platform_core.candidate_profile.analysis.overdue import RepeatOverdueAnalyses
 from platform_core.candidate_profile.analysis.results import create_results_subscription
 from platform_core.candidate_profile.deletion.files import DeleteCvFiles, DeleteOrphanCvFiles
 from platform_core.candidate_profile.deletion.steps import DeleteCvsOfAccount, DeleteCvsOfFormerMember, DeleteOldCvs
-from platform_core.candidate_profile.documents.legacy_routes import create_legacy_cv_router
 from platform_core.candidate_profile.documents.routes import create_cvs_router
 from platform_core.candidate_profile.documents.use_cases import AnalysisRequests, DeleteCv, GetCv, ListCvs, UploadCv
 from platform_core.candidate_profile.errors import CV_ERRORS
@@ -22,7 +20,6 @@ from platform_core.config import Settings
 from platform_core.identity.public import IAccountDeletionStep
 from platform_core.platform.background import BackgroundTask
 from platform_core.platform.http.errors import ErrorTable
-from platform_core.platform.http.internal import InternalServiceGuard
 from platform_core.platform.messaging.consumer import Subscription
 from platform_core.workspaces.public import IRetentionStep, IWorkspaceStep
 
@@ -54,16 +51,15 @@ def build_candidate_profile(
 
     storage = S3CvStorage(settings.s3)
     requests = AnalysisRequests(settings.rabbitmq.cv_analyzer_queue_name)
-    upload_cv = UploadCv(unit_of_work, storage, requests)
-    list_cvs = ListCvs(unit_of_work)
 
-    public = APIRouter(prefix="/api/v1")
-    public.include_router(create_cvs_router(upload_cv, list_cvs, GetCv(unit_of_work), DeleteCv(unit_of_work)))
-    public.include_router(create_legacy_cv_router(upload_cv, list_cvs))
-    router = APIRouter()
-    router.include_router(public)
+    router = APIRouter(prefix="/api/v1")
     router.include_router(
-        create_internal_cv_router(service_unit_of_work, InternalServiceGuard(settings.internal_service_token))
+        create_cvs_router(
+            UploadCv(unit_of_work, storage, requests),
+            ListCvs(unit_of_work),
+            GetCv(unit_of_work),
+            DeleteCv(unit_of_work),
+        )
     )
     return CandidateProfileModule(
         router=router,

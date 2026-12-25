@@ -1,8 +1,7 @@
 from typing import Any
 
 import pytest
-from pydantic import BaseModel, ValidationError
-from shared_models.cv import (
+from contracts.cv import (
     AchievementItem,
     CVData,
     EducationItem,
@@ -11,6 +10,7 @@ from shared_models.cv import (
     PetProjectItem,
     SkillItem,
 )
+from pydantic import BaseModel, ValidationError
 
 
 def test_detailed_cv_survives_json_serialization() -> None:

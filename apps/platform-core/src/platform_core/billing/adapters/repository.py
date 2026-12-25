@@ -25,6 +25,7 @@ class SubscriptionRepository(ISubscriptionRepository):
             period_end=row.period_end,
             seats=row.seats,
             interviews_per_seat=row.interviews_per_seat,
+            paid_subscription_id=row.paid_subscription_id,
         )
 
     async def add(self, subscription: Subscription) -> None:
@@ -121,6 +122,7 @@ def _fill(row: SubscriptionORM, subscription: Subscription) -> SubscriptionORM:
     row.period_end = subscription.period_end
     row.seats = subscription.seats
     row.interviews_per_seat = subscription.interviews_per_seat
+    row.paid_subscription_id = subscription.paid_subscription_id
     return row
 
 

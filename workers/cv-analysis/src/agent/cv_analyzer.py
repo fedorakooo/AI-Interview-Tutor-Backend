@@ -10,7 +10,7 @@ from ai_providers import (
     AiUnavailableError,
     OutputMode,
 )
-from shared_models.cv.cv_data import CVData
+from contracts.cv.cv_data import CVData
 
 from src.agent.prompts import SYSTEM_CV_PARSER_PROMPT
 from src.application.interfaces import ICVAnalyzer

@@ -1,6 +1,6 @@
 import logging
 
-from shared_models.messaging.send_email import SendEmailRequested
+from contracts.messaging.send_email import SendEmailRequested
 
 from src.application.templates import render
 from src.domain.errors import PermanentSendError, TemporarySendError

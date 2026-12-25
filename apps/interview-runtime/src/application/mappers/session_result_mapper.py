@@ -1,4 +1,4 @@
-from shared_models.assessment import SessionResultView
+from contracts.assessment import SessionResultView
 
 from src.domain.entities.session_state import SessionState
 
@@ -27,6 +27,7 @@ class SessionResultMapper:
                         ],
                         "reasoning": item.reasoning,
                         "is_assisted": item.is_assisted,
+                        "is_side": state.is_side_evidence(item),
                     }
                     for item in state.evidence
                 ],

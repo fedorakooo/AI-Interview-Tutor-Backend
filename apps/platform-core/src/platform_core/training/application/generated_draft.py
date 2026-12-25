@@ -1,25 +1,26 @@
 """Turns the answer of a model into a valid template. The answer is not trusted: every value is checked or limited."""
 
+import re
 from collections.abc import Iterable
-from typing import cast
+from typing import cast, get_args
 
-from pydantic import BaseModel, Field
-from shared_models.assessment import AssessmentMode, CustomQuestion, FocusMethod
-from shared_models.assessment.contracts import slugify_focus_id
-from shared_models.interview import (
-    TRAINING_DURATIONS,
+from contracts.assessment import AssessmentMode, CustomQuestion, FocusMethod
+from contracts.interview import (
     InterviewLanguage,
     InterviewLevel,
     TrainingDuration,
     TrainingTemplateSnapshot,
     TrainingTopic,
 )
+from pydantic import BaseModel, Field
 
-from platform_core.training.application.content import TemplateContent
+from platform_core.training.application.content import TemplateContent, required_evidence
 from platform_core.training.domain.errors import EmptyDraftError
 from platform_core.training.domain.weights import share_weights
 
 MAX_GENERATED_TOPICS = 10
+# With ten required topics, the evidence still fits into the 30 questions that a template can have.
+MAX_GENERATED_EVIDENCE = 3
 
 
 class GeneratedTopic(BaseModel):
@@ -36,6 +37,17 @@ class GeneratedTopic(BaseModel):
     max_questions: int = 3
 
 
+class GeneratedTexts(BaseModel):
+    """What a model writes about a topic that is chosen already. ``topic_number`` starts with 1."""
+
+    topic_number: int
+    what_to_learn: str = ""
+    guidance: str = ""
+    strong_signals: list[str] = Field(default_factory=list)
+    weak_signals: list[str] = Field(default_factory=list)
+    must_cover: list[str] = Field(default_factory=list)
+
+
 class GeneratedQuestion(BaseModel):
     topic_skill: str
     text: str
@@ -44,8 +56,12 @@ class GeneratedQuestion(BaseModel):
 
 
 class GeneratedDraft(BaseModel):
-    """The output schema of the model."""
+    """The output schema of the model. The first field makes it decide about the subject before it writes topics."""
 
+    is_technical: bool = Field(
+        description="Whether the work or the subject of the text needs knowledge of software, data, computers, "
+        "networks, electronics or another field of engineering. False when there is no such subject."
+    )
     title: str = ""
     description: str = ""
     mode: AssessmentMode = AssessmentMode.TECHNICAL
@@ -65,7 +81,7 @@ def build_content(
 ) -> TemplateContent:
     """The level and the language come from the person, and so does the duration when it is set."""
     found = _unique_topics(draft.topics)
-    if not found:
+    if not draft.is_technical or not found:
         raise EmptyDraftError()
     ids = _topic_ids(found)
     weights = share_weights([topic.weight for topic in found.values()])
@@ -93,7 +109,7 @@ def build_content(
             language=language,
             duration_minutes=duration_minutes or closest_duration(draft.duration_minutes),
             mode=draft.mode,
-            question_count=_limit(draft.question_count, len(topics), 30),
+            question_count=_limit(draft.question_count, max(len(topics), required_evidence(topics)), 30),
             topics=topics,
             skip=_texts(draft.skip, 20),
             custom_questions=questions[:20],
@@ -102,7 +118,7 @@ def build_content(
 
 
 def closest_duration(minutes: int) -> TrainingDuration:
-    return cast(TrainingDuration, min(TRAINING_DURATIONS, key=lambda allowed: abs(allowed - minutes)))
+    return cast(TrainingDuration, min(get_args(TrainingDuration), key=lambda allowed: abs(allowed - minutes)))
 
 
 def _to_topic(topic: GeneratedTopic, topic_id: str, weight: int, *, required: bool) -> TrainingTopic:
@@ -118,7 +134,7 @@ def _to_topic(topic: GeneratedTopic, topic_id: str, weight: int, *, required: bo
         strong_signals=_texts(topic.strong_signals, 10),
         weak_signals=_texts(topic.weak_signals, 10),
         must_cover=_texts(topic.must_cover, 10),
-        min_evidence=_limit(topic.min_evidence, 1, min(5, max_questions)),
+        min_evidence=_limit(topic.min_evidence, 1, min(MAX_GENERATED_EVIDENCE, max_questions)),
         max_questions=max_questions,
     )
 
@@ -135,13 +151,17 @@ def _topic_ids(topics: dict[str, GeneratedTopic]) -> dict[str, str]:
     """Names without Latin letters all give the same id, so the repeated ones get a number."""
     ids: dict[str, str] = {}
     for name, topic in topics.items():
-        base = candidate = slugify_focus_id(topic.skill)
+        base = candidate = _slug(topic.skill)
         number = 1
         while candidate in ids.values():
             number += 1
             candidate = f"{base}_{number}"
         ids[name] = candidate
     return ids
+
+
+def _slug(skill: str) -> str:
+    return re.sub(r"[^a-z0-9]+", "_", skill.lower()).strip("_")[:48] or "focus"
 
 
 def _name(skill: str) -> str:

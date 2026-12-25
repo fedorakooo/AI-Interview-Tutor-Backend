@@ -11,10 +11,12 @@ from uuid import UUID
 from platform_core.assessment.public import IInterviewResults, SessionResultNotFoundError, export_interviews
 from platform_core.candidate_profile.public import ICvStorage, find_cvs
 from platform_core.identity.public import export_account
+from platform_core.knowledge.public import export_profile
 from platform_core.learning.public import get_preferred_format
 from platform_core.notifications.public import get_preferences
 from platform_core.platform.clock import Clock
 from platform_core.platform.db.unit_of_work import SqlAlchemyUnitOfWork
+from platform_core.quizzes.public import export_quizzes
 from platform_core.workspaces.public import get_personal_workspace
 
 FORMAT_VERSION: Final = 1
@@ -44,6 +46,8 @@ class PersonalData:
             notifications = (await get_preferences([user_id], uow.session))[user_id]
             cvs = await find_cvs(workspace.id, user_id, uow)
             interviews = await export_interviews(workspace.id, user_id, uow)
+            knowledge_profile = await export_profile(workspace.id, user_id, uow, self._clock())
+            quizzes = await export_quizzes(workspace.id, user_id, uow)
 
         files: dict[str, bytes] = {}
         documents: list[dict[str, Any]] = []
@@ -67,6 +71,7 @@ class PersonalData:
             **account,
             "notification_preferences": notifications.model_dump(mode="json"),
             "preferred_source_format": preferred_format,
+            "knowledge_profile": knowledge_profile,
             "cvs": documents,
             "interviews": [
                 {
@@ -75,6 +80,7 @@ class PersonalData:
                 }
                 for item in interviews
             ],
+            "quizzes": quizzes,
         }
         return await asyncio.to_thread(_zip, data, files)
 

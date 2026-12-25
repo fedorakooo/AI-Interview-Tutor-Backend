@@ -14,8 +14,9 @@ class PostgresSettings(BaseSettings):
     user: str = "interview_app"
     password: SecretStr = SecretStr("interview_app")
     name: str = "user_management"
-    pool_size: int = 5
-    max_overflow: int = 10
+    # An overflow connection is closed after every use, and each new login stops the event loop for about 20 ms.
+    pool_size: int = 15
+    max_overflow: int = 0
     # Limits a connection attempt, the wait for a free connection and one statement.
     timeout_seconds: float = 10.0
 
@@ -54,7 +55,6 @@ class RabbitMQSettings(BaseSettings):
     port: int = 5672
     user: str = "guest"
     password: str = "guest"
-    assessment_completed_queue_name: str = "assessment-completed"
 
     @property
     def url(self) -> str:
@@ -63,17 +63,10 @@ class RabbitMQSettings(BaseSettings):
     model_config = SettingsConfigDict(env_prefix="RABBITMQ_", env_file=".env", extra="ignore")
 
 
-class UserManagementSettings(BaseSettings):
-    url: str = "http://user-management:8000"
-    internal_service_token: str = ""
-    timeout_seconds: float = 5.0
-
-    model_config = SettingsConfigDict(env_prefix="USER_MANAGEMENT_", env_file=".env", extra="ignore")
-
-
 class PlatformCoreSettings(BaseSettings):
     url: str = "http://platform-core:8000"
     internal_service_token: str = ""
+    timeout_seconds: float = 5.0
 
     model_config = SettingsConfigDict(env_prefix="PLATFORM_CORE_", env_file=".env", extra="ignore")
 
@@ -106,16 +99,12 @@ class Settings(BaseSettings):
         default="openai:gpt-4o-mini", validation_alias="INTERVIEW_INTERVIEWER_MODELS"
     )
     interview_hint_models: str = Field(default="openai:gpt-4o-mini", validation_alias="INTERVIEW_HINT_MODELS")
-    interview_report_models: str = Field(default="openai:gpt-4o-mini", validation_alias="INTERVIEW_REPORT_MODELS")
-    interview_spec_models: str = Field(default="openai:gpt-4o-mini", validation_alias="INTERVIEW_SPEC_MODELS")
-    interview_feedback_models: str = Field(default="openai:gpt-4o-mini", validation_alias="INTERVIEW_FEEDBACK_MODELS")
 
     logger_settings: LoggerSettings = LoggerSettings()
     postgres_settings: PostgresSettings = PostgresSettings()
     jwt_settings: JWTSettings = JWTSettings()
     redis_settings: RedisSettings = RedisSettings()
     rabbitmq_settings: RabbitMQSettings = RabbitMQSettings()
-    user_management_settings: UserManagementSettings = UserManagementSettings()
     platform_core_settings: PlatformCoreSettings = PlatformCoreSettings()
     ai_provider_settings: AiProviderSettings = AiProviderSettings()
 

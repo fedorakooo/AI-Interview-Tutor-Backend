@@ -2,8 +2,8 @@ from uuid import UUID, uuid4
 
 import httpx
 import pytest
+from contracts.messaging.text_events import TextTaskInput
 from pydantic import SecretStr
-from shared_models.messaging.text_events import TextTaskInput
 
 from platform_core.config import Settings
 from platform_core.main import create_app

@@ -5,14 +5,14 @@ from datetime import timedelta
 from functools import partial
 
 from aio_pika.abc import AbstractChannel, AbstractIncomingMessage
-from pydantic import BaseModel, ValidationError
-from shared_models.messaging import (
+from contracts.messaging import (
     DEFAULT_RETRY_DELAYS,
     DelayedRetryPolicy,
     RejectedMessageError,
     get_retry_count,
 )
-from shared_models.messaging.delayed_retry import describe_error
+from contracts.messaging.delayed_retry import describe_error
+from pydantic import BaseModel, ValidationError
 
 from src.adapters.broker import connect
 from src.application.interfaces import ITaskHandler

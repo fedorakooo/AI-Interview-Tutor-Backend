@@ -2,7 +2,7 @@
 set -euo pipefail
 # Git Bash must not change the paths inside the containers.
 export MSYS_NO_PATHCONV=1
-project="${COMPOSE_PROJECT_NAME:-ai-interview-tutor-backend}"
+project="${COMPOSE_PROJECT_NAME:-ai-interview-tutor}"
 
 container() {
   local id

@@ -3,7 +3,7 @@ from collections.abc import Collection, Mapping
 from datetime import UTC, datetime, timedelta
 from uuid import UUID, uuid5
 
-from shared_models.messaging.send_email import EmailCategory, EmailTemplate, SendEmailRequested
+from contracts.messaging.send_email import EmailCategory, EmailTemplate, SendEmailRequested
 
 from platform_core.identity.public import get_accounts
 from platform_core.platform.db.unit_of_work import SqlAlchemyUnitOfWork

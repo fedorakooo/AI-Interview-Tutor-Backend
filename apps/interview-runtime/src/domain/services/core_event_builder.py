@@ -12,7 +12,7 @@ from src.domain.value_objects.interview_context import InterviewContext
 CORE_EVENT_NAMESPACE = UUID("f0a4c1de-6b8e-4a53-9d17-3c2b5e7f9a61")
 
 
-# Every event of a session has one possible id, so a repeated one is stored and handled once. The old path gets none.
+# Every event of a session has one possible id, so a repeated one is stored and handled once.
 class CoreEventBuilder:
     @staticmethod
     def correlation_id(session_id: UUID) -> UUID:
@@ -21,27 +21,25 @@ class CoreEventBuilder:
     @staticmethod
     def started(context: InterviewContext, at: datetime) -> list[CoreEvent]:
         base = CoreEventBuilder._base(context, "started", at)
-        return [InterviewStarted(**base)] if base else []
+        return [InterviewStarted(**base)]
 
     @staticmethod
     def completed(context: InterviewContext, at: datetime, *, has_answers: bool) -> list[CoreEvent]:
         base = CoreEventBuilder._base(context, "completed", at)
-        return [InterviewCompleted(**base, has_answers=has_answers)] if base else []
+        return [InterviewCompleted(**base, has_answers=has_answers)]
 
     @staticmethod
     def abandoned(context: InterviewContext, at: datetime) -> list[CoreEvent]:
         base = CoreEventBuilder._base(context, "abandoned", at)
-        return [InterviewAbandoned(**base)] if base else []
+        return [InterviewAbandoned(**base)]
 
     @staticmethod
     def failed(context: InterviewContext, at: datetime, error_code: str) -> list[CoreEvent]:
         base = CoreEventBuilder._base(context, "failed", at)
-        return [InterviewFailed(**base, error_code=error_code)] if base else []
+        return [InterviewFailed(**base, error_code=error_code)]
 
     @staticmethod
-    def _base(context: InterviewContext, name: str, at: datetime) -> dict[str, Any] | None:
-        if context.workspace_id is None:
-            return None
+    def _base(context: InterviewContext, name: str, at: datetime) -> dict[str, Any]:
         return {
             "event_id": uuid5(CORE_EVENT_NAMESPACE, f"{context.session_id}/{name}"),
             "occurred_at": at,

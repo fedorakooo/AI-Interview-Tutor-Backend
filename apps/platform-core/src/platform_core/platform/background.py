@@ -3,7 +3,7 @@ import contextlib
 import logging
 from collections.abc import Awaitable, Callable
 
-from shared_models.messaging.delayed_retry import describe_error
+from contracts.messaging.delayed_retry import describe_error
 
 logger = logging.getLogger(__name__)
 

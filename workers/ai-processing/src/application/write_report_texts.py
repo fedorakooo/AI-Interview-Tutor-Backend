@@ -2,8 +2,8 @@ import logging
 from collections.abc import Sequence
 
 from ai_providers import ModelCall
-from shared_models.assessment import ReportTextsInput
-from shared_models.messaging import (
+from contracts.assessment import ReportTextsInput
+from contracts.messaging import (
     ReportTextsCompleted,
     ReportTextsCompletedPayload,
     ReportTextsFailed,

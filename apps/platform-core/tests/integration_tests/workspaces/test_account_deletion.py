@@ -13,7 +13,6 @@ async def test_personal_workspace_and_memberships_end_with_the_account(workspace
     assert await workspaces.identity.query("SELECT 1 FROM workspace_invitations WHERE lower(email) LIKE 'robin%'") == []
     assert len(await workspaces.identity.query("SELECT 1 FROM workspaces WHERE kind = 'personal'")) == 1
     assert await workspaces.members(acme) == {owner.user_id: ("owner", "active")}
-    assert await workspaces.legacy_members(acme) == {owner.user_id: ("admin", "active")}
     assert (await workspaces.audit(acme))[-1] == (
         "workspace.member_removed",
         robin.user_id,

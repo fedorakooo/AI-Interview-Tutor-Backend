@@ -2,9 +2,9 @@ from datetime import datetime
 from typing import Any
 from uuid import UUID
 
+from contracts.cv.cv_data import CVData
 from fastapi import APIRouter, UploadFile
 from pydantic import BaseModel, Field
-from shared_models.cv.cv_data import CVData
 
 from platform_core.candidate_profile.documents.use_cases import DeleteCv, GetCv, ListCvs, UploadCv
 from platform_core.candidate_profile.entities import CvDocument, CvFile, CvStatus

@@ -13,7 +13,7 @@ from tests.fakes.builders import build_context, build_events
 from tests.fakes.harness import TEST_CV
 
 EVENTS = build_events()
-COLUMN_NAMES = {"session_id", "attempt_id", "seq", "event_id", "type", "occurred_at"}
+COLUMN_NAMES = {"session_id", "seq", "event_id", "type", "occurred_at"}
 
 
 @pytest.mark.parametrize("event", EVENTS, ids=lambda event: f"{event.seq}-{type(event).__name__}")
@@ -24,9 +24,9 @@ def test_row_holds_the_whole_event(event: SessionEvent) -> None:
     assert not COLUMN_NAMES & set(row["payload"])
 
 
-@pytest.mark.parametrize("kind", ["personal", "corporate", "legacy"])
+@pytest.mark.parametrize("kind", ["personal", "corporate"])
 def test_start_event_stores_only_the_professional_data_of_the_cv(kind: str) -> None:
-    context = replace(build_context(CvPolicy.REQUIRED, kind, TEST_CV), cv=TEST_CV, cv_reference=None)
+    context = build_context(CvPolicy.REQUIRED, kind, TEST_CV)
     started = EVENTS[0]
     assert isinstance(started, SessionStarted)
 
@@ -62,3 +62,21 @@ def test_journal_written_before_the_hints_and_skips_is_still_read() -> None:
         row["payload"].get("evidence", {}).pop("assisted", None)
 
         assert SessionEventRowMapper.to_domain(row) == event
+
+
+def test_journal_of_a_session_that_started_before_the_removal_of_hiring_is_still_read() -> None:
+    context = build_context(CvPolicy.REQUIRED, cv=TEST_CV)
+    started = EVENTS[0]
+    assert isinstance(started, SessionStarted)
+    event = replace(started, session_id=context.session_id, context=context)
+    row = SessionEventRowMapper.to_row(event)
+    row["payload"]["attempt_id"] = str(context.session_id)
+    row["payload"]["context"]["source_reference"] = None
+    row["payload"]["context"]["template"] |= {
+        "attempt_limit": 1,
+        "brief": "",
+        "red_flags": [],
+        "candidate_feedback": False,
+    }
+
+    assert SessionEventRowMapper.to_domain(row) == event

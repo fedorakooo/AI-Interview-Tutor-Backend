@@ -45,7 +45,6 @@ class SessionEventBaseDocument(BaseModel):
 
 class SessionStartedDocument(SessionEventBaseDocument):
     type: Literal["session_started"] = "session_started"
-    attempt_id: UUID
     template_version: int = Field(ge=1)
     cv_attached: bool
     context: InterviewContextDocument | None = None

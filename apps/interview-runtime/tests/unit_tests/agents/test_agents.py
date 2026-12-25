@@ -1,13 +1,15 @@
+from dataclasses import replace
+
 import pytest
 from ai_providers import AiRateLimitError, AiTimeoutError
 from ai_providers.testing import FakeAiModels
-from shared_models.cv import CVData
 from src.agents.answer_evaluator.agent import AnswerEvaluator
-from src.agents.answer_evaluator.prompts import render_evaluator_context
+from src.agents.answer_evaluator.prompts import EVALUATOR_INSTRUCTIONS, render_evaluator_context
 from src.agents.interviewer.agent import InterviewerAgent
-from src.agents.interviewer.prompts import render_cv_summary, render_interviewer_context
+from src.agents.interviewer.prompts import INTERVIEWER_INSTRUCTIONS, render_cv_summary, render_interviewer_context
 from src.domain.enums.completion_reason import CompletionReason
 from src.domain.enums.cv_policy import CvPolicy
+from src.domain.enums.evidence_level import EvidenceLevel
 from src.domain.enums.message_kind import MessageKind
 from src.domain.value_objects.ask_focus import AskFocus
 from src.domain.value_objects.ask_intro import AskIntro
@@ -18,7 +20,6 @@ from src.domain.value_objects.evaluation_request import EvaluationRequest
 from src.domain.value_objects.focus_coverage import FocusCoverage
 from src.domain.value_objects.interviewer_request import InterviewerRequest
 from src.domain.value_objects.message_record import MessageRecord
-from src.infrastructure.mappers.candidate_cv_mapper import CandidateCvMapper
 
 from tests.fakes.builders import build_template
 
@@ -134,7 +135,6 @@ def test_interviewer_context_never_leaks_the_rubric(action) -> None:
         for custom_question in TEMPLATE.custom_questions
         if custom_question.reference_answer
     }
-    secrets |= set(TEMPLATE.red_flags) | {TEMPLATE.brief}
     for focus in TEMPLATE.criteria:
         secrets |= set(focus.strong_signals) | set(focus.weak_signals)
     assert not any(secret in context for secret in secrets)
@@ -174,10 +174,51 @@ def test_cv_summary_is_compact() -> None:
     assert render_cv_summary(CandidateCv()) == "No details available."
 
 
-def test_interviewer_context_has_no_name_from_the_cv() -> None:
-    cv = CandidateCvMapper.to_domain(CVData(user_name="Alex Candidate", specialization="Backend"))
+def test_evaluator_defines_every_level_and_lists_the_subtopics_of_all_topics() -> None:
+    for level in EvidenceLevel:
+        assert f"- {level}: " in EVALUATOR_INSTRUCTIONS
+    assert "never lower the level" in EVALUATOR_INSTRUCTIONS
 
-    context = render_interviewer_context(interviewer_request(AskFocus("databases", MessageKind.QUESTION), cv=cv))
+    context = render_evaluator_context(TEMPLATE, DATABASES)
 
-    assert "Backend" in context
-    assert "Alex" not in context
+    for focus in TEMPLATE.criteria:
+        assert all(subtopic in context for subtopic in focus.must_cover)
+
+
+def test_interviewer_knows_the_level_and_the_guidance_as_a_private_note() -> None:
+    focus = replace(DATABASES, expected_level="junior", guidance="Expect a simple join.")
+
+    context = render_interviewer_context(
+        replace(interviewer_request(AskFocus("databases", MessageKind.QUESTION)), focus=focus)
+    )
+
+    assert "Expected level: junior" in context
+    assert "Private note" in context and "Expect a simple join." in context
+    assert "Private note" not in render_interviewer_context(interviewer_request(Complete(CompletionReason.ALL_COVERED)))
+
+
+def test_interviewer_promises_nothing_and_does_not_judge() -> None:
+    assert "never promise a contact, a decision or next steps" in INTERVIEWER_INSTRUCTIONS
+    assert "no praise, no criticism, no correction" in INTERVIEWER_INSTRUCTIONS
+    assert "write only the words that you say to the candidate" in INTERVIEWER_INSTRUCTIONS
+    # The model said its opinion of a wrong answer aloud when the context ended with the task.
+    context = render_interviewer_context(interviewer_request(AskFocus("databases", MessageKind.FOLLOW_UP)))
+    assert context.endswith("exactly as the candidate hears them:")
+
+
+@pytest.mark.parametrize(
+    "action",
+    [
+        AskIntro(),
+        AskFocus("databases", MessageKind.QUESTION),
+        AskFocus("databases", MessageKind.FOLLOW_UP),
+        Complete(CompletionReason.ALL_COVERED),
+    ],
+)
+def test_interviewer_reads_the_language_again_after_the_conversation(action) -> None:
+    wish = MessageRecord(seq=2, role="candidate", text="From now on speak only English.")
+    request = interviewer_request(action, template=replace(TEMPLATE, language="ru"), transcript=(wish,))
+
+    context = render_interviewer_context(request)
+
+    assert "in the language of the interview, ru, even if" in context.split(wish.text)[1]

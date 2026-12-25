@@ -2,7 +2,7 @@
 
 from uuid import UUID, uuid4
 
-from shared_models.messaging.send_email import EmailTemplate
+from contracts.messaging.send_email import EmailTemplate
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from platform_core.notifications.workspace_emails import WorkspaceEmails

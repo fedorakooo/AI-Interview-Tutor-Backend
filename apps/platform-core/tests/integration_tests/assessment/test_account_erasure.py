@@ -90,6 +90,7 @@ async def test_nothing_personal_is_left_after_the_deletion(reports: Reports) -> 
         complaint = await reports.complain(workspace_id, robin, session_id, comment="Private complaint of robin")
         assert complaint.status_code == 200
         await reports.deliver_end(session_id)
+        await reports.order_quiz(robin, workspace_id, "Private quiz of robin")
 
     await reports.delete_account(robin)
     await reports.erase_in_runtime()
@@ -106,6 +107,7 @@ async def test_nothing_personal_is_left_after_the_deletion(reports: Reports) -> 
         person["phone_number"],
         "Private answer",
         "Private complaint",
+        "Private quiz",
         "Northwind",
         "clear summary",
     ]

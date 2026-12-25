@@ -9,9 +9,8 @@ import httpx
 import pytest
 import pytest_asyncio
 from ai_providers.testing import FakeAiModels
-from pydantic import SecretStr
-from shared_models.messaging.envelope import EventEnvelope
-from shared_models.messaging.interview_events import (
+from contracts.messaging.envelope import EventEnvelope
+from contracts.messaging.interview_events import (
     InterviewAbandoned,
     InterviewAbandonedPayload,
     InterviewCompleted,
@@ -21,6 +20,7 @@ from shared_models.messaging.interview_events import (
     InterviewStarted,
     InterviewStartedPayload,
 )
+from pydantic import SecretStr
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 
 from platform_core.billing.module import build_billing
@@ -37,6 +37,7 @@ from tests.integration_tests.identity.conftest import Session, running_identity
 from tests.integration_tests.workspaces.conftest import Workspaces
 
 GENERATED = {
+    "is_technical": True,
     "title": "Databases",
     "duration_minutes": 20,
     "topics": [{"skill": "SQL", "weight": 2, "must_cover": ["joins"]}, {"skill": "Indexes", "weight": 1}],
@@ -128,7 +129,8 @@ class Interviews(Training):
 
     def __post_init__(self) -> None:
         notifier = PlanEmails("test.send-email", "http://localhost:3000/workspace-plan")
-        self.usage = build_billing(self.settings.billing, self.session_factory, notifier, self.clock).interview_usage
+        billing = build_billing(self.settings, self.session_factory, notifier, self.clock)
+        self.usage, self.quiz_usage = billing.interview_usage, billing.quiz_usage
         self.sessions: IInterviewSessions = InterviewSessions(TrainingUnitOfWork.sharing, self.usage, self.clock)
         self.events = SessionEvents(TrainingUnitOfWork.sharing, self.usage)
         self.expire_one = ExpireSessions(self.unit_of_work, self.usage, self.clock)

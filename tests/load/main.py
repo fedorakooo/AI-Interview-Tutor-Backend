@@ -12,10 +12,10 @@ from typing import Any
 import httpx
 from api_client import FAKE_LLM_URL, ApiClient
 
-from load.attempts import create_attempts
 from load.config import LoadConfig, parse_config
 from load.evaluation import RunData, count_error_lines, evaluate
 from load.fake_llm import configuration
+from load.interviews import create_interviews
 from load.journal import IJournalReader, JournalEvent, PostgresJournalReader
 from load.report import render_report
 from load.resources import ConnectionSampler, Sample, Series, read_memory
@@ -49,10 +49,10 @@ def run_load(config: LoadConfig, directory: Path) -> None:
         journal = PostgresJournalReader()
         journal.ensure_ready()
         api.call("POST", f"{FAKE_LLM_URL}/configure", json=configuration(config))
-        print(f"Creating {config.sessions} attempts", flush=True)
+        print(f"Creating {config.sessions} interviews", flush=True)
         sessions = [
-            InterviewSession(config, number, attempt)
-            for number, attempt in enumerate(create_attempts(api, config), start=1)
+            InterviewSession(config, number, interview)
+            for number, interview in enumerate(create_interviews(api, config), start=1)
         ]
         with ConnectionSampler() as sampler:
             hold_sessions(config, sessions, journal)

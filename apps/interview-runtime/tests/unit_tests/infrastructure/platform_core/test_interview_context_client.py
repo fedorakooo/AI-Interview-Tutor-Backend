@@ -4,17 +4,16 @@ from uuid import UUID, uuid4
 
 import httpx
 import pytest
-from shared_models.assessment import AssessmentMode, CvPolicy
-from shared_models.assessment.mocks import mock_template
-from shared_models.interview import (
+from contracts.assessment import AssessmentMode, CvPolicy
+from contracts.interview import (
     CvSnapshot,
     CvSnapshotExperience,
     InterviewLanguage,
     TrainingTemplateSnapshot,
     TrainingTopic,
 )
-from shared_models.interview import InterviewContext as ContractInterviewContext
-from shared_models.interview import InterviewLevel as ContractInterviewLevel
+from contracts.interview import InterviewContext as ContractInterviewContext
+from contracts.interview import InterviewLevel as ContractInterviewLevel
 from src.domain.enums.interview_level import InterviewLevel
 from src.domain.exceptions.interview_context_errors import (
     InterviewContextNotFoundError,
@@ -24,6 +23,8 @@ from src.domain.exceptions.interview_context_errors import (
 from src.domain.value_objects.candidate_cv import CandidateCv
 from src.infrastructure.mappers.interview_context_mapper import InterviewContextMapper
 from src.infrastructure.platform_core.interview_context_client import CoreInterviewContextClient
+
+from tests.fakes.template import mock_template
 
 SERVICE_TOKEN = "internal-secret"
 SESSION_ID = uuid4()
@@ -66,7 +67,6 @@ async def test_returns_the_neutral_context_and_sends_the_internal_token() -> Non
     assert (context.level, context.locale) == (InterviewLevel.SENIOR, "ru-BY")
     assert context.cv == CandidateCv(specialization="Backend", skills=("Python",))
     assert context.language == context.template.language == "ru"
-    assert (context.cv_reference, context.source_reference) == (None, None)
 
 
 async def test_training_template_becomes_the_template_of_the_interview_and_survives_the_journal() -> None:
@@ -87,7 +87,7 @@ async def test_training_template_becomes_the_template_of_the_interview_and_survi
 
     [topic] = context.template.criteria
     assert (topic.id, topic.expected_level, topic.must_cover) == ("sql", "senior", ("Индексы",))
-    assert (context.template.duration_minutes, context.template.red_flags) == (45, ())
+    assert context.template.duration_minutes == 45
     document = InterviewContextMapper.to_model(context)
     assert InterviewContextMapper.model_to_domain(SESSION_ID, document) == context
 

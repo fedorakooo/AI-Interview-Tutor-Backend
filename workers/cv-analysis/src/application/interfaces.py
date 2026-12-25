@@ -1,8 +1,8 @@
 from abc import ABC, abstractmethod
 
+from contracts.cv import CVData
+from contracts.messaging import EventEnvelope
 from pydantic import BaseModel
-from shared_models.cv import CVData
-from shared_models.messaging import EventEnvelope
 
 from src.domain.pdf import PdfText
 

@@ -5,14 +5,14 @@ from collections.abc import Callable
 from datetime import datetime
 from uuid import UUID, uuid5
 
-from shared_models.messaging.envelope import EventEnvelope
-from shared_models.messaging.interview_events import (
+from contracts.messaging.envelope import EventEnvelope
+from contracts.messaging.interview_events import (
     InterviewAbandoned,
     InterviewAbandonedPayload,
     InterviewCompleted,
     InterviewCompletedPayload,
 )
-from shared_models.messaging.report_events import ReportTextsRequested
+from contracts.messaging.report_events import ReportTextsRequested
 
 from platform_core.assessment.application.interfaces import IAssessmentUnitOfWork, IInterviewResults
 from platform_core.assessment.application.template_topics import get_reference_answers, get_topics

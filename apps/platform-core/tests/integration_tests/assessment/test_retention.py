@@ -204,8 +204,7 @@ async def test_closed_organization_is_erased_after_30_days(reports: Reports) -> 
     await reports.apply_retention()
     assert await sessions(reports) == {personal}
     assert set(await reports.erase_in_runtime()) == {(item, "all") for item in interviews}
-    for table in ("workspaces", "organizations"):
-        assert await reports.query(f"SELECT 1 FROM {table} WHERE id = :id", id=UUID(acme)) == []
+    assert await reports.query("SELECT 1 FROM workspaces WHERE id = :id", id=UUID(acme)) == []
     assert await reports.query("SELECT 1 FROM cv_documents") == []
     assert [row.action for row in await reports.audit(acme)][-1] == "workspace.erased"
     # Nothing refers to the owner any more.

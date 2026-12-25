@@ -1,7 +1,7 @@
 import logging
 
 import pytest
-from shared_models.messaging import CvAnalysisCompleted, CvAnalysisFailed, CVAnalysisJobMessage
+from contracts.messaging import CvAnalysisCompleted, CvAnalysisFailed, CVAnalysisJobMessage
 from src.application.analyze_cv import AnalyzeCV
 from src.domain.errors import (
     CVAnalysisError,

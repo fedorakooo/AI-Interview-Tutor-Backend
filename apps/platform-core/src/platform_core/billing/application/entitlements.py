@@ -4,17 +4,14 @@ from datetime import datetime
 from uuid import UUID
 
 from platform_core.billing.application.interfaces import IBillingUnitOfWork
+from platform_core.billing.application.subscriptions import read_subscription
+from platform_core.billing.domain.packs import InterviewPack
+from platform_core.billing.domain.payments import PaidSubscription
 from platform_core.billing.domain.plans import Plan, PlanLimits
 from platform_core.billing.domain.subscription import Subscription
 from platform_core.identity.public import get_account
 from platform_core.platform.clock import Clock
-from platform_core.workspaces.public import (
-    Permission,
-    count_seats,
-    get_open_workspace,
-    get_personal_workspace,
-    require_access,
-)
+from platform_core.workspaces.public import Permission, count_seats, get_open_workspace, require_access
 
 
 @dataclass(frozen=True)
@@ -35,6 +32,11 @@ class Entitlements:
     is_in_force: bool
     interviews: InterviewAllowance
     seats_taken: int
+    quiz_limit: int
+    quizzes_used: int
+    packs: list[InterviewPack]
+    paid_subscription: PaidSubscription | None = None
+    is_unlimited: bool = False
 
 
 class GetEntitlements:
@@ -48,20 +50,21 @@ class GetEntitlements:
             await require_access(workspace_id, user_id, Permission.VIEW_BILLING, uow)
             return await self._read(workspace_id, uow)
 
-    async def of_personal_workspace(self, user_id: UUID) -> Entitlements:
-        """TEMP(step-5.12): the old route does not name a workspace."""
-        async with self._unit_of_work() as uow:
-            workspace = await get_personal_workspace(user_id, uow)
-            return await self._read(workspace.id, uow)
-
     async def _read(self, workspace_id: UUID, uow: IBillingUnitOfWork) -> Entitlements:
         now = self._clock()
-        subscription = await uow.subscriptions.get(workspace_id)
+        subscription = await read_subscription(workspace_id, uow, self._limits)
+        current = subscription.current_period(self._limits, now)
+        period = await uow.usage_periods.find(current) if current else None
         return Entitlements(
             subscription,
             subscription.is_in_force(now),
             await self._read_interviews(subscription, now, uow),
             await count_seats(workspace_id, uow),
+            subscription.quiz_limit(self._limits, now),
+            await uow.quiz_uses.count(period.id) if period else 0,
+            await uow.packs.find_active(workspace_id, now),
+            await uow.payments.get(subscription.paid_subscription_id) if subscription.paid_subscription_id else None,
+            is_unlimited=self._limits.is_unlimited,
         )
 
     async def _read_interviews(

@@ -3,8 +3,8 @@
 from typing import Any
 
 import pytest
+from contracts.interview import InterviewLanguage, InterviewLevel
 from pydantic import ValidationError
-from shared_models.interview import InterviewLanguage, InterviewLevel
 
 from platform_core.learning.addresses import get_public_host
 from platform_core.learning.catalogue_file import SourceCatalogue, read_source_catalogue

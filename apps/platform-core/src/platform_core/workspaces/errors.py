@@ -13,6 +13,10 @@ class PersonalWorkspaceSettingError(Exception):
     """Only organizations have this setting."""
 
 
+class OrganizationExistsError(Exception):
+    """The installation is configured for one organization and has it already."""
+
+
 class MemberNotFoundError(Exception):
     pass
 
@@ -54,6 +58,9 @@ WORKSPACE_ERRORS: ErrorTable = {
     WorkspaceAccessDeniedError: ErrorResponse(403, "WORKSPACE_ACCESS_DENIED", "Insufficient workspace permissions"),
     PersonalWorkspaceSettingError: ErrorResponse(
         409, "PERSONAL_WORKSPACE_SETTING", "A personal workspace does not have this setting"
+    ),
+    OrganizationExistsError: ErrorResponse(
+        409, "ORGANIZATION_EXISTS", "This installation already has its only organization"
     ),
     MemberNotFoundError: ErrorResponse(404, "MEMBER_NOT_FOUND", "Member not found"),
     AlreadyMemberError: ErrorResponse(409, "ALREADY_MEMBER", "The user is already a member"),

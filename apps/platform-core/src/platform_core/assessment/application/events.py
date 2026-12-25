@@ -3,8 +3,8 @@
 from typing import Literal
 from uuid import UUID
 
+from contracts.messaging.envelope import EventEnvelope
 from pydantic import BaseModel, ConfigDict
-from shared_models.messaging.envelope import EventEnvelope
 
 
 class InterviewReportReadyPayload(BaseModel):

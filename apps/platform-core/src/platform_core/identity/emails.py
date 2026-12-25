@@ -1,7 +1,7 @@
 from datetime import UTC, datetime, timedelta
 from uuid import uuid4, uuid5
 
-from shared_models.messaging.send_email import EmailCategory, EmailTemplate, SendEmailRequested
+from contracts.messaging.send_email import EmailCategory, EmailTemplate, SendEmailRequested
 
 from platform_core.config import FrontendSettings, RabbitMQSettings
 from platform_core.identity.entities import User

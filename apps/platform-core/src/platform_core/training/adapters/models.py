@@ -66,6 +66,7 @@ class InterviewDraftORM(Base):
     workspace_id: Mapped[UUID] = mapped_column(ForeignKey("workspaces.id", ondelete="CASCADE"))
     user_id: Mapped[UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
     content: Mapped[dict[str, Any]] = mapped_column(JSONB)
+    topic_reasons: Mapped[dict[str, Any] | None] = mapped_column(JSONB(none_as_null=True))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 
@@ -102,6 +103,7 @@ class InterviewSessionORM(Base):
         ),
         CheckConstraint("(source_kind IS NULL) = (source_id IS NULL)", name="ck_interview_sessions_source"),
         CheckConstraint("user_id IS NOT NULL OR context IS NULL", name="ck_interview_sessions_erased"),
+        CheckConstraint("user_id IS NOT NULL OR topic_reasons IS NULL", name="ck_interview_sessions_reasons_erased"),
         Index(
             "uq_interview_sessions_active",
             "workspace_id",
@@ -133,6 +135,7 @@ class InterviewSessionORM(Base):
     source_kind: Mapped[str | None] = mapped_column(String(64))
     source_id: Mapped[UUID | None]
     context: Mapped[dict[str, Any] | None] = mapped_column(JSONB(none_as_null=True))
+    topic_reasons: Mapped[dict[str, Any] | None] = mapped_column(JSONB(none_as_null=True))
     idempotency_key: Mapped[str] = mapped_column(String(255))
     request_hash: Mapped[str] = mapped_column(String(64))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))

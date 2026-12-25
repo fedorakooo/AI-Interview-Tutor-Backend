@@ -6,9 +6,9 @@ from datetime import timedelta
 from typing import Final
 from uuid import UUID
 
-from shared_models.assessment import ReportEvidenceInput, ReportTextsInput, ReportTopicInput
-from shared_models.messaging.envelope import EventEnvelope
-from shared_models.messaging.report_events import (
+from contracts.assessment import ReportEvidenceInput, ReportTextsInput, ReportTopicInput
+from contracts.messaging.envelope import EventEnvelope
+from contracts.messaging.report_events import (
     ReportTextsCompleted,
     ReportTextsCompletedPayload,
     ReportTextsFailed,

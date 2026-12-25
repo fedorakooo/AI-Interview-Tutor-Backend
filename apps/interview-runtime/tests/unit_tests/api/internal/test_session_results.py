@@ -2,9 +2,9 @@ from dataclasses import replace
 from uuid import UUID, uuid4
 
 import pytest
+from contracts.assessment import SessionResultView
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
-from shared_models.assessment import SessionResultView
 from src.api.exception_handler import exception_container
 from src.api.internal.router import router as internal_router
 from src.config import settings
@@ -27,9 +27,9 @@ def internal_token(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(settings, "internal_service_token", TOKEN)
 
 
-def core_journal(kind: str = "personal") -> tuple[UUID, list[SessionEvent]]:
-    """The journal of a whole interview that was started through Platform Core."""
-    context = build_context(CvPolicy.REQUIRED, kind)
+def core_journal() -> tuple[UUID, list[SessionEvent]]:
+    """The journal of a whole interview."""
+    context = build_context(CvPolicy.REQUIRED)
     events = [replace(event, session_id=context.session_id) for event in build_events()]
     first = events[0]
     assert isinstance(first, SessionStarted)
@@ -110,9 +110,9 @@ def test_a_session_that_runs_or_has_failed_has_no_result() -> None:
         assert response.status_code == 409, response.text
 
 
-def test_foreign_unknown_and_erased_sessions_are_not_found() -> None:
-    session_id, events = core_journal("legacy")
-    client = api(session_id, events)
+def test_unknown_and_erased_sessions_are_not_found() -> None:
+    session_id, _ = core_journal()
+    client = api(session_id, [])
 
     assert client.get(f"/api/internal/session-results/{session_id}").status_code == 404
     assert client.get(f"/api/internal/session-results/{uuid4()}").status_code == 404
@@ -124,3 +124,17 @@ def test_the_result_needs_the_service_token() -> None:
     client.headers.pop("X-Internal-Service-Token")
 
     assert client.get(f"/api/internal/session-results/{session_id}").status_code == 401
+
+
+def test_evidence_from_the_answer_to_another_question_is_marked() -> None:
+    session_id, events = core_journal()
+    recorded = next(index for index, event in enumerate(events) if isinstance(event, EvidenceRecorded))
+    evidence = events[recorded]
+    assert isinstance(evidence, EvidenceRecorded)
+    other = next(topic for topic in ("testing", "databases") if topic != evidence.evidence.focus_id)
+    events[recorded] = replace(evidence, evidence=replace(evidence.evidence, focus_id=other))
+
+    response = api(session_id, events).get(f"/api/internal/session-results/{session_id}")
+
+    result = SessionResultView.model_validate_json(response.content)
+    assert [item.is_side for item in result.evidence] == [True] + [False] * 8

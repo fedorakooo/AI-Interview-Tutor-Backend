@@ -3,15 +3,15 @@
 import hashlib
 import json
 import logging
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
 from uuid import UUID, uuid4
 
+from contracts.assessment import CvPolicy
+from contracts.interview import CvSnapshot, InterviewContext, TrainingTemplateSnapshot
 from jwt_handler.handlers import InterviewSessionTokenIssuer
-from shared_models.assessment import CvPolicy
-from shared_models.interview import CvSnapshot, InterviewContext, TrainingTemplateSnapshot
 
 from platform_core.billing.public import IInterviewUsage, ReservationNotFoundError
 from platform_core.candidate_profile.public import get_cv_snapshot
@@ -63,6 +63,7 @@ class _Basis:
     template: TrainingTemplateSnapshot
     version: int = 1
     version_id: UUID | None = None
+    topic_reasons: Mapping[str, Mapping[str, Any]] | None = None
 
 
 class InterviewSessions(IInterviewSessions):
@@ -143,6 +144,7 @@ class InterviewSessions(IInterviewSessions):
             template_version_id=basis.version_id,
             source=request.source,
             context=context,
+            topic_reasons=basis.topic_reasons,
             idempotency_key=request.idempotency_key,
             request_hash=request_hash,
             created_at=now,
@@ -261,7 +263,8 @@ async def _take_draft(request: NewInterviewSession, now: datetime, uow: ITrainin
         raise InterviewDraftNotFoundError()
     content = keep_topics(draft.content, request.draft.topic_ids)
     await uow.interview_drafts.delete(draft.id)
-    return _Basis(content.title, content.template)
+    reasons = {key: value for key, value in (draft.topic_reasons or {}).items() if key in request.draft.topic_ids}
+    return _Basis(content.title, content.template, topic_reasons=reasons or None)
 
 
 async def _require_participant(workspace_id: UUID, user_id: UUID, uow: ITrainingUnitOfWork) -> None:

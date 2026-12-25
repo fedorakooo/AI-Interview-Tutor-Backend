@@ -19,6 +19,7 @@ OWNER = {WorkspaceRole.OWNER}
         (Permission.OWN_ORGANIZATION, OWNER, set()),
         (Permission.VIEW_BILLING, MANAGERS, OWNER),
         (Permission.REQUEST_PLAN, OWNER, OWNER),
+        (Permission.MANAGE_PAYMENTS, MANAGERS, OWNER),
         (Permission.MANAGE_OWN_CVS, EVERYBODY, OWNER),
         (Permission.MANAGE_TEMPLATES, MANAGERS, set()),
         (Permission.TAKE_INTERVIEWS, EVERYBODY, OWNER),

@@ -2,10 +2,6 @@
 
 from typing import Any
 
-from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
-
-from platform_core.identity.entities import PlatformRole
-from platform_core.identity.unit_of_work import IdentityUnitOfWork
 from tests.integration_tests.identity.conftest import NEW_PASSWORD, PASSWORD, Identity
 
 ADMIN_ROUTES: list[tuple[str, str, dict[str, Any]]] = [
@@ -18,7 +14,7 @@ ADMIN_ROUTES: list[tuple[str, str, dict[str, Any]]] = [
 
 
 async def test_blocking_ends_the_sessions_and_unblocking_does_not_restore_them(identity: Identity) -> None:
-    admin, robin = await identity.sign_up("admin", role="ADMIN"), await identity.sign_up()
+    admin, robin = await identity.sign_up("admin", role="PLATFORM_ADMIN"), await identity.sign_up()
     assert (await robin.request("GET", "/user/me/")).status_code == 200
     blocked = await admin.request("PATCH", f"/user/{robin.user_id}", json={"is_blocked": True})
     assert (blocked.status_code, blocked.json()["is_blocked"]) == (200, True)
@@ -35,7 +31,7 @@ async def test_blocking_ends_the_sessions_and_unblocking_does_not_restore_them(i
 async def test_role_change_acts_on_the_same_token(identity: Identity) -> None:
     robin = await identity.sign_up()
     assert (await robin.request("GET", "/users")).status_code == 403
-    await identity.set_role(robin.user_id, "ADMIN")
+    await identity.set_role(robin.user_id, "PLATFORM_ADMIN")
     assert (await robin.request("GET", "/users")).status_code == 200
     await identity.set_role(robin.user_id, "USER")
     assert (await robin.request("GET", "/users")).status_code == 403
@@ -57,21 +53,9 @@ async def test_password_change_ends_the_sessions(identity: Identity) -> None:
     assert (await robin.request("GET", "/user/me/")).status_code == 200
 
 
-async def test_users_and_former_moderators_have_no_access_to_administration(identity: Identity) -> None:
-    for username, role in (("robin", "USER"), ("sparrow", "MODERATOR")):
-        session = await identity.sign_up(username, role=role)
-        for method, path, options in ADMIN_ROUTES:
-            response = await session.request(method, path.format(id=session.user_id), **options)
-            assert (response.status_code, response.json()["detail"]) == (403, "Insufficient permissions"), path
+async def test_users_have_no_access_to_administration(identity: Identity) -> None:
+    session = await identity.sign_up()
+    for method, path, options in ADMIN_ROUTES:
+        response = await session.request(method, path.format(id=session.user_id), **options)
+        assert (response.status_code, response.json()["detail"]) == (403, "Insufficient permissions"), path
     assert await identity.audit() == []
-
-
-async def test_the_domain_knows_the_stored_administrator_as_platform_admin(
-    identity: Identity, session_factory: async_sessionmaker[AsyncSession]
-) -> None:
-    admin = await identity.sign_up(role="ADMIN")
-    async with IdentityUnitOfWork(session_factory) as uow:
-        user = await uow.users.get(admin.user_id)
-        assert user is not None and user.role == PlatformRole.PLATFORM_ADMIN
-        await uow.users.save(user)
-    assert await identity.query("SELECT role::text FROM users") == [("ADMIN",)]

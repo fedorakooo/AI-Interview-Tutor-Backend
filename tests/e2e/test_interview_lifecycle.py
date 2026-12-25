@@ -66,6 +66,10 @@ class Interview:
 def start_interview(api: ApiClient) -> Interview:
     """Start an interview in the personal workspace of a new person."""
     user, token = api.sign_up_verified()
+    return start_own_interview(api, user["email"], token)
+
+
+def start_own_interview(api: ApiClient, email: str, token: str) -> Interview:
     workspaces = api.call("GET", "/api/v1/workspaces", token=token)
     workspace_id = next(item["id"] for item in workspaces if item["kind"] == "personal")
     path = f"/api/v1/workspaces/{workspace_id}"
@@ -84,7 +88,7 @@ def start_interview(api: ApiClient) -> Interview:
         json={"template_version_id": template["version_id"], "level": "junior", "language": "ru"},
     )
     issued = api.call("POST", f"{path}/interview-sessions/{session['id']}/connection-token", token=token)
-    return Interview(workspace_id, session["id"], issued["token"], user["email"], token)
+    return Interview(workspace_id, session["id"], issued["token"], email, token)
 
 
 def check_history(api: ApiClient, interview: Interview) -> None:
@@ -104,6 +108,17 @@ def check_history(api: ApiClient, interview: Interview) -> None:
     [weak] = api.call("GET", f"{path}/sources", token=interview.access_token)["topics"]
     assert (weak["is_approximate"], weak["matched_title"]) == (False, None)
     assert weak["sources"] and {item["language"] for item in weak["sources"]} == {"ru"}
+
+
+def check_erasure(api: ApiClient, interview: Interview) -> None:
+    """The person deletes the interview, and its text disappears from both services."""
+    path = f"/api/v1/workspaces/{interview.workspace_id}/interview-sessions/{interview.session_id}"
+    api.call("DELETE", path, expect=204, token=interview.access_token)
+    for route in (path, f"{path}/transcript", f"{path}/report"):
+        api.call("GET", route, expect=404, token=interview.access_token)
+    journal = f"SELECT seq FROM interview.session_events WHERE session_id = '{interview.session_id}'"
+    wait_until(lambda: not run("interview_app", journal), description="the deletion of the journal", timeout=60)
+    assert interview.counters() == (1, 0)
 
 
 def used_tokens(api: ApiClient, before: tuple[int, int]) -> tuple[int, int]:
@@ -162,9 +177,9 @@ def test_first_answer_hint_skip_and_end_of_an_interview(api: ApiClient) -> None:
         # Most of the required topics have no answer.
         "overall_score": None,
         "is_partial": True,
-        "algorithm_version": "scoring-1",
+        "algorithm_version": "scoring-2",
         "summary": RUSSIAN_SUMMARY,
-        "prompt_version": "report-texts-1",
+        "prompt_version": "report-texts-2",
         "model": "openai:gpt-4o-mini",
     }
     assert f"session_id={interview.session_id}" in api.wait_for_email(interview.email, REPORT_SUBJECT)
@@ -175,6 +190,7 @@ def test_first_answer_hint_skip_and_end_of_an_interview(api: ApiClient) -> None:
         description=f"the usage of the models {expected}",
         timeout=DELIVERY_TIMEOUT_SECONDS,
     )
+    check_erasure(api, interview)
     api.assert_llm_requests_expected()
 
 

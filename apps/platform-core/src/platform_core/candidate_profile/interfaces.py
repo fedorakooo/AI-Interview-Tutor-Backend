@@ -1,7 +1,6 @@
 from abc import ABC, abstractmethod
 from collections.abc import AsyncIterator, Collection
 from datetime import datetime
-from typing import Any
 from uuid import UUID
 
 from platform_core.candidate_profile.entities import CvDocument
@@ -62,22 +61,6 @@ class ICvFileDeletionRepository(ABC):
 
     @abstractmethod
     async def has_any(self, prefix: str) -> bool: ...
-
-
-class ILegacyCvResultRepository(ABC):
-    """TEMP(step-5.12): the results of the hiring flow. A CV that user-management-service does not know is ignored."""
-
-    @abstractmethod
-    async def complete(self, correlation_id: UUID, data: dict[str, Any], schema_version: int) -> None: ...
-
-    @abstractmethod
-    async def fail(self, correlation_id: UUID, error_code: str) -> None: ...
-
-    @abstractmethod
-    async def get_data(self, correlation_id: UUID) -> dict[str, Any] | None: ...
-
-    @abstractmethod
-    async def erase(self, correlation_id: UUID) -> None: ...
 
 
 class ICvStorage(ABC):

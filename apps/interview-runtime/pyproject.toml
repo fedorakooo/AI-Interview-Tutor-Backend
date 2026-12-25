@@ -19,7 +19,7 @@ aio-pika = "^9.5.7"
 pyyaml = "^6.0.2"
 ai-providers = { path = "../../libs/ai_providers", develop = true }
 jwt-handler = { path = "../../libs/jwt_handler", develop = true }
-shared-models = { path = "../../libs/contracts", develop = true }
+contracts = { path = "../../libs/contracts", develop = true }
 
 [tool.poetry.group.dev.dependencies]
 pytest = "^8.4.2"
