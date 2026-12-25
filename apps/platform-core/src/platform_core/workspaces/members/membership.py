@@ -1,9 +1,3 @@
-"""How a person enters and leaves an organization. The caller holds the lock of the workspace.
-
-The steps of the other modules change protected rows, and a person who accepts an invitation has passed no
-``require_access``, so both functions open the workspace themselves.
-"""
-
 from collections.abc import Sequence
 from datetime import UTC, datetime
 from uuid import UUID
@@ -15,6 +9,8 @@ from platform_core.workspaces.steps import IWorkspaceStep
 from platform_core.workspaces.unit_of_work import WorkspacesUnitOfWork
 
 
+# The steps of the other modules change protected rows, and a person who accepts an invitation has passed no
+# ``require_access``, so both functions open the workspace themselves.
 async def join(
     uow: WorkspacesUnitOfWork,
     workspace_id: UUID,

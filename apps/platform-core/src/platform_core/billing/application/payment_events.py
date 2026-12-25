@@ -1,5 +1,3 @@
-"""The only place where a payment changes a plan or a pack."""
-
 import logging
 from collections.abc import Mapping
 from uuid import UUID
@@ -21,6 +19,7 @@ from platform_core.billing.domain.payments import (
 from platform_core.billing.domain.plans import Plan
 from platform_core.workspaces.public import Workspace, WorkspaceKind, WorkspaceNotFoundError
 
+# The only place where a payment changes a plan or a pack.
 logger = logging.getLogger(__name__)
 
 

@@ -1,3 +1,9 @@
+---
+type: Document
+description: Test baseline recorded for migration step 0.2
+status: done
+---
+
 # Test baseline (migration step 0.2)
 
 | Item | Value |

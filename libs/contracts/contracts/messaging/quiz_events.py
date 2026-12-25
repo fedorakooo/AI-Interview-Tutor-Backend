@@ -1,9 +1,3 @@
-"""The work of AI Processing Worker for the quizzes: writing the questions and checking the open answers.
-
-The tasks hold only an id, and the worker reads the rest from the internal API of Platform Core. Core trusts neither
-result: it checks the questions before anybody sees them and computes the score of an answer itself.
-"""
-
 from enum import StrEnum
 from typing import Annotated, Literal
 from uuid import UUID
@@ -13,6 +7,8 @@ from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 from contracts.interview import InterviewLanguage, InterviewLevel
 from contracts.messaging.envelope import EventEnvelope
 
+# The tasks hold only an id, and the worker reads the rest from the internal API of Platform Core. Core trusts neither
+# result: it checks the questions before anybody sees them and computes the score of an answer itself.
 QuizText = Annotated[str, StringConstraints(strip_whitespace=True, max_length=4000)]
 PromptVersion = Annotated[str, Field(min_length=1, max_length=64)]
 ModelName = Annotated[str, Field(min_length=1, max_length=200, description="The provider and the model.")]

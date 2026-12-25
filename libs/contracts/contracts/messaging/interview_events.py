@@ -1,8 +1,3 @@
-"""What Interview Runtime tells about an interview that Platform Core has created.
-
-The events come in any order and more than once. Their ids do not change when Runtime repeats them.
-"""
-
 from typing import Literal
 from uuid import UUID
 
@@ -11,6 +6,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from contracts.messaging.envelope import EventEnvelope
 
 
+# Retries keep the same event ID. Consumers must tolerate duplicates and out-of-order delivery.
 class InterviewStartedPayload(BaseModel):
     model_config = ConfigDict(frozen=True)
 

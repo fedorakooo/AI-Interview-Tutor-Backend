@@ -1,5 +1,3 @@
-"""Wires the module by hand."""
-
 from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import timedelta

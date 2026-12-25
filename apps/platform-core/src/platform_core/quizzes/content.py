@@ -1,5 +1,3 @@
-"""The rules that a generated quiz must keep. One broken question refuses the whole quiz."""
-
 import random
 from collections.abc import Sequence
 from typing import Final

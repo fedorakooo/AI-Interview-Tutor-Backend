@@ -1,5 +1,3 @@
-"""What the other modules may use from Identity."""
-
 from platform_core.identity.access import CurrentUser, PlatformAdmin
 from platform_core.identity.accounts import (
     Account,

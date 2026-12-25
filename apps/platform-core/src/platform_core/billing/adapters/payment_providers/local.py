@@ -1,9 +1,3 @@
-"""A payment provider in the memory of the process, for tests and local development. It takes no money.
-
-The identifiers are numbered, so the same steps give the same result. The methods after ``read_event`` play the part
-of the customer and the bank, and each one returns the signed message that a real provider would send.
-"""
-
 import json
 from collections.abc import AsyncIterator, Mapping
 from dataclasses import dataclass, replace
@@ -27,6 +21,8 @@ from platform_core.billing.domain.usage_period import month_around
 from platform_core.platform.clock import Clock
 from platform_core.platform.links import link_to_workspace
 
+# The identifiers are numbered, so the same steps give the same result. The methods after ``read_event`` play the part
+# of the customer and the bank, and each one returns the signed message that a real provider would send.
 WEBHOOK_SECRET = "local-webhook-secret"
 
 

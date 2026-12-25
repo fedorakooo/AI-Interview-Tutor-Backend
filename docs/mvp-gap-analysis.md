@@ -1,3 +1,9 @@
+---
+type: Document
+description: Candidate beta gaps observed on 17 December 2026
+status: done
+---
+
 # Candidate Beta — Codebase Gap Analysis
 
 **Compared with the candidate-beta specification · Snapshot: 17 December 2026**

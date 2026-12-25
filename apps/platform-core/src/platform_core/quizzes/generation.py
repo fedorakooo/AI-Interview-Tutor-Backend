@@ -1,5 +1,3 @@
-"""The work of AI Processing Worker as Core sees it: the inputs, the results and the lost tasks."""
-
 import logging
 from collections.abc import Callable
 from datetime import timedelta

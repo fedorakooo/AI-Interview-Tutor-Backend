@@ -1,5 +1,3 @@
-"""How the answers get their scores from 0 to 10. No model gives a score."""
-
 import re
 from collections.abc import Iterable
 from datetime import datetime, timedelta
@@ -10,6 +8,7 @@ from contracts.messaging.quiz_events import CoveredPoint, QuizQuestionType
 from platform_core.quizzes.entities import Answer, FlashcardRating, Grade, Question
 from platform_core.quizzes.errors import InvalidAnswerError
 
+# How the answers get their scores from 0 to 10. No model gives a score.
 MAX_SCORE: Final = 10
 PASS_SCORE: Final = 6
 # Letters and digits. A shorter quote, such as "a" or "the", is in almost every answer. The limit stays low, because a

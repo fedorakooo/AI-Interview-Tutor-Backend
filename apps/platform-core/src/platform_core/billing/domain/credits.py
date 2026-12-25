@@ -1,5 +1,3 @@
-"""The internal cost of the service in microdollars. One credit is 1000 microdollars. Users never see it."""
-
 from dataclasses import dataclass
 from datetime import datetime
 from enum import StrEnum

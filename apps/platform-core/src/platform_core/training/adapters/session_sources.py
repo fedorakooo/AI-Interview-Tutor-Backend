@@ -1,5 +1,3 @@
-"""Reads for the module that starts interviews for a reason of its own. The caller has checked the access."""
-
 from collections.abc import Collection
 from dataclasses import dataclass
 from datetime import datetime
@@ -13,6 +11,7 @@ from platform_core.training.adapters.models import InterviewSessionORM, Training
 from platform_core.training.domain.session import SessionSource, SessionStatus
 
 
+# Reads for the module that starts interviews for a reason of its own. The caller has checked the access.
 @dataclass(frozen=True, kw_only=True)
 class SourcedSession:
     """``charge`` tells whether the interview is held, charged or given back. ``user_id`` is empty after the account

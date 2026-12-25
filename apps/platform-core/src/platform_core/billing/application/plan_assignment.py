@@ -1,5 +1,3 @@
-"""How a plan changes. The platform team gives one, for example after a paid invoice, or the customer pays online."""
-
 from collections.abc import Callable
 from datetime import datetime
 from typing import Any

@@ -1,5 +1,3 @@
-"""The files of a person for the other modules. All of them lie under one prefix and are deleted in one way."""
-
 from uuid import UUID
 
 from platform_core.candidate_profile.entities import CvDocument

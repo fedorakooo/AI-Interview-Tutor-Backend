@@ -1,5 +1,3 @@
-"""What a person reads about their own interviews. An organization never gets these details."""
-
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from uuid import UUID
@@ -25,6 +23,7 @@ from platform_core.training.public import (
 from platform_core.workspaces.public import Permission, require_access
 
 
+# What a person reads about their own interviews. An organization never gets these details.
 @dataclass(frozen=True)
 class HistoryEntry:
     """``assessment`` is empty until the interview ends, and for good when it ends without a result."""

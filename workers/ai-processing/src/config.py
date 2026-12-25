@@ -4,8 +4,6 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class RabbitMQSettings(BaseSettings):
-    """RabbitMQ connection settings."""
-
     host: str = "rabbitmq"
     port: int = 5672
     user: str
@@ -29,8 +27,6 @@ class PlatformCoreSettings(BaseSettings):
 
 
 class Settings(BaseSettings):
-    """Application settings container."""
-
     log_level: str = "INFO"
     # "provider:model" of the primary model and then of the fallbacks, separated by commas.
     report_models: str = "openai:gpt-4o-mini"

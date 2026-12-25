@@ -1,3 +1,9 @@
+---
+type: Document
+description: December architecture review and original decision register D1 through D26
+status: done
+---
+
 # Architecture Review Summary: AI Interview Tutor Backend
 
 **Session date:** 2026-12-15

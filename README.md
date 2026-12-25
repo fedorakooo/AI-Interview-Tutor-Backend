@@ -1,33 +1,11 @@
 # AI Interview Tutor Backend
 
-**Python services for AI-assisted technical interviews.** This repository contains the accounts, workspaces and interview API, the interview engine, PDF CV analysis, and transactional email delivery.
+Python applications for interview practice, assessment, CV analysis and notifications.
 
-[![Python 3.12](https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white)](pyproject.toml)
-[![Docker Compose](https://img.shields.io/badge/Local%20stack-Docker%20Compose-2496ED?logo=docker&logoColor=white)](docker-compose.yaml)
-[![License: Apache 2.0](https://img.shields.io/badge/License-Apache%202.0-blue)](LICENSE)
+## Requirements
 
-<p align="center">
-  <a href="#private-beta-goals"><strong>Backend goals</strong></a> &nbsp;·&nbsp;
-  <a href="#quick-start"><strong>Run locally</strong></a> &nbsp;·&nbsp;
-  <a href="#architecture"><strong>Architecture</strong></a> &nbsp;·&nbsp;
-  <a href="https://github.com/fedorakooo/AI-Interview-Tutor-Backend/issues"><strong>Issues</strong></a>
-</p>
-
----
-
-## Private beta goals
-
-The private beta needs backend support for voice interviews, evidence-based feedback, and progress across sessions. The interview records when a person takes a hint, the report recommends practice based on demonstrated gaps, and a new unaided interview shows whether a gap is closed.
-
-## What the backend provides today
-
-- **Interview practice.** Platform Core creates interviews from ready-made templates, templates of an organization or the description of a job. Interview Runtime conducts them over a WebSocket with hints and skipped questions, tracks topic coverage, question limits and time, and stores every event, so a lost connection loses nothing. The [migration plan](docs/migration-plan.md#ход-работ) tracks the state of the work.
-- **Interview reports.** Interview Runtime extracts evidence from the answers and verifies the quotes against the transcript. Platform Core computes the scores from this evidence, and a worker writes the texts. A person reads the history, the report and the transcript of their own interviews.
-- **Learning after an interview.** The knowledge profile shows the level of every skill with its evidence. From it a person can start an adaptive interview about the weak and outdated skills. Quizzes practise single topics and never change the scores.
-- **Plans.** Every plan has a number of interviews and quizzes. Online payments and packs of extra interviews are built, but they are off by default and were never run against the real Stripe.
-- **Organizations.** An organization invites members, publishes its own templates and has a plan with seats.
-- **PDF CV analysis.** A background worker fetches uploaded PDFs from S3-compatible storage, extracts text with Docling, and returns structured CV data, which Platform Core stores in PostgreSQL.
-- **Accounts and notifications.** Platform Core handles authentication and accounts. Transactional emails are delivered asynchronously through AWS SES or a mail server of your own (SMTP).
+Use Python 3.12, Poetry 2, Bash and GNU Make. Docker Compose is required for the local stack.
+For Next.js and Nginx, follow [Infra](https://github.com/fedorakooo/AI-Interview-Tutor-Infra).
 
 ## Editions
 
@@ -52,40 +30,30 @@ A company that wants to assign interviews to its people and to compare results n
 
 The licence of future versions is still open, see [ADR-0006](docs/adr/0006-open-core-licence-and-editions.md). The version in this repository is under the [LICENSE](LICENSE) file.
 
----
-
 ## Quick start
 
-For gateway and frontend integration, see [Interview Tutor Infra](https://github.com/fedorakooo/AI-Interview-Tutor-Infra).
+**Upgrading an existing deployment?** Startup migrations permanently remove hiring records. Follow the [backup and migration procedure](docs/reference/2026-12-25-local-storage.md#update-from-a-version-with-the-hiring-flow) before starting.
 
-### Backend with Docker Compose
-
-Install Git and Docker with the Compose plugin. Have an API key available for your configured LLM provider.
+For direct access from this repository, create your local configuration once.
 
 ```bash
-git clone https://github.com/fedorakooo/AI-Interview-Tutor-Backend.git
-cd AI-Interview-Tutor-Backend
-cp .env.example .env
+test -f .env || cp .env.example .env
 ```
 
-Set `PUBLIC_KEY` and `PRIVATE_KEY` in `.env` to a matching RSA PEM key pair for JWT signing, using quoted values for multiline PEMs. Add the LLM provider key, such as `OPENAI_API_KEY` for the default configuration. Set `ASSESSMENT_INTERNAL_SERVICE_TOKEN` to a shared secret, which the services use to call the internal routes of each other. Configure `SES_*`, or `EMAIL_PROVIDER=smtp` and `SMTP_*`, to exercise email delivery. See the [backend environment template](.env.example) and [interview model settings](apps/interview-runtime/.env.example).
-
-Start the application services and their dependencies from the backend repository root. The [direct-access override](docker-compose.dev-direct.yaml) publishes Interview on port 8001 and Platform Core on port 8002.
+Set matching RSA PEM keys in PUBLIC_KEY and PRIVATE_KEY, the selected model providers' API keys,
+ASSESSMENT_INTERNAL_SERVICE_TOKEN and all five PostgreSQL role passwords. Configure SMTP or SES for email.
+Keep local credentials out of Git. See the [template](.env.example) and
+[storage upgrade instructions](docs/reference/2026-12-25-local-storage.md) before reusing a database volume.
 
 ```bash
-docker compose -f docker-compose.yaml -f docker-compose.dev-direct.yaml up --build -d \
-  platform-core interview-service analyze-service ai-processing-service notification-service
-
+make dev
 docker compose ps
 curl --fail http://localhost:8001/health/ready
 curl --fail http://localhost:8002/health/ready
 ```
 
-The one-off `platform-core-migrations` job applies the [database migrations](apps/platform-core/migrations/) and those of the [delivery journal](workers/notification/migrations/) before the applications start. The one-off `interview-migrations` job does the same for the [interview schema](apps/interview-runtime/migrations/).
-
-Interview Runtime stores the events of its sessions in PostgreSQL.
-
-Each container receives only the variables that are listed for it in [docker-compose.yaml](docker-compose.yaml), not the whole `.env` file. When a service needs a new variable, add it to that list too.
+Stop the direct stack with `docker compose -f docker-compose.yaml -f docker-compose.dev-direct.yaml down`.
+Named volumes remain. The direct overlay publishes application ports for local development.
 
 ### Optional settings
 
@@ -100,152 +68,33 @@ The [environment template](.env.example) explains every variable. These change w
 | `SINGLE_ORGANIZATION` | The self-hosted mode for one organization without limits. It does not start together with `PAYMENTS_PROVIDER` |
 | `EMAIL_PROVIDER`, `SMTP_*`, `SES_*` | How emails are sent |
 
-### PostgreSQL roles and the local volume
+## Development
 
-The stack runs PostgreSQL 18.7. [The init script](infra/postgres/init/01-roles-and-schemas.sh) creates one schema and one role per application:
-
-| Role | Access | Password variable |
-| --- | --- | --- |
-| `migrator` | Owns all schemas and tables, runs the migrations | `POSTGRES_MIGRATOR_PASSWORD` |
-| `core_app` | Reads and writes data in `public`. Row-level security shows it one workspace at a time | `POSTGRES_CORE_APP_PASSWORD` |
-| `core_service` | The background work of Platform Core over all workspaces | `POSTGRES_CORE_SERVICE_PASSWORD` |
-| `interview_app` | Reads and writes data in `interview` | `POSTGRES_INTERVIEW_APP_PASSWORD` |
-| `notification_app` | Reads and writes data in `notification` | `POSTGRES_NOTIFICATION_APP_PASSWORD` |
-
-Compose does not start without these passwords. The values in `.env.example` are for development only.
-
-The init script runs only on an empty volume, so recreate the volume when you:
-
-- update from PostgreSQL 12, whose volume PostgreSQL 18 refuses to start with;
-- change the init script or one of these passwords.
-
-**This deletes all data in the local database.** If you have an older `.env`, add the new variables from `.env.example` first.
+Run `make help` for targets and service names. Install one component or omit SERVICE for all eight.
 
 ```bash
-docker compose down
-docker volume rm ai-interview-tutor_postgres_data
+make setup SERVICE=platform-core
+make check-fast
+make check SERVICE=platform-core
 ```
 
-Then start the stack again. With the Infra repository, the volume is `interview-tutor-infra_postgres_data`; stop that stack first with its own `down` command.
+Each component has its own Poetry environment. Run `poetry run pre-commit install` for optional local hooks.
+Use `make format` to apply formatting. The check targets leave source files unchanged.
 
-### Update from a version with the hiring flow
+## Testing
 
-The migrations of this version delete the tables of the hiring flow, and with them the vacancies, invitations, attempts and reports of candidates. **This cannot be undone**, so first stop the applications, keep PostgreSQL running, and make a checked copy:
+- `make test-unit SERVICE=contracts` runs one suite. Omit SERVICE to run all unit suites.
+- `make architecture` and `make conventions` check imports, source conventions and local document links.
+- `make test-integration SERVICE=platform-core` resets a component-specific test database.
+  Use disposable local dependencies matching the [CI services](.github/workflows/ci.yml).
+  Never point these suites at shared databases or brokers.
+- `make test-e2e` starts a disposable Compose stack. See the [E2E prerequisites](tests/e2e/README.md).
 
-```bash
-bash scripts/ops/backup.sh ../before-update.dump --check
-```
+## Documentation
 
-With the Infra repository, set `COMPOSE_PROJECT_NAME` to the name of its stack for this script. The files of the CVs are in S3 and are not in the copy. `scripts/ops/files.sh save` copies them, and `scripts/ops/restore.sh` puts a copy of the database back.
-
-1. The migration of Platform Core stops when an organization or a member of the hiring flow has no copy in the workspaces. Nothing is changed then.
-2. Remove the container of the old service with `docker compose down --remove-orphans`. This keeps all volumes.
-3. Administrators of the platform must log in again, because their role has a new name.
-
-To go back, restore the copy and start the previous images. The downgrade of the migrations creates the tables again, but they are empty.
-
-### Update from a version with MongoDB
-
-The stack no longer uses MongoDB. Interviews that were stored there are not copied to PostgreSQL, and the services no longer show them. The old container and volume stay until you remove them.
-
-1. Delete `JOURNAL_BACKEND`, `COMPOSE_PROFILES=mongo` and the `MONGODB_*` lines from your `.env`. The services ignore `JOURNAL_BACKEND` and `MONGODB_*`.
-2. Remove the containers of this project that are no longer in the Compose file. This keeps all volumes:
-
-   ```bash
-   docker compose down --remove-orphans
-   ```
-
-3. When you no longer need the old interviews, remove the volume. **This deletes them permanently:**
-
-   ```bash
-   docker volume rm ai-interview-tutor_mongodb_data
-   ```
-
-With the Infra repository, add `--remove-orphans` to its `down` command. The volume is `interview-tutor-infra_mongodb_data`.
-
----
-
-## Architecture
-
-Platform Core exposes the REST API, and Interview Runtime holds the live interviews over a WebSocket. RabbitMQ carries background jobs and events between them and three workers.
-
-```mermaid
-flowchart LR
-    client[Browser] -->|REST| core[Platform Core]
-    client -->|WebSocket| runtime[Interview Runtime]
-    runtime -->|context of an interview| core
-    core -->|journal and erasure| runtime
-    runtime -->|interview events| mq{{RabbitMQ}}
-    core <-->|tasks and results| mq
-    mq <--> cv[CV Analysis]
-    mq <--> ai[AI Processing]
-    ai -->|quotes of a report| core
-    mq --> mail[Notification]
-    core --> pg[(PostgreSQL)]
-    runtime --> pg
-    mail --> pg
-    core --> s3[(S3)]
-    cv --> s3
-    runtime --> redis[(Redis)]
-    core --> redis
-```
-
-| Component | Responsibility |
-| --- | --- |
-| [Platform Core](apps/platform-core/) | Authentication, accounts and their administration, workspaces with their members and invitations, plans, seats, plan requests and payments, interview reports with scores and complaints, knowledge profiles and adaptive interviews, quizzes, CVs of users with their analysis, consents, notification settings and the decision who gets an email, database migrations, and the common outbox, inbox and events. `EXTENSIONS` lists external packages to load at the start |
-| [Interview](apps/interview-runtime/) | Live interviews, session recovery, and transcript evidence |
-| [Analyze](workers/cv-analysis/) | PDF text extraction and structured CV analysis |
-| [AI Processing](workers/ai-processing/) | Writes the texts of the interview reports and the quizzes, and checks the open answers of a quiz. It reads the quotes from the internal API of Platform Core and has no database |
-| [Notification](workers/notification/) | Renders and delivers the emails from the `send-email-requested` queue. It keeps only a delivery journal in PostgreSQL, without addresses and links |
-| [Shared libraries](libs/) | Calls to AI providers, JWT handling, and the contracts between the components ([contracts](libs/contracts/)) |
-
-For CV analysis, Platform Core places the PDF in object storage and sends a job to `cv-analyze-stream` through its outbox. Analyze has no database: it publishes `cv_analysis.completed` or `cv_analysis.failed` to the `platform.events` exchange. Platform Core stores the extracted data of every CV in PostgreSQL. The queues delete these messages after 7 days. Interview Runtime reads the context of every interview, with the data of the CV, from Platform Core over an internal route, so `ASSESSMENT_INTERNAL_SERVICE_TOKEN` must be set; without it no interview starts. The start and the end of an interview reach Platform Core as events.
-
-## Tech stack
-
-| Layer | Technologies |
-| --- | --- |
-| Backend | Python 3.12, FastAPI, Pydantic |
-| AI and document processing | Pydantic AI, Docling |
-| Persistence | PostgreSQL, Redis, S3-compatible object storage |
-| Messaging and email | RabbitMQ, AWS SES or SMTP |
-| Local development | Docker Compose |
-
-The [production Compose overlay](docker-compose.prod.yaml) hides infrastructure ports. The direct-access setup above starts the backend without a gateway.
-
-## API access
-
-| Interface | Entry point |
-| --- | --- |
-| Platform Core readiness | `GET /health/ready` |
-| Interview readiness | `GET /health/ready` |
-| Authentication (Platform Core) | `POST /api/v1/auth/token` |
-| Workspaces (Platform Core) | `GET /api/v1/workspaces` |
-| CVs (Platform Core) | `POST /api/v1/workspaces/{workspace_id}/cvs` |
-| Interviews (Platform Core) | `POST /api/v1/workspaces/{workspace_id}/interview-sessions` |
-| Live interview | `/api/v1/interview/ws` |
-
-The interview socket starts with a `hello` message carrying the token of `POST /api/v1/workspaces/{workspace_id}/interview-sessions/{session_id}/connection-token`. See the [WebSocket protocol models](apps/interview-runtime/src/api/v1/schemas/interview_protocol.py) for message types.
-
-## Contributing
-
-For backend development, use Python 3.12 and Poetry. From the backend root:
-
-```bash
-poetry install
-poetry run pre-commit install
-poetry run pre-commit run --all-files
-```
-
-Run tests from the service directory. For example, the following commands run the unit tests of Platform Core.
-
-```bash
-cd apps/platform-core
-poetry install
-poetry run pytest tests/unit_tests
-```
-
-Run the [end-to-end tests](tests/e2e/README.md) from the repository root with `bash scripts/run_e2e.sh`.
+Use the [documentation index](docs/index.md), [glossary](GLOSSARY.md) and
+[WebSocket protocol](apps/interview-runtime/src/api/v1/schemas/interview_protocol.py).
+The [migration plan](docs/migration-plan.md#ход-работ) tracks unfinished work and verification.
 
 `bash scripts/run_failures.sh` kills every service in the middle of an interview and checks that nothing is lost or charged twice. `bash scripts/run_load.sh` measures many interviews at the same time, see the [results](docs/load-test.md).
 

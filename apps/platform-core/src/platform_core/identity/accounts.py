@@ -1,5 +1,3 @@
-"""Reads accounts for the other modules in the transaction of the caller."""
-
 from collections.abc import Iterable
 from dataclasses import dataclass
 from uuid import UUID

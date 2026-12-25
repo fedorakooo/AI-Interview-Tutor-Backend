@@ -1,5 +1,3 @@
-"""The regular check of the links. It opens only addresses of the catalogue, one at a time."""
-
 import asyncio
 import ipaddress
 import logging
@@ -14,6 +12,7 @@ from platform_core.learning.entities import CHECK_RETRY, LinkResult
 from platform_core.learning.interfaces import ILearningUnitOfWork, ILinkProbe
 from platform_core.platform.clock import Clock
 
+# The regular check of the links. It opens only addresses of the catalogue, one at a time.
 logger = logging.getLogger(__name__)
 
 USER_AGENT: Final = "Mozilla/5.0 (compatible; LinkCheck/1.0)"

@@ -1,5 +1,3 @@
-"""Looks for close topics after an interview, so a report never waits for a model."""
-
 import hashlib
 import logging
 from collections import Counter

@@ -1,5 +1,3 @@
-"""What Training tells the other modules and the extensions of this process."""
-
 from typing import Literal
 from uuid import UUID
 

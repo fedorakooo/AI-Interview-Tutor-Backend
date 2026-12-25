@@ -12,10 +12,7 @@ from jwt_handler.value_objects import AccessTokenPayload, RefreshTokenPayload
 
 
 class JWTTokenHandler(ITokenHandler):
-    """Handles JWT token encoding and decoding operations."""
-
     def __init__(self, public_key: str, private_key: str):
-        """Initialize the JWT token handler."""
         self.public_key = public_key
         self.private_key = private_key
         self.algorithm = settings.algorithm
@@ -25,16 +22,6 @@ class JWTTokenHandler(ITokenHandler):
         payload: AccessTokenPayload | RefreshTokenPayload,
         expire_minutes: float,
     ) -> str:
-        """
-        Encode a JWT token with the given payload and expiration time.
-
-        Args:
-            payload: Token payload data
-            expire_minutes: Token expiration time in minutes
-
-        Returns:
-            Encoded JWT token string
-        """
         now = datetime.now(UTC)
         expire = now + timedelta(minutes=expire_minutes)
 
@@ -56,19 +43,7 @@ class JWTTokenHandler(ITokenHandler):
         self,
         token: str | bytes,
     ) -> AccessTokenPayload | RefreshTokenPayload:
-        """
-        Decode and verify a JWT token.
-
-        Args:
-            token: JWT token to decode
-
-        Returns:
-            Decoded token payload
-
-        Raises:
-            CustomExpiredSignatureError: When token has expired
-            CustomInvalidTokenError: When token is invalid
-        """
+        """Distinguish expired tokens from other invalid tokens."""
         try:
             decoded = jwt.decode(
                 jwt=token,

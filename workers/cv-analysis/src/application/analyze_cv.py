@@ -19,8 +19,6 @@ logger = logging.getLogger(__name__)
 
 
 class AnalyzeCV:
-    """Turns an uploaded PDF into an event with the CV data or with the code of the failure."""
-
     def __init__(
         self,
         storage: IFileStorage,

@@ -1,3 +1,9 @@
+---
+type: Document
+description: Historical training architecture before the MVP decisions
+status: done
+---
+
 # AI Interview Tutor — Architecture specification
 
 **Version 1.0 · 15 December 2026 · Target architecture for the training MVP**

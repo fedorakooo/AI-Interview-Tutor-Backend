@@ -6,8 +6,6 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class RabbitMQSettings(BaseSettings):
-    """RabbitMQ connection settings."""
-
     host: str = "rabbitmq"
     port: int = 5672
     user: str
@@ -30,8 +28,6 @@ class PostgresSettings(BaseSettings):
 
 
 class SESSettings(BaseSettings):
-    """AWS SES connection settings."""
-
     aws_access_key: SecretStr
     aws_secret_access_key: SecretStr
     aws_region: str

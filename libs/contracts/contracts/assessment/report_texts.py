@@ -1,5 +1,3 @@
-"""What AI Processing Worker reads from Platform Core to write the texts of a report, and what it returns."""
-
 from typing import Annotated
 from uuid import UUID
 

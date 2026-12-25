@@ -1,5 +1,3 @@
-"""Background work and administration that keep the payments and the plans together."""
-
 import logging
 from collections.abc import Iterator
 from contextlib import contextmanager

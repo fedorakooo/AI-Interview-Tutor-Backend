@@ -1,5 +1,3 @@
-"""An interview about the gaps of the profile. The person starts it like an interview from a pasted text."""
-
 from collections.abc import Callable, Mapping
 from datetime import datetime
 from typing import Any, Final, Self

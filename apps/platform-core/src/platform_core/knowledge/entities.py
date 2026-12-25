@@ -1,8 +1,3 @@
-"""The level of a skill. It is computed from the evidence every time and never stored, so nobody can correct it.
-
-A change of a number here changes every profile at once. No model takes part.
-"""
-
 from collections import defaultdict
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
@@ -17,6 +12,7 @@ from contracts.interview import InterviewLevel
 from platform_core.knowledge.dictionary import SkillDictionary
 
 # An older result counts half as much as one that came this much later. A skill without a newer check is outdated.
+# A change of a number here changes every profile at once. No model takes part.
 HALF_LIFE: Final = timedelta(days=90)
 FRESH_FOR: Final = timedelta(days=90)
 ASSISTED_WEIGHT: Final = 0.5

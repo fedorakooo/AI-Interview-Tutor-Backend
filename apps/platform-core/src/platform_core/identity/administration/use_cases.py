@@ -1,5 +1,3 @@
-"""Actions of the platform team. Every change is recorded in the audit in the same transaction."""
-
 from collections.abc import Callable
 from dataclasses import fields
 from uuid import UUID
@@ -32,6 +30,7 @@ class FindUsers:
             return await uow.users.find(user_filter)
 
 
+# Administrative changes and their audit records must commit together.
 class UpdateUser:
     def __init__(self, unit_of_work: Callable[[], IIdentityUnitOfWork]) -> None:
         self._unit_of_work = unit_of_work

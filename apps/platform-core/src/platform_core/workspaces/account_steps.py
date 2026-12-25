@@ -1,5 +1,3 @@
-"""What happens to the workspaces when an account appears and when it is deleted."""
-
 from collections.abc import Sequence
 from datetime import UTC, datetime
 from uuid import UUID

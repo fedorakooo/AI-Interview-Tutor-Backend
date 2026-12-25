@@ -1,5 +1,3 @@
-"""What the other modules may use from Learning."""
-
 from uuid import UUID
 
 from platform_core.learning.entities import SourceFormat

@@ -1,5 +1,3 @@
-"""Rules for a text from an unknown source, and for what a model writes after reading it."""
-
 import re
 import unicodedata
 from collections.abc import Iterable

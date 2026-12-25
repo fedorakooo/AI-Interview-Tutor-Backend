@@ -1,5 +1,3 @@
-"""Time-based one-time passwords from RFC 6238: SHA-1, 30 seconds, 6 digits."""
-
 import base64
 import hashlib
 import hmac
@@ -7,6 +5,7 @@ import secrets
 import struct
 import time
 
+# Keep the time step compatible with RFC 6238 authenticators.
 STEP_SECONDS = 30
 # One step before and after the current one is accepted, because clocks differ.
 WINDOW = 1

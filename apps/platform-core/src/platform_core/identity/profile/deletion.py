@@ -1,9 +1,3 @@
-"""The deletion of an account. It is a process, because the storage and Interview Runtime can be out of reach.
-
-One transaction closes the access: it deletes the user with everything in the database, notes what has to disappear
-elsewhere, and starts the process. The background tasks of the modules erase the rest until it is confirmed.
-"""
-
 import logging
 from collections.abc import Callable, Sequence
 from datetime import timedelta
@@ -16,6 +10,8 @@ from platform_core.identity.profile.steps import IAccountDeletionStep
 from platform_core.identity.unit_of_work import IdentityUnitOfWork
 from platform_core.platform.clock import Clock
 
+# One transaction closes the access: it deletes the user with everything in the database, notes what has to disappear
+# elsewhere, and starts the process. The background tasks of the modules erase the rest until it is confirmed.
 logger = logging.getLogger(__name__)
 
 BATCH_SIZE: Final = 100
