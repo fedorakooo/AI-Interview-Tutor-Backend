@@ -1,5 +1,5 @@
 import re
-from collections.abc import Iterable
+from collections.abc import Iterable, Sequence
 from typing import cast, get_args
 
 from contracts.assessment import AssessmentMode, CustomQuestion, FocusMethod
@@ -13,7 +13,7 @@ from contracts.interview import (
 from pydantic import BaseModel, Field
 
 from platform_core.training.application.content import TemplateContent, required_evidence
-from platform_core.training.application.pasted_text import clean_phrase, clean_phrases
+from platform_core.training.application.pasted_text import drop_orders
 from platform_core.training.domain.errors import EmptyDraftError
 from platform_core.training.domain.weights import share_weights
 
@@ -72,34 +72,32 @@ class GeneratedDraft(BaseModel):
     custom_questions: list[GeneratedQuestion] = Field(default_factory=list)
 
 
-def clean_topic(topic: GeneratedTopic, limit: int) -> GeneratedTopic:
-    """Drop the texts that talk to a model. A topic that loses its name here is left out later."""
-    return topic.model_copy(
-        update={
-            "skill": clean_phrase(topic.skill, 120),
-            "what_to_learn": clean_phrase(topic.what_to_learn, limit),
-            "guidance": clean_phrase(topic.guidance, limit),
-            "strong_signals": clean_phrases(topic.strong_signals, limit),
-            "weak_signals": clean_phrases(topic.weak_signals, limit),
-            "must_cover": clean_phrases(topic.must_cover, limit),
-        }
-    )
-
-
 def clean_draft(draft: GeneratedDraft) -> GeneratedDraft:
-    """For a template that a person reviews: the questions and the rules stay, as the person can edit them."""
+    """For a template that a person reviews, so only the orders for the interviewer are left out.
+
+    The names, the questions and the rules stay, as the person sees and edits them.
+    """
     return draft.model_copy(
         update={
-            "title": clean_phrase(draft.title, 200),
-            "description": clean_phrase(draft.description, 2000),
-            "topics": [clean_topic(topic, 1000) for topic in draft.topics],
-            # A question finds its topic by the name, so both names are cleaned.
-            "custom_questions": [
-                question.model_copy(update={"topic_skill": clean_phrase(question.topic_skill, 120)})
-                for question in draft.custom_questions
+            "description": drop_orders(draft.description),
+            "topics": [
+                topic.model_copy(
+                    update={
+                        "what_to_learn": drop_orders(topic.what_to_learn),
+                        "guidance": drop_orders(topic.guidance),
+                        "strong_signals": _drop_from_each(topic.strong_signals),
+                        "weak_signals": _drop_from_each(topic.weak_signals),
+                        "must_cover": _drop_from_each(topic.must_cover),
+                    }
+                )
+                for topic in draft.topics
             ],
         }
     )
+
+
+def _drop_from_each(texts: Sequence[str]) -> list[str]:
+    return [kept for text in texts if (kept := drop_orders(text))]
 
 
 def build_content(
