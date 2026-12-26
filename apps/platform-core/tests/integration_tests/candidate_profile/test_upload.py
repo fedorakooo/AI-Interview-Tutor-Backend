@@ -66,6 +66,8 @@ async def test_published_task_does_not_keep_the_person_in_the_outbox(cvs: Cvs) -
         (PDF, "text/plain", (415, "UNSUPPORTED_MEDIA_TYPE")),
         (PDF.ljust(MAX_FILE_BYTES + 1), "application/pdf", (413, "FILE_TOO_LARGE")),
     ],
+    # Without names pytest puts the content into an environment variable, and Windows refuses a long one.
+    ids=["empty", "text", "wrong type", "too large"],
 )
 async def test_wrong_file_is_refused_with_a_code(
     cvs: Cvs, content: bytes, content_type: str, expected: tuple[int, str]
