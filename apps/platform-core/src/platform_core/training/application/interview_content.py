@@ -12,7 +12,7 @@ from platform_core.training.application.generated_draft import (
     build_content,
 )
 from platform_core.training.application.interfaces import ChosenTopics
-from platform_core.training.application.pasted_text import clean_phrase, clean_phrases
+from platform_core.training.application.pasted_text import clean_guidance, clean_phrase, clean_signals
 from platform_core.training.domain.errors import UnknownDraftTopicError
 from platform_core.training.domain.weights import share_weights
 
@@ -103,13 +103,13 @@ def _clean_topic(topic: GeneratedTopic) -> GeneratedTopic:
     """A topic that loses its name here is left out later."""
     return GeneratedTopic(
         skill=clean_topic_name(topic.skill),
-        what_to_learn=clean_phrase(topic.what_to_learn, MAX_PHRASE_LENGTH),
+        what_to_learn=clean_guidance(topic.what_to_learn, MAX_PHRASE_LENGTH),
         required=topic.required,
         weight=topic.weight,
-        guidance=clean_phrase(topic.guidance, MAX_PHRASE_LENGTH),
-        strong_signals=clean_phrases(topic.strong_signals, MAX_PHRASE_LENGTH),
-        weak_signals=clean_phrases(topic.weak_signals, MAX_PHRASE_LENGTH),
-        must_cover=clean_phrases(topic.must_cover, MAX_PHRASE_LENGTH),
+        guidance=clean_guidance(topic.guidance, MAX_PHRASE_LENGTH),
+        strong_signals=clean_signals(topic.strong_signals, MAX_PHRASE_LENGTH),
+        weak_signals=clean_signals(topic.weak_signals, MAX_PHRASE_LENGTH),
+        must_cover=clean_signals(topic.must_cover, MAX_PHRASE_LENGTH),
     )
 
 

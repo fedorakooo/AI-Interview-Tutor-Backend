@@ -1,5 +1,5 @@
 import re
-from collections.abc import Iterable
+from collections.abc import Iterable, Sequence
 from typing import cast, get_args
 
 from contracts.assessment import AssessmentMode, CustomQuestion, FocusMethod
@@ -13,6 +13,7 @@ from contracts.interview import (
 from pydantic import BaseModel, Field
 
 from platform_core.training.application.content import TemplateContent, required_evidence
+from platform_core.training.application.pasted_text import drop_orders
 from platform_core.training.domain.errors import EmptyDraftError
 from platform_core.training.domain.weights import share_weights
 
@@ -58,7 +59,8 @@ class GeneratedDraft(BaseModel):
 
     is_technical: bool = Field(
         description="Whether the work or the subject of the text needs knowledge of software, data, computers, "
-        "networks, electronics or another field of engineering. False when there is no such subject."
+        "networks, electronics or another field of engineering. The design of user interfaces counts. False when there "
+        "is no such subject."
     )
     title: str = ""
     description: str = ""
@@ -68,6 +70,34 @@ class GeneratedDraft(BaseModel):
     topics: list[GeneratedTopic] = Field(default_factory=list)
     skip: list[str] = Field(default_factory=list)
     custom_questions: list[GeneratedQuestion] = Field(default_factory=list)
+
+
+def clean_draft(draft: GeneratedDraft) -> GeneratedDraft:
+    """For a template that a person reviews, so only the orders for the interviewer are left out.
+
+    The names, the questions and the rules stay, as the person sees and edits them.
+    """
+    return draft.model_copy(
+        update={
+            "description": drop_orders(draft.description),
+            "topics": [
+                topic.model_copy(
+                    update={
+                        "what_to_learn": drop_orders(topic.what_to_learn),
+                        "guidance": drop_orders(topic.guidance),
+                        "strong_signals": _drop_from_each(topic.strong_signals),
+                        "weak_signals": _drop_from_each(topic.weak_signals),
+                        "must_cover": _drop_from_each(topic.must_cover),
+                    }
+                )
+                for topic in draft.topics
+            ],
+        }
+    )
+
+
+def _drop_from_each(texts: Sequence[str]) -> list[str]:
+    return [kept for text in texts if (kept := drop_orders(text))]
 
 
 def build_content(

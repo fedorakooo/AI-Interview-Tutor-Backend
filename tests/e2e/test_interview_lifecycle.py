@@ -1,12 +1,13 @@
 """The answers of a person reach Core as events: the charge, the end, the cost of the models and then the report."""
 
+import time
 from dataclasses import dataclass
 from typing import Any
 from uuid import uuid4
 
 import httpx
 import pytest
-from api_client import PLATFORM_CORE_URL, ApiClient, wait_until
+from api_client import FAKE_LLM_URL, PLATFORM_CORE_URL, ApiClient, wait_until
 from interview_client import InterviewClient
 from scenario import HINT, RUSSIAN_QUESTION, RUSSIAN_SUMMARY, TURNS
 from test_database_roles import ISOLATED_TABLES, run
@@ -126,8 +127,14 @@ def used_tokens(api: ApiClient, before: tuple[int, int]) -> tuple[int, int]:
     return after[0] - before[0], after[1] - before[1]
 
 
+def interview_requests(api: ApiClient) -> list[dict[str, str]]:
+    """Return the level and the language of the requests to the model about the questions of all interviews."""
+    return api.call("GET", f"{FAKE_LLM_URL}/interview-requests")
+
+
 def test_first_answer_hint_skip_and_end_of_an_interview(api: ApiClient) -> None:
     interview, before = start_interview(api), api.count_llm_tokens()
+    earlier = len(interview_requests(api))
     hint_id, skip_id = str(uuid4()), str(uuid4())
 
     with InterviewClient(interview.token) as client:
@@ -158,6 +165,7 @@ def test_first_answer_hint_skip_and_end_of_an_interview(api: ApiClient) -> None:
         client.send_skip(skip_id)
         assert client.read_messages(1) == reply
 
+        ended = time.monotonic()
         client.send_end()
         client.read_session_completed()
         client.send_end()
@@ -170,8 +178,14 @@ def test_first_answer_hint_skip_and_end_of_an_interview(api: ApiClient) -> None:
     )
     assert interview.counters() == (1, 0)
     assert [row["level"] for row in interview.evidence()] == ["weak"]
-    # The limit of the specification for the whole way from the end of the interview to the texts.
     wait_until(lambda: interview.report()["status"] == "ready", description="the report", timeout=REPORT_LIMIT_SECONDS)
+    # The limit of the specification for the whole way from the end of the interview to the texts.
+    took = time.monotonic() - ended
+    assert took <= REPORT_LIMIT_SECONDS, f"The report was ready {took:.0f} s after the end of the interview"
+    # What the person chose is what the model gets for the questions, the hint and the evaluation.
+    requests = interview_requests(api)[earlier:]
+    assert {item["kind"] for item in requests} == {"question", "hint", "evaluation"}
+    assert {(item["level"], item["language"]) for item in requests} == {("junior", "ru")}
     assert interview.report() == {
         "status": "ready",
         # Most of the required topics have no answer.
@@ -179,7 +193,7 @@ def test_first_answer_hint_skip_and_end_of_an_interview(api: ApiClient) -> None:
         "is_partial": True,
         "algorithm_version": "scoring-2",
         "summary": RUSSIAN_SUMMARY,
-        "prompt_version": "report-texts-2",
+        "prompt_version": "report-texts-3",
         "model": "openai:gpt-4o-mini",
     }
     assert f"session_id={interview.session_id}" in api.wait_for_email(interview.email, REPORT_SUBJECT)

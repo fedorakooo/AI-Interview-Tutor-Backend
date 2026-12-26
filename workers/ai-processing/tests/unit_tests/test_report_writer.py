@@ -86,3 +86,14 @@ async def test_prompt_explains_that_the_coverage_is_newer_than_the_reasoning() -
     assert "'covered' lists the subtopics" in prompt and "it is final" in prompt
     assert "ignore what it says about things that were not mentioned" in prompt
     assert '"covered": ' in prompt and '"missed": ' in prompt
+
+
+async def test_prompt_forbids_links_because_core_refuses_them() -> None:
+    models = FakeAiModels([reply("lists")])
+
+    await ReportWriter(models).write(make_report())
+
+    [prompt] = models.prompts
+    assert "Never write a link, a web address or the name of a site" in prompt
+    # Reports store the version, and texts of the former prompt have another one.
+    assert PROMPT_VERSION == "report-texts-3"
