@@ -1,4 +1,5 @@
 import asyncio
+import json
 from typing import Any
 
 import pytest
@@ -6,6 +7,9 @@ import pytest
 from platform_core.candidate_profile.policies import MAX_FILE_BYTES
 from platform_core.candidate_profile.repository import CvRepository
 from platform_core.config import Settings
+from platform_core.platform.db.engine import create_session_factory
+from platform_core.platform.messaging.broker import BrokerConnection
+from platform_core.platform.messaging.dispatcher import OutboxDispatcher
 from platform_core.platform.messaging.outbox import SqlAlchemyOutbox
 from tests.integration_tests.candidate_profile.conftest import CONSENT, PDF, Cvs, code
 from tests.integration_tests.tcp_proxy import TcpProxy
@@ -33,6 +37,25 @@ async def test_upload_stores_the_file_the_record_and_the_task(cvs: Cvs) -> None:
     ]
     assert (await robin.request("GET", f"/workspaces/{workspace_id}/cvs")).json() == [cv]
     assert (await cvs.get(workspace_id, cv, robin))["data"] is None
+
+
+async def test_published_task_does_not_keep_the_person_in_the_outbox(cvs: Cvs) -> None:
+    """The path of the file holds the id of the person, and a published message stays for 14 days."""
+    robin = await cvs.consenting("robin")
+    cv = await cvs.add(await cvs.personal(robin), robin)
+    broker = BrokerConnection(cvs.settings.rabbitmq)
+    await OutboxDispatcher(create_session_factory(cvs.identity.engine), broker).dispatch()
+    await broker.close()
+
+    queue = await cvs.channel.get_queue(cvs.settings.rabbitmq.cv_analyzer_queue_name)
+    message = await queue.get(no_ack=True)
+    assert message is not None and json.loads(message.body)["correlation_id"] == cv["correlation_id"]
+    assert await cvs.tasks() == [{}]
+    [row] = await cvs.query(
+        "SELECT secret_expires_at - created_at < interval '7 days 1 minute' AS is_limited FROM outbox_messages"
+        " WHERE message_type = 'CVAnalysisJobMessage'"
+    )
+    assert row.is_limited
 
 
 @pytest.mark.parametrize(
