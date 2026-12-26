@@ -27,6 +27,4 @@
 
 - [Completed migration steps](../analysis/2026-12-16-completed-migration-steps.md) - Original criteria and implementation notes for ten completed migration steps (done, 2026-12-16)
 - [Architecture Review Summary: AI Interview Tutor Backend](architecture-review-summary.md) - December architecture review and original decision register D1 through D26 (done)
-- [AI Interview Tutor — Architecture specification](architecture-specification.md) - Historical training architecture before the MVP decisions (done)
 - [Test baseline (migration step 0.2)](baseline.md) - Test baseline recorded for migration step 0.2 (done)
-- [Candidate Beta — Codebase Gap Analysis](mvp-gap-analysis.md) - Candidate beta gaps observed on 17 December 2026 (done)
