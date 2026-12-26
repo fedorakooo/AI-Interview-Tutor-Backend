@@ -494,6 +494,8 @@ services:
         condition: service_completed_successfully
       rabbitmq:
         condition: service_healthy
+      rabbitmq-policy:
+        condition: service_completed_successfully
     networks:
       - backend
 
