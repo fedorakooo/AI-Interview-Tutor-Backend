@@ -6,12 +6,22 @@ import pytest
 
 from load.config import PRESETS, LoadConfig, parse_config
 from load.dialogue import answer_text, last_answer
-from load.evaluation import compare_with_journal, count_error_lines, is_growing, percentile, service_overhead
+from load.evaluation import (
+    RunData,
+    Verdict,
+    compare_with_journal,
+    count_error_lines,
+    evaluate,
+    is_growing,
+    percentile,
+    service_overhead,
+)
+from load.fake_llm import TOPIC_ID_PATTERN
 from load.interviews import build_template
 from load.journal import JournalEvent
 from load.resources import Sample, read_memory
 from load.session import Answer, Delivery, SessionResult, plan_drops
-from load.write_timing import measure_writes, read_log
+from load.write_timing import WriteTimings, measure_writes, read_log
 
 INSERT = "INSERT INTO interview.session_events (session_id, seq) VALUES ($1, $2)"
 
@@ -102,6 +112,34 @@ def test_overhead_excludes_the_time_of_the_llm() -> None:
     assert first_chunk == [3200]
 
 
+@pytest.mark.parametrize(
+    ("seconds", "verdict"),
+    [([12.0, 59.9], Verdict.PASSED), ([12.0, 60.1], Verdict.FAILED), ([12.0, None], Verdict.FAILED)],
+)
+def test_every_interview_needs_a_report_in_time(seconds: list[float | None], verdict: Verdict) -> None:
+    session, events, calls = interview()
+    sessions = [replace(session, number=number, report_seconds=value) for number, value in enumerate(seconds, start=1)]
+    data = RunData(
+        config=replace(PRESETS["smoke"], sessions=len(sessions)),
+        sessions=sessions,
+        journals={"s": events},
+        llm_calls=calls,
+        llm_unexpected=[],
+        writes=WriteTimings([1.0]),
+        connections={},
+        sampler_errors=[],
+        memory={},
+        service_errors={"interview-service": 0},
+    )
+    [reports] = [item for item in evaluate(data).criteria if item.name.startswith("Reports")]
+    assert reports.verdict == verdict
+
+
+def test_topics_of_a_report_are_found_in_an_escaped_request() -> None:
+    report = json.dumps({"topics": [{"topic_id": "topic-1"}, {"topic_id": "topic-2"}]})
+    assert TOPIC_ID_PATTERN.findall(json.dumps({"input": report})) == ["topic-1", "topic-2"]
+
+
 def test_growth_needs_a_rise_in_every_quarter() -> None:
     def samples(*values: float) -> list[Sample]:
         return [Sample(at, value) for at, value in enumerate(value for value in values for _ in range(5))]
@@ -136,7 +174,7 @@ def test_command_repeats_the_run() -> None:
     assert parse_config(config.command().split()[2:]) == config
 
 
-@pytest.mark.parametrize(("preset", "expected"), [("full", 2), ("headroom", 5), ("smoke", 1)])
+@pytest.mark.parametrize(("preset", "expected"), [("full", 2), ("acceptance", 2), ("headroom", 5), ("smoke", 1)])
 def test_one_session_in_ten_disconnects(preset: str, expected: int) -> None:
     config: LoadConfig = PRESETS[preset]
     plans = [plan_drops(config, number) for number in range(1, config.sessions + 1)]

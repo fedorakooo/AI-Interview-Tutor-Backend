@@ -58,6 +58,14 @@ def _latencies(data: RunData, evaluation: Evaluation) -> list[tuple[str, ...]]:
         ("Event write: work of the server only", data.writes.server_ms),
         ("Service overhead before the first reply chunk", evaluation.overhead_ms),
         ("First reply chunk, with the LLM", evaluation.first_chunk_ms),
+        (
+            "Creation of a session by Platform Core",
+            [item.creation_ms for item in data.sessions if item.creation_ms is not None],
+        ),
+        (
+            "Report, from the end of the interview",
+            [item.report_seconds * 1000 for item in data.sessions if item.report_seconds is not None],
+        ),
         ("Complete reply, with the LLM", [item.completed_ms for item in answers if item.completed_ms is not None]),
     ]
     return [
@@ -118,10 +126,11 @@ def _method(config: LoadConfig) -> str:
             f"- **Samples.** Database connections every {SAMPLE_SECONDS:g} s, memory from `docker stats` about every"
             " 7 s.",
             f"- **Fake LLM.** Log-normal delays as median:p95 in seconds: evaluation {config.evaluation_latency}, first"
-            f" text {config.first_token_latency}, between parts {config.token_interval}. They are assumptions and not"
-            " measurements of a provider.",
-            "- **Not covered.** The interviews have no CV, no reports are built, and the client, the stack and the fake"
-            " LLM share one machine.",
+            f" text {config.first_token_latency}, between parts {config.token_interval},"
+            f" texts of a report {config.report_latency}. They are assumptions and not measurements of a provider.",
+            "- **Report.** The time from the end of the interview at the client until the API of Platform Core returns"
+            " the finished report. It includes the fake LLM and up to 0.5 s between two requests of the client.",
+            "- **Not covered.** The interviews have no CV. The client, the stack and the fake LLM share one machine.",
         )
     )
 

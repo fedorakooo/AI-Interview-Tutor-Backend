@@ -53,6 +53,7 @@ class LoadConfig:
     evaluation_latency: Latency = Latency(2.0, 4.5)
     first_token_latency: Latency = Latency(0.7, 1.8)
     token_interval: Latency = Latency(0.03, 0.08)
+    report_latency: Latency = Latency(8.0, 15.0)
 
     @property
     def question_count(self) -> int:
@@ -82,6 +83,7 @@ class LoadConfig:
             *("--evaluation-latency", str(self.evaluation_latency)),
             *("--first-token-latency", str(self.first_token_latency)),
             *("--token-interval", str(self.token_interval)),
+            *("--report-latency", str(self.report_latency)),
         ]
         return shlex.join(["bash", "scripts/run_load.sh", *arguments])
 
@@ -91,10 +93,12 @@ class LoadConfig:
         return cls(**{**data, **latencies})
 
 
-LATENCY_FIELDS = ("evaluation_latency", "first_token_latency", "token_interval")
+LATENCY_FIELDS = ("evaluation_latency", "first_token_latency", "token_interval", "report_latency")
 
 PRESETS = {
     "full": LoadConfig("full", sessions=20, duration_seconds=1800, turn_seconds=60, ramp_seconds=30),
+    # 300 replies give a p95 that is right within about 2.5 percentile points.
+    "acceptance": LoadConfig("acceptance", sessions=20, duration_seconds=300, turn_seconds=20, ramp_seconds=20),
     "headroom": LoadConfig("headroom", sessions=50, duration_seconds=300, turn_seconds=30, ramp_seconds=20),
     "smoke": LoadConfig("smoke", sessions=4, duration_seconds=60, turn_seconds=10, ramp_seconds=3),
 }
@@ -114,6 +118,7 @@ def parse_config(arguments: list[str]) -> LoadConfig:
     parser.add_argument("--evaluation-latency", type=Latency.parse, metavar="MEDIAN:P95")
     parser.add_argument("--first-token-latency", type=Latency.parse, metavar="MEDIAN:P95")
     parser.add_argument("--token-interval", type=Latency.parse, metavar="MEDIAN:P95")
+    parser.add_argument("--report-latency", type=Latency.parse, metavar="MEDIAN:P95")
     values = {name: value for name, value in vars(parser.parse_args(arguments)).items() if value is not None}
     config = replace(PRESETS[values.pop("preset")], **values)
 

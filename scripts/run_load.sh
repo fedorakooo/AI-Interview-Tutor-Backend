@@ -11,12 +11,14 @@ Options:
   --no-build      Use the images that are already built, also those of scripts/run_e2e.sh
   --self-test     Run the tests of the measuring code without the services, and exit
 Presets:
-  --preset full      20 sessions of 30 minutes, the run of step 4.4 of the migration plan
-  --preset headroom  50 sessions of 5 minutes
-  --preset smoke     4 sessions of 1 minute (default)
+  --preset full        20 sessions of 30 minutes, the run of step 4.4 of the migration plan
+  --preset acceptance  20 sessions of 5 minutes with 300 answers, enough for the p95. Growth is not evaluated
+  --preset headroom    50 sessions of 5 minutes
+  --preset smoke       4 sessions of 1 minute (default)
 Parameters that replace values of the preset:
   --sessions N  --duration SECONDS  --turn-seconds S  --ramp-seconds S  --disconnect-share 0..1  --seed N
-  --evaluation-latency MEDIAN:P95  --first-token-latency MEDIAN:P95  --token-interval MEDIAN:P95   (seconds)
+  --evaluation-latency MEDIAN:P95  --first-token-latency MEDIAN:P95  --token-interval MEDIAN:P95
+  --report-latency MEDIAN:P95   (latencies in seconds)
 
 The report and the raw data are saved in tests/load/results/. The exit code is 1 when a threshold is not met.
 USAGE
@@ -45,10 +47,10 @@ LOAD_DOCKER="$(docker version --format '{{.Server.Version}}')"
 export PUBLIC_KEY PRIVATE_KEY LOAD_STARTED_AT LOAD_RUN_ID LOAD_COMMIT LOAD_HOST LOAD_DOCKER
 
 # The interviews have no CV here, so the CV analysis and its large images are not needed.
-services=(platform-core interview-service notification-service fake-llm fake-ses)
-images=(platform-core-migrations platform-core interview-migrations interview-service notification-service
-  e2e-tests)
-logged_services=(interview-service platform-core)
+services=(platform-core interview-service ai-processing-service notification-service fake-llm fake-ses)
+images=(platform-core-migrations platform-core interview-migrations interview-service ai-processing-service
+  notification-service e2e-tests)
+logged_services=(interview-service platform-core ai-processing-service notification-service)
 results="tests/load/results/$LOAD_RUN_ID"
 
 # --env-file keeps Compose from reading the developer's own .env file.
