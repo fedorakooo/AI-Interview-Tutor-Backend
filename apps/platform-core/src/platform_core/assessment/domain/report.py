@@ -5,6 +5,7 @@ from typing import Final
 
 from platform_core.assessment.domain.errors import InconsistentResultError
 from platform_core.assessment.domain.leaks import PHRASE_WORDS, has_internal_marker, has_reference_answer, repeats_words
+from platform_core.assessment.domain.links import has_link
 from platform_core.assessment.domain.scoring import Topic, TopicScore, Verdict, compute_verdict
 from platform_core.assessment.domain.session_result import Evidence, EvidenceLevel, SessionResult
 
@@ -100,6 +101,8 @@ class ReportDetails:
             return "leak"
         if any(_has_invented_quote(part, quotes) for part in parts):
             return "invented_quote"
+        if any(has_link(part) for part in parts):
+            return "link"
         return None
 
     def with_texts(self, texts: ReportTexts) -> "ReportDetails":

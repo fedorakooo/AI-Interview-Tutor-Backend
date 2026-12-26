@@ -1,0 +1,47 @@
+import pytest
+
+from platform_core.assessment.domain.links import has_link
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Read https://foreign.test/indexes first.",
+        "Подробнее: HTTP://foreign.test",
+        "Open http://localhost:8080 and look.",
+        "See www.foreign.test for more.",
+        "Read [the guide](foreign/guide) again.",
+        "Повторите тему ([документация](/docs)).",
+        "The guide is at docs.python.org/3/library/asyncio.html.",
+        "Прочитайте статьи на habr.com.",
+        "Try leetcode.com, it helps.",
+        "Откройте сайт документация.рф сегодня.",
+        "Learn it at react.dev/learn or socket.io/docs.",
+        "Fetch https://example.com/guide.",
+        "Read notexample.com and my-example.com.",
+        "Read example.com.foreign.org today.",
+        "Read https:\u200b//foreign.test now, or ｈｔｔｐｓ://foreign.test.",
+    ],
+)
+def test_addresses_are_links(text: str) -> None:
+    assert has_link(text)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "You know Node.js, Next.js, Vue.js and ASP.NET/C# well.",
+        "Compare Socket.IO with WebSocket, and System.IO with java.io.",
+        "Write to logger.info, call os.path.join() and read config.dev.",
+        "Keep main.py, README.md, deploy.sh and docker-compose.yaml apart.",
+        "The package com.acme.org.tools and the class org.springframework.web.",
+        "Handlers[name](request) and items[0](value) call a function.",
+        "Explain what the browser does with https:// and what with http://.",
+        "A cookie of example.com is not sent to api.example.org.",
+        "The address user@example.com passes this check.",
+        "Разберите CI/CD, TCP/IP и Python 3.12.Затем повторите индексы.",
+        "An array [1, 2, 3] (three items) takes O(n).",
+    ],
+)
+def test_technical_terms_are_no_links(text: str) -> None:
+    assert not has_link(text)

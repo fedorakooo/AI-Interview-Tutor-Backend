@@ -145,13 +145,19 @@ def test_good_texts_replace_the_summary_and_keep_the_evidence() -> None:
         ("There is a red flag.", "leak"),
         ('You said "indexes are always a bad idea" here.', "invented_quote"),
         ("Вы сказали «индексы всегда только мешают базе» в ответе.", "invented_quote"),
+        ("Read https://foreign.test/indexes first.", "link"),
     ],
 )
 def test_unsafe_texts_are_refused_in_every_field(text: str, problem: str) -> None:
     _, details = build(sample_result())
+    plain = texts(details)
+    # The last topic, so a check of only the first one is not enough.
+    *_, topic_id = plain.topics
+    improvement = {**plain.topics, topic_id: TopicText("Clear answers.", text)}
 
     assert details.find_problem(texts(details, summary=text), REFERENCE_ANSWERS) == problem
     assert details.find_problem(texts(details, explanation=text), REFERENCE_ANSWERS) == problem
+    assert details.find_problem(replace(plain, topics=improvement), REFERENCE_ANSWERS) == problem
 
 
 def test_texts_must_cover_exactly_the_topics_with_evidence() -> None:
