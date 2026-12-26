@@ -13,6 +13,7 @@ from contracts.interview import (
 from pydantic import BaseModel, Field
 
 from platform_core.training.application.content import TemplateContent, required_evidence
+from platform_core.training.application.pasted_text import clean_phrase, clean_phrases
 from platform_core.training.domain.errors import EmptyDraftError
 from platform_core.training.domain.weights import share_weights
 
@@ -58,7 +59,8 @@ class GeneratedDraft(BaseModel):
 
     is_technical: bool = Field(
         description="Whether the work or the subject of the text needs knowledge of software, data, computers, "
-        "networks, electronics or another field of engineering. False when there is no such subject."
+        "networks, electronics or another field of engineering. The design of user interfaces counts. False when there is "
+        "no such subject."
     )
     title: str = ""
     description: str = ""
@@ -68,6 +70,36 @@ class GeneratedDraft(BaseModel):
     topics: list[GeneratedTopic] = Field(default_factory=list)
     skip: list[str] = Field(default_factory=list)
     custom_questions: list[GeneratedQuestion] = Field(default_factory=list)
+
+
+def clean_topic(topic: GeneratedTopic, limit: int) -> GeneratedTopic:
+    """Drop the texts that talk to a model. A topic that loses its name here is left out later."""
+    return topic.model_copy(
+        update={
+            "skill": clean_phrase(topic.skill, 120),
+            "what_to_learn": clean_phrase(topic.what_to_learn, limit),
+            "guidance": clean_phrase(topic.guidance, limit),
+            "strong_signals": clean_phrases(topic.strong_signals, limit),
+            "weak_signals": clean_phrases(topic.weak_signals, limit),
+            "must_cover": clean_phrases(topic.must_cover, limit),
+        }
+    )
+
+
+def clean_draft(draft: GeneratedDraft) -> GeneratedDraft:
+    """For a template that a person reviews: the questions and the rules stay, because the person sees and edits them."""
+    return draft.model_copy(
+        update={
+            "title": clean_phrase(draft.title, 200),
+            "description": clean_phrase(draft.description, 2000),
+            "topics": [clean_topic(topic, 1000) for topic in draft.topics],
+            # A question finds its topic by the name, so both names are cleaned.
+            "custom_questions": [
+                question.model_copy(update={"topic_skill": clean_phrase(question.topic_skill, 120)})
+                for question in draft.custom_questions
+            ],
+        }
+    )
 
 
 def build_content(

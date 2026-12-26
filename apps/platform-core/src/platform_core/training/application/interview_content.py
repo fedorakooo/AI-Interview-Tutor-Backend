@@ -10,9 +10,10 @@ from platform_core.training.application.generated_draft import (
     GeneratedTexts,
     GeneratedTopic,
     build_content,
+    clean_topic,
 )
 from platform_core.training.application.interfaces import ChosenTopics
-from platform_core.training.application.pasted_text import clean_phrase, clean_phrases
+from platform_core.training.application.pasted_text import clean_phrase
 from platform_core.training.domain.errors import UnknownDraftTopicError
 from platform_core.training.domain.weights import share_weights
 
@@ -100,17 +101,18 @@ def _with_topics(content: TemplateContent, topics: Sequence[TrainingTopic]) -> T
 
 
 def _clean_topic(topic: GeneratedTopic) -> GeneratedTopic:
-    """A topic that loses its name here is left out later."""
-    return GeneratedTopic(
-        skill=clean_topic_name(topic.skill),
-        what_to_learn=clean_phrase(topic.what_to_learn, MAX_PHRASE_LENGTH),
+    """The method and the numbers of the model are rules of the interview, so they are left out."""
+    safe = GeneratedTopic(
+        skill=topic.skill,
+        what_to_learn=topic.what_to_learn,
         required=topic.required,
         weight=topic.weight,
-        guidance=clean_phrase(topic.guidance, MAX_PHRASE_LENGTH),
-        strong_signals=clean_phrases(topic.strong_signals, MAX_PHRASE_LENGTH),
-        weak_signals=clean_phrases(topic.weak_signals, MAX_PHRASE_LENGTH),
-        must_cover=clean_phrases(topic.must_cover, MAX_PHRASE_LENGTH),
+        guidance=topic.guidance,
+        strong_signals=topic.strong_signals,
+        weak_signals=topic.weak_signals,
+        must_cover=topic.must_cover,
     )
+    return clean_topic(safe, MAX_PHRASE_LENGTH)
 
 
 def _divide_up(total: int, parts: int) -> int:
