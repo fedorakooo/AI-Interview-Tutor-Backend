@@ -23,7 +23,10 @@ class IProfileRepository(ABC):
 
     @abstractmethod
     async def delete_empty(self, workspace_id: UUID) -> None:
-        """Delete the profiles without skills. The next report of the person creates the profile again."""
+        """Delete the profiles without skills, except the ones that a report is changing now.
+
+        The next report of the person creates the profile again.
+        """
 
 
 class IKnowledgeUnitOfWork(SqlAlchemyUnitOfWork):

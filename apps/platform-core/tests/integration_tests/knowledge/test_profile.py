@@ -254,27 +254,42 @@ async def test_profile_of_a_former_member_goes_with_the_last_interview(reports: 
     }
 
 
-async def test_empty_profile_with_a_new_report_is_not_deleted(reports: Reports) -> None:
-    """The report comes at the same moment, so its transaction is not finished when the retention looks."""
+async def prepare_empty_profile(reports: Reports) -> tuple[str, InterviewReportReady]:
+    """Return the workspace of a profile without skills and the event that fills it again."""
     owner, acme = await self_trainings(reports)
     session_id = await train(reports, owner, acme)
     await reports.query("DELETE FROM skill_evidence")
-    assert await rows(reports) == (0, 0)
+    assert (len(await profiles(reports)), await rows(reports)) == (1, (0, 0))
+    assessment = await reports.assessment(session_id)
+    payload = InterviewReportReadyPayload(assessment_id=assessment.id, session_id=UUID(session_id))
+    return acme, InterviewReportReady(payload=payload)
 
-    async def delete_empty() -> None:
-        async with KnowledgeUnitOfWork(reports.session_factory) as uow:
-            await uow.profiles.delete_empty(UUID(acme))
 
-    payload = InterviewReportReadyPayload(
-        assessment_id=(await reports.assessment(session_id)).id, session_id=UUID(session_id)
-    )
-    async with reports.reports_unit_of_work() as uow:
-        await reports.record_report.record(InterviewReportReady(payload=payload), uow)
-        deletion = asyncio.create_task(delete_empty())
-        done, _ = await asyncio.wait([deletion], timeout=0.5)
-        assert not done, "The deletion waits for the report"
-    await deletion
-    assert await rows(reports) == (5, 5)
+async def test_retention_skips_the_profile_of_a_report_that_is_being_recorded(reports: Reports) -> None:
+    """It does not wait, because two transactions that wait for each other would end with a deadlock."""
+    acme, event = await prepare_empty_profile(reports)
+    async with reports.reports_unit_of_work() as recording:
+        await reports.record_report.record(event, recording)
+        async with asyncio.timeout(5), KnowledgeUnitOfWork(reports.session_factory) as retention:
+            await retention.profiles.delete_empty(UUID(acme))
+    assert (len(await profiles(reports)), await rows(reports)) == (1, (5, 5))
+
+
+async def test_report_creates_the_profile_again_after_a_parallel_deletion(reports: Reports) -> None:
+    acme, event = await prepare_empty_profile(reports)
+
+    async def record() -> None:
+        async with reports.reports_unit_of_work() as uow:
+            await reports.record_report.record(event, uow)
+
+    async with KnowledgeUnitOfWork(reports.session_factory) as retention:
+        await retention.profiles.delete_empty(UUID(acme))
+        recording = asyncio.create_task(record())
+        done, _ = await asyncio.wait([recording], timeout=0.5)
+        assert not done
+    async with asyncio.timeout(5):
+        await recording
+    assert (len(await profiles(reports)), await rows(reports)) == (1, (5, 5))
 
 
 async def test_deleted_account_leaves_no_profile_in_an_organization(reports: Reports) -> None:

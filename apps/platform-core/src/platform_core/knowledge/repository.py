@@ -68,12 +68,13 @@ class ProfileRepository(IProfileRepository):
 
     async def delete_empty(self, workspace_id: UUID) -> None:
         is_empty = ~exists().where(SkillORM.profile_id == KnowledgeProfileORM.id)
-        # The lock makes the second statement see the skills that a parallel transaction has just added.
+        # The lock makes the second statement see the skills that a parallel transaction has just added. A locked
+        # profile is getting skills now, and waiting for it could end with a deadlock.
         found = await self._session.scalars(
             select(KnowledgeProfileORM.id)
             .where(KnowledgeProfileORM.workspace_id == workspace_id, is_empty)
             .order_by(KnowledgeProfileORM.id)
-            .with_for_update()
+            .with_for_update(skip_locked=True)
         )
         await self._session.execute(
             delete(KnowledgeProfileORM).where(KnowledgeProfileORM.id.in_(found.all()), is_empty)
