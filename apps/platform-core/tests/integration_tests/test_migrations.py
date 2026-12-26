@@ -24,6 +24,7 @@ BEFORE_REMOVAL, REMOVAL = "c8e0a2b4d6f7", "d0f2a4b6c8e1"
 BEFORE_USAGE, USAGE = "a7c9e1b3d5f8", "b8d0f2a4c6e9"
 BEFORE_PAYMENTS, PAYMENTS, PACKS = "f4b6d8a0c2e5", "d9f1b3c5e7a8", "e2a4c6d8f0b3"
 BEFORE_QUIZZES, QUIZZES = "f1c4e6a8b3d9", "b7d2f4a6c8e1"
+BEFORE_CV_JOB_ERASURE = QUIZZES
 HISTORY = [
     "0167f6ba46f8",
     "a1b2c3d4e5f6",
@@ -348,6 +349,29 @@ def test_waiting_secrets_of_the_old_version_expire(clean_database: None, alembic
     command.upgrade(alembic_config, "head")
     lifetimes = query("SELECT secret_expires_at - created_at = interval '1 day' FROM outbox_messages ORDER BY id")
     assert lifetimes == [(True,), (None,), (None,)]
+
+
+def test_published_cv_jobs_lose_the_person(clean_database: None, alembic_config: Config) -> None:
+    command.upgrade(alembic_config, BEFORE_CV_JOB_ERASURE)
+    asyncio.run(
+        execute(
+            *(
+                "INSERT INTO outbox_messages (message_id, message_type, exchange, routing_key, body, published_at)"
+                f" VALUES (gen_random_uuid(), '{message_type}', '', 'queue', '{{\"user_id\": \"robin\"}}', {published})"
+                for message_type, published in (
+                    ("CVAnalysisJobMessage", "now()"),
+                    ("CVAnalysisJobMessage", "NULL"),
+                    ("ReportTextsRequested", "now()"),
+                )
+            )
+        )
+    )
+    command.upgrade(alembic_config, "head")
+    stored = query(
+        "SELECT body, is_sensitive, secret_expires_at - created_at = interval '7 days' FROM outbox_messages ORDER BY id"
+    )
+    # The dispatcher erases the pending one after its publication.
+    assert stored == [({}, True, None), ({"user_id": "robin"}, True, True), ({"user_id": "robin"}, False, None)]
 
 
 def test_usage_changes_no_subscription_and_can_be_rolled_back(clean_database: None, alembic_config: Config) -> None:
