@@ -57,7 +57,8 @@ class SessionResult:
             self._require_role(item.question_seq, "interviewer")
             self._require_role(item.answer_seq, "candidate")
             for quote in item.quotes:
-                self._require_role(quote.message_seq, "candidate")
+                if quote.message_seq != item.answer_seq:
+                    raise InconsistentResultError(self.session_id, f"Wrong quote source: {quote.message_seq}")
                 if not quote.text or self.messages[quote.message_seq].text[quote.start : quote.end] != quote.text:
                     raise InconsistentResultError(self.session_id, f"Quote differs from message {quote.message_seq}")
 

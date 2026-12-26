@@ -158,6 +158,10 @@ def _summarize(scores: Sequence[TopicScore], details: Sequence[TopicDetails], la
         lines.append(strengths_line.format(strengths=", ".join(strengths)))
     if growth:
         lines.append(growth_line.format(growth=", ".join(growth)))
+    if not lines:
+        if language[:2] == "ru":
+            return "Недостаточно данных для оценки тем интервью."
+        return "Not enough evidence to assess the interview topics."
     return "\n".join(lines)
 
 

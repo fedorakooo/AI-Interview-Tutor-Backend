@@ -182,3 +182,24 @@ def test_texts_and_quotes_stay_out_of_repr() -> None:
     assert "Secret" not in shown
     assert json.dumps(details.topics[0].evidence[0].quotes[0]) not in shown
     assert "bytecode" not in shown
+
+
+def test_quote_from_another_answer_is_not_attributed_to_this_answer() -> None:
+    result = sample_result()
+    first, second = result.evidence[:2]
+    assert first.answer_seq != second.answer_seq
+    mismatched = replace(first, quotes=second.quotes)
+
+    with pytest.raises(InconsistentResultError):
+        build(replace(result, evidence=(mismatched,)))
+
+
+@pytest.mark.parametrize(("language", "phrase"), [("ru", "Недостаточно"), ("en", "Not enough")])
+def test_summary_when_no_topic_has_enough_evidence(language: str, phrase: str) -> None:
+    result = sample_result()
+    topics = [replace(topic, min_evidence=2) for topic in TOPICS]
+
+    scores, details = assess(topics, replace(result, evidence=result.evidence[:1]), language, REFERENCE_ANSWERS)
+
+    assert compute_overall(scores).is_partial
+    assert phrase in details.summary

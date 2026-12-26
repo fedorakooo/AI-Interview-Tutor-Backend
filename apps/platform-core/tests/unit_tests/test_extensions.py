@@ -102,6 +102,9 @@ def test_extension_subscribes_next_to_core(settings: Settings) -> None:
     assert [item.queue for item in container.subscriptions] == [
         "platform-core.cv-results",
         "platform-core.notifications",
+        "platform-core.interview-events",
+        "platform-core.finished-interviews",
+        "platform-core.report-results",
         "core.queue",
         "paid.queue",
     ]

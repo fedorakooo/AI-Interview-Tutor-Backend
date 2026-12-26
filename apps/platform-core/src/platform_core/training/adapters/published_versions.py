@@ -32,7 +32,7 @@ async def get_published_version(
     ).one_or_none()
     if found is None:
         raise TemplateVersionNotFoundError()
-    template, version = found.tuple()
+    template, version = found
     is_system = template.workspace_id is None
     if not is_system and template.workspace_id != workspace_id:
         raise TemplateVersionNotFoundError()
