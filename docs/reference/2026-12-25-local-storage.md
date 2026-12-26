@@ -23,7 +23,8 @@ The stack runs PostgreSQL 18.7. [The init script](../../infra/postgres/init/01-r
 
 Compose does not start without these passwords. The values in `.env.example` are for development only.
 
-The init script runs only on an empty volume, so recreate the volume when you:
+The init script runs only on an empty volume. A database from before `core_service` gets this role without losing data,
+see [the role core_service](#the-role-core_service). In the other cases recreate the volume, when you:
 
 - update from PostgreSQL 12, whose volume PostgreSQL 18 refuses to start with;
 - change the init script or one of these passwords.
@@ -36,6 +37,23 @@ docker volume rm ai-interview-tutor_postgres_data
 ```
 
 Then start the stack again. With the Infra repository, the volume is `interview-tutor-infra_postgres_data`; stop that stack first with its own `down` command.
+
+## The role core_service
+
+A database that was created before Platform Core used the role `core_service` does not have it. The migration `c8e0a2b4d6f7`
+of Platform Core then stops with `Create the role core_service first`, and no application starts. Create the role once,
+**before** you start the new version:
+
+1. Add `POSTGRES_CORE_SERVICE_PASSWORD` to your `.env` with a new password of letters, digits, `-` and `_`. Compose does not
+   start without it.
+2. Recreate the container of PostgreSQL, so that it gets the variable, and run the script. The volume and the data stay:
+
+   ```bash
+   docker compose up -d --wait postgres
+   docker compose exec -T postgres bash -s < infra/postgres/add-core-service-role.sh
+   ```
+
+If the migration has already stopped, do the same and start the stack again. A repeated run sets the password again.
 
 ## Update from a version with the hiring flow
 
