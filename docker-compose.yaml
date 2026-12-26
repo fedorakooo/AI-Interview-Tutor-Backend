@@ -130,6 +130,37 @@ services:
     networks:
       - backend
 
+  # Limits how long a queue keeps personal data and exits. The policy also covers the queues of an older version, whose
+  # arguments cannot change, and a task that returns from a retry queue. The queues of the events are left out, because
+  # an event is never sent again. Definitions of the broker are no replacement: with them, a new volume gets no user.
+  rabbitmq-policy:
+    image: rabbitmq:4.1-management
+    command:
+      - rabbitmqctl
+      - --node
+      - rabbit@rabbitmq
+      - set_policy
+      - personal-data
+      - "(\\.dlq|^${RABBITMQ_SEND_EMAIL_QUEUE_NAME:-send-email-requested}\
+        |^${RABBITMQ_CV_ANALYZER_QUEUE_NAME:-cv-analyze-stream}\
+        |^${RABBITMQ_REPORT_WRITER_QUEUE_NAME:-report-texts-requested}\
+        |^${RABBITMQ_TEXT_WRITER_QUEUE_NAME:-text-requested}\
+        |^${RABBITMQ_QUIZ_WRITER_QUEUE_NAME:-quiz-requested}\
+        |^${RABBITMQ_QUIZ_CHECKER_QUEUE_NAME:-quiz-answer-check-requested})$$"
+      - '{"message-ttl": 604800000}'
+      - --apply-to
+      - queues
+    restart: "no"
+    logging: *default-logging
+    volumes:
+      # The Erlang cookie is the credential of rabbitmqctl.
+      - rabbitmq_data:/var/lib/rabbitmq:ro
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+    networks:
+      - backend
+
   localstack:
     image: localstack/localstack:2.1
     hostname: localstack
@@ -261,6 +292,8 @@ services:
         condition: service_healthy
       rabbitmq:
         condition: service_healthy
+      rabbitmq-policy:
+        condition: service_completed_successfully
       localstack:
         condition: service_healthy
     healthcheck:
