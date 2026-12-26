@@ -1,3 +1,4 @@
+import asyncio
 import contextlib
 import logging
 from collections.abc import Awaitable, Callable, Sequence
@@ -51,14 +52,18 @@ class EventConsumer:
         self._retry_policy = DelayedRetryPolicy(
             subscription.queue, delays=subscription.retry_delays, message_ttl=subscription.message_ttl
         )
+        self._declaration = asyncio.Lock()
 
     async def declare(self, channel: AbstractChannel) -> AbstractQueue:
         """Create the queues and subscribe the main one to its event types."""
-        exchange = await channel.declare_exchange(EVENTS_EXCHANGE, ExchangeType.TOPIC, durable=True)
-        queue = await self._retry_policy.declare(channel)
-        for event_type in self._handlers:
-            await queue.bind(exchange, routing_key=event_type)
-        return queue
+        # The dispatcher and the consumer both come here. RabbitMQ can confirm the second of two parallel bindings
+        # before it routes, and then it drops the first event.
+        async with self._declaration:
+            exchange = await channel.declare_exchange(EVENTS_EXCHANGE, ExchangeType.TOPIC, durable=True)
+            queue = await self._retry_policy.declare(channel)
+            for event_type in self._handlers:
+                await queue.bind(exchange, routing_key=event_type)
+            return queue
 
     async def consume(self) -> bool:
         """Process messages one by one until the connection is lost."""
