@@ -6,6 +6,7 @@ from datetime import UTC, datetime, timedelta
 
 from aio_pika import DeliveryMode, ExchangeType, Message
 from aio_pika.abc import AbstractChannel, AbstractConnection, AbstractExchange
+from contracts.messaging.delayed_retry import MESSAGE_LIFETIME
 from sqlalchemy import Select, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
@@ -89,6 +90,7 @@ class OutboxDispatcher:
         self._connection, self._channel = connection, channel
 
     async def _publish(self, message: OutboxMessageORM) -> None:
+        is_task = message.exchange == TASKS_EXCHANGE
         await self._exchanges[message.exchange].publish(
             Message(
                 body=json.dumps(message.body, ensure_ascii=False, separators=(",", ":")).encode(),
@@ -97,10 +99,13 @@ class OutboxDispatcher:
                 # aio-pika matches returned messages by this id, so it must be unique within the channel.
                 message_id=str(message.id),
                 delivery_mode=DeliveryMode.PERSISTENT,
+                # Core repeats or gives up a task without a result, so an old one is useless. An event is never sent
+                # again, so it waits for its consumer. It carries no id of a person.
+                expiration=MESSAGE_LIFETIME if is_task else None,
             ),
             routing_key=message.routing_key,
             # An event may have no consumers, but a task without its queue must not be lost.
-            mandatory=message.exchange == TASKS_EXCHANGE,
+            mandatory=is_task,
             timeout=self._confirm_timeout_seconds,
         )
 

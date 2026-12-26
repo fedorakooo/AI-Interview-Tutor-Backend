@@ -4,6 +4,7 @@ from datetime import UTC, datetime
 from uuid import UUID, uuid4
 
 from contracts.messaging.cv_analysis import CVAnalysisJobMessage
+from contracts.messaging.delayed_retry import MESSAGE_LIFETIME
 
 from platform_core.candidate_profile.entities import CvDocument, CvFile
 from platform_core.candidate_profile.errors import (
@@ -29,13 +30,15 @@ class AnalysisRequests:
 
     async def add(self, cv: CvDocument, uow: CandidateProfileUnitOfWork) -> None:
         # The name of the file is left out: the worker does not need it, and it often holds the name of the person.
+        now = datetime.now(UTC)
         job = CVAnalysisJobMessage(
             correlation_id=cv.correlation_id,
             user_id=cv.user_id,
             s3_object_key=cv.object_key,
-            published_at=datetime.now(UTC),
+            published_at=now,
         )
-        await uow.outbox.add_task(self._queue, job, uuid4())
+        # The path of the file holds the id of the person, so the outbox must not keep it after the publication.
+        await uow.outbox.add_task(self._queue, job, uuid4(), secret_expires_at=now + MESSAGE_LIFETIME)
 
 
 class UploadCv:

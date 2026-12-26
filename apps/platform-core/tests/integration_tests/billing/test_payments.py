@@ -720,18 +720,32 @@ async def test_a_paid_plan_of_the_other_kind_changes_nothing(billing: Billing, p
 
 async def test_without_a_provider_the_payments_are_off(settings: Settings, billing: Billing) -> None:
     owner = await billing.person("alice")
+    workspace_ids = await billing.personal(owner), await billing.organization(owner)
+
+    async def read_plans() -> list[Any]:
+        """Everything that says which plan a workspace has and what was paid."""
+        tables = ("subscriptions", "payment_customers", "payment_checkouts", "paid_subscriptions", "interview_packs")
+        stored = [await billing.identity.query(f"SELECT * FROM {table} ORDER BY 1") for table in tables]
+        return [stored, [await billing.entitlements(item, owner) for item in workspace_ids]]
+
+    before = await read_plans()
+    [subscriptions, *paid], _ = before
+    assert {str(row.workspace_id) for row in subscriptions} >= set(workspace_ids)
+    assert paid == [[]] * 4
     app = create_app(settings.model_copy(update={"payments": PaymentSettings()}))
     async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://core") as client:
         owner.client = client
-        path = f"/workspaces/{await billing.personal(owner)}/billing"
-        assert (await owner.request("GET", f"{path}/offers")).json() == {"plans": [], "packs": []}
         off = (503, "PAYMENTS_UNAVAILABLE")
-        assert answer(await owner.request("POST", f"{path}/checkout", json={"plan": "pro"})) == off
-        assert answer(await owner.request("POST", f"{path}/packs/checkout", json={"code": "small"})) == off
-        assert answer(await owner.request("POST", f"{path}/portal")) == off
-        assert answer(await owner.request("PUT", f"{path}/seats", json={"seats": 2})) == off
-        assert answer(await owner.request("PUT", f"{path}/cancellation")) == off
+        for workspace_id, plan in zip(workspace_ids, ("pro", "team"), strict=True):
+            path = f"/workspaces/{workspace_id}/billing"
+            assert (await owner.request("GET", f"{path}/offers")).json() == {"plans": [], "packs": []}
+            assert answer(await owner.request("POST", f"{path}/checkout", json={"plan": plan})) == off
+            assert answer(await owner.request("POST", f"{path}/packs/checkout", json={"code": "small"})) == off
+            assert answer(await owner.request("POST", f"{path}/portal")) == off
+            assert answer(await owner.request("PUT", f"{path}/seats", json={"seats": 2})) == off
+            assert answer(await owner.request("PUT", f"{path}/cancellation")) == off
         assert answer(await client.post("/api/v1/billing/webhook", content=b"{}")) == off
+        assert await read_plans() == before
     await app.state.container.close()
 
 
