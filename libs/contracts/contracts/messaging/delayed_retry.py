@@ -21,6 +21,7 @@ DEFAULT_RETRY_DELAYS = (timedelta(seconds=10), timedelta(minutes=1), timedelta(m
 
 # No dead-letter queue keeps a message longer, because it can lead to a person. The limit travels with the message:
 # RabbitMQ refuses to give an existing queue the argument "x-message-ttl", so an update of the services would stop.
+# The broker drops this limit when a retry returns to the main queue. The policy in docker-compose.yaml covers it.
 MESSAGE_LIFETIME = timedelta(days=7)
 
 
@@ -67,7 +68,9 @@ class DelayedRetryPolicy:
 
     async def declare(self, channel: AbstractChannel) -> AbstractQueue:
         """Create the main, retry and dead-letter queues and return the main one."""
-        await channel.declare_queue(self.dlq_name, durable=True, arguments=self._arguments)
+        dead_letters = await channel.declare_queue(self.dlq_name, durable=True, arguments=self._arguments)
+        if self._arguments is None:
+            await self._limit_old_dead_letters(channel, dead_letters)
         for delay in self._delays:
             await channel.declare_queue(
                 self._retry_queue(delay),
@@ -106,6 +109,28 @@ class DelayedRetryPolicy:
             else:
                 await self._move_to_dlq(channel, message, type(error).__name__, retry_count)
         await message.ack()
+
+    async def _limit_old_dead_letters(self, channel: AbstractChannel, queue: AbstractQueue) -> None:
+        """An older version left them without a lifetime, and no policy of the broker reaches a stored message.
+
+        RabbitMQ deletes expired messages only at the head, so one of them would keep all the later ones.
+        """
+        while (message := await queue.get(fail=False)) is not None:
+            if message.expiration is not None:
+                await message.nack()
+                break
+            copy = Message(
+                body=message.body,
+                headers=message.headers,
+                content_type=message.content_type,
+                correlation_id=message.correlation_id,
+                message_id=message.message_id,
+                type=message.type,
+                delivery_mode=DeliveryMode.PERSISTENT,
+                expiration=MESSAGE_LIFETIME,
+            )
+            await channel.default_exchange.publish(copy, routing_key=self.dlq_name, mandatory=True)
+            await message.ack()
 
     def _retry_queue(self, delay: int) -> str:
         return f"{self.queue_name}.retry.{delay}ms"

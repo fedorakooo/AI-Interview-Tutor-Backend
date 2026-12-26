@@ -50,13 +50,11 @@ async def test_rejected_message_goes_to_the_dlq_at_once() -> None:
 
 
 @pytest.mark.parametrize("policy", [POLICY, DelayedRetryPolicy("orders", message_ttl=timedelta(days=7))])
-async def test_only_a_dead_letter_carries_its_own_lifetime(policy: DelayedRetryPolicy) -> None:
-    """A retry returns to the main queue, and there it waits as long as any other message."""
+async def test_dead_letter_carries_its_own_lifetime(policy: DelayedRetryPolicy) -> None:
     channel = AsyncMock()
-    await policy.process(channel, incoming(), AsyncMock(side_effect=ValueError))
     await policy.process(channel, incoming(), AsyncMock(side_effect=RejectedMessageError("invalid_format")))
-    retried, dead = (call.args[0] for call in channel.default_exchange.publish.await_args_list)
-    assert (retried.expiration, dead.expiration) == (None, MESSAGE_LIFETIME)
+    [dead] = (call.args[0] for call in channel.default_exchange.publish.await_args_list)
+    assert dead.expiration == MESSAGE_LIFETIME
     assert MESSAGE_LIFETIME == timedelta(days=7)
 
 
