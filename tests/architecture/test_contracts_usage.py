@@ -18,7 +18,7 @@ type Definition = ast.ClassDef | ast.FunctionDef | ast.AsyncFunctionDef | ast.Ty
 
 
 class Contracts:
-    """The public names of the package. A name is known by the module that defines it, for example ``cv.cv_data.CVData``."""
+    """The public names of the package. A name includes the module that defines it, like ``cv.cv_data.CVData``."""
 
     def __init__(self, component: Component) -> None:
         self.component = component
