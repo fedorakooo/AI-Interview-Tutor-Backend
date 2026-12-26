@@ -32,6 +32,7 @@ ALLOWED = {
     },
     "apps/platform-core/tests/unit_tests/assessment/test_report.py": {"red flag"},
     "apps/platform-core/tests/unit_tests/training/test_catalogue_files.py": {"red_flag"},
+    "apps/platform-core/tests/unit_tests/training/test_no_vacancies.py": {"vacanc"},
     "apps/platform-core/tests/unit_tests/training/test_template_drafter.py": {"red_flag", "red flag", "vacanc"},
 }
 
