@@ -14,13 +14,20 @@ from contracts.interview import (
 )
 from contracts.interview import InterviewContext as ContractInterviewContext
 from contracts.interview import InterviewLevel as ContractInterviewLevel
+from src.agents.answer_evaluator.prompts import render_evaluator_context
+from src.agents.hint_writer.prompts import render_hint_request
+from src.agents.interviewer.prompts import render_interviewer_context
 from src.domain.enums.interview_level import InterviewLevel
+from src.domain.enums.message_kind import MessageKind
 from src.domain.exceptions.interview_context_errors import (
     InterviewContextNotFoundError,
     InterviewContextUnavailableError,
     InterviewNotReadyError,
 )
+from src.domain.value_objects.ask_focus import AskFocus
 from src.domain.value_objects.candidate_cv import CandidateCv
+from src.domain.value_objects.hint_request import HintRequest
+from src.domain.value_objects.interviewer_request import InterviewerRequest
 from src.infrastructure.mappers.interview_context_mapper import InterviewContextMapper
 from src.infrastructure.platform_core.interview_context_client import CoreInterviewContextClient
 
@@ -126,6 +133,27 @@ async def test_reads_the_context_that_core_builds_from_the_contract_models() -> 
     assert context.cv is not None and context.cv.experience[0].company == "Northwind"
     assert context.start_deadline == sent.start_deadline
     assert [topic.expected_level for topic in context.template.criteria] == ["junior"]
+
+
+@pytest.mark.parametrize(("level", "language"), [("junior", "ru"), ("middle", "en"), ("senior", "ru")])
+async def test_level_and_language_of_the_context_are_in_the_requests_to_the_models(level: str, language: str) -> None:
+    template = mock_template(CvPolicy.REQUIRED).model_dump(mode="json") | {"level": level, "language": language}
+    body = payload(template=template, level=level, language=language)
+    transport = httpx.MockTransport(lambda request: httpx.Response(200, json=body))
+
+    interview = (await build_client(transport).get_context(SESSION_ID)).template
+
+    for topic in interview.criteria:
+        action = AskFocus(topic.id, MessageKind.QUESTION)
+        question = render_interviewer_context(
+            InterviewerRequest(template=interview, action=action, focus=topic, transcript=())
+        )
+        assert f"Expected level: {level}." in question
+        assert f"Conduct the interview in this language: {language}." in question
+        evaluation = render_evaluator_context(interview, topic)
+        assert f"(expected level: {level})" in evaluation and f"Interview language: {language}" in evaluation
+        hint = render_hint_request(HintRequest(interview.language, topic.skill, topic.expected_level, "Why?"))
+        assert f"Expected level: {level}" in hint and f"Language: {language}" in hint
 
 
 @pytest.mark.parametrize(
