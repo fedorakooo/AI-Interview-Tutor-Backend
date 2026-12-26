@@ -3,12 +3,14 @@
 import os
 import socket
 from collections import Counter
+from random import choices
+from string import ascii_lowercase
 from uuid import uuid4
 
 from api_client import ApiClient, has_file, wait_until
 from cv_pdf import build_cv_pdf
 from interview_client import InterviewClient
-from scenario import CV_PHRASE
+from scenario import CV_PHRASE, TURNS
 from test_database_roles import SCHEMAS, run
 from test_interview_lifecycle import Interview, start_own_interview
 
@@ -79,9 +81,10 @@ def test_nothing_personal_is_left_after_the_deletion_of_an_account(api: ApiClien
     # The fake model reads the same phrase in the CV of every test.
     others = find_rows(CV_PHRASE)
     user, token = api.sign_up_verified()
-    first_name, second_name = f"First{uuid4().hex[:10]}", f"Second{uuid4().hex[:10]}"
+    # A name has no digits.
+    first_name, second_name = (prefix + "".join(choices(ascii_lowercase, k=10)) for prefix in ("First", "Second"))
     api.call("PATCH", PROFILE, token=token, json={"first_name": first_name, "second_name": second_name})
-    answer = f"Private answer {uuid4().hex}"
+    answer = f"{TURNS[0].answer} {uuid4().hex}"
     interview = finish_interview(api, user["email"], token, answer)
     api.upload_cv(token, interview.workspace_id, (f"{second_name}.pdf", build_cv_pdf(), "application/pdf"))
     tokens = api.log_in(user["username"])
@@ -107,5 +110,9 @@ def test_nothing_personal_is_left_after_the_deletion_of_an_account(api: ApiClien
     assert {text: found for text in texts if (found := find_rows(text))} == {}
     assert find_rows(CV_PHRASE) - others == Counter()
     assert set(find_rows(user["id"])) == TABLES_WITH_THE_USER_ID
-    assert not [name for name in find_rows(interview.session_id) if name.startswith("interview.session")]
+    # The mark of an erased session holds only its id, so a late write cannot bring the interview back.
+    left = [name for name in find_rows(interview.session_id) if name.startswith("interview.session")]
+    assert left == ["interview.sessions"]
+    [mark] = run("migrator", f"SELECT erased_at FROM interview.sessions WHERE session_id = '{interview.session_id}'")
+    assert mark["erased_at"] is not None
     assert not [item for item in read_redis() if any(text in item for text in [*texts, *ids, user["id"]])]
