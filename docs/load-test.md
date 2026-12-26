@@ -46,7 +46,8 @@ A few replies in every run wait up to 4 s. The SSD of the test machine stops for
 ## Not covered
 
 - A real AI provider: its delays, limits and TLS connections.
-- Interviews with a CV, and reports that are built during the interviews.
+- Interviews with a CV.
+- Reports and the creation of sessions through Platform Core. The test measures both since 2026-12-26, but no full run was made after that. The results above are from the older version of the test.
 - Platform Core under load. Its connection pool got the same correction later and was not measured.
 - Separate machines. The clients, the services and the fake LLM shared one.
 
@@ -55,6 +56,7 @@ A few replies in every run wait up to 4 s. The SSD of the test machine stops for
 ```bash
 bash scripts/run_load.sh --preset full
 bash scripts/run_load.sh --preset headroom
+bash scripts/run_load.sh --preset acceptance   # 20 sessions of 5 minutes, too short to judge growth
 ```
 
 The report explains how every value is measured. It is saved in `tests/load/results/`, which Git ignores.
