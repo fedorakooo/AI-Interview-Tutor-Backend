@@ -19,6 +19,10 @@ logger = logging.getLogger(__name__)
 
 DEFAULT_RETRY_DELAYS = (timedelta(seconds=10), timedelta(minutes=1), timedelta(minutes=5))
 
+# No dead-letter queue keeps a message longer, because it can lead to a person. The limit travels with the message:
+# RabbitMQ refuses to give an existing queue the argument "x-message-ttl", so an update of the services would stop.
+MESSAGE_LIFETIME = timedelta(days=7)
+
 
 class RejectedMessageError(Exception):
     """The message can never be processed, so it goes to the dead-letter queue without retries."""
@@ -50,7 +54,10 @@ class DelayedRetryPolicy:
         delays: Sequence[timedelta] = DEFAULT_RETRY_DELAYS,
         message_ttl: timedelta | None = None,
     ) -> None:
-        """``message_ttl`` limits how long the main and dead-letter queues keep a message."""
+        """``message_ttl`` limits how long the main and dead-letter queues keep a message.
+
+        It is an argument of the queues, so only a new queue can get it. A dead letter expires without it as well.
+        """
         if len(delays) > MAX_RETRIES:
             raise ValueError(f"At most {MAX_RETRIES} retries are allowed")
         self.queue_name = queue_name
@@ -111,7 +118,7 @@ class DelayedRetryPolicy:
             DLQ_ORIGINAL_QUEUE_HEADER: self.queue_name,
             RETRY_HEADER: retry_count,
         }
-        await self._publish(channel, message, self.dlq_name, headers)
+        await self._publish(channel, message, self.dlq_name, headers, expiration=MESSAGE_LIFETIME)
         logger.error(
             "%s message sent to DLQ queue=%s reason=%s original_queue=%s retry_count=%s",
             DLQ_ALERT_MARKER,
@@ -127,6 +134,7 @@ class DelayedRetryPolicy:
         message: AbstractIncomingMessage,
         queue_name: str,
         headers: dict[str, str | int],
+        expiration: timedelta | None = None,
     ) -> None:
         # The broker adds its own "x-" headers on the way through a retry queue.
         kept_headers = {name: value for name, value in (message.headers or {}).items() if not name.startswith("x-")}
@@ -138,6 +146,7 @@ class DelayedRetryPolicy:
             message_id=message.message_id,
             type=message.type,
             delivery_mode=DeliveryMode.PERSISTENT,
+            expiration=expiration,
         )
         await channel.default_exchange.publish(copy, routing_key=queue_name, mandatory=True)
 

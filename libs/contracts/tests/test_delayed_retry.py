@@ -5,7 +5,7 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 from aio_pika.abc import AbstractIncomingMessage
-from contracts.messaging.delayed_retry import DelayedRetryPolicy, RejectedMessageError
+from contracts.messaging.delayed_retry import MESSAGE_LIFETIME, DelayedRetryPolicy, RejectedMessageError
 
 POLICY = DelayedRetryPolicy("orders", delays=(timedelta(seconds=1), timedelta(seconds=5)))
 
@@ -47,6 +47,17 @@ async def test_rejected_message_goes_to_the_dlq_at_once() -> None:
     [(target, headers)] = await process(incoming(), RejectedMessageError("invalid_format"))
     assert target == "orders.dlq"
     assert headers == {"x-dead-letter-reason": "invalid_format", "x-original-queue": "orders", "x-retry-count": 0}
+
+
+@pytest.mark.parametrize("policy", [POLICY, DelayedRetryPolicy("orders", message_ttl=timedelta(days=7))])
+async def test_only_a_dead_letter_carries_its_own_lifetime(policy: DelayedRetryPolicy) -> None:
+    """A retry returns to the main queue, and there it waits as long as any other message."""
+    channel = AsyncMock()
+    await policy.process(channel, incoming(), AsyncMock(side_effect=ValueError))
+    await policy.process(channel, incoming(), AsyncMock(side_effect=RejectedMessageError("invalid_format")))
+    retried, dead = (call.args[0] for call in channel.default_exchange.publish.await_args_list)
+    assert (retried.expiration, dead.expiration) == (None, MESSAGE_LIFETIME)
+    assert MESSAGE_LIFETIME == timedelta(days=7)
 
 
 async def test_copy_keeps_the_headers_of_the_publisher() -> None:
