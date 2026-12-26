@@ -13,7 +13,7 @@ WORDS = re.compile(
     r"|mongo|(?-i:\bTEMP\()",
     re.IGNORECASE,
 )
-SKIPPED_DIRECTORIES = {".venv", "venv", "__pycache__", "node_modules"}
+SKIPPED_DIRECTORIES = {"venv", "__pycache__", "node_modules"}
 # A migration that has been applied never changes, and a lock file lists the options of other projects.
 SKIPPED_PATHS = ("/migrations/versions/", "/poetry.lock")
 # These files name the words to check that they are gone, except the catalogue: MongoDB is a skill.
@@ -44,7 +44,9 @@ def find_words(text: str) -> set[str]:
 def read_files(repository: Path) -> Iterator[tuple[str, str]]:
     for root in ("apps", "workers", "libs"):
         for folder, directories, names in os.walk(repository / root):
-            directories[:] = [item for item in directories if item not in SKIPPED_DIRECTORIES]
+            directories[:] = [
+                item for item in directories if not item.startswith(".") and item not in SKIPPED_DIRECTORIES
+            ]
             for name in names:
                 path = Path(folder, name)
                 file = path.relative_to(repository).as_posix()
