@@ -169,7 +169,7 @@ async def test_nothing_personal_is_left_after_the_deletion(
     reports: Reports, rabbit: Rabbit, broker: BrokerConnection
 ) -> None:
     """Looks for the person in every table, so a new table with personal data cannot be forgotten."""
-    owner = await reports.person("alice")
+    owner = await reports.person("alice", first_name="Alice")
     acme, other = await reports.organization(owner), await reports.organization(owner, "Other")
     await reports.allow_self_training(acme, owner)
     robin = await reports.person("robin", first_name="Robinson", second_name="Markerova")
