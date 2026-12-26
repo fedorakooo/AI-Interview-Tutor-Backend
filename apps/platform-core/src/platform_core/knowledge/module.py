@@ -11,6 +11,7 @@ from platform_core.knowledge.adaptive_interviews import (
 )
 from platform_core.knowledge.adaptive_routes import KNOWLEDGE_ERRORS, create_adaptive_router
 from platform_core.knowledge.dictionary import read_skill_dictionary
+from platform_core.knowledge.erasure import DeleteEmptyProfiles
 from platform_core.knowledge.profile import GetKnowledgeProfile
 from platform_core.knowledge.recording import RecordReport
 from platform_core.knowledge.routes import create_profile_router
@@ -19,6 +20,7 @@ from platform_core.platform.clock import Clock, utc_now
 from platform_core.platform.http.errors import ErrorTable
 from platform_core.platform.messaging.consumer import Subscription
 from platform_core.training.public import IInterviewDrafts
+from platform_core.workspaces.public import IRetentionStep
 
 
 @dataclass(frozen=True)
@@ -26,6 +28,7 @@ class KnowledgeModule:
     router: APIRouter
     errors: ErrorTable
     subscription: Subscription
+    retention_step: IRetentionStep
 
 
 def build_knowledge(
@@ -53,4 +56,5 @@ def build_knowledge(
         subscription=RecordReport(KnowledgeUnitOfWork.sharing, dictionary, clock).subscription(
             settings.rabbitmq.knowledge_profiles_queue_name
         ),
+        retention_step=DeleteEmptyProfiles(KnowledgeUnitOfWork.sharing),
     )

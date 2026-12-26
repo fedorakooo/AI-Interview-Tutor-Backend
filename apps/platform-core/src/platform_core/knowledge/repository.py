@@ -3,7 +3,7 @@ from datetime import datetime
 from uuid import UUID, uuid4
 
 from contracts.interview import InterviewLevel
-from sqlalchemy import delete, select
+from sqlalchemy import delete, exists, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -66,16 +66,28 @@ class ProfileRepository(IProfileRepository):
             for row, key in rows
         ]
 
-    async def _get_profile_id(self, workspace_id: UUID, user_id: UUID, now: datetime) -> UUID:
-        await self._session.execute(
-            insert(KnowledgeProfileORM)
-            .values(id=uuid4(), workspace_id=workspace_id, user_id=user_id, created_at=now)
-            .on_conflict_do_nothing(index_elements=["workspace_id", "user_id"])
-        )
+    async def delete_empty(self, workspace_id: UUID) -> None:
+        is_empty = ~exists().where(SkillORM.profile_id == KnowledgeProfileORM.id)
+        # The lock makes the second statement see the skills that a parallel transaction has just added.
         found = await self._session.scalars(
-            select(KnowledgeProfileORM.id).where(
-                KnowledgeProfileORM.workspace_id == workspace_id, KnowledgeProfileORM.user_id == user_id
-            )
+            select(KnowledgeProfileORM.id)
+            .where(KnowledgeProfileORM.workspace_id == workspace_id, is_empty)
+            .order_by(KnowledgeProfileORM.id)
+            .with_for_update()
+        )
+        await self._session.execute(
+            delete(KnowledgeProfileORM).where(KnowledgeProfileORM.id.in_(found.all()), is_empty)
+        )
+
+    async def _get_profile_id(self, workspace_id: UUID, user_id: UUID, now: datetime) -> UUID:
+        query = insert(KnowledgeProfileORM).values(
+            id=uuid4(), workspace_id=workspace_id, user_id=user_id, created_at=now
+        )
+        # The update changes nothing. It locks a known profile, so ``delete_empty`` cannot delete it now.
+        found = await self._session.scalars(
+            query.on_conflict_do_update(
+                index_elements=["workspace_id", "user_id"], set_={"user_id": query.excluded.user_id}
+            ).returning(KnowledgeProfileORM.id)
         )
         return found.one()
 
