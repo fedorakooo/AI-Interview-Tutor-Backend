@@ -11,6 +11,7 @@ from src.domain.enums.verdict import Verdict
 from src.domain.events.assessment_completed import AssessmentCompleted
 from src.domain.events.candidate_message import CandidateMessage
 from src.domain.events.hint_given import HintGiven
+from src.domain.events.hint_reused import HintReused
 from src.domain.events.interviewer_message import InterviewerMessage
 from src.domain.events.session_abandoned import SessionAbandoned
 from src.domain.events.session_event import SessionEvent
@@ -22,9 +23,17 @@ from tests.fakes.builders import build_assessment, build_events
 NOW = datetime(2026, 12, 1, 9, 30, 15, 123456, tzinfo=UTC)
 
 
+def completed_journal(session_id: UUID) -> list[SessionEvent]:
+    return [
+        replace(event, session_id=session_id, event_id=uuid4(), occurred_at=NOW + timedelta(seconds=number))
+        for number, event in enumerate(build_events())
+    ]
+
+
 def journal(session_id: UUID) -> list[SessionEvent]:
     """Build a journal with every type of event."""
-    events: list[SessionEvent] = [replace(event, session_id=session_id) for event in build_events()]
+    events = completed_journal(session_id)
+    hint_id = uuid4()
     last_seq = events[-1].seq
     question_seq = next(event.seq for event in events if isinstance(event, InterviewerMessage))
     events += [
@@ -35,7 +44,7 @@ def journal(session_id: UUID) -> list[SessionEvent]:
             event_id=uuid4(), session_id=session_id, seq=last_seq + 2, occurred_at=NOW, error_code="engine_unavailable"
         ),
         HintGiven(
-            event_id=uuid4(),
+            event_id=hint_id,
             session_id=session_id,
             seq=last_seq + 3,
             occurred_at=NOW,
@@ -43,21 +52,21 @@ def journal(session_id: UUID) -> list[SessionEvent]:
             question_seq=question_seq,
             text="Start with the query plan",
         ),
+        HintReused(
+            event_id=uuid4(), session_id=session_id, seq=last_seq + 4, occurred_at=NOW, turn_id=uuid4(), hint_id=hint_id
+        ),
         CandidateMessage(
             event_id=uuid4(),
             session_id=session_id,
-            seq=last_seq + 4,
+            seq=last_seq + 5,
             occurred_at=NOW,
             turn_id=uuid4(),
             text="I don't know, next question",
             is_skipped=True,
         ),
-        SessionAbandoned(event_id=uuid4(), session_id=session_id, seq=last_seq + 5, occurred_at=NOW),
+        SessionAbandoned(event_id=uuid4(), session_id=session_id, seq=last_seq + 6, occurred_at=NOW),
     ]
-    return [
-        replace(event, event_id=uuid4(), occurred_at=NOW + timedelta(seconds=number))
-        for number, event in enumerate(events)
-    ]
+    return [replace(event, occurred_at=NOW + timedelta(seconds=number)) for number, event in enumerate(events)]
 
 
 async def write(storage: Storage, *events: SessionEvent) -> None:

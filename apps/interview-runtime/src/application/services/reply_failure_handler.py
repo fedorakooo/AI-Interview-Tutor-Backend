@@ -34,7 +34,6 @@ class ReplyFailureHandler:
         self._clock = clock
 
     async def register(self, connection: InterviewConnection, events: list[SessionEvent]) -> None:
-        """Count a reply that the interviewer could not write, and end the session when no further attempt helps."""
         if not connection.context.is_reported_to_core:
             return
         session_id, now = connection.session_id, self._clock()

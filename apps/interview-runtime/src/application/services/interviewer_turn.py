@@ -18,6 +18,7 @@ from src.domain.events.session_event import SessionEvent
 from src.domain.exceptions.session_errors import EmptyInterviewerMessageError
 from src.domain.interfaces.ai.interviewer_agent import IInterviewerAgent
 from src.domain.interfaces.repositories.interview_event_repository import IInterviewEventRepository
+from src.domain.services.answer_leak_detector import AnswerLeakDetector
 from src.domain.services.interview_planner import InterviewPlanner
 from src.domain.services.journal_folder import JournalFolder
 from src.domain.value_objects.ask_focus import AskFocus
@@ -59,12 +60,18 @@ class InterviewerTurn:
 
         message_id = uuid4()
         parts: list[str] = []
+        # A reference answer can span several deltas, so a reply after a skip must be checked before the first send.
+        after_skip = bool(request.transcript and request.transcript[-1].is_skipped)
         try:
             async with aclosing(self._interviewer.stream_message(request)) as deltas:
                 async for delta in deltas:
                     parts.append(delta)
-                    yield MessageDelta(turn_id=turn_id, message_id=message_id, delta=delta)
+                    if not after_skip:
+                        yield MessageDelta(turn_id=turn_id, message_id=message_id, delta=delta)
             text = "".join(parts).strip() or self._fallback_text(request)
+            if after_skip:
+                text = self._checked_reply(request, text)
+                yield MessageDelta(turn_id=turn_id, message_id=message_id, delta=text)
         except Exception:
             await self._reply_failure_handler.register(connection, events)
             raise
@@ -89,6 +96,23 @@ class InterviewerTurn:
         await self._event_repository.append_many(connection.session_id, connection.epoch, [message])
         events.append(message)
         yield SessionOutputMapper.message_completed(message)
+
+    @staticmethod
+    def _checked_reply(request: InterviewerRequest, text: str) -> str:
+        references = [question.reference_answer for question in request.template.custom_questions]
+        if not AnswerLeakDetector.has_leak(text, references):
+            return text
+        russian = request.template.language[:2] == "ru"
+        if isinstance(request.action, Complete):
+            return "Спасибо за интервью!" if russian else "Thank you for the interview!"
+        if request.custom_question and not AnswerLeakDetector.has_leak(request.custom_question.text, references):
+            return request.custom_question.text
+        if request.focus:
+            skill = request.focus.skill
+            question = f"Где вы применяли {skill}?" if russian else f"How have you used {skill} in practice?"
+            if not AnswerLeakDetector.has_leak(question, references):
+                return question
+        return "Расскажите о примере из вашей практики." if russian else "Can you describe an example from your work?"
 
     @staticmethod
     def _message_kind(action: NextAction) -> MessageKind:

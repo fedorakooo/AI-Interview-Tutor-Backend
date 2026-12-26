@@ -83,6 +83,12 @@ class HintGivenDocument(SessionEventBaseDocument):
     text: str = Field(min_length=1, max_length=1000)
 
 
+class HintReusedDocument(SessionEventBaseDocument):
+    type: Literal["hint_reused"] = "hint_reused"
+    turn_id: UUID
+    hint_id: UUID
+
+
 class EvidenceRecordedDocument(SessionEventBaseDocument):
     type: Literal["evidence_recorded"] = "evidence_recorded"
     evidence: EvidenceDocument
@@ -120,6 +126,7 @@ SessionEventDocument = Annotated[
     | InterviewerMessageDocument
     | CandidateMessageDocument
     | HintGivenDocument
+    | HintReusedDocument
     | EvidenceRecordedDocument
     | FocusCoverageChangedDocument
     | SessionPausedDocument

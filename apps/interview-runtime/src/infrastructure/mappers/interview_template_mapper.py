@@ -74,7 +74,7 @@ class InterviewTemplateMapper:
                     weight=topic.weight,
                     expected_level=template.level.value,
                     guidance=topic.guidance,
-                    what_to_learn=topic.what_to_learn,
+                    what_to_learn=topic.what_to_learn or topic.guidance or topic.skill,
                     method=FocusMethod(topic.method.value),
                     strong_signals=tuple(topic.strong_signals),
                     weak_signals=tuple(topic.weak_signals),

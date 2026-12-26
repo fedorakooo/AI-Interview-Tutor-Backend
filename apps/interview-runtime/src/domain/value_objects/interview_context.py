@@ -29,7 +29,6 @@ class InterviewContext:
 
     @property
     def is_reported_to_core(self) -> bool:
-        """Tell whether Core created the session. The old path has no workspace and no events about its progress."""
         return self.workspace_id is not None
 
     def __post_init__(self) -> None:

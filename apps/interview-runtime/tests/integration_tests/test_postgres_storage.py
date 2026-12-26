@@ -17,7 +17,17 @@ from src.infrastructure.postgres.tables import outbox_messages, sessions
 from tests.fakes.builders import build_context
 from tests.fakes.stack import FakeStack
 from tests.integration_tests.conftest import COMPLETED_QUEUE
-from tests.integration_tests.samples import NOW, completion, feedback, journal, report, review, send, write
+from tests.integration_tests.samples import (
+    NOW,
+    completed_journal,
+    completion,
+    feedback,
+    journal,
+    report,
+    review,
+    send,
+    write,
+)
 
 
 async def session_row(engine: AsyncEngine, session_id: UUID) -> Row | None:
@@ -175,7 +185,7 @@ async def test_generated_content_cannot_be_returned_after_erasure(
 ) -> None:
     stack = FakeStack(storage=postgres)
     session_id = stack.context.session_id
-    await write(postgres, *journal(session_id)[:-2])
+    await write(postgres, *completed_journal(session_id))
     if generating_feedback:
         read = stack.container.candidate_feedback_service.get
     else:

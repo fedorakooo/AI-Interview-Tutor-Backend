@@ -5,8 +5,6 @@ from uuid import UUID
 
 @dataclass(frozen=True)
 class ModelOperation:
-    """Names what a model call belongs to. The id goes with the call, so its cost is never lost with the result."""
-
     session_id: UUID
     workspace_id: UUID | None
     step_id: UUID
@@ -20,7 +18,6 @@ class ModelOperation:
 
     @classmethod
     def parse(cls, operation_id: str) -> Self | None:
-        """Return None for a call that belongs to no session of Core."""
         parts = operation_id.split("/")
         if len(parts) != 3:
             return None

@@ -10,6 +10,7 @@ from src.application.services.interviewer_turn import InterviewerTurn
 from src.domain.entities.interview_connection import InterviewConnection
 from src.domain.events.candidate_message import CandidateMessage
 from src.domain.events.hint_given import HintGiven
+from src.domain.events.hint_reused import HintReused
 from src.domain.events.interviewer_message import InterviewerMessage
 from src.domain.events.session_completed import SessionCompleted
 from src.domain.events.session_event import SessionEvent
@@ -43,11 +44,9 @@ class CandidateTurn:
     async def run(
         self, connection: InterviewConnection, turn_id: UUID, text: str | None
     ) -> AsyncGenerator[SessionOutput, None]:
-        """Store the turn once and stream the reply. A turn without a text skips the open question."""
         session_id = connection.session_id
         async with self._lock.hold(session_id):
-            events = await self._event_repository.list_events(session_id)
-            await self._event_repository.require_epoch(session_id, connection.epoch)
+            events = await self._event_repository.command_events(session_id, connection.epoch)
             if not events:
                 raise NoPendingQuestionError()
             connection = SessionRules.pinned(connection, events)
@@ -57,7 +56,10 @@ class CandidateTurn:
 
             existing = self._find_turn(events, turn_id)
             if existing is not None:
-                if isinstance(existing, HintGiven) or (existing.is_skipped, existing.text) != (is_skipped, text):
+                if isinstance(existing, HintGiven | HintReused) or (existing.is_skipped, existing.text) != (
+                    is_skipped,
+                    text,
+                ):
                     raise TurnConflictError()
                 replies = self._replies_to(events, existing)
                 if replies:
@@ -90,8 +92,11 @@ class CandidateTurn:
                     yield output
 
     @staticmethod
-    def _find_turn(events: list[SessionEvent], turn_id: UUID) -> CandidateMessage | HintGiven | None:
-        return next((e for e in events if isinstance(e, CandidateMessage | HintGiven) and e.turn_id == turn_id), None)
+    def _find_turn(events: list[SessionEvent], turn_id: UUID) -> CandidateMessage | HintGiven | HintReused | None:
+        return next(
+            (e for e in events if isinstance(e, CandidateMessage | HintGiven | HintReused) and e.turn_id == turn_id),
+            None,
+        )
 
     @staticmethod
     def _replies_to(events: list[SessionEvent], answer: CandidateMessage) -> list[SessionOutput]:

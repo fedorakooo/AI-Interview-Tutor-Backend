@@ -9,6 +9,7 @@ from src.domain.events.candidate_message import CandidateMessage
 from src.domain.events.evidence_recorded import EvidenceRecorded
 from src.domain.events.focus_coverage_changed import FocusCoverageChanged
 from src.domain.events.hint_given import HintGiven
+from src.domain.events.hint_reused import HintReused
 from src.domain.events.interviewer_message import InterviewerMessage
 from src.domain.events.session_abandoned import SessionAbandoned
 from src.domain.events.session_completed import SessionCompleted
@@ -63,6 +64,8 @@ class SessionEventMapper:
             return document_model.HintGivenDocument(
                 **base, turn_id=event.turn_id, question_seq=event.question_seq, text=event.text
             )
+        if isinstance(event, HintReused):
+            return document_model.HintReusedDocument(**base, turn_id=event.turn_id, hint_id=event.hint_id)
         if isinstance(event, EvidenceRecorded):
             return document_model.EvidenceRecordedDocument(**base, evidence=EvidenceMapper.to_model(event.evidence))
         if isinstance(event, FocusCoverageChanged):
@@ -115,6 +118,8 @@ class SessionEventMapper:
             return CandidateMessage(**base, turn_id=event.turn_id, text=event.text, is_skipped=event.skipped)
         if isinstance(event, document_model.HintGivenDocument):
             return HintGiven(**base, turn_id=event.turn_id, question_seq=event.question_seq, text=event.text)
+        if isinstance(event, document_model.HintReusedDocument):
+            return HintReused(**base, turn_id=event.turn_id, hint_id=event.hint_id)
         if isinstance(event, document_model.EvidenceRecordedDocument):
             return EvidenceRecorded(**base, evidence=EvidenceMapper.to_domain(event.evidence))
         if isinstance(event, document_model.FocusCoverageChangedDocument):

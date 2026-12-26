@@ -14,6 +14,7 @@ from src.domain.entities.interview_connection import InterviewConnection
 from src.domain.enums.completion_reason import CompletionReason
 from src.domain.events.candidate_message import CandidateMessage
 from src.domain.events.hint_given import HintGiven
+from src.domain.events.hint_reused import HintReused
 from src.domain.events.session_completed import SessionCompleted
 from src.domain.exceptions.session_errors import HintUnavailableError, NoPendingQuestionError, TurnConflictError
 from src.domain.interfaces.ai.hint_writer import IHintWriter
@@ -55,14 +56,17 @@ class InterviewCommandService(IInterviewCommandService):
     async def request_hint(self, connection: InterviewConnection, turn_id: UUID) -> AsyncGenerator[SessionOutput, None]:
         session_id = connection.session_id
         async with self._lock.hold(session_id):
-            events = await self._event_repository.list_events(session_id)
-            await self._event_repository.require_epoch(session_id, connection.epoch)
+            events = await self._event_repository.command_events(session_id, connection.epoch)
             if not events:
                 raise NoPendingQuestionError()
             if any(isinstance(event, CandidateMessage) and event.turn_id == turn_id for event in events):
                 raise TurnConflictError()
             hints = [event for event in events if isinstance(event, HintGiven)]
-            hint = next((item for item in hints if item.turn_id == turn_id), None)
+            reused = next((e for e in events if isinstance(e, HintReused) and e.turn_id == turn_id), None)
+            hint = next(
+                (item for item in hints if item.turn_id == turn_id or (reused and item.event_id == reused.hint_id)),
+                None,
+            )
             if hint is not None:
                 yield SessionOutputMapper.hint(hint)
                 return
@@ -90,6 +94,16 @@ class InterviewCommandService(IInterviewCommandService):
                     text=text,
                 )
                 await self._event_repository.append_many(session_id, connection.epoch, [hint])
+            else:
+                alias = HintReused(
+                    event_id=uuid4(),
+                    session_id=session_id,
+                    seq=state.last_seq + 1,
+                    occurred_at=self._clock(),
+                    turn_id=turn_id,
+                    hint_id=hint.event_id,
+                )
+                await self._event_repository.append_many(session_id, connection.epoch, [alias])
             yield SessionOutputMapper.hint(hint)
 
     async def skip_question(
@@ -102,8 +116,7 @@ class InterviewCommandService(IInterviewCommandService):
     async def end_session(self, connection: InterviewConnection) -> AsyncGenerator[SessionOutput, None]:
         session_id = connection.session_id
         async with self._lock.hold(session_id):
-            events = await self._event_repository.list_events(session_id)
-            await self._event_repository.require_epoch(session_id, connection.epoch)
+            events = await self._event_repository.command_events(session_id, connection.epoch)
             if not events:
                 raise NoPendingQuestionError()
             connection = SessionRules.pinned(connection, events)

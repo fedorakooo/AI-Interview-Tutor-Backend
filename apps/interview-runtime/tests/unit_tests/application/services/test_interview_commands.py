@@ -209,3 +209,19 @@ async def test_turn_id_of_one_command_cannot_be_used_for_another() -> None:
     ):
         with pytest.raises(TurnConflictError):
             await conflict
+
+
+async def test_second_hint_id_still_refers_to_the_first_question_after_an_answer() -> None:
+    harness = Harness(kind="personal")
+    await harness.open()
+    first = await harness.hint()
+    second_id = uuid4()
+    assert await harness.hint(second_id) == first
+    await harness.answer()
+
+    assert await harness.hint(second_id) == first
+    assert len(harness.hint_writer.requests) == 1
+    with pytest.raises(TurnConflictError):
+        await harness.skip(second_id)
+    await harness.answer()
+    assert [item.is_assisted for item in (await harness.state()).evidence] == [True, False]
