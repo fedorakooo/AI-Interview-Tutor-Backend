@@ -1,3 +1,5 @@
+from unittest.mock import AsyncMock
+
 import pytest
 from shared_models.messaging import ReportTextsRequested
 from src.application.errors import ReportGoneError, ReportTextsError
@@ -75,3 +77,14 @@ async def test_broker_failure_repeats_the_task() -> None:
         await WriteReportTexts(FakeSource(REPORT), FakeWriter(), FakePublisher(ConnectionError()))(
             TASK, is_last_attempt=False
         )
+
+
+async def test_usage_publish_error_does_not_report_a_failed_generation_on_last_attempt() -> None:
+    publisher = FakePublisher()
+    publish = AsyncMock(side_effect=[ConnectionError(), None])
+    publisher.publish = publish
+
+    with pytest.raises(ConnectionError):
+        await WriteReportTexts(FakeSource(REPORT), FakeWriter(), publisher)(TASK, is_last_attempt=True)
+
+    assert [attempt.args[0].event_type for attempt in publish.await_args_list] == ["model_usage.recorded"]

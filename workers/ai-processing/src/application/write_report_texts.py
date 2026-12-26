@@ -14,7 +14,7 @@ from shared_models.messaging import (
 )
 
 from src.application.errors import ReportGoneError, ReportTextsError
-from src.application.interfaces import IEventPublisher, IReportSource, IReportWriter, WrittenTexts
+from src.application.interfaces import IEventPublisher, IReportSource, IReportWriter
 
 logger = logging.getLogger(__name__)
 
@@ -29,13 +29,16 @@ class WriteReportTexts:
 
     async def __call__(self, task: ReportTextsRequested, *, is_last_attempt: bool) -> None:
         """Raises the error when the task can be repeated. The failure is published only when it is final."""
+        report = None
         try:
             report = await self._source.get_input(task.assessment_id)
-            written = await self._write(report)
+            written = await self._writer.write(report)
         except ReportGoneError:
             logger.info("Report needs no texts assessment_id=%s", task.assessment_id)
             return
         except Exception as error:
+            if isinstance(error, ReportTextsError) and report is not None:
+                await self._publish_usage(report, error.calls)
             is_final = isinstance(error, ReportTextsError) and not error.retryable
             if is_final or is_last_attempt:
                 await self._publish_failure(task, error)
@@ -43,6 +46,7 @@ class WriteReportTexts:
                 return
             raise
         # Outside of the try block: a broker failure is not a failure of the texts.
+        await self._publish_usage(report, written.calls)
         payload = ReportTextsCompletedPayload(
             assessment_id=report.assessment_id,
             texts=written.texts,
@@ -53,15 +57,6 @@ class WriteReportTexts:
             ReportTextsCompleted(correlation_id=report.assessment_id, workspace_id=report.workspace_id, payload=payload)
         )
         logger.info("Report texts are written assessment_id=%s", report.assessment_id)
-
-    async def _write(self, report: ReportTextsInput) -> WrittenTexts:
-        try:
-            written = await self._writer.write(report)
-        except ReportTextsError as error:
-            await self._publish_usage(report, error.calls)
-            raise
-        await self._publish_usage(report, written.calls)
-        return written
 
     async def _publish_usage(self, report: ReportTextsInput, calls: Sequence[ModelCall]) -> None:
         """Core adds it to the cost of the interview."""
