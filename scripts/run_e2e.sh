@@ -156,7 +156,7 @@ check_monitor() {
   local expected="ALERT messages in the dead letter queues: send-email-requested.dlq 1"
   COMPOSE_PROJECT_NAME=ait-e2e bash scripts/ops/monitor.sh
   compose exec -T rabbitmq sh -c 'rabbitmqadmin --username "$RABBITMQ_DEFAULT_USER" --password "$RABBITMQ_DEFAULT_PASS" \
-    publish routing_key=send-email-requested payload=broken' < /dev/null
+    publish message --routing-key send-email-requested --payload broken' < /dev/null
   while true; do
     status=0
     output="$(COMPOSE_PROJECT_NAME=ait-e2e bash scripts/ops/monitor.sh)" || status=$?
