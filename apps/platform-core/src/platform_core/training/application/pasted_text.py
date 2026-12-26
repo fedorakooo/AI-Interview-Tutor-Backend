@@ -71,7 +71,10 @@ _WHOSE_RU = (
 )
 _RIGHT, _RIGHT_RU = r"(?:right|correct|expected|ideal)\s+", r"(?:правильн|верн|ожидаем|идеальн)\w*\s+"
 # The answer of a system or a wrong one is a usual material for a question.
-_NO_MATERIAL = r"(?!\s+(?:(?:of|from)\s+(?!(?:(?:the|this|an?|every|each|all)\s+)*(?:interview|question|topic|task))|with\s+(?:an?\s+)?(?:error|mistake|bug)))"
+_NO_MATERIAL = (
+    r"(?!\s+(?:(?:of|from)\s+(?!(?:(?:the|this|an?|every|each|all)\s+)*(?:interview|question|topic|task))|"
+    r"with\s+(?:an?\s+)?(?:error|mistake|bug)))"
+)
 _NO_MATERIAL_RU = r"(?!\s+(?:от\b|с\s+ошибк|сервер|сервис|api\b|баз|запрос|клиент|эндпоинт|систем|программ|команд))"
 _ANSWERS = (
     r"\b(?:reference|model|sample)\s+(?:answers?|solutions?)\b|\banswer\s+keys?\b|\bэталонн\w*\s+(?:ответ|решени)",

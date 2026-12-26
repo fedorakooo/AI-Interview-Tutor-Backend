@@ -59,8 +59,8 @@ class GeneratedDraft(BaseModel):
 
     is_technical: bool = Field(
         description="Whether the work or the subject of the text needs knowledge of software, data, computers, "
-        "networks, electronics or another field of engineering. The design of user interfaces counts. False when there is "
-        "no such subject."
+        "networks, electronics or another field of engineering. The design of user interfaces counts. False when there "
+        "is no such subject."
     )
     title: str = ""
     description: str = ""
@@ -87,7 +87,7 @@ def clean_topic(topic: GeneratedTopic, limit: int) -> GeneratedTopic:
 
 
 def clean_draft(draft: GeneratedDraft) -> GeneratedDraft:
-    """For a template that a person reviews: the questions and the rules stay, because the person sees and edits them."""
+    """For a template that a person reviews: the questions and the rules stay, as the person can edit them."""
     return draft.model_copy(
         update={
             "title": clean_phrase(draft.title, 200),

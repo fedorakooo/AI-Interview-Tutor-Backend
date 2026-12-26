@@ -8,9 +8,18 @@ from pydantic import ValidationError
 
 from platform_core.training.adapters.catalogue_files import read_catalogue
 from platform_core.training.application.content import CatalogueTopic, TemplateContent
-from platform_core.training.application.generated_draft import GeneratedDraft, GeneratedTexts, build_content, clean_draft
+from platform_core.training.application.generated_draft import (
+    GeneratedDraft,
+    GeneratedTexts,
+    build_content,
+    clean_draft,
+)
 from platform_core.training.application.interfaces import ChosenTopic, ChosenTopics, DraftChoice, NewInterviewSession
-from platform_core.training.application.interview_content import build_chosen_content, build_interview_content, keep_topics
+from platform_core.training.application.interview_content import (
+    build_chosen_content,
+    build_interview_content,
+    keep_topics,
+)
 from platform_core.training.application.pasted_text import MAX_TEXT_LENGTH, check_text, clean_phrase
 from platform_core.training.domain.errors import (
     DraftTextEmptyError,
