@@ -17,6 +17,8 @@ from load.write_timing import WriteTimings
 
 MAX_WRITE_P95_MS = 50
 MAX_OVERHEAD_P95_MS = 300
+# The limit of the specification, the same as in the e2e suite.
+MAX_REPORT_SECONDS = 60
 PLAN_SESSIONS = 20
 PLAN_DURATION_SECONDS = 1800
 
@@ -210,7 +212,7 @@ def evaluate(data: RunData) -> Evaluation:
     first_chunk: list[float] = []
     for session in data.sessions:
         calls = [call for call in data.llm_calls if call["session"] == session.number]
-        session_lost, session_repeated = compare_with_journal(session, data.journals[session.session_id], calls)
+        session_lost, session_repeated = compare_with_journal(session, data.journals.get(session.session_id, []), calls)
         label = f"session {session.number}: "
         lost += [label + item for item in session_lost]
         repeated += [label + item for item in session_repeated]
@@ -235,6 +237,7 @@ def evaluate(data: RunData) -> Evaluation:
         _check("Application errors", "0", str(len(errors)), not errors),
         _check_writes(data.writes),
         _check_p95("Service overhead before the first reply chunk, p95", overhead, MAX_OVERHEAD_P95_MS),
+        _check_reports(data),
         *_check_growth(data),
     ]
     problems = [
@@ -255,6 +258,14 @@ def _check_p95(name: str, values: Sequence[float], limit: float) -> Criterion:
         return _check(name, f"<= {limit} ms", "no samples", False)
     p95 = percentile(values, 0.95)
     return _check(name, f"<= {limit} ms", f"{p95:.1f} ms ({len(values)} samples)", p95 <= limit)
+
+
+def _check_reports(data: RunData) -> Criterion:
+    seconds = [session.report_seconds for session in data.sessions if session.report_seconds is not None]
+    in_time = sum(value <= MAX_REPORT_SECONDS for value in seconds)
+    total = data.config.sessions
+    measured = f"{in_time} of {total}" + (f", the slowest {max(seconds):.1f} s" if seconds else "")
+    return _check("Reports ready after the interview", f"all in {MAX_REPORT_SECONDS} s", measured, in_time == total)
 
 
 def _check_writes(writes: WriteTimings) -> Criterion:

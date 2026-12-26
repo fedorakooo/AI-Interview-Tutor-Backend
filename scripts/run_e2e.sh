@@ -9,18 +9,22 @@ Usage: scripts/run_e2e.sh [options]
   --build-only        Build the images and exit
   --no-build          Use the images that are already built
   --runs N            Run the suite N times in a row, each time from empty volumes (default 1)
-  --stop SERVICE      Stop a service before the tests, to check that the suite fails
+  --stop SERVICE      Stop a service before the tests, the run must then fail
+  --check-outage SERVICE
+                      Run the tests that need the service with it and without it. Succeeds only when they pass first and
+                      fail after the stop
   --update-snapshots  Save the current OpenAPI schemas as the new snapshots
 USAGE
 }
 
-runs=1 build=true build_only=false stopped_service=""
+runs=1 build=true build_only=false stopped_service="" checked_service=""
 while (($#)); do
   case "$1" in
     --build-only) build_only=true ;;
     --no-build) build=false ;;
-    --runs) runs="$2"; shift ;;
-    --stop) stopped_service="$2"; shift ;;
+    --runs) runs="${2:?a number is missing}"; shift ;;
+    --stop) stopped_service="${2:?a service is missing}"; shift ;;
+    --check-outage) checked_service="${2:?a service is missing}"; shift ;;
     --update-snapshots) export E2E_UPDATE_SNAPSHOTS=1 ;;
     -h | --help) usage; exit 0 ;;
     *) usage >&2; exit 2 ;;
@@ -113,19 +117,23 @@ wait_for_line() {
   done
 }
 
-# The test cannot reach Docker, so it asks this script to stop and to start Platform Core.
-test_core_outage() {
-  local output="$log_dir/core-outage.txt" status=0 tests
+# A test cannot reach Docker, so it prints "MARKER: step" and this script answers with a Compose command.
+# Usage: test_outage MARKER [STEP COMMAND]...
+test_outage() {
+  local marker="$1" status=0 tests output
+  shift
+  output="$log_dir/${marker//_/-}.txt"
   mkdir -p "$log_dir"
   : > "$output"
-  compose run --rm --no-deps -T e2e-tests pytest -m core_outage -s < /dev/null > "$output" 2>&1 &
+  compose run --rm --no-deps -T e2e-tests pytest -m "$marker" -s < /dev/null > "$output" 2>&1 &
   tests=$!
-  if wait_for_line "$output" "CORE_OUTAGE: stop" "$tests"; then
-    compose --progress quiet stop platform-core
-  fi
-  if wait_for_line "$output" "CORE_OUTAGE: start" "$tests"; then
-    compose --progress quiet start platform-core
-  fi
+  while (($#)); do
+    if wait_for_line "$output" "${marker^^}: $1" "$tests"; then
+      # shellcheck disable=SC2086
+      compose --progress quiet $2
+    fi
+    shift 2
+  done
   wait "$tests" || status=$?
   # CI uploads this directory, so the raw output must not stay there.
   redact < "$output" > "$output.redacted"
@@ -134,7 +142,77 @@ test_core_outage() {
   return "$status"
 }
 
+# The logs stay in this pipe: a finding is a secret, so the check prints only its kind and its line.
+check_logs() {
+  local services
+  services="$(compose config --services | grep -vE '^(fake-.*|e2e-tests|docling-models)$')"
+  # shellcheck disable=SC2086
+  compose logs --no-color $services 2>&1 | compose run --rm --no-deps -T e2e-tests python log_check.py $services
+}
+
+# monitor.sh is quiet after the tests. A message that nobody can process ends in a dead letter queue and is an alert.
+check_monitor() {
+  local output status=0 deadline=$((SECONDS + 60))
+  local expected="ALERT messages in the dead letter queues: send-email-requested.dlq 1"
+  COMPOSE_PROJECT_NAME=ait-e2e bash scripts/ops/monitor.sh
+  compose exec -T rabbitmq sh -c 'rabbitmqadmin --username "$RABBITMQ_DEFAULT_USER" --password "$RABBITMQ_DEFAULT_PASS" \
+    publish routing_key=send-email-requested payload=broken' < /dev/null
+  while true; do
+    status=0
+    output="$(COMPOSE_PROJECT_NAME=ait-e2e bash scripts/ops/monitor.sh)" || status=$?
+    if ((status == 1)) && grep -qxF "$expected" <<< "$output"; then
+      break
+    fi
+    if ((SECONDS >= deadline)); then
+      echo "monitor.sh does not report the message in the dead letter queue" >&2
+      return 1
+    fi
+    sleep 2
+  done
+  echo "$output"
+}
+
+start_stack() {
+  remove_stack
+  stack_started=true
+  compose --progress quiet up --detach --no-build --wait --wait-timeout 300 $(compose config --services | grep -vx e2e-tests)
+}
+
+# Tests that notice the loss of the service soon. Without a choice here the whole suite runs.
+tests_of() {
+  case "$1" in
+    platform-core) echo test_platform_core.py ;;
+    interview-service) echo test_openapi_snapshots.py ;;
+  esac
+}
+
+check_outage() {
+  local service="$1" output="$log_dir/outage.txt" status=0 tests
+  tests="$(tests_of "$service")"
+  echo "=== the tests pass with $service"
+  # shellcheck disable=SC2086
+  compose run --rm --no-deps -T e2e-tests pytest $tests 2>&1 | redact
+  compose --progress quiet stop "$service"
+  echo "=== the tests fail without $service"
+  mkdir -p "$log_dir"
+  # shellcheck disable=SC2086
+  compose run --rm --no-deps -T e2e-tests pytest $tests 2>&1 | redact > "$output" || status=$?
+  tail -n 15 "$output"
+  # Compose returns 1 for its own errors too, so the summary of pytest has to name failed tests.
+  if ((status != 1)) || ! grep -qE '^=+ ([0-9]+ [a-z]+, )*[0-9]+ failed' "$output"; then
+    echo "Without $service the tests must fail, but pytest ended with the code $status" >&2
+    return 1
+  fi
+  echo "=== the tests notice the loss of $service"
+}
+
 compose config --quiet
+for service in $stopped_service $checked_service; do
+  if ! compose config --services | grep -vx e2e-tests | grep -qxF -- "$service"; then
+    echo "The stack has no service $service" >&2
+    exit 2
+  fi
+done
 if [[ "$build" == true ]]; then
   compose build
 fi
@@ -146,17 +224,25 @@ rm -rf "$log_dir"
 stack_started=false
 trap finish EXIT
 
+if [[ -n "$checked_service" ]]; then
+  start_stack
+  check_outage "$checked_service"
+  exit 0
+fi
+
 for ((run = 1; run <= runs; run++)); do
   echo "=== e2e run $run of $runs"
-  remove_stack
-  stack_started=true
-  compose --progress quiet up --detach --no-build --wait --wait-timeout 300 $(compose config --services | grep -vx e2e-tests)
+  start_stack
   check_credentials
   if [[ -n "$stopped_service" ]]; then
     echo "Stopping $stopped_service"
     compose --progress quiet stop "$stopped_service"
   fi
   compose run --rm --no-deps -T e2e-tests 2>&1 | redact
-  test_core_outage
+  test_outage core_outage stop "stop platform-core" start "start platform-core"
+  test_outage runtime_outage hold "pause fake-llm" kill "kill --signal KILL interview-service" \
+    release "unpause fake-llm" start "start interview-service"
+  check_logs
+  check_monitor
 done
 echo "=== all $runs e2e runs passed"

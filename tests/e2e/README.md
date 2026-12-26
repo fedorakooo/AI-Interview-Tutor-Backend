@@ -17,6 +17,7 @@ bash scripts/run_e2e.sh
 | `--runs 3` | Run three times in a row, each time from empty volumes |
 | `--build-only`, `--no-build` | Build the images and exit, or use the images that exist |
 | `--stop SERVICE` | Stop a service before the tests; the script must then exit with an error |
+| `--check-outage SERVICE` | Check that the tests pass with the service and fail without it, see below |
 | `--update-snapshots` | Save the current OpenAPI schemas, see below |
 
 The first build takes long because the analyze-service image is about 2.8 GB.
@@ -29,9 +30,16 @@ After a failure, redacted container logs are in `e2e-logs/`.
 Before the tests, the script compares the names of the secret variables in each container with a list of allowed names.
 If a service needs a new secret, add it to `check_credentials` in `scripts/run_e2e.sh`.
 
-After the suite, the script runs the test with the marker `core_outage` alone. The test prints `CORE_OUTAGE: stop` and
-`CORE_OUTAGE: start`, and the script stops and starts Platform Core at these lines. Its output is in
-`e2e-logs/core-outage.txt`.
+After the suite, the script does the checks that a test cannot do alone:
+
+1. The tests with the markers `core_outage` and `runtime_outage` run alone. They print lines such as `CORE_OUTAGE: stop`,
+   and the script stops, kills, pauses or starts a container at these lines. The first one ends an interview while Platform
+   Core is stopped. The second one kills Interview Runtime in the middle of a reply and goes on after its restart. Their
+   output is in `e2e-logs/core-outage.txt` and `e2e-logs/runtime-outage.txt`.
+2. `log_check.py` reads the logs of all services and looks for tokens, passwords, email addresses, accounts and the texts of
+   the interviews and the CV. It prints the kind and the line of a finding, never the value.
+3. `scripts/ops/monitor.sh` must be quiet. Then the script sends a broken message, and the monitor must report the dead
+   letter queue.
 
 ## Update the OpenAPI snapshots
 
@@ -63,7 +71,10 @@ Production code has no test hooks.
 ## A missing service fails the suite
 
 Nothing here skips. A run in which a test is skipped fails, and the tests do not restart a stopped service.
-Check it with, for example, `bash scripts/run_e2e.sh --no-build --stop interview-service`.
+CI checks it with `bash scripts/run_e2e.sh --no-build --check-outage interview-service`. It runs the tests of the service,
+stops it and runs them again. The command succeeds only when the tests pass first and pytest reports failed tests after the
+stop, so a wrong name or a stack that does not start is an error. For a service without its own fast tests it runs the whole
+suite twice.
 
 ## Limits
 

@@ -5,11 +5,13 @@ export MSYS_NO_PATHCONV=1
 project="${COMPOSE_PROJECT_NAME:-ai-interview-tutor}"
 
 container() {
-  local id
-  id="$(docker ps --quiet --latest --filter "label=com.docker.compose.project=$project" \
-    --filter "label=com.docker.compose.service=$1")"
-  [[ -n "$id" ]] || { echo "Service $1 of the project $project does not run" >&2; return 1; }
-  echo "$id"
+  local ids
+  # Not --latest: it also returns a container that has stopped.
+  ids="$(docker ps --quiet --filter "label=com.docker.compose.project=$project" \
+    --filter "label=com.docker.compose.service=$1" --filter label=com.docker.compose.oneoff=False)"
+  [[ -n "$ids" ]] || { echo "Service $1 of the project $project does not run" >&2; return 1; }
+  # The newest one comes first.
+  echo "${ids%%$'\n'*}"
 }
 
 # The local socket of the image trusts the administrator, so no password is needed or shown.

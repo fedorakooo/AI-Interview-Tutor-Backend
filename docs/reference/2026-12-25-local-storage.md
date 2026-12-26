@@ -23,7 +23,8 @@ The stack runs PostgreSQL 18.7. [The init script](../../infra/postgres/init/01-r
 
 Compose does not start without these passwords. The values in `.env.example` are for development only.
 
-The init script runs only on an empty volume, so recreate the volume when you:
+The init script runs only on an empty volume. A database from before `core_service` gets this role without losing data,
+see [the role core_service](#the-role-core_service). In the other cases recreate the volume, when you:
 
 - update from PostgreSQL 12, whose volume PostgreSQL 18 refuses to start with;
 - change the init script or one of these passwords.
@@ -37,6 +38,23 @@ docker volume rm ai-interview-tutor_postgres_data
 
 Then start the stack again. With the Infra repository, the volume is `interview-tutor-infra_postgres_data`; stop that stack first with its own `down` command.
 
+## The role core_service
+
+A database that was created before Platform Core used the role `core_service` does not have it. The migration `c8e0a2b4d6f7`
+of Platform Core then stops with `Create the role core_service first`, and no application starts. Create the role once,
+**before** you start the new version:
+
+1. Add `POSTGRES_CORE_SERVICE_PASSWORD` to your `.env` with a new password of letters, digits, `-` and `_`. Compose does not
+   start without it.
+2. Recreate the container of PostgreSQL, so that it gets the variable, and run the script. The volume and the data stay:
+
+   ```bash
+   docker compose up -d --wait postgres
+   docker compose exec -T postgres bash -s < infra/postgres/add-core-service-role.sh
+   ```
+
+If the migration has already stopped, do the same and start the stack again. A repeated run sets the password again.
+
 ## Update from a version with the hiring flow
 
 The migrations of this version delete the tables of the hiring flow, and with them the vacancies, invitations, attempts and reports of candidates. **This cannot be undone**, so first stop the applications, keep PostgreSQL running, and make a checked copy:
@@ -47,9 +65,12 @@ bash scripts/ops/backup.sh ../before-update.dump --check
 
 With the Infra repository, set `COMPOSE_PROJECT_NAME` to the name of its stack for this script. The files of the CVs are in S3 and are not in the copy. `scripts/ops/files.sh save` copies them, and `scripts/ops/restore.sh` puts a copy of the database back.
 
-1. The migration of Platform Core stops when an organization or a member of the hiring flow has no copy in the workspaces. Nothing is changed then.
-2. Remove the container of the old service with `docker compose down --remove-orphans`. This keeps all volumes.
-3. Administrators of the platform must log in again, because their role has a new name.
+Then update the stand:
+
+1. Add the values that your `.env` does not have yet. An empty `ASSESSMENT_INTERNAL_SERVICE_TOKEN` stops every new interview, so set a long random value. Compare the other names with `.env.example`, first of all the `*_MODELS`: `INTERVIEW_REPORT_MODELS`, `INTERVIEW_SPEC_MODELS` and `INTERVIEW_FEEDBACK_MODELS` are no longer read.
+2. Remove the containers, also the one of the old service, with `docker compose down --remove-orphans`. This keeps all volumes.
+3. Start the new version with `docker compose up -d --build`. The migrations run first. The migration of Platform Core stops when an organization or a member of the hiring flow has no copy in the workspaces. Nothing is changed then.
+4. Administrators of the platform must log in again, because their role has a new name.
 
 To go back, restore the copy and start the previous images. The downgrade of the migrations creates the tables again, but they are empty.
 
