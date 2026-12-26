@@ -8,7 +8,7 @@ from platform_core.platform.db.base import Base
 
 
 class KnowledgeProfileORM(Base):
-    """One person has a separate profile in every workspace. It goes with its last skill, the account or the workspace."""
+    """One person has a separate profile in every workspace. It goes with the last skill, account or workspace."""
 
     __tablename__ = "knowledge_profiles"
     __table_args__ = (
