@@ -340,7 +340,6 @@ async def test_silent_worker_gets_the_task_once_more_and_then_the_report_is_fini
     [
         'You said "I have never used any list" to us.',
         "This answer is a red flag.",
-        "Read https://foreign.test/lists before the next interview.",
     ],
 )
 async def test_unsafe_texts_are_not_shown_and_the_score_stays(reports: Reports, summary: str) -> None:
@@ -357,6 +356,18 @@ async def test_unsafe_texts_are_not_shown_and_the_score_stays(reports: Reports, 
     assert (report["status"], report["overall_score"]) == ("ready_without_narrative", 100)
     assert summary not in json.dumps(report, ensure_ascii=False)
     assert len(await reports.report_emails()) == 1
+
+
+async def test_text_with_a_link_costs_only_itself(reports: Reports) -> None:
+    robin = await reports.person("robin")
+    session_id = await reports.report(robin)
+
+    await reports.deliver(await reports.texts(session_id, "Read https://foreign.test/lists before the next interview."))
+
+    report = await body(await reports.personal(robin), robin, session_id, "/report")
+    assert (report["status"], report["overall_score"]) == ("ready", 100)
+    assert "foreign.test" not in json.dumps(report)
+    assert report["summary"] and any(topic["explanation"] for topic in report["topics"])
 
 
 async def test_nobody_without_the_right_gets_the_email(reports: Reports) -> None:

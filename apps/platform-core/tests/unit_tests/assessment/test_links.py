@@ -1,3 +1,5 @@
+from time import perf_counter
+
 import pytest
 
 from platform_core.assessment.domain.links import has_link
@@ -18,6 +20,10 @@ from platform_core.assessment.domain.links import has_link
         "Откройте сайт документация.рф сегодня.",
         "Learn it at react.dev/learn or socket.io/docs.",
         "Fetch https://example.com/guide.",
+        "Read redis.io/docs or KUBERNETES.IO/docs/concepts.",
+        "Short links such as bit.ly/abc and t.me/channel.",
+        "Train on leetcode.cn and follow roadmap.sh.",
+        "Read [the docs](redis.io) again.",
         "Read notexample.com and my-example.com.",
         "Read example.com.foreign.org today.",
         "Read https:\u200b//foreign.test now, or ｈｔｔｐｓ://foreign.test.",
@@ -41,7 +47,17 @@ def test_addresses_are_links(text: str) -> None:
         "The address user@example.com passes this check.",
         "Разберите CI/CD, TCP/IP и Python 3.12.Затем повторите индексы.",
         "An array [1, 2, 3] (three items) takes O(n).",
+        "The labels app.kubernetes.io/name, kubernetes.io/hostname and cert-manager.io/issuer.",
+        "Use logger.info/debug or console.info/warn, and compare asp.net/core with others.",
+        "A lambda [&](int y) or [this](int a) keeps a reference.",
     ],
 )
 def test_technical_terms_are_no_links(text: str) -> None:
     assert not has_link(text)
+
+
+@pytest.mark.parametrize("part", ["a.", "a-", "-", "[", "[a]", "example.", "x.io/"])
+def test_long_text_takes_little_time(part: str) -> None:
+    started = perf_counter()
+    assert not has_link(part * 20_000)
+    assert perf_counter() - started < 2

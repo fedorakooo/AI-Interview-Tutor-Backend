@@ -101,21 +101,23 @@ class ReportDetails:
             return "leak"
         if any(_has_invented_quote(part, quotes) for part in parts):
             return "invented_quote"
-        if any(has_link(part) for part in parts):
-            return "link"
         return None
 
     def with_texts(self, texts: ReportTexts) -> "ReportDetails":
+        """A text with a link is left out alone, because the pattern of a link can also match a technical name."""
         topics = tuple(
             (
-                replace(item, explanation=text.explanation, improvement=text.improvement)
+                replace(item, explanation=_without_link(text.explanation), improvement=_without_link(text.improvement))
                 if (text := texts.topics.get(item.topic_id))
                 else item
             )
             for item in self.topics
         )
         return ReportDetails(
-            summary=texts.summary, topics=topics, prompt_version=texts.prompt_version, model=texts.model
+            summary=_without_link(texts.summary) or self.summary,
+            topics=topics,
+            prompt_version=texts.prompt_version,
+            model=texts.model,
         )
 
 
@@ -178,6 +180,10 @@ def _summarize(scores: Sequence[TopicScore], details: Sequence[TopicDetails], la
     if growth:
         lines.append(growth_line.format(growth=", ".join(growth)))
     return "\n".join(lines)
+
+
+def _without_link(text: str) -> str | None:
+    return None if has_link(text) else text
 
 
 def _has_invented_quote(text: str, quotes: Iterable[str]) -> bool:

@@ -145,7 +145,6 @@ def test_good_texts_replace_the_summary_and_keep_the_evidence() -> None:
         ("There is a red flag.", "leak"),
         ('You said "indexes are always a bad idea" here.', "invented_quote"),
         ("Вы сказали «индексы всегда только мешают базе» в ответе.", "invented_quote"),
-        ("Read https://foreign.test/indexes first.", "link"),
     ],
 )
 def test_unsafe_texts_are_refused_in_every_field(text: str, problem: str) -> None:
@@ -158,6 +157,24 @@ def test_unsafe_texts_are_refused_in_every_field(text: str, problem: str) -> Non
     assert details.find_problem(texts(details, summary=text), REFERENCE_ANSWERS) == problem
     assert details.find_problem(texts(details, explanation=text), REFERENCE_ANSWERS) == problem
     assert details.find_problem(replace(plain, topics=improvement), REFERENCE_ANSWERS) == problem
+
+
+def test_only_the_text_with_a_link_is_left_out() -> None:
+    _, details = build(sample_result())
+    link = "Read https://foreign.test/indexes first."
+    first, *_, last = texts(details).topics
+
+    without_summary = details.with_texts(texts(details, summary=link))
+    assert without_summary.summary == details.summary
+    assert all(item.explanation for item in without_summary.topics_with_evidence)
+
+    written = texts(details)
+    topics = {**written.topics, first: TopicText(link, "More."), last: TopicText("Clear answers.", link)}
+    kept = details.with_texts(replace(written, topics=topics))
+    by_id = {item.topic_id: item for item in kept.topics}
+    assert kept.summary == written.summary
+    assert (by_id[first].explanation, by_id[first].improvement) == (None, "More.")
+    assert (by_id[last].explanation, by_id[last].improvement) == ("Clear answers.", None)
 
 
 def test_texts_must_cover_exactly_the_topics_with_evidence() -> None:
