@@ -135,21 +135,20 @@ services:
   # an event is never sent again. Definitions of the broker are no replacement: with them, a new volume gets no user.
   rabbitmq-policy:
     image: rabbitmq:4.1-management
+    # The broker answers a ping, and so looks healthy, before it can take a policy.
     command:
-      - rabbitmqctl
-      - --node
-      - rabbit@rabbitmq
-      - set_policy
-      - personal-data
-      - "(\\.dlq|^${RABBITMQ_SEND_EMAIL_QUEUE_NAME:-send-email-requested}\
+      - sh
+      - -ec
+      - |
+        rabbitmqctl --quiet --node rabbit@rabbitmq await_startup --timeout 120
+        rabbitmqctl --node rabbit@rabbitmq set_policy personal-data "$$QUEUES" '{"message-ttl": 604800000}' --apply-to queues
+    environment:
+      QUEUES: "(\\.dlq|^${RABBITMQ_SEND_EMAIL_QUEUE_NAME:-send-email-requested}\
         |^${RABBITMQ_CV_ANALYZER_QUEUE_NAME:-cv-analyze-stream}\
         |^${RABBITMQ_REPORT_WRITER_QUEUE_NAME:-report-texts-requested}\
         |^${RABBITMQ_TEXT_WRITER_QUEUE_NAME:-text-requested}\
         |^${RABBITMQ_QUIZ_WRITER_QUEUE_NAME:-quiz-requested}\
         |^${RABBITMQ_QUIZ_CHECKER_QUEUE_NAME:-quiz-answer-check-requested})$$"
-      - '{"message-ttl": 604800000}'
-      - --apply-to
-      - queues
     restart: "no"
     logging: *default-logging
     volumes:
