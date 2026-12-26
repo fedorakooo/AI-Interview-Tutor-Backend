@@ -65,9 +65,12 @@ bash scripts/ops/backup.sh ../before-update.dump --check
 
 With the Infra repository, set `COMPOSE_PROJECT_NAME` to the name of its stack for this script. The files of the CVs are in S3 and are not in the copy. `scripts/ops/files.sh save` copies them, and `scripts/ops/restore.sh` puts a copy of the database back.
 
-1. The migration of Platform Core stops when an organization or a member of the hiring flow has no copy in the workspaces. Nothing is changed then.
-2. Remove the container of the old service with `docker compose down --remove-orphans`. This keeps all volumes.
-3. Administrators of the platform must log in again, because their role has a new name.
+Then update the stand:
+
+1. Add the values that your `.env` does not have yet. An empty `ASSESSMENT_INTERNAL_SERVICE_TOKEN` stops every new interview, so set a long random value. Compare the other names with `.env.example`, first of all the `*_MODELS`: `INTERVIEW_REPORT_MODELS`, `INTERVIEW_SPEC_MODELS` and `INTERVIEW_FEEDBACK_MODELS` are no longer read.
+2. Remove the containers, also the one of the old service, with `docker compose down --remove-orphans`. This keeps all volumes.
+3. Start the new version with `docker compose up -d --build`. The migrations run first. The migration of Platform Core stops when an organization or a member of the hiring flow has no copy in the workspaces. Nothing is changed then.
+4. Administrators of the platform must log in again, because their role has a new name.
 
 To go back, restore the copy and start the previous images. The downgrade of the migrations creates the tables again, but they are empty.
 
