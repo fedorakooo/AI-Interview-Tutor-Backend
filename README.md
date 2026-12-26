@@ -97,12 +97,11 @@ The links in the emails open the frontend at `http://localhost:3000`. Without it
 
 ### Administrator and plans
 
-No route makes an administrator of the platform. Sign up, then change the role in the database and sign in again, because
-the role is a part of the token:
+No route makes an administrator of the platform. Sign up, then run this command and sign in again, because the role is a
+part of the token:
 
 ```bash
-docker compose exec postgres psql --username postgres --dbname user_management \
-  --command "UPDATE users SET role = 'PLATFORM_ADMIN' WHERE username = '<username>'"
+docker compose exec platform-core python -m platform_core.make_administrator <username>
 ```
 
 A new organization has no interviews until an administrator gives it a plan, `team` or `team_pilot`. A personal workspace
