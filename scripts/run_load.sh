@@ -20,6 +20,7 @@ Parameters that replace values of the preset:
   --evaluation-latency MEDIAN:P95  --first-token-latency MEDIAN:P95  --token-interval MEDIAN:P95
   --report-latency MEDIAN:P95   (latencies in seconds)
 
+LOAD_PROJECT names the Compose project (default: ait-load).
 The report and the raw data are saved in tests/load/results/. The exit code is 1 when a threshold is not met.
 USAGE
 }
@@ -52,10 +53,11 @@ images=(platform-core-migrations platform-core interview-migrations interview-se
   notification-service e2e-tests)
 logged_services=(interview-service platform-core ai-processing-service notification-service)
 results="tests/load/results/$LOAD_RUN_ID"
+project="${LOAD_PROJECT:-ait-load}"
 
 # --env-file keeps Compose from reading the developer's own .env file.
 compose() {
-  docker compose --project-name ait-load --env-file .env.example \
+  docker compose --project-name "$project" --env-file .env.example \
     --file docker-compose.yaml --file docker-compose.e2e.yaml --file tests/load/docker-compose.load.yaml \
     --profile tests --profile load "$@"
 }
@@ -80,8 +82,8 @@ sample_containers() {
   containers="$(compose ps --quiet)"
   while true; do
     # shellcheck disable=SC2086
-    docker stats --no-stream --format "$(date +%s)|{{.Name}}|{{.MemUsage}}|{{.CPUPerc}}" $containers \
-      >> "$results/containers.txt" 2> /dev/null || true
+    docker stats --no-stream --format "$(date +%s)|{{.Name}}|{{.MemUsage}}|{{.CPUPerc}}" $containers 2> /dev/null \
+      | sed "s/|$project-/|/" >> "$results/containers.txt" || true
     sleep 5
   done
 }

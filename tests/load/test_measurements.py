@@ -165,7 +165,7 @@ def test_error_lines_of_both_log_formats_are_counted() -> None:
 
 def test_memory_is_read_in_mebibytes(tmp_path: Path) -> None:
     path = tmp_path / "containers.txt"
-    path.write_text("100|ait-load-interview-service-1|1.5GiB / 8GiB|2.00%\nbroken line\n")
+    path.write_text("100|interview-service-1|1.5GiB / 8GiB|2.00%\nbroken line\n")
     assert read_memory(path) == {"interview-service": [Sample(100, 1536)]}
 
 
