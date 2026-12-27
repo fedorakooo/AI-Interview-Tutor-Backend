@@ -11,6 +11,7 @@ SECRET = re.compile(
     r"^(?:(?:POSTGRES|REDIS|RABBITMQ)_\w*PASSWORD|ASSESSMENT_INTERNAL_SERVICE_TOKEN)=(.*)$", re.MULTILINE
 )
 MODEL = re.compile(r"^(\w+_MODELS)=(.+)$", re.MULTILINE)
+KEY = re.compile(r"-----BEGIN [A-Z ]+-----[^\"]+-----END [A-Z ]+-----")
 
 
 def create(*arguments: str) -> subprocess.CompletedProcess[str]:
@@ -44,7 +45,8 @@ def test_settings_are_complete(tmp_path: Path, provider: str, model: str) -> Non
     names = [name for name, _ in MODEL.findall(example)]
     assert len(names) >= 6 and MODEL.findall(settings) == [(name, model) for name in names]
     names_of = re.compile(r"^([A-Z]\w*)=", re.MULTILINE)
-    assert names_of.findall(settings) == names_of.findall(example)
+    # The last line of a key can end with "=" and look like a name.
+    assert names_of.findall(KEY.sub("", settings)) == names_of.findall(example)
 
 
 def test_existing_file_stays(tmp_path: Path) -> None:
