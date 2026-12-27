@@ -240,8 +240,9 @@ for ((run = 1; run <= runs; run++)); do
   fi
   compose run --rm --no-deps -T e2e-tests 2>&1 | redact
   test_outage core_outage stop "stop platform-core" start "start platform-core"
+  # Docker calls a container unhealthy for a moment after a pause, so the start must not wait for dependencies.
   test_outage runtime_outage hold "pause fake-llm" kill "kill --signal KILL interview-service" \
-    release "unpause fake-llm" start "start interview-service"
+    release "unpause fake-llm" start "up --detach --no-deps --no-build --no-recreate interview-service"
   check_logs
   check_monitor
 done
