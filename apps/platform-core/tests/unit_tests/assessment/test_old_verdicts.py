@@ -3,7 +3,7 @@
 from collections import Counter
 from collections.abc import Iterator, Sequence
 from dataclasses import replace
-from itertools import combinations_with_replacement, product
+from itertools import combinations_with_replacement
 from typing import Any
 
 import pytest
@@ -46,7 +46,7 @@ def item(level: EvidenceLevel, signals: tuple[str, ...], is_side: bool) -> Evide
     )
 
 
-OWN = [item(level, signals, False) for level, signals in product(EvidenceLevel, SIGNALS)]
+OWN = [item(level, signals, False) for level in EvidenceLevel for signals in SIGNALS]
 # A side remark never has weak signals and is never weak, but the rules must not depend on it.
 SIDE = [replace(answer, is_side=True) for answer in OWN]
 
