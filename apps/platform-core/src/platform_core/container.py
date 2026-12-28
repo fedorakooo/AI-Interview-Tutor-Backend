@@ -187,6 +187,7 @@ def build_container(
             candidate_profile.retention_step,
             training.retention_step,
             quizzes.retention_step,
+            knowledge.retention_step,
         ],
     )
     subscriptions = [

@@ -33,6 +33,18 @@ ISOLATED_TABLES = {
 }
 
 
+OTHER_APPLICATIONS = ["interview_app", "notification_app"]
+# Every table, view and sequence of the schema public and whether the role has any right on it or on one of its columns.
+RIGHTS_IN_PUBLIC = """
+SELECT relname, CASE relkind
+    WHEN 'S' THEN has_sequence_privilege(oid, 'USAGE, SELECT, UPDATE')
+    ELSE has_table_privilege(oid, 'SELECT, INSERT, UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER, MAINTAIN')
+        OR has_any_column_privilege(oid, 'SELECT, INSERT, UPDATE, REFERENCES')
+    END AS has_rights
+FROM pg_class WHERE relnamespace = 'public'::regnamespace AND relkind IN ('r', 'p', 'v', 'm', 'f', 'S')
+"""
+
+
 def run(role: str, *statements: str) -> list[Any]:
     """Run statements in one connection of the role and return the rows of the last one."""
 
@@ -98,9 +110,24 @@ def test_applications_connect_with_their_own_roles(api: ApiClient) -> None:
     assert {"core_app", "core_service", "interview_app"} <= roles <= set(APP_SCHEMAS)
 
 
-@pytest.mark.parametrize("role", ["interview_app", "notification_app"])
+@pytest.mark.parametrize("role", OTHER_APPLICATIONS)
 def test_other_applications_cannot_read_users(role: str) -> None:
     denied(role, "SELECT * FROM public.users")
+
+
+@pytest.mark.parametrize("role", OTHER_APPLICATIONS)
+def test_other_applications_have_no_rights_in_public(new_table: str, role: str) -> None:
+    [schema] = run(role, "SELECT has_schema_privilege('public', 'USAGE'), has_schema_privilege('public', 'CREATE')")
+    assert tuple(schema) == (False, False)
+    rights = {row["relname"]: row["has_rights"] for row in run(role, RIGHTS_IN_PUBLIC)}
+    assert {"users", "credit_ledger", new_table, f"{new_table}_id_seq"} <= rights.keys()
+    assert [name for name, has_rights in rights.items() if has_rights] == []
+
+
+@pytest.mark.parametrize("role", OTHER_APPLICATIONS)
+def test_other_applications_cannot_write_to_public(new_table: str, role: str) -> None:
+    denied(role, f"INSERT INTO public.{new_table} (note) VALUES ('forbidden')")
+    denied(role, "CREATE TABLE public.forbidden (id int)")
 
 
 @pytest.mark.parametrize(("role", "schema"), FOREIGN_SCHEMAS)

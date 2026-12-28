@@ -108,6 +108,18 @@ JOB_DRAFT = {
     ],
 }
 
+JOB_LEVEL = "senior"
+JOB_ANSWER = "I read the plan of the query first, and only then I add an index."
+JOB_QUOTE = "I read the plan of the query first"
+# The level that the evaluator gives to this answer in a question about the topic.
+JOB_VERDICTS = {"SQL": "strong", "REST": "weak"}
+
+# The level and the language of every interview about these topics. The fake LLM refuses other ones.
+INTERVIEW_SETTINGS = {
+    **{topic["skill"]: (TEMPLATE["level"], TEMPLATE["language"]) for topic in TEMPLATE["topics"]},
+    **{topic["skill"]: (JOB_LEVEL, "ru") for topic in JOB_DRAFT["topics"]},
+}
+
 # The guidance is for the interviewer, so no answer of the API shows it before the interview.
 TOPIC_GUIDANCE = "Ask for a case from practice"
 

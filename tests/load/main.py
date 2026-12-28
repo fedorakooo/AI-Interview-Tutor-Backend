@@ -15,7 +15,7 @@ from api_client import FAKE_LLM_URL, ApiClient
 from load.config import LoadConfig, parse_config
 from load.evaluation import RunData, count_error_lines, evaluate
 from load.fake_llm import configuration
-from load.interviews import create_interviews
+from load.interviews import prepare_interviews
 from load.journal import IJournalReader, JournalEvent, PostgresJournalReader
 from load.report import render_report
 from load.resources import ConnectionSampler, Sample, Series, read_memory
@@ -25,7 +25,7 @@ from load.write_timing import WriteTimings, measure_writes, read_log
 POSTGRES_DATA = Path("/postgres")
 OPENING_TIMEOUT_SECONDS = 120
 PROGRESS_SECONDS = 30
-# Beyond the planned length of a session: slow replies, reconnects and the final replay.
+# Beyond the planned length of a session: slow replies, reconnects, the final replay and the report.
 SPARE_SECONDS = 600
 
 
@@ -49,10 +49,10 @@ def run_load(config: LoadConfig, directory: Path) -> None:
         journal = PostgresJournalReader()
         journal.ensure_ready()
         api.call("POST", f"{FAKE_LLM_URL}/configure", json=configuration(config))
-        print(f"Creating {config.sessions} interviews", flush=True)
+        print(f"Preparing {config.sessions} people", flush=True)
         sessions = [
             InterviewSession(config, number, interview)
-            for number, interview in enumerate(create_interviews(api, config), start=1)
+            for number, interview in enumerate(prepare_interviews(api, config), start=1)
         ]
         with ConnectionSampler() as sampler:
             hold_sessions(config, sessions, journal)
@@ -65,7 +65,7 @@ def run_load(config: LoadConfig, directory: Path) -> None:
             "sessions": [asdict(result) for result in results],
             "journals": {
                 session_id: [asdict(event) for event in events]
-                for session_id, events in journal.read([result.session_id for result in results]).items()
+                for session_id, events in journal.read([item.session_id for item in results if item.session_id]).items()
             },
             "llm_calls": api.call("GET", f"{FAKE_LLM_URL}/calls"),
             "llm_unexpected": api.call("GET", f"{FAKE_LLM_URL}/unexpected"),
@@ -82,7 +82,8 @@ def hold_sessions(config: LoadConfig, sessions: list[InterviewSession], journal:
     threads = [start_thread(first.run, "session-1")]
     # A service that stores nothing must not cost a run of half an hour.
     first.opened.wait(OPENING_TIMEOUT_SECONDS)
-    if not journal.read([first.result.session_id])[first.result.session_id]:
+    session_id = first.result.session_id
+    if not session_id or not journal.read([session_id])[session_id]:
         problems = "; ".join(first.result.errors) or "see the log of interview-service"
         raise RuntimeError(f"The first session wrote nothing to the journal: {problems}")
 

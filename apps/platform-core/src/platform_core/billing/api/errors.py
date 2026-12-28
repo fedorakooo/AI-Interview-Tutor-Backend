@@ -24,11 +24,6 @@ from platform_core.billing.domain.errors import (
 )
 from platform_core.platform.http.errors import ErrorResponse, ErrorTable
 
-
-class BillingUnavailableError(Exception):
-    """Online payments do not exist yet. Step 6.8 adds them."""
-
-
 BILLING_ERRORS: ErrorTable = {
     PlanNotAvailableError: ErrorResponse(409, "PLAN_NOT_AVAILABLE", "This workspace cannot have this plan"),
     PlanTermsError: ErrorResponse(422, "PLAN_TERMS_INVALID"),
@@ -52,5 +47,4 @@ BILLING_ERRORS: ErrorTable = {
     PaymentOverdueError: ErrorResponse(409, "PAYMENT_OVERDUE", "Pay the last invoice first"),
     SeatsNotPaidError: ErrorResponse(402, "SEATS_NOT_PAID", "The payment for the added seats failed"),
     PaymentIssueNotFoundError: ErrorResponse(404, "PAYMENT_ISSUE_NOT_FOUND", "Payment issue not found"),
-    BillingUnavailableError: ErrorResponse(503, "BILLING_UNAVAILABLE", "Billing is unavailable"),
 }

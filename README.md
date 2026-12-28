@@ -34,16 +34,26 @@ The licence of future versions is still open, see [ADR-0006](docs/adr/0006-open-
 
 **Upgrading an existing deployment?** Startup migrations permanently remove hiring records. Follow the [backup and migration procedure](docs/reference/2026-12-25-local-storage.md#update-from-a-version-with-the-hiring-flow) before starting.
 
-For direct access from this repository, create your local configuration once.
+For direct access from this repository, create your local configuration once. `make env` writes `.env` with a new pair of
+RSA keys, random passwords and the models of one provider: `openai` (default), `openrouter` or `google`.
+It needs OpenSSL, which Git Bash has, and never changes a file that exists.
 
 ```bash
-test -f .env || cp .env.example .env
+make env PROVIDER=openrouter
 ```
 
-Set matching RSA PEM keys in PUBLIC_KEY and PRIVATE_KEY, the selected model providers' API keys,
-ASSESSMENT_INTERNAL_SERVICE_TOKEN and all five PostgreSQL role passwords. Configure SMTP or SES for email.
-Keep local credentials out of Git. See the [template](.env.example) and
-[storage upgrade instructions](docs/reference/2026-12-25-local-storage.md) before reusing a database volume.
+Then edit `.env`. Keep it out of Git.
+
+1. Set the key of the provider: `OPENAI_API_KEY`, `OPENROUTER_API_KEY` or `GOOGLE_API_KEY`.
+2. Choose how emails are sent. The template selects AWS SES with empty keys, so **no email leaves**, and an account without
+   a confirmed address cannot start an interview. For local work use a mail catcher, see below.
+
+To change the provider later, change `LLM_PROVIDER` and every variable that ends in `_MODELS`: `INTERVIEW_EVALUATOR_MODELS`,
+`INTERVIEW_INTERVIEWER_MODELS`, `INTERVIEW_HINT_MODELS`, `REPORT_MODELS`, `TRAINING_DRAFT_MODELS` and
+`LEARNING_MATCH_MODELS`. A value is `provider:model`, for example `openrouter:openai/gpt-4o-mini`. `TEXT_MODELS` and
+`QUIZ_MODELS` follow `REPORT_MODELS` while they are empty. A model must support structured output.
+
+If you reuse a database volume, read the [storage upgrade instructions](docs/reference/2026-12-25-local-storage.md) first.
 
 ```bash
 make dev
@@ -52,8 +62,58 @@ curl --fail http://localhost:8001/health/ready
 curl --fail http://localhost:8002/health/ready
 ```
 
+The two HTTP services answer after about a minute. The three workers have no health check and nothing waits for them:
+they are ready when `docker compose logs analyze-service ai-processing-service notification-service` shows
+`Consumer started` for each. Tasks that come earlier wait in the queue.
+
+The first build downloads several gigabytes. The image of `analyze-service` alone has 2.8 GB, and the worker may use up to
+4 GB of memory, so give Docker at least 8 GB. The first CV takes minutes longer than the next ones, because the worker then
+downloads the Docling models from Hugging Face. They stay in the container, so a new container downloads them again.
+
 Stop the direct stack with `docker compose -f docker-compose.yaml -f docker-compose.dev-direct.yaml down`.
 Named volumes remain. The direct overlay publishes application ports for local development.
+
+### Emails in local work
+
+A mail catcher takes every email and shows it on a page. Any SMTP server without a login works, for example Mailpit.
+Start it after `make dev`, in the network of the stack:
+
+```bash
+docker run --detach --name mailpit --network ai-interview-tutor_backend --publish 127.0.0.1:8025:8025 axllent/mailpit
+```
+
+Set these values in `.env` and repeat `make dev`. The emails are at http://localhost:8025.
+
+```dotenv
+EMAIL_PROVIDER=smtp
+SMTP_HOST=mailpit
+SMTP_PORT=1025
+SMTP_SECURITY=none
+SMTP_SENDER_EMAIL=noreply@example.com
+```
+
+The links in the emails open the frontend at `http://localhost:3000`. Without it, send the token of the link yourself:
+`curl -X POST http://localhost:8002/api/v1/auth/verify-email/<token>`.
+
+### Administrator and plans
+
+No route makes an administrator of the platform. Sign up, then run this command and sign in again, because the role is a
+part of the token:
+
+```bash
+docker compose exec platform-core python -m platform_core.make_administrator <username>
+```
+
+A new organization has no interviews until an administrator gives it a plan, `team` or `team_pilot`. A personal workspace
+starts with a trial and gets `pro` the same way.
+
+```bash
+curl --fail -X PUT http://localhost:8002/api/v1/billing/admin/workspaces/<workspace id>/subscription \
+  -H "Authorization: Bearer <access token>" -H "Content-Type: application/json" \
+  -d '{"plan": "team", "seats": 5, "period_end": "2027-12-31T00:00:00Z"}'
+```
+
+With `SINGLE_ORGANIZATION=true` there are no plans, and this step is not needed.
 
 ### Optional settings
 
@@ -102,10 +162,48 @@ The [migration plan](docs/migration-plan.md#ход-работ) tracks unfinished
 
 | Script | Purpose |
 | --- | --- |
-| [monitor.sh](scripts/ops/monitor.sh) | Checks the services, the queues and the outbox |
+| [monitor.sh](scripts/ops/monitor.sh) | Checks the services, the queues, the outbox and the reports |
 | [backup.sh](scripts/ops/backup.sh) | Saves PostgreSQL, and with `--check` compares a restored copy |
+| [restore.sh](scripts/ops/restore.sh) | Replaces the database with a copy, and keeps the replaced one |
+| [files.sh](scripts/ops/files.sh) | Saves the CV files from the S3 storage and puts them back |
 | [trace_interview.sh](scripts/ops/trace_interview.sh) | Collects the path of one interview |
 | [add-core-service-role.sh](infra/postgres/add-core-service-role.sh) | Adds the role `core_service` to an existing database before the migration |
+
+They work with the Compose project `ai-interview-tutor`. Set `COMPOSE_PROJECT_NAME` for a stack with another name.
+
+### Monitoring
+
+Nothing runs `monitor.sh` by itself, so schedule it on the server. It prints a line with `ALERT` for every problem and ends
+with the code 1. It notices a service that does not run, a message in a dead letter queue, a queue without a consumer,
+messages that are not sent for 2 minutes and reports that are not ready after 10 minutes. The argument is the period in
+minutes for the logs, so make it a little longer than the time between two runs.
+
+With cron, `MAILTO` gets the output of a run only when the check fails:
+
+```cron
+MAILTO=admin@example.com
+*/5 * * * * cd /opt/AI-Interview-Tutor-Backend && { out="$(scripts/ops/monitor.sh 6 2>&1)" || echo "$out"; }
+```
+
+With systemd, the timer starts the check, and a failed unit starts your notification through `OnFailure`:
+
+```ini
+# /etc/systemd/system/ait-monitor.service
+[Unit]
+OnFailure=<your notification unit>
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/AI-Interview-Tutor-Backend
+ExecStart=/opt/AI-Interview-Tutor-Backend/scripts/ops/monitor.sh 6
+
+# /etc/systemd/system/ait-monitor.timer
+[Timer]
+OnCalendar=*:0/5
+[Install]
+WantedBy=timers.target
+```
+
+`systemctl enable --now ait-monitor.timer` turns it on.
 
 See the [CI workflow](.github/workflows/ci.yml).
 

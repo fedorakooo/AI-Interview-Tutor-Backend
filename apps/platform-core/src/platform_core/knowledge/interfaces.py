@@ -21,6 +21,13 @@ class IProfileRepository(ABC):
     async def find_evidence(self, workspace_id: UUID, user_id: UUID) -> list[SkillEvidence]:
         """Return all evidence of one person in one workspace, in no special order."""
 
+    @abstractmethod
+    async def delete_empty(self, workspace_id: UUID) -> None:
+        """Delete the profiles without skills, except the ones that a report is changing now.
+
+        The next report of the person creates the profile again.
+        """
+
 
 class IKnowledgeUnitOfWork(SqlAlchemyUnitOfWork):
     @property

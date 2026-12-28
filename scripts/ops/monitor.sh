@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 # Prints the state of a running stack. Exit code 1 means that a person has to look, so cron or a timer can alert.
+# Every reason is on a line that starts with ALERT.
 #
 # Usage: scripts/ops/monitor.sh [minutes]   the period for the logs and the durations, 60 by default
+# MONITOR_SERVICES services that must run (default: the applications, PostgreSQL, Redis and RabbitMQ)
 # MAX_OUTBOX_AGE   oldest unsent message in seconds (default 120)
 # MAX_REPORT_AGE   oldest unfinished report in seconds (default 600)
 source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
@@ -14,30 +16,43 @@ alert() {
 }
 
 echo "== Containers"
-stopped="$(docker ps --all --filter "label=com.docker.compose.project=$project" \
-  --format '{{.Label "com.docker.compose.service"}}: {{.Status}}' | grep -E 'Restarting|unhealthy|Exited \([1-9]' || true)"
-[[ -z "$stopped" ]] && echo "ok" || alert "$stopped"
+states="$(docker ps --all --filter "label=com.docker.compose.project=$project" \
+  --filter label=com.docker.compose.oneoff=False --format '{{.Label "com.docker.compose.service"}} {{.Status}}')"
+while read -r broken; do
+  [[ -z "$broken" ]] || alert "$broken"
+done < <(grep -E 'Restarting|unhealthy|Paused|Dead|Exited \([1-9]' <<< "$states")
+for service in ${MONITOR_SERVICES:-platform-core interview-service analyze-service ai-processing-service \
+  notification-service postgres redis rabbitmq}; do
+  grep -q "^$service Up " <<< "$states" || alert "$service does not run"
+done
 
 echo "== Queues"
-queues="$(docker exec "$(container rabbitmq)" rabbitmqctl --quiet list_queues name messages consumers)"
+queues="$(docker exec "$(container rabbitmq)" rabbitmqctl --quiet list_queues name messages consumers)" ||
+  alert "the queues cannot be read"
 dead="$(awk '$1 ~ /[.]dlq$/ && $2 > 0 {print $1, $2}' <<< "$queues")"
 [[ -z "$dead" ]] || alert "messages in the dead letter queues: $dead"
 unread="$(awk 'NF == 3 && $1 != "name" && $1 !~ /[.](dlq|retry[.].*)$/ && $3 == 0 {print $1}' <<< "$queues")"
 [[ -z "$unread" ]] || alert "queues without a consumer: $unread"
 awk 'NF == 3 && $1 != "name" && $2 > 0 {print $1, $2}' <<< "$queues"
 
+if ! query <<< "SELECT 1;" > /dev/null; then
+  alert "the database cannot be read, so the messages, the reports and the models are not checked"
+  exit "$status"
+fi
+
 echo "== Unsent messages: table, number, age of the oldest in seconds"
-while read -r table count age; do
-  echo "$table $count $age"
-  ((age <= ${MAX_OUTBOX_AGE:-120})) || alert "$table does not send"
-done < <(query <<'SQL'
+unsent="$(query <<'SQL'
 SELECT 'outbox_messages', count(*), coalesce(extract(epoch FROM now() - min(created_at)), 0)::int
 FROM public.outbox_messages WHERE published_at IS NULL
 UNION ALL
 SELECT 'interview.outbox_messages', count(*), coalesce(extract(epoch FROM now() - min(created_at)), 0)::int
 FROM interview.outbox_messages WHERE published_at IS NULL;
 SQL
-)
+)"
+while read -r table count age; do
+  echo "$table $count $age"
+  ((age <= ${MAX_OUTBOX_AGE:-120})) || alert "$table does not send"
+done <<< "$unsent"
 
 echo "== Reports: number, median and p95 of the seconds from the end of the interview"
 query <<SQL

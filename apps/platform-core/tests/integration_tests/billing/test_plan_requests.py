@@ -1,11 +1,13 @@
 import asyncio
 from collections import Counter
+from datetime import UTC, datetime
 from uuid import UUID
 
 import pytest
 from sqlalchemy.exc import IntegrityError
 
-from tests.integration_tests.billing.conftest import NEXT_YEAR, Billing, answer
+from platform_core.billing.domain.errors import UsageLimitExceededError
+from tests.integration_tests.billing.conftest import NEXT_YEAR, Billing, Usage, answer
 
 TERMS = {"period_end": NEXT_YEAR.isoformat()}
 
@@ -81,6 +83,40 @@ async def test_administrator_closes_a_request_with_its_plan(billing: Billing) ->
     assert [item["id"] for item in listed["plan_requests"]] == [first["id"]]
     # The same plan can be asked for again after the answer.
     assert (await billing.request_plan(acme, owner, "team")).status_code == 201
+
+
+async def test_requested_pro_reaches_the_administrator_and_gives_30_interviews(billing: Billing, usage: Usage) -> None:
+    robin = await billing.person("robin")
+    personal = await billing.personal(robin)
+    await usage.use(personal, 3)
+    with pytest.raises(UsageLimitExceededError):
+        await usage.reserve(personal)
+
+    requested = await billing.request_plan(personal, robin, "pro")
+    assert requested.status_code == 201, requested.text
+    # Only an administrator of the platform sees and closes it.
+    url = "/billing/admin/plan-requests"
+    close = f"{url}/{requested.json()['id']}/close"
+    assert (await robin.request("GET", url)).status_code == 403
+    assert (await robin.request("POST", close, json=TERMS)).status_code == 403
+    [listed] = (await billing.admin.request("GET", url, params={"status": "open"})).json()["plan_requests"]
+    assert (listed["id"], listed["workspace_id"], listed["requested_plan"], listed["owner_user_id"]) == (
+        requested.json()["id"],
+        personal,
+        "pro",
+        str(robin.user_id),
+    )
+    closed = await billing.admin.request("POST", close, json=TERMS)
+    assert (closed.status_code, closed.json()["status"]) == (200, "approved")
+
+    found = await billing.entitlements(personal, robin)
+    assert (found["plan"], found["interviews"]["limit"], found["interviews"]["is_monthly"]) == ("pro", 30, True)
+    # The used trial does not reduce the new limit.
+    assert found["usage"] == {"interviews_used": 0, "interviews_reserved": 0}
+    usage.now = datetime.now(UTC)
+    await usage.use(personal, 30)
+    with pytest.raises(UsageLimitExceededError):
+        await usage.reserve(personal)
 
 
 async def test_request_is_closed_once(billing: Billing) -> None:

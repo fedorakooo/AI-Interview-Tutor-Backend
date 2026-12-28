@@ -6,6 +6,7 @@ from uuid import UUID, uuid4
 
 import pytest
 from aio_pika.abc import AbstractIncomingMessage
+from contracts.messaging.delayed_retry import MESSAGE_LIFETIME
 
 from platform_core.config import Settings
 from platform_core.platform.background import BackgroundTask
@@ -174,6 +175,20 @@ async def test_task_without_a_queue_waits_for_it(orders: Orders, rabbit: Rabbit,
     [message] = await rabbit.get_all(queue)
     assert OrderPlaced.model_validate_json(message.body) == task
     assert await orders.query(PENDING) == []
+
+
+async def test_a_task_expires_in_the_queue_and_an_event_waits_for_its_consumer(
+    orders: Orders, rabbit: Rabbit, broker: BrokerConnection
+) -> None:
+    await subscribe(rabbit, orders, broker, "billing")
+    # As an older version left it, without a lifetime of its own.
+    await rabbit.channel.declare_queue(queue := rabbit.name("worker"), durable=True)
+    async with orders.unit_of_work() as uow:
+        await SqlAlchemyOutbox(uow.session).add_task(queue, OrderPlaced(order_id=uuid4()), uuid4())
+        await SqlAlchemyOutbox(uow.session).add_event(rabbit.event())
+    await OutboxDispatcher(orders.session_factory, broker).dispatch()
+    [task], [event] = await rabbit.get_all(queue), await rabbit.get_all(rabbit.name("billing"))
+    assert (task.expiration, event.expiration) == (MESSAGE_LIFETIME.total_seconds(), None)
 
 
 async def test_only_sensitive_bodies_are_erased_after_the_publication(

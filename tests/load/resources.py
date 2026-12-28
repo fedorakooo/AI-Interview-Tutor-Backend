@@ -59,12 +59,12 @@ class ConnectionSampler:
 
 
 def read_memory(path: Path) -> Series:
-    """Read the lines "epoch|container|used / limit|cpu" that run_load.sh collects with docker stats, in MiB."""
+    """Read the lines "epoch|service-number|used / limit|cpu" that run_load.sh collects with docker stats, in MiB."""
     series: Series = defaultdict(list)
     for line in path.read_text(encoding="utf-8").splitlines():
         fields = line.split("|")
         if len(fields) != 4 or (match := MEMORY_PATTERN.match(fields[2])) is None:
             continue
-        name = re.sub(r"^ait-load-(.+)-\d+$", r"\1", fields[1])
+        name = re.sub(r"-\d+$", "", fields[1])
         series[name].append(Sample(float(fields[0]), float(match[1]) * MEBIBYTES[match[2]]))
     return dict(series)

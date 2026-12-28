@@ -292,8 +292,14 @@ jobs:
           docker builder prune --all --force | tail -n 1
           df -h /
 
+      - name: Run the tests of the load measurements
+        run: bash scripts/run_load.sh --no-build --self-test
+
       - name: Run the suite three times from empty volumes
         run: bash scripts/run_e2e.sh --no-build --runs 3
+
+      - name: Check that the suite fails without a service
+        run: bash scripts/run_e2e.sh --no-build --check-outage interview-service
 
       # The script has already replaced keys, tokens, passwords and email addresses in these files.
       - name: Upload container logs

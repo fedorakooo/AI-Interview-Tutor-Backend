@@ -5,6 +5,7 @@ with an output tool, a JSON schema or streamed text (platform-core, interview-se
 A reply depends only on the request and on scenario.py.
 A request that does not match the scenario gets HTTP 400 and is listed at GET /unexpected.
 GET /calls lists the usage of every reply that was sent to the end.
+GET /interview-requests lists the level and the language of every request about a question of an interview.
 """
 
 import json
@@ -17,8 +18,12 @@ from scenario import (
     CV_PHRASE,
     HINT,
     HINT_REQUEST,
+    INTERVIEW_SETTINGS,
+    JOB_ANSWER,
     JOB_DRAFT,
+    JOB_QUOTE,
     JOB_TEXT,
+    JOB_VERDICTS,
     QUIZ_CHOICES,
     QUIZ_FEEDBACK,
     QUIZ_OPEN_QUESTION,
@@ -46,9 +51,25 @@ USAGE = {
 }
 # The data of a report is JSON inside of the JSON of the request, so its quotation marks are escaped.
 QUESTION_COUNT = re.compile(r"number_of_questions\W+(\d+)")
-TOPIC_ID = re.compile(r'\\"topic_id\\": \\"(\w+)\\"')
+TOPIC_ID = re.compile(r'\\"topic_id\\": \\"([\w-]+)\\"')
+TARGET_ID = re.compile(r"Target focus id: ([\w-]+)")
+# The topic with its level, and the language, in the prompts of Interview Runtime. A line break is escaped in JSON.
+INTERVIEW_PROMPTS = {
+    "question": (
+        re.compile(r"Topic to explore: (.+?)\. Goal: .*?\\nExpected level: (\w+)\."),
+        re.compile(r"Conduct the interview in this language: (\w+)\."),
+    ),
+    "evaluation": (
+        re.compile(r"\\nSkill: (.+?) \(expected level: (\w+)\)"),
+        re.compile(r"Interview language: (\w+)"),
+    ),
+    "hint": (re.compile(r"\\nTopic: (.+?)\\nExpected level: (\w+)\\n"), re.compile(r"Language: (\w+)")),
+}
+# These two messages are about no topic, so they have no level.
+OTHER_MESSAGES = ("Task: greet the candidate briefly", "say that the interview is finished")
 UNEXPECTED: list[str] = []
 CALLS: list[dict] = []
+INTERVIEW_REQUESTS: list[dict] = []
 
 
 class UnexpectedRequestError(Exception):
@@ -59,9 +80,36 @@ def quiz_question(number: int) -> dict:
     return {"type": "single_choice", "prompt": f"Scripted question {number}?", **QUIZ_CHOICES}
 
 
+def check_interview_settings(kind: str, prompt: str) -> str:
+    """Refuse a request that has lost the level or the language of its interview, and return the name of its topic."""
+    topic_pattern, language_pattern = INTERVIEW_PROMPTS[kind]
+    topic, language = topic_pattern.search(prompt), language_pattern.search(prompt)
+    if topic is None or language is None:
+        raise UnexpectedRequestError(f"{kind} without the topic, the level or the language of the interview")
+    skill, found = topic[1], (topic[2], language[1])
+    if found != (expected := INTERVIEW_SETTINGS.get(skill, found)):
+        raise UnexpectedRequestError(f"{kind} about {skill} has the level and the language {found}, not {expected}")
+    INTERVIEW_REQUESTS.append({"kind": kind, "level": found[0], "language": found[1]})
+    return skill
+
+
+def job_evaluation(skill: str, prompt: str) -> dict:
+    evidence = {
+        "focus_id": TARGET_ID.findall(prompt)[-1],
+        "level": JOB_VERDICTS[skill],
+        "matched_signals": [],
+        "quotes": [JOB_QUOTE],
+        "reasoning": "Starts with the plan.",
+    }
+    return {"answer_was_complete": True, "evidence": [evidence], "covered_must_cover": []}
+
+
 def structured_output(fields: set[str], prompt: str) -> dict:
     """Pick the scripted object for the requested schema, identified by its field names."""
     if "answer_was_complete" in fields:
+        skill = check_interview_settings("evaluation", prompt)
+        if skill in JOB_VERDICTS and JOB_ANSWER in prompt:
+            return job_evaluation(skill, prompt)
         turns = [turn for turn in TURNS if turn.answer in prompt]
         if len(turns) != 1:
             raise UnexpectedRequestError(f"evaluation matches {len(turns)} scripted answers")
@@ -113,6 +161,8 @@ def structured_output(fields: set[str], prompt: str) -> dict:
 
 def interviewer_text(prompt: str) -> str:
     """Return the message that follows the answers already in the conversation."""
+    if not any(message in prompt for message in OTHER_MESSAGES):
+        check_interview_settings("question", prompt)
     if RUSSIAN_REQUEST in prompt:
         return RUSSIAN_QUESTION
     answered = sum(turn.answer in prompt for turn in TURNS)
@@ -157,6 +207,8 @@ class LlmHandler(FakeHandler):
             self.send_json(UNEXPECTED)
         elif self.path == "/calls":
             self.send_json(CALLS)
+        elif self.path == "/interview-requests":
+            self.send_json(INTERVIEW_REQUESTS)
         else:
             self.send_json({"error": "not found"}, 404)
 
@@ -216,6 +268,7 @@ class LlmHandler(FakeHandler):
             # JSON may escape the text, but this phrase has only ASCII characters.
             if HINT_REQUEST not in prompt:
                 raise UnexpectedRequestError("a request for a text that is not a hint")
+            check_interview_settings("hint", prompt)
             record_call(body["model"])
             self.send_json(response_object(body, [text_output(HINT)]))
         else:
