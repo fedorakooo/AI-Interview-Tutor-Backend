@@ -9,7 +9,8 @@ usage() {
   cat <<'USAGE'
 Usage: scripts/run_failures.sh [--no-build] [service...]
   --no-build   Use the images that are already built, also those of scripts/run_e2e.sh
-Services: rabbitmq redis platform-core interview-service ai-processing-service notification-service (default: all)
+Services: rabbitmq redis platform-core interview-service ai-processing-service notification-service analyze-service
+          (default: all)
 FAILURES_PROJECT names the Compose project (default: ait-failures). With KEEP_STACK=true a running stack is used and kept.
 USAGE
 }
@@ -23,7 +24,8 @@ while (($#)); do
   esac
   shift
 done
-((${#victims[@]})) || victims=(rabbitmq redis platform-core interview-service ai-processing-service notification-service)
+((${#victims[@]})) || victims=(rabbitmq redis platform-core interview-service ai-processing-service
+  notification-service analyze-service)
 
 # Development keys from the repository; the stack is disposable and not reachable from outside.
 PUBLIC_KEY="$(tr -d '\r' < tests/fixtures/dev_rsa_public.pem)"
@@ -41,10 +43,22 @@ scenario() {
   compose run --rm --no-deps -T e2e-tests python /failures/failures.py "$@"
 }
 
-services=(platform-core interview-service ai-processing-service notification-service fake-llm fake-ses)
+# Without the model the CV worker cannot finish, so it is killed for sure while it holds the task.
+hold_cv_task() {
+  local deadline=$((SECONDS + 120))
+  compose --progress quiet pause fake-llm
+  scenario cv analyze-service
+  until compose exec -T rabbitmq rabbitmqctl --quiet list_queues name messages_unacknowledged < /dev/null \
+    | awk '$1 == "cv-analyze-stream" && $2 > 0 { found = 1 } END { exit !found }'; do
+    ((SECONDS < deadline)) || { echo "The CV worker has not taken the task" >&2; return 1; }
+    sleep 1
+  done
+}
+
+services=(platform-core interview-service ai-processing-service notification-service analyze-service fake-llm fake-ses)
 if [[ "$build" == true ]]; then
   compose build platform-core-migrations platform-core interview-migrations interview-service \
-    ai-processing-service notification-service e2e-tests
+    ai-processing-service notification-service analyze-service docling-models e2e-tests
 fi
 if [[ "${KEEP_STACK:-false}" != true ]]; then
   trap 'compose down --volumes --remove-orphans --timeout 5 > /dev/null 2>&1' EXIT
@@ -56,7 +70,13 @@ echo "== Interviews"
 scenario prepare "${victims[@]}"
 for victim in "${victims[@]}"; do
   echo "== $victim is killed"
+  if [[ "$victim" == analyze-service ]]; then
+    hold_cv_task
+  fi
   compose kill "$victim" > /dev/null 2>&1
+  if [[ "$victim" == analyze-service ]]; then
+    compose --progress quiet unpause fake-llm
+  fi
   scenario end "$victim"
   compose --progress quiet up --detach --no-build --no-deps --wait --wait-timeout 120 "$victim"
 done
