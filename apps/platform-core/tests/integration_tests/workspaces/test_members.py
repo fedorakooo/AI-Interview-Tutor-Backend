@@ -106,6 +106,21 @@ async def test_a_member_cannot_change_the_organization(workspaces: Workspaces) -
     assert await workspaces.identity.query("SELECT * FROM workspaces ORDER BY id") == before
 
 
+async def test_a_member_cannot_change_or_remove_a_colleague(workspaces: Workspaces) -> None:
+    owner = await workspaces.person("alice")
+    acme = await workspaces.organization(owner)
+    robin = await workspaces.join(acme, owner, "robin")
+    carol = await workspaces.join(acme, owner, "carol")
+    before = await workspaces.members(acme)
+    url = f"/workspaces/{acme}/members/{carol.user_id}"
+    for response in (
+        await robin.request("PATCH", url, json={"role": "admin"}),
+        await robin.request("DELETE", url),
+    ):
+        assert (response.status_code, response.json()["code"]) == (403, "WORKSPACE_ACCESS_DENIED")
+    assert await workspaces.members(acme) == before
+
+
 async def test_owner_changes_roles(workspaces: Workspaces) -> None:
     owner = await workspaces.person("alice")
     acme = await workspaces.organization(owner)
