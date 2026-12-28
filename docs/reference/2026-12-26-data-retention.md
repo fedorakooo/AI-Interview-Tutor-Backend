@@ -20,7 +20,7 @@ container logs.
 | Data export, its download link | 1 day, 5 minutes |
 | CV file without a record | 1 day |
 | Published messages in the outbox of Core and Runtime | 14 days. The body of an email or a CV job is erased when it is published |
-| Messages in the task queues, the result queues and every `*.dlq` queue | 7 days |
+| Messages in the task queues, the result queues and every `*.dlq` queue | 7 days in each queue. A task that fails goes to the `*.dlq` queue, where a new term of 7 days starts |
 | Event queues of Core | No term. An event is not sent again, and it names no person |
 | `notification.deliveries`, inbox of consumed events | No term. They hold no address and no text |
 | Container logs | By size, 3 files of 10 MB for each container. Some lines hold a user id |
@@ -36,7 +36,9 @@ PostgreSQL, Redis and S3 hold no content and no contact data of the person. Bare
 - The id of an erased interview stays in `interview.sessions` with the time of the deletion, so a late write cannot
   bring the interview back.
 
-A message that is already in a queue disappears within 7 days. A backup keeps the data until it is deleted.
+A message that is already in a queue disappears within 7 days. If a worker takes it at the end of this term and fails,
+it stays in the `*.dlq` queue for up to 7 days more, so the longest time is about 14 days. A backup keeps the data until
+it is deleted.
 
 ## Backups
 
