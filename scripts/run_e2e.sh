@@ -187,7 +187,7 @@ check_trace() {
       return 1
     fi
   done
-  echo "=== trace_interview.sh follows one interview through every service"
+  echo "=== trace_interview.sh follows one interview through Core, the Runtime and the report worker"
 }
 
 start_stack() {

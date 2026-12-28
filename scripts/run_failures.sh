@@ -50,7 +50,12 @@ hold_cv_task() {
   scenario cv analyze-service
   until compose exec -T rabbitmq rabbitmqctl --quiet list_queues name messages_unacknowledged < /dev/null \
     | awk '$1 == "cv-analyze-stream" && $2 > 0 { found = 1 } END { exit !found }'; do
-    ((SECONDS < deadline)) || { echo "The CV worker has not taken the task" >&2; return 1; }
+    if ((SECONDS >= deadline)); then
+      echo "The CV worker has not taken the task" >&2
+      # A kept stack must not stay with a paused model.
+      compose --progress quiet unpause fake-llm
+      return 1
+    fi
     sleep 1
   done
 }
