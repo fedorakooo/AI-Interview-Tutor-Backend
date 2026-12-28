@@ -16,7 +16,7 @@ def create_contexts() -> tuple[ssl.SSLContext, ssl.SSLContext]:
     with TemporaryDirectory() as directory:
         key, certificate = Path(directory) / "key", Path(directory) / "certificate"
         command = "openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj /CN=localhost"
-        names = ["-addext", "subjectAltName=DNS:localhost", "-keyout", str(key), "-out", str(certificate)]
+        names = ["-addext", "subjectAltName=IP:127.0.0.1", "-keyout", str(key), "-out", str(certificate)]
         subprocess.run([*command.split(), *names], check=True, capture_output=True)
         server = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
         server.load_cert_chain(certificate, key)
