@@ -147,11 +147,28 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - name: platform-core
+          # Three parts of about five minutes each. The last one takes every folder that the others do not name.
+          - name: platform-core, billing and CV
             working-directory: apps/platform-core
             database: platform_core_test
             test-timeout: 15
+            tests: tests/integration_tests/billing tests/integration_tests/candidate_profile
             pytest-args: -v --durations=10
+          - name: platform-core, training and reports
+            working-directory: apps/platform-core
+            database: platform_core_test
+            test-timeout: 15
+            tests: tests/integration_tests/training tests/integration_tests/assessment tests/integration_tests/quizzes
+            pytest-args: -v --durations=10
+          - name: platform-core, the rest
+            working-directory: apps/platform-core
+            database: platform_core_test
+            test-timeout: 15
+            pytest-args: >-
+              -v --durations=10
+              --ignore=tests/integration_tests/billing --ignore=tests/integration_tests/candidate_profile
+              --ignore=tests/integration_tests/training --ignore=tests/integration_tests/assessment
+              --ignore=tests/integration_tests/quizzes
           - name: interview
             working-directory: apps/interview-runtime
             database: interview_test
@@ -231,9 +248,9 @@ jobs:
           path: |
             ~/.cache/pypoetry
             ${{ matrix.working-directory }}/.venv
-          key: poetry-${{ matrix.name }}-integration-${{ hashFiles(format('{0}/poetry.lock', matrix.working-directory)) }}
+          key: poetry-${{ matrix.database }}-integration-${{ hashFiles(format('{0}/poetry.lock', matrix.working-directory)) }}
           restore-keys: |
-            poetry-${{ matrix.name }}-integration-
+            poetry-${{ matrix.database }}-integration-
 
       - name: Install dependencies
         run: poetry install --no-interaction --no-ansi
@@ -265,7 +282,7 @@ jobs:
             export PUBLIC_KEY="$(cat "${GITHUB_WORKSPACE}/tests/fixtures/dev_rsa_public.pem")"
             export PRIVATE_KEY="$(cat "${GITHUB_WORKSPACE}/tests/fixtures/dev_rsa_private.pem")"
           fi
-          poetry run pytest tests/integration_tests ${{ matrix.pytest-args || '-q' }}
+          poetry run pytest ${{ matrix.tests || 'tests/integration_tests' }} ${{ matrix.pytest-args || '-q' }}
 
   e2e-tests:
     name: End-to-end tests
