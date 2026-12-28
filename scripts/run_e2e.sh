@@ -172,6 +172,24 @@ check_monitor() {
   echo "$output"
 }
 
+# One id leads from the creation of an interview through every service to its report.
+check_trace() {
+  local id output step
+  id="$(compose exec -T postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -qAt -c "
+    SELECT assessment.session_id FROM public.assessments AS assessment
+    JOIN public.credit_ledger AS ledger ON ledger.operation_id = assessment.session_id
+    WHERE assessment.status = '"'ready'"' ORDER BY assessment.created_at DESC LIMIT 1"' < /dev/null | tr -d '\r')"
+  output="$(COMPOSE_PROJECT_NAME=ait-e2e bash scripts/ops/trace_interview.sh "$id")"
+  for step in ' session created$' ' session started$' ' runtime candidate_message$' ' ledger ' ' session completed$' \
+    ' report created$' ' report ready$' '^platform-core: ' '^interview-service: ' '^ai-processing-service: '; do
+    if ! grep -qE -- "$step" <<< "$output"; then
+      echo "trace_interview.sh does not show the step \"$step\" of the interview $id" >&2
+      return 1
+    fi
+  done
+  echo "=== trace_interview.sh follows one interview through every service"
+}
+
 start_stack() {
   remove_stack
   stack_started=true
@@ -244,6 +262,7 @@ for ((run = 1; run <= runs; run++)); do
   test_outage runtime_outage hold "pause fake-llm" kill "kill --signal KILL interview-service" \
     release "unpause fake-llm" start "up --detach --no-deps --no-build --no-recreate interview-service"
   check_logs
+  check_trace
   check_monitor
 done
 echo "=== all $runs e2e runs passed"
