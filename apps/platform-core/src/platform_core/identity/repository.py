@@ -20,7 +20,7 @@ from platform_core.identity.entities import (
 )
 from platform_core.identity.errors import UserAlreadyExistsError, UserDeletionConflictError
 from platform_core.identity.interfaces import IAccountDeletionRepository, IConsentRepository, IUserRepository
-from platform_core.identity.models import AccountDeletionORM, ConsentORM, UserORM
+from platform_core.identity.models import AccountDeletionORM, ConsentORM, RecoveryCodeORM, UserORM
 
 UNIQUE_VIOLATION = "23505"
 # foreign_key_violation, and restrict_violation, which PostgreSQL 18 reports for ON DELETE RESTRICT.
@@ -102,6 +102,18 @@ class UserRepository(IUserRepository):
             setattr(row, name, getattr(user, name))
         row.role = user.role
         return await self._flush(row)
+
+    async def replace_recovery_codes(self, user_id: UUID, digests: list[str]) -> None:
+        await self._session.execute(delete(RecoveryCodeORM).where(RecoveryCodeORM.user_id == user_id))
+        self._session.add_all(RecoveryCodeORM(user_id=user_id, digest=digest) for digest in digests)
+
+    async def consume_recovery_code(self, user_id: UUID, digest: str) -> bool:
+        consumed = await self._session.scalar(
+            delete(RecoveryCodeORM)
+            .where(RecoveryCodeORM.user_id == user_id, RecoveryCodeORM.digest == digest)
+            .returning(RecoveryCodeORM.user_id)
+        )
+        return consumed is not None
 
     async def record_activity(self, user_id: UUID, now: datetime) -> None:
         await self._set_activity(user_id, last_active_at=now, inactivity_notice_at=None)

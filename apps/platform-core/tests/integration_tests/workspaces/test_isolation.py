@@ -48,6 +48,7 @@ UNPROTECTED_TABLES = {
     "credit_ledger": MONEY,
     "data_exports": PERSON,
     "interview_packs": MONEY,
+    "mfa_recovery_codes": PERSON,
     "notification_preferences": PERSON,
     "paid_subscriptions": MONEY,
     "payment_checkouts": MONEY,

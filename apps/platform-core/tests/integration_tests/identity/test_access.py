@@ -9,7 +9,10 @@ ADMIN_ROUTES: list[tuple[str, str, dict[str, Any]]] = [
     ("GET", "/user/{id}", {}),
     ("PATCH", "/user/{id}", {"json": {"is_blocked": True}}),
     ("POST", "/auth/mfa/setup", {}),
+    ("POST", "/auth/mfa/replacement/setup", {}),
+    ("POST", "/auth/mfa/replacement/verify", {"json": {"code": "123456"}}),
     ("POST", "/auth/mfa/verify", {"json": {"code": "123456"}}),
+    ("POST", "/auth/mfa/recovery-codes", {"json": {"code": "123456"}}),
 ]
 
 
