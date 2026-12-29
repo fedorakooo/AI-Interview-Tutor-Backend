@@ -23,8 +23,10 @@ def create_sessions_router(log_in: LogIn, refresh_session: RefreshSession, log_o
         username: Annotated[str, Form()],
         password: Annotated[SecretStr, Form()],
         totp_code: Annotated[str | None, Form()] = None,
+        recovery_code: Annotated[SecretStr | None, Form()] = None,
     ) -> TokenResponse:
-        return TokenResponse.from_dto(await log_in(username, password.get_secret_value(), totp_code))
+        recovery = recovery_code.get_secret_value() if recovery_code is not None else None
+        return TokenResponse.from_dto(await log_in(username, password.get_secret_value(), totp_code, recovery))
 
     @router.post(
         "/refresh",

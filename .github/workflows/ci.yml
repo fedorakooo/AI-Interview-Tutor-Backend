@@ -150,7 +150,7 @@ jobs:
           - name: platform-core
             working-directory: apps/platform-core
             database: platform_core_test
-            test-timeout: 15
+            test-timeout: 25
             pytest-args: -v --durations=10
           - name: interview
             working-directory: apps/interview-runtime

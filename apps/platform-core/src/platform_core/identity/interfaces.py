@@ -37,6 +37,14 @@ class IUserRepository(ABC):
     async def save(self, user: User) -> User: ...
 
     @abstractmethod
+    async def replace_recovery_codes(self, user_id: UUID, digests: list[str]) -> None:
+        """Replace every remaining digest while the caller holds the account lock."""
+
+    @abstractmethod
+    async def consume_recovery_code(self, user_id: UUID, digest: str) -> bool:
+        """Delete a matching unused digest. Only one concurrent login can succeed."""
+
+    @abstractmethod
     async def record_activity(self, user_id: UUID, now: datetime) -> None:
         """Take the notice about the deletion back too."""
 
@@ -107,6 +115,30 @@ class IRefreshTokenStore(ABC):
     @abstractmethod
     async def revoke(self, token: str, ttl_seconds: int) -> bool:
         """Return False if the token was revoked before."""
+
+
+class IPendingMfaStore(ABC):
+    """Keep only the latest unconfirmed secret for an account and its current session version."""
+
+    @abstractmethod
+    async def authorize_replacement(self, user_id: UUID, auth_version: int, token: str) -> None:
+        """Only the latest recovery login may start or complete a replacement."""
+
+    @abstractmethod
+    async def permits_replacement(self, user_id: UUID, auth_version: int, token: str) -> bool:
+        """Check the original access token without extending the recovery window."""
+
+    @abstractmethod
+    async def save(self, user_id: UUID, auth_version: int, secret: str) -> None:
+        """Replace an earlier setup and start a short expiry period."""
+
+    @abstractmethod
+    async def get(self, user_id: UUID, auth_version: int) -> str | None:
+        """Return the secret while setup is pending and unexpired."""
+
+    @abstractmethod
+    async def discard(self, user_id: UUID, auth_version: int) -> None:
+        """Forget the setup after a successful check."""
 
 
 class IOAuthStateStore(ABC):
