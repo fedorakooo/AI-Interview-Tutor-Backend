@@ -23,6 +23,13 @@ from platform_core.assessment.domain.links import has_link
         "Read redis.io/docs or KUBERNETES.IO/docs/concepts.",
         "Short links such as bit.ly/abc and t.me/channel.",
         "Train on leetcode.cn and follow roadmap.sh.",
+        "Start at go.dev/tour/.",
+        "See docs.rs/tokio for details.",
+        "Look up pkg.go.dev/net/http#Client.",
+        "Read DOCS.RS:443/serde/latest.",
+        "Search docs.rs?query=tokio.",
+        "Try ｇｏ．ｄｅｖ/\u200btour/.",
+        "Read go。dev/ref/spec.",
         "Read [the docs](redis.io) again.",
         "Read notexample.com and my-example.com.",
         "Read example.com.foreign.org today.",
@@ -40,6 +47,10 @@ def test_addresses_are_links(text: str) -> None:
         "Compare Socket.IO with WebSocket, and System.IO with java.io.",
         "Write to logger.info, call os.path.join() and read config.dev.",
         "Keep main.py, README.md, deploy.sh and docker-compose.yaml apart.",
+        "Use src/main.rs, lib.rs, config.dev/local and std::io.",
+        "Compare cargo.dev/test, my-docs.rs/test and mydocs.rs/test.",
+        "Check go.dev.tools, docs.rs_parser and docs.rs2.",
+        "Read docs.rs and edit src/docs.rs.",
         "The package com.acme.org.tools and the class org.springframework.web.",
         "Handlers[name](request) and items[0](value) call a function.",
         "Explain what the browser does with https:// and what with http://.",
@@ -56,7 +67,7 @@ def test_technical_terms_are_no_links(text: str) -> None:
     assert not has_link(text)
 
 
-@pytest.mark.parametrize("part", ["a.", "a-", "-", "[", "[a]", "example.", "x.io/"])
+@pytest.mark.parametrize("part", ["a.", "a-", "-", "[", "[a]", "example.", "x.io/", "docs.rs."])
 def test_long_text_takes_little_time(part: str) -> None:
     started = perf_counter()
     assert not has_link(part * 20_000)
