@@ -20,7 +20,8 @@ PASSWORD = "mail-password"
 
 def sender(server: SMTPServer, *, is_trusted: bool = True, **changes: Any) -> SMTPEmailSender:
     options = {"user": "robot", "password": PASSWORD, "sender_email": "Tutor <noreply@example.com>", **changes}
-    settings = SMTPSettings(host="localhost", port=server.port, **options)
+    # Windows tries ::1 first for "localhost" and loses a second, which is the whole timeout of some tests.
+    settings = SMTPSettings(host="127.0.0.1", port=server.port, **options)
     return SMTPEmailSender(settings, create_contexts()[1] if is_trusted else None)
 
 

@@ -9,8 +9,9 @@ from uuid import uuid4
 
 import httpx
 from api_client import ApiClient, wait_until
+from cv_pdf import build_cv_pdf
 from interview_client import InterviewClient
-from scenario import TURNS
+from scenario import CV_DATA, TURNS
 
 STATES = Path("/failures/results")
 RECOVERY_SECONDS = 150
@@ -63,6 +64,20 @@ def prepare(service: str) -> None:
     state_file(service).write_text(json.dumps(state))
 
 
+def submit_cv(service: str) -> None:
+    """Upload a CV and leave its analysis to the worker, which the script kills while it holds the task."""
+    api, state = create_client(), json.loads(state_file(service).read_text())
+    file = ("cv.pdf", build_cv_pdf(), "application/pdf")
+    state["cv"] = api.submit_cv(state["token"], state["workspace"].rsplit("/", 1)[-1], file)
+    state_file(service).write_text(json.dumps(state))
+
+
+def check_cv(api: ApiClient, state: dict[str, Any]) -> None:
+    found = api.wait_for_cv(state["token"], state["workspace"].rsplit("/", 1)[-1], state["cv"])
+    assert found["status"] == "completed", f"the analysis of the CV is {found['status']}"
+    assert found["data"]["specialization"] == CV_DATA["specialization"], "the analysis has other data"
+
+
 def end_while_stopped(service: str) -> None:
     """End the interview without the service. Some services are needed for it, and then it is ended after the return."""
     state = json.loads(state_file(service).read_text())
@@ -103,15 +118,17 @@ def check(service: str) -> str | None:
         assert report["status"] == "ready", f"the report is {report['status']}"
         usage = api.call("GET", f"{state['workspace']}/billing/entitlements", token=token)["usage"]
         assert usage == {"interviews_used": 1, "interviews_reserved": 0}, f"wrong usage {usage}"
+        if "cv" in state:
+            check_cv(api, state)
     except Exception as error:
         return f"{type(error).__name__}: {error}"
     return None
 
 
 def main(phase: str, services: list[str]) -> int:
-    if phase == "end":
+    if phase in ("cv", "end"):
         for service in services:
-            end_while_stopped(service)
+            (submit_cv if phase == "cv" else end_while_stopped)(service)
         return 0
     with ThreadPoolExecutor(len(services)) as pool:
         if phase == "prepare":

@@ -67,6 +67,8 @@ tests read them from the fake SES server.
 Production code has no test hooks.
 
 `test_interview_lifecycle.py` also checks that the report is ready within 60 seconds after the end of an interview.
+After the tests the script searches the logs for secrets, follows one interview with `scripts/ops/trace_interview.sh` and
+checks that `scripts/ops/monitor.sh` reports a dead letter.
 
 ## A missing service fails the suite
 

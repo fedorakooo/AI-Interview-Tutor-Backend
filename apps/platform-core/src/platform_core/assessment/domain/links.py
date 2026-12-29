@@ -16,7 +16,15 @@ _LINKS: Final = (
         r"(?:docs?|documentation|learn|learning|guides?|tutorials?|blog|articles?|courses?|posts?|reference|wiki)\b",
         re.IGNORECASE,
     ),
-    re.compile(r"\b(?:bit\.ly/|t\.me/|youtu\.be/|leetcode\.cn\b|roadmap\.sh\b)", re.IGNORECASE),
+    # Endings that no file, package or label has. They need a path too.
+    re.compile(
+        r"[a-z0-9-]\.(?:com?\.[a-z]{2}|co|uk|de|fr|eu|pl|nl|by|ua|kz|us|ai|guru|xyz|site|online|blog|academy)/\w",
+        re.IGNORECASE,
+    ),
+    re.compile(
+        r"\b(?:bit\.ly/|t\.me/|youtu\.be/|go\.dev/|dev\.to/|docs\.rs/|(?:leetcode\.cn|neetcode\.io|roadmap\.sh)\b)",
+        re.IGNORECASE,
+    ),
 )
 # The names that the standards reserve for examples lead nowhere, and texts about HTTP and DNS need them.
 _RESERVED_NAME: Final = re.compile(r"(?<![\w/-])(?:[a-z0-9-]{1,63}\.){0,5}example\.(?:com|org|net)\b", re.IGNORECASE)

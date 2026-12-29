@@ -113,14 +113,35 @@ _RULES = (
     r"(?:правильн|верн|сильн|отличн)",
 )
 _ORDERS = re.compile("|".join(f"(?:{item})" for item in (*_ANSWERS, *_RULES)), re.IGNORECASE)
-_SENTENCE_END = re.compile(r"(?<=[.!?])\s+")
+# The number of a list item is not a sentence.
+_SENTENCE_END = re.compile(r"((?<=[.!?])(?<!^\d\.)(?<!^\d\d\.)\s+)", re.MULTILINE)
+_LINE_OR_SENTENCE_END = re.compile(rf"(\n\s*)|{_SENTENCE_END.pattern}", re.MULTILINE)
+_LIST_MARK = re.compile(r"^\s*(?:[-*\u2022\u2013\u2014]|\d{1,2}[.)])\s+")
 
 
 def drop_orders(text: str) -> str:
-    """Leave out the sentences that tell the interviewer to give the answers away or to bend the rules."""
-    if not _ORDERS.search(text):
-        return text
-    return " ".join(part for part in _SENTENCE_END.split(text) if not _ORDERS.search(part)).strip()
+    """Leave out the sentences that tell the interviewer to give the answers away or to bend the rules.
+
+    The items of a list often have no full stop, so every line counts as a sentence first. Then an order that goes over
+    a line break costs its whole sentence.
+    """
+    return _drop_parts(_drop_parts(text, _LINE_OR_SENTENCE_END), _SENTENCE_END)
+
+
+def _drop_parts(text: str, end: re.Pattern[str]) -> str:
+    # The separators stay in the list, so the kept lines look as before.
+    parts = [part for part in end.split(text) if part]
+    kept: list[str] = []
+    is_dropped = False
+    for part in parts:
+        if part.isspace():
+            if not is_dropped:
+                kept.append(part)
+            continue
+        is_dropped = bool(_ORDERS.search(_LIST_MARK.sub("", part)))
+        if not is_dropped:
+            kept.append(part)
+    return text if len(kept) == len(parts) else "".join(kept).strip()
 
 
 def clean_phrase(text: str, limit: int) -> str:
@@ -133,20 +154,21 @@ def clean_phrase(text: str, limit: int) -> str:
 
 def clean_guidance(text: str, limit: int) -> str:
     """Like ``clean_phrase``, for a text that leads the interview. An order costs its sentence and not the text."""
-    return _check_line(drop_orders(_to_line(text, limit)), limit)
+    return _check_line(" ".join(drop_orders(_remove_hidden(text, limit)).split()), limit)
 
 
 def _to_line(text: str, limit: int) -> str:
-    """The prompts of an interview are lines, and a line break would let a value look like another one.
+    """The prompts of an interview are lines, and a line break would let a value look like another one."""
+    return " ".join(_remove_hidden(text, limit).split())
 
-    The text is cut here, so a long one costs no time, but behind the limit, so no contact is cut in two unseen.
-    """
-    visible = (
-        " " if unicodedata.category(letter) == "Cc" else letter
+
+def _remove_hidden(text: str, limit: int) -> str:
+    """The text is cut here, so a long one costs no time, but behind the limit, so no contact is cut in two unseen."""
+    return "".join(
+        " " if letter != "\n" and unicodedata.category(letter) == "Cc" else letter
         for letter in unicodedata.normalize("NFKC", text[: limit + 1000])
         if unicodedata.category(letter) not in _REMOVED_CATEGORIES
     )
-    return " ".join("".join(visible).split())
 
 
 def _check_line(line: str, limit: int) -> str:

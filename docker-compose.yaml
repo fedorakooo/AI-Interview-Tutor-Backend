@@ -321,6 +321,9 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+      # Platform Core can refuse an update. The data of the Runtime must be complete then.
+      platform-core-migrations:
+        condition: service_completed_successfully
     networks:
       - backend
 
