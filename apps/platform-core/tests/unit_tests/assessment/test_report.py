@@ -159,9 +159,12 @@ def test_unsafe_texts_are_refused_in_every_field(text: str, problem: str) -> Non
     assert details.find_problem(replace(plain, topics=improvement), REFERENCE_ANSWERS) == problem
 
 
-def test_only_the_text_with_a_link_is_left_out() -> None:
+@pytest.mark.parametrize(
+    "link",
+    ["Read https://foreign.test/indexes first.", "Start at go.dev/tour/.", "Read docs.rs/tokio."],
+)
+def test_only_the_text_with_a_link_is_left_out(link: str) -> None:
     _, details = build(sample_result())
-    link = "Read https://foreign.test/indexes first."
     first, *_, last = texts(details).topics
 
     without_summary = details.with_texts(texts(details, summary=link))

@@ -370,6 +370,27 @@ async def test_text_with_a_link_costs_only_itself(reports: Reports) -> None:
     assert report["summary"] and any(topic["explanation"] for topic in report["topics"])
 
 
+async def test_package_links_are_removed_but_technical_identifiers_survive(reports: Reports) -> None:
+    robin = await reports.person("robin")
+    session_id = await reports.report(robin)
+    result = await reports.texts(session_id, "Start at go.dev/tour/.")
+    texts = result.payload.texts
+    explanation = "You explained std::io and src/main.rs clearly."
+    topics = [
+        topic.model_copy(update={"explanation": explanation, "improvement": "See docs.rs/tokio."})
+        for topic in texts.topics
+    ]
+    payload = result.payload.model_copy(update={"texts": texts.model_copy(update={"topics": topics})})
+    await reports.deliver(result.model_copy(update={"payload": payload}))
+
+    report = await body(await reports.personal(robin), robin, session_id, "/report")
+    assert (report["status"], report["overall_score"]) == ("ready", 100)
+    assert report["summary"] and "go.dev" not in json.dumps(report)
+    assert "docs.rs" not in json.dumps(report)
+    assert report["topics"] and all(topic["explanation"] == explanation for topic in report["topics"])
+    assert all(topic["improvement"] is None for topic in report["topics"])
+
+
 async def test_nobody_without_the_right_gets_the_email(reports: Reports) -> None:
     owner = await reports.person("alice")
     acme = await reports.organization(owner)
