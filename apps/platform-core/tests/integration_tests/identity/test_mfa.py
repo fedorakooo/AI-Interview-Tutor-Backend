@@ -144,6 +144,9 @@ async def test_recovery_requires_the_password_and_consumes_one_code_once(identit
     assert (await admin.try_log_in("wrong", recovery_code=recovery)).status_code == 401
     assert (await admin.try_log_in(totp_code=code, recovery_code=recovery)).status_code == 401
     other = await identity.sign_up("other", role="PLATFORM_ADMIN")
+    other_setup = await other.request("POST", "/auth/mfa/setup")
+    other_code = calculate_code(other_setup.json()["secret"], int(time.time()) // STEP_SECONDS)
+    assert (await other.request("POST", "/auth/mfa/verify", json={"code": other_code})).status_code == 200
     assert (await other.try_log_in(recovery_code=recovery)).status_code == 401
     attempts = await asyncio.gather(*(admin.try_log_in(recovery_code=recovery) for _ in range(2)))
     assert sorted(item.status_code for item in attempts) == [200, 401]
