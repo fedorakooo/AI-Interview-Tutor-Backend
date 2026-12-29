@@ -95,19 +95,26 @@ class ApiClient:
         self.call("POST", f"/api/v1/auth/verify-email/{self.wait_for_email_token(user['email'])}")
         return user, self.log_in(user["username"])["access_token"]
 
-    def upload_cv(self, token: str, workspace_id: str, file: tuple[str, bytes, str]) -> dict[str, Any]:
-        """Agree to the analysis, upload a CV and return the finished analysis."""
+    def submit_cv(self, token: str, workspace_id: str, file: tuple[str, bytes, str]) -> str:
+        """Agree to the analysis, upload a CV and return its id without waiting."""
         [consent] = self.call("GET", "/api/v1/user/me/consents", token=token)
         accepted = {"kind": consent["kind"], "document_version": consent["document_version"]}
         self.call("POST", "/api/v1/user/me/consents", expect=201, token=token, json=accepted)
-        url = f"/api/v1/workspaces/{workspace_id}/cvs"
-        cv = self.call("POST", url, expect=202, token=token, files={"file": file})
+        path = f"/api/v1/workspaces/{workspace_id}/cvs"
+        return str(self.call("POST", path, expect=202, token=token, files={"file": file})["id"])
+
+    def wait_for_cv(self, token: str, workspace_id: str, cv_id: str) -> dict[str, Any]:
+        """Return the CV when its analysis has ended."""
 
         def finished() -> dict[str, Any] | None:
-            found = self.call("GET", f"{url}/{cv['id']}", token=token)
+            found = self.call("GET", f"/api/v1/workspaces/{workspace_id}/cvs/{cv_id}", token=token)
             return found if found["status"] != "pending" else None
 
         return wait_until(finished, description="the CV analysis", timeout=180)
+
+    def upload_cv(self, token: str, workspace_id: str, file: tuple[str, bytes, str]) -> dict[str, Any]:
+        """Agree to the analysis, upload a CV and return the finished analysis."""
+        return self.wait_for_cv(token, workspace_id, self.submit_cv(token, workspace_id, file))
 
     def count_llm_tokens(self) -> tuple[int, int]:
         """Return the input and the output tokens of all the replies of the fake LLM server."""

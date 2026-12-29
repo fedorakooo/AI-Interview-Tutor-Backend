@@ -23,9 +23,17 @@ _LINKS: Final = (
         r"(?:docs?|documentation|learn|learning|guides?|tutorials?|blog|articles?|courses?|posts?|reference|wiki)\b",
         re.IGNORECASE,
     ),
-    # These hosts use arbitrary package names as paths. A standalone docs.rs can still be a Rust file.
-    re.compile(r"(?<![\w-])(?:go\.dev|docs\.rs)(?::[0-9]{1,5})?(?:/|[?#]\w)", re.IGNORECASE),
-    re.compile(r"\b(?:bit\.ly/|t\.me/|youtu\.be/|leetcode\.cn\b|roadmap\.sh\b)", re.IGNORECASE),
+    # Endings that no file, package or label has. They need a path too.
+    re.compile(
+        r"[a-z0-9-]\.(?:com?\.[a-z]{2}|co|uk|de|fr|eu|pl|nl|by|ua|kz|us|ai|guru|xyz|site|online|blog|academy)/\w",
+        re.IGNORECASE,
+    ),
+    # These hosts use arbitrary paths. A standalone docs.rs can still be a Rust file.
+    re.compile(
+        r"(?<![\w-])(?:go\.dev|docs\.rs|dev\.to|bit\.ly|t\.me|youtu\.be)(?::[0-9]{1,5})?(?:/|[?#]\w)",
+        re.IGNORECASE,
+    ),
+    re.compile(r"(?<![\w-])(?:leetcode\.cn|neetcode\.io|roadmap\.sh)\b(?![.-]\w)", re.IGNORECASE),
 )
 # The names that the standards reserve for examples lead nowhere, and texts about HTTP and DNS need them.
 _RESERVED_NAME: Final = re.compile(
