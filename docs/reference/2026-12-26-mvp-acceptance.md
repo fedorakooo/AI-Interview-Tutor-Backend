@@ -52,6 +52,16 @@ that opened the session of the previous person, a dropped CV file, an order insi
 without a scheme, and Russian words that counted as Bulgarian. **The stands and the browser scenarios were not run again
 after these fixes.** Unit tests cover them.
 
+### CI on GitHub
+
+CI failed on `dev` at `3c3ea2d`, because the integration tests of Core reached the limit of 15 minutes. They now run in
+three jobs of 4 to 7 minutes. On 2026-12-30 all checks passed with the review fixes and the MFA changes of `dev`:
+
+| Repository | Commit | Run |
+|---|---|---|
+| Backend, with e2e and the builds of the images | `5e7cc3d` | [52627108720](https://github.com/fedorakooo/AI-Interview-Tutor-Backend/actions/runs/52627108720) |
+| Frontend, with Playwright and a fake backend | `0f765e6` | [52627005923](https://github.com/fedorakooo/AI-Interview-Tutor-Frontend/actions/runs/52627005923) |
+
 ## Checks of 2026-12-26 that were not repeated
 
 | Check | Commit | Result |
@@ -111,8 +121,7 @@ The owner runs these checks:
 - The rehearsal of the corrected upgrade.
 - The control sets on a live model after the changes of the filters, and the cost of interviews of 15, 30, 45 and 60
   minutes.
-- CI on GitHub. It failed on `dev` at `3c3ea2d`, because the integration tests of Core reached the limit of 15 minutes.
-  They are now split into three jobs, which have not run on GitHub.
+- MFA in the browser on a real stand. It came to `dev` on 2026-12-29, after the scenarios.
 
 ## Decisions of the owner
 
