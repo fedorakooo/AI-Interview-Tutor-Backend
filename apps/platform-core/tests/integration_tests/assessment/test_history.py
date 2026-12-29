@@ -8,6 +8,7 @@ from sqlalchemy import Engine, event
 from platform_core.training.domain.session import SessionStatus
 from tests.integration_tests.assessment.conftest import ADEQUATE, WEAK, Reports, completed
 from tests.integration_tests.identity.conftest import Session
+from tests.integration_tests.training.test_sessions import CHOICE
 
 DETAILS = ("", "/report", "/transcript", "/report-feedback")
 
@@ -239,3 +240,35 @@ async def test_person_reads_the_own_complaint(reports: Reports) -> None:
     saved = (await reports.complain(personal, robin, session_id, transcript_access_granted=True)).json()
 
     assert await body(personal, robin, session_id, "/report-feedback") == saved
+
+
+async def test_used_trial_does_not_renew_and_its_reports_stay_available(reports: Reports) -> None:
+    robin = await reports.person("robin")
+    personal = await reports.personal(robin)
+    version = await reports.system_version(personal, robin)
+    done = []
+    for _ in range(3):
+        session_id = await reports.finished_report(robin)
+        await reports.report_start(session_id, reports.now)
+        await reports.deliver_end(session_id)
+        done.append(session_id)
+    assert await reports.counters(personal) == (3, 0)
+
+    refused = await reports.start(personal, robin, version, **CHOICE)
+    assert answer(refused) == (409, "USAGE_LIMIT_EXCEEDED")
+    # A year later there is still no other trial.
+    year = "interval '1 year'"
+    await reports.query(f"UPDATE subscriptions SET period_start = period_start - {year}")
+    await reports.query(f"UPDATE usage_periods SET starts_at = starts_at - {year}")
+    await reports.query(f"UPDATE interview_sessions SET created_at = created_at - {year}")
+    refused = await reports.start(personal, robin, version, **CHOICE)
+    assert answer(refused) == (409, "USAGE_LIMIT_EXCEEDED")
+    assert await reports.counters(personal) == (3, 0)
+
+    listed = (await body(personal, robin))["interviews"]
+    assert {item["id"] for item in listed} == set(done)
+    assert {(item["report"]["status"], item["report"]["overall_score"]) for item in listed} == {("ready", 100)}
+    for session_id in done:
+        report = await body(personal, robin, session_id, "/report")
+        assert (report["overall_score"], report["summary"]) == (100, "A clear summary.")
+        assert (await body(personal, robin, session_id, "/transcript"))["messages"]

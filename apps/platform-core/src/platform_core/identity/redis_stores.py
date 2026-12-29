@@ -1,10 +1,12 @@
 from hashlib import sha256
+from uuid import UUID
 
 from redis.asyncio import Redis
 
-from platform_core.identity.interfaces import IOAuthStateStore, IRefreshTokenStore
+from platform_core.identity.interfaces import IOAuthStateStore, IPendingMfaStore, IRefreshTokenStore
 
 OAUTH_STATE_TTL_SECONDS = 600
+MFA_SETUP_TTL_SECONDS = 600
 
 
 class RedisRefreshTokenStore(IRefreshTokenStore):
@@ -21,6 +23,36 @@ class RedisRefreshTokenStore(IRefreshTokenStore):
     @staticmethod
     def key(token: str) -> str:
         return f"refresh-key:{sha256(token.encode()).hexdigest()}"
+
+
+class RedisPendingMfaStore(IPendingMfaStore):
+    def __init__(self, redis: Redis) -> None:
+        self._redis = redis
+
+    @staticmethod
+    def _key(user_id: UUID, auth_version: int) -> str:
+        return f"mfa-setup:{user_id}:{auth_version}"
+
+    async def authorize_replacement(self, user_id: UUID, auth_version: int, token: str) -> None:
+        await self.discard(user_id, auth_version)
+        key = self._key(user_id, auth_version) + ":recovery"
+        await self._redis.set(key, sha256(token.encode()).hexdigest(), ex=MFA_SETUP_TTL_SECONDS)
+
+    async def permits_replacement(self, user_id: UUID, auth_version: int, token: str) -> bool:
+        key = self._key(user_id, auth_version) + ":recovery"
+        digest: str | None = await self._redis.get(key)
+        return digest == sha256(token.encode()).hexdigest()
+
+    async def save(self, user_id: UUID, auth_version: int, secret: str) -> None:
+        await self._redis.set(self._key(user_id, auth_version), secret, ex=MFA_SETUP_TTL_SECONDS)
+
+    async def get(self, user_id: UUID, auth_version: int) -> str | None:
+        secret: str | None = await self._redis.get(self._key(user_id, auth_version))
+        return secret
+
+    async def discard(self, user_id: UUID, auth_version: int) -> None:
+        key = self._key(user_id, auth_version)
+        await self._redis.delete(key, key + ":recovery")
 
 
 class RedisOAuthStateStore(IOAuthStateStore):

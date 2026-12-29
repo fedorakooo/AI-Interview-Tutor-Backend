@@ -3,10 +3,12 @@ import json
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from dataclasses import replace
+from datetime import timedelta
 from uuid import UUID
 
+import aio_pika
 import pytest
-from contracts.messaging.delayed_retry import RejectedMessageError
+from contracts.messaging.delayed_retry import MESSAGE_LIFETIME, RejectedMessageError
 from contracts.messaging.envelope import EventEnvelope
 
 from platform_core.config import Settings
@@ -160,6 +162,45 @@ async def test_handler_can_reject_a_message_for_good(orders: Orders, rabbit: Rab
     [dead] = await rabbit.get_all(f"{queue}.dlq")
     assert dead.headers["x-dead-letter-reason"] == "order_is_closed"
     assert await orders.effects("billing") == []
+
+
+async def test_dead_letters_expire_in_the_queues_of_an_older_version(
+    orders: Orders, rabbit: Rabbit, broker: BrokerConnection, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The older version declared the queues without a lifetime, and the broker refuses to change their arguments.
+
+    Its dead letters have no lifetime as well. RabbitMQ deletes expired messages only at the head of a queue, so one of
+    them would keep all the later ones.
+    """
+    queue = rabbit.name("billing")
+    for name in (queue, f"{queue}.dlq"):
+        await rabbit.channel.declare_queue(name, durable=True)
+    old = aio_pika.Message(b"old", headers={"x-dead-letter-reason": "invalid_format"}, message_id="old")
+    for _ in range(2):
+        await rabbit.channel.default_exchange.publish(old, routing_key=f"{queue}.dlq")
+
+    async def count_dead(expected: int) -> bool:
+        return await rabbit.count(f"{queue}.dlq") == expected
+
+    async with running(orders, broker, orders.subscription(queue, rabbit.event_type, "billing")):
+        await rabbit.send(queue, b"broken")
+        await wait_until(lambda: count_dead(3))
+    # A second start changes nothing.
+    async with running(orders, broker, orders.subscription(queue, rabbit.event_type, "billing")):
+        dead = await rabbit.get_all(f"{queue}.dlq")
+        assert [(item.body, item.expiration) for item in dead] == [
+            (body, MESSAGE_LIFETIME.total_seconds()) for body in (b"old", b"old", b"broken")
+        ]
+        assert (dead[0].message_id, dead[0].headers) == ("old", {"x-dead-letter-reason": "invalid_format"})
+
+    await rabbit.channel.default_exchange.publish(old, routing_key=f"{queue}.dlq")
+    monkeypatch.setattr("contracts.messaging.delayed_retry.MESSAGE_LIFETIME", timedelta(seconds=2))
+    async with running(orders, broker, orders.subscription(queue, rabbit.event_type, "billing")):
+        await rabbit.send(queue, b"broken")
+        await wait_until(lambda: count_dead(2))
+        await wait_until(lambda: count_dead(0))
+        await orders.place(event := rabbit.event())
+        await wait_for_effects(orders, "billing", event)
 
 
 async def test_parallel_copies_of_an_event_have_one_effect(

@@ -83,7 +83,9 @@ class Identity:
             return list(result.all()) if result.returns_rows else []
 
     async def emails(self) -> list[dict[str, Any]]:
-        rows = await self.query("SELECT body FROM outbox_messages WHERE is_sensitive ORDER BY id")
+        rows = await self.query(
+            "SELECT body FROM outbox_messages WHERE message_type = 'SendEmailRequested' ORDER BY id"
+        )
         return [row[0] for row in rows]
 
     async def last_link_token(self) -> str:

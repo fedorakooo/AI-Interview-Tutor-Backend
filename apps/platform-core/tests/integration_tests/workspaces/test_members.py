@@ -66,6 +66,46 @@ async def test_admin_cannot_touch_admins(workspaces: Workspaces) -> None:
     assert await workspaces.members(acme) == before
 
 
+async def test_managers_cannot_touch_the_members_of_another_organization(workspaces: Workspaces) -> None:
+    alice, bella = await workspaces.person("alice"), await workspaces.person("bella")
+    first, second = await workspaces.organization(alice, "First"), await workspaces.organization(bella, "Second")
+    robin = await workspaces.join(first, alice, "robin", "admin")
+    clara = await workspaces.join(second, bella, "clara")
+    before = {workspace_id: await workspaces.members(workspace_id) for workspace_id in (first, second)}
+
+    answers = {}
+    for manager in (alice, robin):
+        for name, workspace_id in (("own", first), ("foreign", second)):
+            for method, body in (("PATCH", {"role": "admin"}), ("DELETE", None)):
+                url = f"/workspaces/{workspace_id}/members/{clara.user_id}"
+                response = await manager.request(method, url, json=body)
+                answers[manager.username, name, method] = (response.status_code, response.json()["code"])
+    hidden, missing = (404, "WORKSPACE_NOT_FOUND"), (404, "MEMBER_NOT_FOUND")
+    assert answers == {
+        ("alice", "own", "PATCH"): missing,
+        ("alice", "own", "DELETE"): missing,
+        ("alice", "foreign", "PATCH"): hidden,
+        ("alice", "foreign", "DELETE"): hidden,
+        # Only the owner changes roles, so an admin learns nothing about the person.
+        ("robin", "own", "PATCH"): (403, "WORKSPACE_ACCESS_DENIED"),
+        ("robin", "own", "DELETE"): missing,
+        ("robin", "foreign", "PATCH"): hidden,
+        ("robin", "foreign", "DELETE"): hidden,
+    }
+    assert {workspace_id: await workspaces.members(workspace_id) for workspace_id in (first, second)} == before
+
+
+async def test_a_member_cannot_change_the_organization(workspaces: Workspaces) -> None:
+    owner = await workspaces.person("alice")
+    acme = await workspaces.organization(owner)
+    member = await workspaces.join(acme, owner, "robin")
+    before = await workspaces.identity.query("SELECT * FROM workspaces ORDER BY id")
+    for changes in ({"name": "Robin's"}, {"retention_days": 30}, {"personal_features_enabled": True}):
+        response = await member.request("PATCH", f"/workspaces/{acme}", json=changes)
+        assert response.status_code == 403, response.text
+    assert await workspaces.identity.query("SELECT * FROM workspaces ORDER BY id") == before
+
+
 async def test_owner_changes_roles(workspaces: Workspaces) -> None:
     owner = await workspaces.person("alice")
     acme = await workspaces.organization(owner)

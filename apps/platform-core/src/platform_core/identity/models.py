@@ -33,6 +33,13 @@ class UserORM(Base):
     inactivity_notice_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
+class RecoveryCodeORM(Base):
+    __tablename__ = "mfa_recovery_codes"
+
+    user_id: Mapped[UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    digest: Mapped[str] = mapped_column(String(64), primary_key=True)
+
+
 class ConsentORM(Base):
     """Every accepted version stays as the proof of the consent."""
 

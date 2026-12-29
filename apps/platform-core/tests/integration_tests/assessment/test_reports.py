@@ -19,6 +19,7 @@ from tests.integration_tests.assessment.conftest import (
     failed_texts,
     ids,
 )
+from tests.integration_tests.assessment.test_history import body
 from tests.integration_tests.training.conftest import TOKEN
 
 PREFERENCES = "/user/me/notification-preferences"
@@ -288,6 +289,34 @@ async def test_failed_worker_leaves_the_scores_and_the_evidence(reports: Reports
     assert [row.body["payload"] for row in events] == [{"assessment_id": str(assessment.id), "session_id": session_id}]
 
 
+async def test_person_reads_the_scores_while_the_worker_is_silent_and_after_it_failed(reports: Reports) -> None:
+    robin = await reports.person("robin")
+    personal = await reports.personal(robin)
+    session_id = await reports.report(robin, levels=dict.fromkeys(REQUIRED, ADEQUATE))
+    seen = [await body(personal, robin, session_id, "/report")]
+
+    # The worker does not answer the first task and the repeated one.
+    for _ in range(2):
+        reports.wait(minutes=15)
+        assert await reports.finish_overdue()
+        seen.append(await body(personal, robin, session_id, "/report"))
+    boris = await reports.person("boris")
+    refused = await reports.report(boris, levels=dict.fromkeys(REQUIRED, ADEQUATE))
+    await reports.deliver(failed_texts((await reports.assessment(refused)).id))
+    seen.append(await body(await reports.personal(boris), boris, refused, "/report"))
+
+    expected = ["generating", "generating", "ready_without_narrative", "ready_without_narrative"]
+    assert [report["status"] for report in seen] == expected
+    for report in seen:
+        assert (report["overall_score"], report["is_partial"]) == (50, False)
+        verdicts = {topic["topic_id"]: topic["verdict"] for topic in report["topics"]}
+        assert {topic_id for topic_id, verdict in verdicts.items() if verdict == "adequate"} == set(REQUIRED)
+        assert set(verdicts.values()) == {"adequate", "not_assessed"} and len(verdicts) == 5
+        assert report["summary"].startswith("Что получилось хорошо: ")
+        assert all(topic["explanation"] is None for topic in report["topics"])
+        assert all(topic["answers"] for topic in report["topics"] if topic["verdict"] == "adequate")
+
+
 async def test_silent_worker_gets_the_task_once_more_and_then_the_report_is_finished(reports: Reports) -> None:
     session_id = await reports.report(await reports.person("robin"))
     assert not await reports.finish_overdue()
@@ -306,15 +335,39 @@ async def test_silent_worker_gets_the_task_once_more_and_then_the_report_is_fini
     assert len(await reports.report_emails()) == 1
 
 
-@pytest.mark.parametrize("summary", ['You said "I have never used any list" to us.', "This answer is a red flag."])
-async def test_unsafe_texts_are_not_shown(reports: Reports, summary: str) -> None:
-    session_id = await reports.report(await reports.person("robin"))
+@pytest.mark.parametrize(
+    "summary",
+    [
+        'You said "I have never used any list" to us.',
+        "This answer is a red flag.",
+    ],
+)
+async def test_unsafe_texts_are_not_shown_and_the_score_stays(reports: Reports, summary: str) -> None:
+    robin = await reports.person("robin")
+    session_id = await reports.report(robin)
 
     await reports.deliver(await reports.texts(session_id, summary))
 
-    assert (await reports.assessment(session_id)).status == "ready_without_narrative"
+    assessment = await reports.assessment(session_id)
+    assert (assessment.status, assessment.overall_score) == ("ready_without_narrative", 100)
     details = await reports.details(session_id)
     assert details.summary != summary and details.model is None
+    report = await body(await reports.personal(robin), robin, session_id, "/report")
+    assert (report["status"], report["overall_score"]) == ("ready_without_narrative", 100)
+    assert summary not in json.dumps(report, ensure_ascii=False)
+    assert len(await reports.report_emails()) == 1
+
+
+async def test_text_with_a_link_costs_only_itself(reports: Reports) -> None:
+    robin = await reports.person("robin")
+    session_id = await reports.report(robin)
+
+    await reports.deliver(await reports.texts(session_id, "Read https://foreign.test/lists before the next interview."))
+
+    report = await body(await reports.personal(robin), robin, session_id, "/report")
+    assert (report["status"], report["overall_score"]) == ("ready", 100)
+    assert "foreign.test" not in json.dumps(report)
+    assert report["summary"] and any(topic["explanation"] for topic in report["topics"])
 
 
 async def test_nobody_without_the_right_gets_the_email(reports: Reports) -> None:

@@ -22,6 +22,8 @@ MAX_RETRIES_PER_REPLY = 30
 MAX_CONNECTION_FAILURES = 3
 MIN_PAUSE_SECONDS = 1.0
 MAX_DOWNTIME_SECONDS = 5.0
+REPORT_TIMEOUT_SECONDS = 180.0
+REPORT_POLL_SECONDS = 0.5
 
 
 class SessionStoppedError(Exception):
@@ -59,13 +61,17 @@ class Answer:
 @dataclass
 class SessionResult:
     number: int
-    session_id: str
+    session_id: str = ""
+    # The request to Platform Core that creates the session.
+    creation_ms: float | None = None
     opened_at: float | None = None
     finished_at: float | None = None
     completion: tuple[str, int] | None = None
     deliveries: list[Delivery] = field(default_factory=list)
     replay: list[Delivery] = field(default_factory=list)
     replay_completion: tuple[str, int] | None = None
+    # From the end of the interview at the client to the report in the API of Platform Core.
+    report_seconds: float | None = None
     answers: list[Answer] = field(default_factory=list)
     planned_drops: int = 0
     drops: list[str] = field(default_factory=list)
@@ -104,9 +110,10 @@ class InterviewSession:
     """Plays one person from the first question to the end of the interview."""
 
     def __init__(self, config: LoadConfig, number: int, interview: Interview) -> None:
-        self.result = SessionResult(number=number, session_id=interview.id)
+        self.result = SessionResult(number=number)
         self.opened = threading.Event()
         self._config = config
+        self._interview = interview
         self._issue_token = interview.issue_token
         self._rng = random.Random(f"{config.seed}:pace:{number}")
         self._drops = plan_drops(config, number)
@@ -120,8 +127,12 @@ class InterviewSession:
 
     def run(self) -> None:
         try:
+            started = time.monotonic()
+            self.result.session_id = self._interview.create()
+            self.result.creation_ms = (time.monotonic() - started) * 1000
             self._hold_interview()
             self._read_replay()
+            self._wait_for_report()
         except Exception as exc:
             # One broken session is a result of the run and must not stop the others.
             self.result.errors.append(f"session stopped: {type(exc).__name__}: {exc}")
@@ -306,6 +317,17 @@ class InterviewSession:
         if frame["type"] != "session_completed":
             raise SessionStoppedError(f"replay ended with {frame['type']}")
         self.result.replay_completion = (frame["event_id"], frame["seq"])
+
+    def _wait_for_report(self) -> None:
+        assert self.result.finished_at is not None
+        deadline = time.monotonic() + REPORT_TIMEOUT_SECONDS
+        while not (result := self._interview.read_result())[0]:
+            if time.monotonic() > deadline:
+                raise SessionStoppedError(f"no report after {REPORT_TIMEOUT_SECONDS:.0f} s")
+            time.sleep(REPORT_POLL_SECONDS)
+        self.result.report_seconds = time.time() - self.result.finished_at
+        if result[1] != (1, 0):
+            self.result.errors.append(f"wrong usage of the workspace (used, reserved): {result[1]}")
 
     @property
     def _current_client(self) -> LoadClient:

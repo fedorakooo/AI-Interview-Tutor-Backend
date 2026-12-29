@@ -25,7 +25,8 @@ class OutboxMessageORM(Base):
     exchange: Mapped[str] = mapped_column(String(128))
     routing_key: Mapped[str] = mapped_column(String(255))
     body: Mapped[dict[str, Any]] = mapped_column(JSONB)
-    # The body holds a secret, such as a link with a token, so it is erased as soon as the message is published.
+    # The body holds a secret or personal data, such as a link with a token or the path of a CV, so it is erased as soon
+    # as the message is published.
     is_sensitive: Mapped[bool] = mapped_column(server_default=text("false"))
     # A sensitive message that is still not published at this moment is useless and is deleted.
     secret_expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

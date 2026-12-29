@@ -13,6 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine, AsyncSession
 
 from platform_core.config import Settings
 from platform_core.main import create_app
+from platform_core.platform.db.base import Base
 from platform_core.platform.db.engine import create_engine, create_service_engine
 from platform_core.platform.db.workspace_isolation import enter_workspace
 from tests.integration_tests.identity.conftest import Session
@@ -36,6 +37,53 @@ PROTECTED_TABLES = {
     "skill_evidence",
     "skills",
 }
+
+PERSON = "Belongs to one person and not to a workspace, and is read by the id of the account"
+ACCESS = "Is read to decide about the access, before the workspace is open"
+MONEY = "Counters, dates and ids of the payment provider, without any content"
+UNPROTECTED_TABLES = {
+    "account_deletions": "The proof of a deletion: an id that leads to nobody",
+    "audit_records": "Ids and codes of actions of the whole platform",
+    "consents": PERSON,
+    "credit_ledger": MONEY,
+    "data_exports": PERSON,
+    "interview_packs": MONEY,
+    "mfa_recovery_codes": PERSON,
+    "notification_preferences": PERSON,
+    "paid_subscriptions": MONEY,
+    "payment_checkouts": MONEY,
+    "payment_customers": MONEY,
+    "payment_issues": MONEY,
+    "plan_requests": MONEY,
+    "quiz_uses": MONEY,
+    "runtime_erasures": "Ids of the sessions that a background task erases",
+    "source_match_requests": "Ids of the sessions that a background task compares",
+    "source_matches": "Ids of the topics of the catalogue, without titles",
+    "source_preferences": PERSON,
+    "subscriptions": ACCESS,
+    "training_draft_attempts": PERSON,
+    # The content of an organization, but about no person. Every query of the repository names the workspace.
+    "training_template_versions": "The system templates belong to no workspace, and everybody reads them",
+    "training_templates": "The system templates belong to no workspace, and everybody reads them",
+    "usage_periods": MONEY,
+    "usage_reservations": MONEY,
+    "workspace_invitations": "The invited person is in no workspace yet and finds the row by the token",
+    "workspace_members": ACCESS,
+    "workspaces": ACCESS,
+}
+
+# The tables that name a workspace or a person, and the tables that refer to one of them.
+RELATED_TABLES = """
+WITH RECURSIVE related AS (
+    SELECT c.oid
+    FROM pg_class c JOIN pg_attribute a ON a.attrelid = c.oid
+    WHERE c.relkind = 'r' AND c.relnamespace = 'public'::regnamespace AND NOT a.attisdropped
+        AND a.attname IN ('workspace_id', 'user_id')
+    UNION
+    SELECT conrelid FROM pg_constraint JOIN related ON confrelid = related.oid WHERE contype = 'f'
+)
+SELECT relname FROM pg_class JOIN related USING (oid)
+"""
 
 ADD_CV = (
     "INSERT INTO cv_documents (id, workspace_id, user_id, correlation_id, object_key, status)"
@@ -261,8 +309,19 @@ async def test_a_parallel_request_does_not_change_the_workspace_of_another(
 async def test_every_table_with_the_content_of_a_workspace_is_protected(
     migrated_database: None, engine: AsyncEngine
 ) -> None:
+    """A new table of Core that leads to a workspace or a person needs the protection or a reason to go without it."""
     async with engine.connect() as connection:
-        rows = await connection.scalars(
-            text("SELECT relname FROM pg_class WHERE relrowsecurity AND relnamespace = 'public'::regnamespace")
+        related = set(await connection.scalars(text(RELATED_TABLES)))
+        protected = set(
+            await connection.scalars(
+                text("SELECT relname FROM pg_class WHERE relrowsecurity AND relnamespace = 'public'::regnamespace")
+            )
         )
-        assert PROTECTED_TABLES <= set(rows)
+    # The tables of an extension are checked in its own repository.
+    core = {
+        str(mapper.local_table.name)
+        for mapper in Base.registry.mappers
+        if mapper.class_.__module__.startswith("platform_core.")
+    }
+    assert protected & core == PROTECTED_TABLES
+    assert (related & core) - protected == UNPROTECTED_TABLES.keys()

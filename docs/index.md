@@ -11,6 +11,8 @@
 
 # Live: Reference
 
+- [MVP acceptance, 2026-12-26](reference/2026-12-26-mvp-acceptance.md) - What was run to accept milestones 1 and 2 of the MVP, with the results and everything that is not verified (active, 2026-12-26)
+- [Data retention](reference/2026-12-26-data-retention.md) - How long every store keeps personal data, and what is left after an account is deleted (active, 2026-12-26)
 - [Local storage upgrades](reference/2026-12-25-local-storage.md) - Configure schema owners and plan safe upgrades of existing PostgreSQL and MongoDB volumes (active, 2026-12-25)
 
 # Live: Other documents

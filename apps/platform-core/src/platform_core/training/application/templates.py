@@ -4,7 +4,7 @@ from uuid import UUID
 
 from platform_core.training.application.content import TemplateContent, check_evidence_fits
 from platform_core.training.application.drafting import Drafting
-from platform_core.training.application.generated_draft import build_content
+from platform_core.training.application.generated_draft import build_content, clean_draft
 from platform_core.training.application.interfaces import (
     DraftRequest,
     ITrainingUnitOfWork,
@@ -88,7 +88,10 @@ class CreateTemplateFromText:
         # The model answers slowly, so the connection goes back to the pool before the call.
         draft = await self._drafting.draft(workspace_id, request)
         content = build_content(
-            draft, level=request.level, language=request.language, duration_minutes=request.duration_minutes
+            clean_draft(draft),
+            level=request.level,
+            language=request.language,
+            duration_minutes=request.duration_minutes,
         )
         async with self._unit_of_work() as uow:
             # The right could be lost during the call.

@@ -17,7 +17,7 @@ from platform_core.identity.email_verification.use_cases import RequestEmailVeri
 from platform_core.identity.emails import AccountEmails
 from platform_core.identity.errors import IDENTITY_ERRORS
 from platform_core.identity.mfa.routes import create_mfa_router
-from platform_core.identity.mfa.use_cases import SetUpMfa, VerifyMfa
+from platform_core.identity.mfa.use_cases import RotateRecoveryCodes, SetUpMfa, VerifyMfa
 from platform_core.identity.oauth.providers import create_providers
 from platform_core.identity.oauth.routes import create_oauth_router
 from platform_core.identity.oauth.use_cases import CompleteOAuth, StartOAuth
@@ -28,7 +28,7 @@ from platform_core.identity.profile.inactivity import DeleteInactiveAccounts, Re
 from platform_core.identity.profile.routes import create_profile_router
 from platform_core.identity.profile.steps import IAccountDeletionStep
 from platform_core.identity.profile.use_cases import GetProfile, UpdateProfile
-from platform_core.identity.redis_stores import RedisOAuthStateStore, RedisRefreshTokenStore
+from platform_core.identity.redis_stores import RedisOAuthStateStore, RedisPendingMfaStore, RedisRefreshTokenStore
 from platform_core.identity.registration.register_user import RegisterUser
 from platform_core.identity.registration.routes import create_registration_router
 from platform_core.identity.registration.steps import IRegistrationStep
@@ -72,6 +72,7 @@ def build_identity(
     )
     emails = AccountEmails(tokens, settings.frontend, settings.rabbitmq)
     refresh_tokens = RedisRefreshTokenStore(redis)
+    pending_mfa = RedisPendingMfaStore(redis)
     oauth_states = RedisOAuthStateStore(redis)
     oauth_providers = create_providers(settings.oauth, settings.frontend.oauth_callback_url)
 
@@ -82,7 +83,7 @@ def build_identity(
     for item in (
         create_registration_router(RegisterUser(unit_of_work, emails, registration_steps)),
         create_sessions_router(
-            LogIn(unit_of_work, tokens, record_activity),
+            LogIn(unit_of_work, tokens, record_activity, pending_mfa),
             RefreshSession(unit_of_work, tokens, refresh_tokens, record_activity),
             LogOut(tokens, refresh_tokens),
         ),
@@ -94,7 +95,11 @@ def build_identity(
         create_email_verification_router(
             RequestEmailVerification(unit_of_work, emails), VerifyEmail(unit_of_work, tokens)
         ),
-        create_mfa_router(SetUpMfa(unit_of_work), VerifyMfa(unit_of_work)),
+        create_mfa_router(
+            SetUpMfa(unit_of_work, pending_mfa),
+            VerifyMfa(unit_of_work, pending_mfa),
+            RotateRecoveryCodes(unit_of_work, pending_mfa),
+        ),
         create_oauth_router(
             StartOAuth(oauth_providers, oauth_states),
             CompleteOAuth(unit_of_work, oauth_providers, oauth_states, tokens, record_activity, registration_steps),

@@ -35,13 +35,16 @@ endif
 selected := $(if $(SERVICE),$(SERVICE),$(services))
 scope := $(if $(SERVICE),$(dir.$(SERVICE)),apps libs workers scripts tests)
 
-.PHONY: help setup dev lint format format-check typecheck architecture conventions ops check-fast check
+.PHONY: help env setup dev lint format format-check typecheck architecture conventions ops check-fast check
 .PHONY: test test-unit test-integration test-e2e
 
 help:
 	@echo 'make TARGET [SERVICE=name]   Requires Python 3.12 and Poetry'
 	@awk '/^[a-z0-9-]+:.*## / {sub(/:/,"",$$1); printf "  %-18s %s\n", $$1, substr($$0,index($$0,"## ")+3)}' Makefile
 	@echo 'Services: $(services)'
+
+env: ## Write .env with new keys and passwords. PROVIDER=openai|openrouter|google selects the models
+	bash scripts/create_env.sh $(or $(PROVIDER),openai)
 
 setup: ## Install root tools and selected component dependencies
 	@command -v poetry >/dev/null || { echo 'Install Poetry 2 before running make setup.' >&2; exit 1; }

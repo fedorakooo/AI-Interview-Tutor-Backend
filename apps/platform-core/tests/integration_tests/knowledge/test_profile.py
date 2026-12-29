@@ -2,7 +2,7 @@
 
 import asyncio
 from typing import Any
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 import httpx
 import pytest
@@ -10,6 +10,7 @@ from alembic import command
 from alembic.config import Config
 
 from platform_core.assessment.public import InterviewReportReady, InterviewReportReadyPayload
+from platform_core.knowledge.unit_of_work import KnowledgeUnitOfWork
 from tests.integration_tests.assessment.conftest import ADEQUATE, STRONG, WEAK, Reports
 from tests.integration_tests.identity.conftest import Session
 from tests.integration_tests.training.conftest import content
@@ -39,6 +40,11 @@ async def train(reports: Reports, person: Session, workspace_id: str | None = No
 async def rows(reports: Reports) -> tuple[int, int]:
     [row] = await reports.query("SELECT (SELECT count(*) FROM skills), (SELECT count(*) FROM skill_evidence)")
     return row[0], row[1]
+
+
+async def profiles(reports: Reports) -> set[tuple[str, UUID]]:
+    found = await reports.query("SELECT workspace_id::text, user_id FROM knowledge_profiles")
+    return {(row.workspace_id, row.user_id) for row in found}
 
 
 async def self_trainings(reports: Reports) -> tuple[Session, str]:
@@ -223,6 +229,67 @@ async def test_retention_of_the_organization_applies_to_the_evidence(reports: Re
     assert await skills(acme, owner) == {}
     assert len(await skills(await reports.personal(owner), owner)) == 5
     assert await rows(reports) == (5, 5)
+
+
+async def test_profile_of_a_former_member_goes_with_the_last_interview(reports: Reports) -> None:
+    """The application itself has the step, and it runs after the one that deletes the interviews."""
+    owner, acme = await self_trainings(reports)
+    robin = await reports.join(acme, owner, "robin")
+    old = await train(reports, robin, acme)
+    await train(reports, owner, acme)
+    await train(reports, robin)
+    assert (await owner.request("DELETE", f"/workspaces/{acme}/members/{robin.user_id}")).status_code == 204
+    transport: Any = reports.identity.client._transport
+    [retention] = transport.app.state.container.retention_tasks
+
+    await retention._step()
+    assert len(await profiles(reports)) == 3
+    await reports.query(
+        "UPDATE interview_sessions SET finished_at = finished_at - interval '366 days' WHERE id = :id", id=UUID(old)
+    )
+    await retention._step()
+    assert await profiles(reports) == {
+        (acme, owner.user_id),
+        (await reports.personal(robin), robin.user_id),
+    }
+
+
+async def prepare_empty_profile(reports: Reports) -> tuple[str, InterviewReportReady]:
+    """Return the workspace of a profile without skills and the event that fills it again."""
+    owner, acme = await self_trainings(reports)
+    session_id = await train(reports, owner, acme)
+    await reports.query("DELETE FROM skill_evidence")
+    assert (len(await profiles(reports)), await rows(reports)) == (1, (0, 0))
+    assessment = await reports.assessment(session_id)
+    payload = InterviewReportReadyPayload(assessment_id=assessment.id, session_id=UUID(session_id))
+    return acme, InterviewReportReady(payload=payload)
+
+
+async def test_retention_skips_the_profile_of_a_report_that_is_being_recorded(reports: Reports) -> None:
+    """It does not wait, because two transactions that wait for each other would end with a deadlock."""
+    acme, event = await prepare_empty_profile(reports)
+    async with reports.reports_unit_of_work() as recording:
+        await reports.record_report.record(event, recording)
+        async with asyncio.timeout(5), KnowledgeUnitOfWork(reports.session_factory) as retention:
+            await retention.profiles.delete_empty(UUID(acme))
+    assert (len(await profiles(reports)), await rows(reports)) == (1, (5, 5))
+
+
+async def test_report_creates_the_profile_again_after_a_parallel_deletion(reports: Reports) -> None:
+    acme, event = await prepare_empty_profile(reports)
+
+    async def record() -> None:
+        async with reports.reports_unit_of_work() as uow:
+            await reports.record_report.record(event, uow)
+
+    async with KnowledgeUnitOfWork(reports.session_factory) as retention:
+        await retention.profiles.delete_empty(UUID(acme))
+        recording = asyncio.create_task(record())
+        done, _ = await asyncio.wait([recording], timeout=0.5)
+        assert not done
+    async with asyncio.timeout(5):
+        await recording
+    assert (len(await profiles(reports)), await rows(reports)) == (1, (5, 5))
 
 
 async def test_deleted_account_leaves_no_profile_in_an_organization(reports: Reports) -> None:

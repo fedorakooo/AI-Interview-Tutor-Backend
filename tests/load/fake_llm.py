@@ -22,6 +22,8 @@ from load.config import LATENCY_FIELDS, PRESETS, Latency, LoadConfig
 from load.dialogue import last_answer, question_text
 
 FOCUS_PATTERN = re.compile(r"Target focus id: ([a-z0-9][a-z0-9_-]*)")
+# The data of a report is JSON inside of the JSON of the request, so its quotation marks are escaped.
+TOPIC_ID_PATTERN = re.compile(r"topic_id\W+([a-z0-9][a-z0-9_-]*)")
 EVIDENCE_SHARE = 0.8
 DELTA_EVENT = b"event: response.output_text.delta\n"
 
@@ -118,10 +120,13 @@ class LoadLlmHandler(LlmHandler):
 
     def _response(self, body: dict, prompt: str) -> None:
         tools = body.get("tools") or []
+        fields = (output_schema(body) or {}).get("properties", {})
         if body.get("stream") and not tools:
             self._reply(body, prompt)
-        elif "answer_was_complete" in (output_schema(body) or {}).get("properties", {}):
+        elif "answer_was_complete" in fields:
             self._evaluation(body, prompt)
+        elif "topic_texts" in fields:
+            self._report(body, prompt)
         else:
             super()._response(body, prompt)
 
@@ -169,6 +174,19 @@ class LoadLlmHandler(LlmHandler):
             "covered_must_cover": [],
         }
         time.sleep(max(self._started + config.evaluation_latency.sample(rng) - time.monotonic(), 0))
+        self.send_json(response_object(body, [text_output(json.dumps(result))]))
+        call.first_output = time.monotonic()
+
+    def _report(self, body: dict, prompt: str) -> None:
+        call = Call("report", None, None, self._started)
+        rng = STATE.start_call(call)
+        texts = {"explanation": "The answers name decisions and checks.", "improvement": "Compare more alternatives."}
+        result = {
+            "summary": "Explains decisions with examples from the work.",
+            # The same topic can be named more than once in the data of the report.
+            "topic_texts": [{"topic_id": item, **texts} for item in dict.fromkeys(TOPIC_ID_PATTERN.findall(prompt))],
+        }
+        time.sleep(max(self._started + STATE.config.report_latency.sample(rng) - time.monotonic(), 0))
         self.send_json(response_object(body, [text_output(json.dumps(result))]))
         call.first_output = time.monotonic()
 
