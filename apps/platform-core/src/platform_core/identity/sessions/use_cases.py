@@ -5,8 +5,8 @@ from jwt_handler.dtos import TokenInfoDTO
 from jwt_handler.exceptions import InvalidTokenError
 
 from platform_core.identity.errors import InvalidCredentialsError, UserBlockedError
-from platform_core.identity.interfaces import IIdentityUnitOfWork, IRefreshTokenStore
-from platform_core.identity.mfa.use_cases import require_mfa_code
+from platform_core.identity.interfaces import IIdentityUnitOfWork, IPendingMfaStore, IRefreshTokenStore
+from platform_core.identity.mfa.use_cases import recovery_digest, require_mfa_code
 from platform_core.identity.password_hashing import is_password_correct
 from platform_core.identity.profile.inactivity import RecordActivity
 from platform_core.identity.tokens import TokenService
@@ -16,13 +16,20 @@ logger = logging.getLogger(__name__)
 
 class LogIn:
     def __init__(
-        self, unit_of_work: Callable[[], IIdentityUnitOfWork], tokens: TokenService, record_activity: RecordActivity
+        self,
+        unit_of_work: Callable[[], IIdentityUnitOfWork],
+        tokens: TokenService,
+        record_activity: RecordActivity,
+        pending: IPendingMfaStore,
     ) -> None:
+        self._pending = pending
         self._unit_of_work = unit_of_work
         self._tokens = tokens
         self._record_activity = record_activity
 
-    async def __call__(self, username: str, password: str, totp_code: str | None = None) -> TokenInfoDTO:
+    async def __call__(
+        self, username: str, password: str, totp_code: str | None = None, recovery_code: str | None = None
+    ) -> TokenInfoDTO:
         async with self._unit_of_work() as uow:
             user = await uow.users.get_by_username(username)
         if user is None:
@@ -32,9 +39,27 @@ class LogIn:
             raise InvalidCredentialsError()
         if user.is_blocked:
             raise UserBlockedError(user.username)
-        require_mfa_code(user, totp_code)
+        if recovery_code is None:
+            require_mfa_code(user, totp_code)
+            tokens = self._tokens.issue(user)
+        else:
+            if totp_code is not None or not user.mfa_secret:
+                raise InvalidCredentialsError()
+            # Do not keep a database lock during password hashing. Recheck the version before consuming the code.
+            async with self._unit_of_work() as uow:
+                current = await uow.users.get(user.id, for_update=True)
+                if current is None or current.auth_version != user.auth_version or not current.mfa_secret:
+                    raise InvalidCredentialsError()
+                if not await uow.users.consume_recovery_code(user.id, recovery_digest(recovery_code)):
+                    raise InvalidCredentialsError()
+                uow.audit.record(
+                    "user.mfa_recovery_code_used", actor_user_id=user.id, target_type="user", target_id=user.id
+                )
+                user = current
+                tokens = self._tokens.issue(user)
+                await self._pending.authorize_replacement(user.id, user.auth_version, tokens.access_token)
         await self._record_activity(user)
-        return self._tokens.issue(user)
+        return tokens
 
 
 class RefreshSession:
