@@ -890,7 +890,7 @@
       "CvDetailResponse": {
         "properties": {
           "correlation_id": {
-            "description": "The id that an interview takes",
+            "description": "Links the CV analysis job to its result.",
             "format": "uuid",
             "title": "Correlation Id",
             "type": "string"
@@ -924,6 +924,7 @@
             "title": "Error Code"
           },
           "id": {
+            "description": "CV document ID. Pass this value as cv_id when starting an interview.",
             "format": "uuid",
             "title": "Id",
             "type": "string"
@@ -973,7 +974,7 @@
       "CvResponse": {
         "properties": {
           "correlation_id": {
-            "description": "The id that an interview takes",
+            "description": "Links the CV analysis job to its result.",
             "format": "uuid",
             "title": "Correlation Id",
             "type": "string"
@@ -996,6 +997,7 @@
             "title": "Error Code"
           },
           "id": {
+            "description": "CV document ID. Pass this value as cv_id when starting an interview.",
             "format": "uuid",
             "title": "Id",
             "type": "string"
@@ -4306,6 +4308,7 @@
                 "type": "null"
               }
             ],
+            "description": "CvResponse.id of the CV to attach to this interview.",
             "title": "Cv Id"
           },
           "topic_ids": {
@@ -4338,6 +4341,7 @@
                 "type": "null"
               }
             ],
+            "description": "CvResponse.id of the CV to attach to this interview.",
             "title": "Cv Id"
           },
           "language": {

@@ -195,7 +195,7 @@ class SessionFromDraftRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     topic_ids: list[str] = Field(min_length=1, max_length=10, description="The topics of the draft to keep")
-    cv_id: UUID | None = None
+    cv_id: UUID | None = Field(default=None, description="CvResponse.id of the CV to attach to this interview.")
 
 
 class SessionRequest(BaseModel):
@@ -204,7 +204,7 @@ class SessionRequest(BaseModel):
     template_version_id: UUID
     level: InterviewLevel | None = None
     language: InterviewLanguage | None = None
-    cv_id: UUID | None = None
+    cv_id: UUID | None = Field(default=None, description="CvResponse.id of the CV to attach to this interview.")
 
 
 class SessionResponse(BaseModel):

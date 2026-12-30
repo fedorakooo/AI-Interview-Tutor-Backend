@@ -21,8 +21,8 @@ FILE_RESPONSES: dict[int | str, dict[str, Any]] = {
 
 
 class CvResponse(BaseModel):
-    id: UUID
-    correlation_id: UUID = Field(description="The id that an interview takes")
+    id: UUID = Field(description="CV document ID. Pass this value as cv_id when starting an interview.")
+    correlation_id: UUID = Field(description="Links the CV analysis job to its result.")
     status: CvStatus
     original_filename: str | None
     error_code: str | None = Field(description="Set when the analysis failed, for example INVALID_PDF")
