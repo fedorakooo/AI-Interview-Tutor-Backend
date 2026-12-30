@@ -61,6 +61,7 @@ async def test_signup_succeeds_without_rabbitmq_and_the_email_leaves_later(
         message = await worker_queue.get(no_ack=True)
         assert message is not None
         assert json.loads(message.body) == stored
+        assert message.expiration is not None and 0 < message.expiration <= 24 * 60 * 60
         # The link is a secret, so only the fact of the publication stays.
         assert await identity.emails() == [{}]
     await clear(engine)
@@ -89,6 +90,8 @@ async def test_links_are_kept_no_longer_than_they_work(identity: Identity) -> No
     await identity.sign_up()
     await identity.client.post("/api/v1/auth/reset-password", data={"email": "robin@example.com"})
     lifetimes = await identity.query(
-        "SELECT round(extract(epoch FROM secret_expires_at - created_at) / 60) FROM outbox_messages ORDER BY id"
+        "SELECT round(extract(epoch FROM secret_expires_at - created_at) / 60), "
+        "(body ->> 'expires_at')::timestamptz = secret_expires_at FROM outbox_messages ORDER BY id"
     )
     assert [int(row[0]) for row in lifetimes] == [24 * 60, 30]
+    assert all(row[1] for row in lifetimes)

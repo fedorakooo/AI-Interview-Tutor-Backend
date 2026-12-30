@@ -25,6 +25,7 @@ async def test_invitation_lasts_seven_days_and_only_the_email_has_its_token(work
         "SELECT secret_expires_at FROM outbox_messages WHERE body ->> 'template' = 'workspace_invitation'"
     )
     assert expires_at == datetime.fromisoformat(created["expires_at"])
+    assert expires_at == datetime.fromisoformat(email["expires_at"])
     assert (created["email"], created["role"]) == ("robin@example.com", "member")
     lifetime = datetime.fromisoformat(created["expires_at"]) - datetime.fromisoformat(created["created_at"])
     assert lifetime == timedelta(days=7)

@@ -67,14 +67,16 @@ class OutboxDispatcher:
         now = datetime.now(UTC)
         async with self._session_factory.begin() as session:
             messages = (await session.scalars(self.pending_messages(self._batch_size))).all()
-            errors = await asyncio.gather(*(self._publish(message) for message in messages), return_exceptions=True)
-            for message, error in zip(messages, errors, strict=True):
-                if error is None:
+            results = await asyncio.gather(*(self._publish(message) for message in messages), return_exceptions=True)
+            for message, result in zip(messages, results, strict=True):
+                if isinstance(result, BaseException):
+                    self._postpone(message, result, now)
+                elif result:
                     message.published_at = now
                     if message.is_sensitive:
                         message.body = {}
                 else:
-                    self._postpone(message, error, now)
+                    await session.delete(message)
         return len(messages) == self._batch_size
 
     async def _open_channel(self) -> None:
@@ -89,8 +91,15 @@ class OutboxDispatcher:
         self._exchanges = {EVENTS_EXCHANGE: events, TASKS_EXCHANGE: channel.default_exchange}
         self._connection, self._channel = connection, channel
 
-    async def _publish(self, message: OutboxMessageORM) -> None:
+    async def _publish(self, message: OutboxMessageORM) -> bool:
         is_task = message.exchange == TASKS_EXCHANGE
+        expiration = MESSAGE_LIFETIME if is_task else None
+        if expiration is not None and message.secret_expires_at is not None:
+            remaining = message.secret_expires_at - datetime.now(UTC)
+            if remaining <= timedelta(0):
+                # The deadline passed after the batch was selected. Discard the body without publishing.
+                return False
+            expiration = min(expiration, remaining)
         await self._exchanges[message.exchange].publish(
             Message(
                 body=json.dumps(message.body, ensure_ascii=False, separators=(",", ":")).encode(),
@@ -101,13 +110,14 @@ class OutboxDispatcher:
                 delivery_mode=DeliveryMode.PERSISTENT,
                 # Core repeats or gives up a task without a result, so an old one is useless. An event is never sent
                 # again, so it waits for its consumer. It carries no id of a person.
-                expiration=MESSAGE_LIFETIME if is_task else None,
+                expiration=expiration,
             ),
             routing_key=message.routing_key,
             # An event may have no consumers, but a task without its queue must not be lost.
             mandatory=is_task,
             timeout=self._confirm_timeout_seconds,
         )
+        return True
 
     def _postpone(self, message: OutboxMessageORM, error: BaseException, now: datetime) -> None:
         message.attempts += 1

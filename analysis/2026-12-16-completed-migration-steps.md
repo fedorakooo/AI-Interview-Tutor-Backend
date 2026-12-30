@@ -8,6 +8,8 @@ status: done
 
 See the [active plan](../docs/migration-plan.md#ход-работ) for pending verification.
 
+The criteria describe the code at the end of each step. Step 5.12 later removed the hiring flow, the temporary copies and the old routes that some of them name.
+
 ## Step 0-1
 
 #### Шаг 0.1. Зафиксировать решения и словарь

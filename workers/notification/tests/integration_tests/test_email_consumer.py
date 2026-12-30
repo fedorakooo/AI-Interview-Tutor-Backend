@@ -1,7 +1,7 @@
 import asyncio
 import logging
 from collections.abc import AsyncIterator, Awaitable, Callable
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 from uuid import uuid4
 
 import aio_pika
@@ -90,6 +90,25 @@ async def worker(pool: asyncpg.Pool) -> AsyncIterator[Worker]:
             await consumer.stop(task)
         for name in worker.queues:
             await channel.queue_delete(name)
+
+
+async def test_expired_reset_is_acknowledged_and_legacy_requests_still_send(worker: Worker) -> None:
+    sender = FakeSender()
+    await worker.start(sender)
+    expired = reset_request(expires_at=datetime.now(UTC) - timedelta(minutes=1))
+    await worker.publish(expired.model_dump_json().encode())
+    await worker.wait_for(("failed", 1, "Expired"))
+    assert sender.calls == 0
+
+    await worker.publish(reset_request().model_dump_json(exclude_none=True).encode())
+
+    async def is_sent() -> bool:
+        return len(sender.sent) == 1
+
+    await wait_until(is_sent)
+    for name in worker.queues[1:]:
+        queue = await worker.channel.declare_queue(name, passive=True)
+        assert queue.declaration_result.message_count == 0
 
 
 async def test_temporary_error_is_repeated_later_without_a_second_email(

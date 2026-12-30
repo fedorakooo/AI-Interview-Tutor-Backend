@@ -40,9 +40,11 @@ from src.domain.interfaces.session.session_lock import ISessionLock
 from src.infrastructure.jwt.core_session_token_verifier import CoreSessionTokenVerifier
 from src.infrastructure.platform_core.interview_context_client import CoreInterviewContextClient
 from src.infrastructure.rabbitmq.event_publisher import EventPublisher
+from src.infrastructure.redis.pending_model_usage import RedisPendingModelUsage
 from src.infrastructure.redis.session_lock import SessionLock
 
 EVENT_DISPATCH_SECONDS = 1.0
+USAGE_RECOVERY_SECONDS = 5.0
 INACTIVITY_CHECK_SECONDS = 60.0
 OUTBOX_CLEANUP_SECONDS = 3600.0
 
@@ -72,7 +74,7 @@ def build_container(
     context_client: IInterviewContextClient | None = None,
     clock: Callable[[], datetime] = lambda: datetime.now(UTC),
 ) -> AppContainer:
-    usage_writer = ModelUsageWriter(storage.event_outbox)
+    usage_writer = ModelUsageWriter(storage.event_outbox, RedisPendingModelUsage(redis_client))
     usage_recorder = UsageRecorder(usage_writer, clock)
 
     def ai_models(specs: str) -> AiModels:
@@ -116,6 +118,7 @@ def build_container(
         event_publisher=event_publisher,
         usage_writer=usage_writer,
         periodic_tasks=(
+            PeriodicTask("recovering model usage", usage_writer.recover, USAGE_RECOVERY_SECONDS),
             PeriodicTask("publishing events", event_dispatcher.dispatch_once, EVENT_DISPATCH_SECONDS),
             PeriodicTask("deleting old messages", event_dispatcher.delete_old, OUTBOX_CLEANUP_SECONDS),
             PeriodicTask("closing inactive sessions", inactive_session_closer.close_once, INACTIVITY_CHECK_SECONDS),

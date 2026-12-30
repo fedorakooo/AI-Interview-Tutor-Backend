@@ -17,8 +17,10 @@ from src.domain.events.session_event import SessionEvent
 from src.domain.exceptions.session_errors import EmptyInterviewerMessageError
 from src.domain.interfaces.ai.interviewer_agent import IInterviewerAgent
 from src.domain.interfaces.repositories.interview_event_repository import IInterviewEventRepository
+from src.domain.services.answer_leak_detector import AnswerLeakDetector
 from src.domain.services.interview_planner import InterviewPlanner
 from src.domain.services.journal_folder import JournalFolder
+from src.domain.services.localized_text import LocalizedText
 from src.domain.value_objects.ask_focus import AskFocus
 from src.domain.value_objects.ask_intro import AskIntro
 from src.domain.value_objects.candidate_cv import CandidateCv
@@ -53,6 +55,9 @@ class InterviewerTurn:
         action = InterviewPlanner(template).next_action(state, state.active_elapsed(self._clock()))
         cv = connection.context.cv if state.cv_attached else None
         request = self._request(connection, state, action, cv, turn_id)
+        references: tuple[str, ...] = ()
+        if request.transcript and request.transcript[-1].is_skipped:
+            references = tuple(q.reference_answer for q in template.custom_questions if q.reference_answer)
 
         message_id = uuid4()
         parts: list[str] = []
@@ -60,8 +65,14 @@ class InterviewerTurn:
             async with aclosing(self._interviewer.stream_message(request)) as deltas:
                 async for delta in deltas:
                     parts.append(delta)
-                    yield MessageDelta(turn_id=turn_id, message_id=message_id, delta=delta)
+                    # A reference phrase may span chunks. Nothing sent to the client can be taken back.
+                    if not references:
+                        yield MessageDelta(turn_id=turn_id, message_id=message_id, delta=delta)
             text = "".join(parts).strip() or self._fallback_text(request)
+            if references:
+                if AnswerLeakDetector.has_leak(text, references):
+                    text = self._safe_reply(request, references)
+                yield MessageDelta(turn_id=turn_id, message_id=message_id, delta=text)
         except Exception:
             await self._reply_failure_handler.register(connection, events)
             raise
@@ -88,6 +99,18 @@ class InterviewerTurn:
         yield SessionOutputMapper.message_completed(message)
 
     @staticmethod
+    def _safe_reply(request: InterviewerRequest, references: tuple[str, ...]) -> str:
+        question = request.custom_question
+        if question and not AnswerLeakDetector.has_leak(question.text, references):
+            return question.text
+        if request.focus:
+            skill = request.focus.skill
+            if AnswerLeakDetector.has_leak(skill, references):
+                return LocalizedText.next_question(request.template.language, None)
+            return LocalizedText.next_question(request.template.language, skill)
+        return LocalizedText.closing(request.template.language)
+
+    @staticmethod
     def _message_kind(action: NextAction) -> MessageKind:
         if isinstance(action, AskIntro):
             return MessageKind.INTRO
@@ -111,10 +134,12 @@ class InterviewerTurn:
     ) -> InterviewerRequest:
         template = connection.context.template
         focus = template.focus_by_id(action.focus_id) if isinstance(action, AskFocus) else None
+        # Keep the original template for evaluation only, including after a reconnect.
+        questions = tuple(replace(q, reference_answer=None) for q in template.custom_questions)
+        template = replace(template, custom_questions=questions)
         custom = None
         if isinstance(action, AskFocus) and action.custom_question_index is not None:
-            # The interviewer only asks the question, so its reference answer stays out of the request.
-            custom = replace(template.custom_questions[action.custom_question_index], reference_answer=None)
+            custom = template.custom_questions[action.custom_question_index]
         tail = tuple(state.messages[seq] for seq in sorted(state.messages))[-TRANSCRIPT_TAIL:]
         return InterviewerRequest(
             template=template,

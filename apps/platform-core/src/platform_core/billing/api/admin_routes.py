@@ -85,7 +85,9 @@ class PlanRequestsResponse(BaseModel):
 def create_billing_admin_router(
     assign_plan: AssignPlan, list_requests: ListPlanRequests, close_request: ClosePlanRequest
 ) -> APIRouter:
-    router = APIRouter(prefix="/billing/admin", tags=["Billing administration"])
+    router = APIRouter(
+        prefix="/billing/admin", tags=["Billing administration"], responses={401: {"description": "Not authenticated"}}
+    )
 
     @router.put("/workspaces/{workspace_id}/subscription", responses=RESPONSES)
     async def assign(workspace_id: UUID, admin: PlatformAdmin, body: PlanAssignmentRequest) -> SubscriptionResponse:

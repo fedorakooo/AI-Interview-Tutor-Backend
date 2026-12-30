@@ -360,6 +360,35 @@ def test_hint_skip_and_end_are_commands_of_the_protocol() -> None:
     assert refusal["code"] == "session_completed"
 
 
+def test_skip_checks_the_whole_reply_before_streaming_or_replaying_it() -> None:
+    context = build_context(CvPolicy.REQUIRED, "personal")
+    backend = Backend(context)
+    reference = context.template.custom_questions[0].reference_answer
+    assert reference
+    connection, greeting = connect_core(backend, context)
+    command = {"type": "skip_question", "turn_id": str(uuid4())}
+    with connection as websocket:
+        websocket.send_json(greeting)
+        receive_until(websocket, "interviewer_message_completed")
+        backend.stack.interviewer.chunks = ("Actually, ", reference[:9], reference[9:].upper())
+        websocket.send_json(command)
+        reply = receive_until(websocket, "interviewer_message_completed")
+        websocket.send_json(command)
+        duplicate = websocket.receive_json()
+
+    connection, greeting = connect_core(backend, context)
+    with connection as websocket:
+        websocket.send_json(greeting)
+        replay = [websocket.receive_json() for _ in range(4)]
+
+    assert reply[-1] == duplicate
+    streamed = "".join(frame["delta"] for frame in reply if frame["type"] == "interviewer_message_delta")
+    assert streamed == reply[-1]["text"] == replay[-1]["text"]
+    assert "actually" not in str(reply).casefold()
+    assert reference.casefold() not in str(replay).casefold()
+    assert all(not q.reference_answer for r in backend.stack.interviewer.requests for q in r.template.custom_questions)
+
+
 def test_hint_is_replayed_in_its_place_after_a_reconnect() -> None:
     context = build_context(CvPolicy.REQUIRED, "personal")
     backend = Backend(context)

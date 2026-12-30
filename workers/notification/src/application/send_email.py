@@ -1,4 +1,5 @@
 import logging
+from datetime import UTC, datetime
 
 from contracts.messaging.send_email import SendEmailRequested
 
@@ -24,6 +25,10 @@ class SendEmail:
         attempt = await self._deliveries.start(request.message_id, request.template)
         if attempt is None:
             logger.info("Skipped an email that was sent before message_id=%s", request.message_id)
+            return
+        # A reservation or a delayed retry can outlast the link. Acknowledge expired requests without dead-lettering.
+        if request.expires_at is not None and request.expires_at <= datetime.now(UTC):
+            await self._deliveries.record_failure(request.message_id, attempt, "Expired", will_retry=False)
             return
         try:
             await self._sender.send(request.to, render(request.template, request.params))

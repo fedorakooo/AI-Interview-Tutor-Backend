@@ -354,7 +354,10 @@ async def test_template_change_after_the_start_does_not_reach_the_running_sessio
     await harness.answer("second answer")
 
     assert {request.template for request in harness.evaluator.requests} == {template}
-    assert all(request.template == template for request in harness.interviewer.requests)
+    questions = tuple(replace(q, reference_answer=None) for q in template.custom_questions)
+    assert {request.template for request in harness.interviewer.requests} == {
+        replace(template, custom_questions=questions)
+    }
     assert all(request.cv == TEST_CV for request in harness.interviewer.requests)
 
 

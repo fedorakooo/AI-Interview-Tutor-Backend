@@ -46,7 +46,11 @@ class FeedbackListResponse(BaseModel):
 
 
 def create_feedback_admin_router(list_feedback: ListFeedback, open_transcript: OpenTranscript) -> APIRouter:
-    router = APIRouter(prefix="/assessments/admin/feedback", tags=["Report administration"])
+    router = APIRouter(
+        prefix="/assessments/admin/feedback",
+        tags=["Report administration"],
+        responses={401: {"description": "Not authenticated"}},
+    )
 
     @router.get("", responses={403: {"description": "Only for the platform team"}})
     async def get_feedback(
