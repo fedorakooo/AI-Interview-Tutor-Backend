@@ -104,7 +104,10 @@ class InterviewerTurn:
         if question and not AnswerLeakDetector.has_leak(question.text, references):
             return question.text
         if request.focus:
-            return LocalizedText.next_question(request.template.language, request.focus.skill)
+            skill = request.focus.skill
+            if AnswerLeakDetector.has_leak(skill, references):
+                return LocalizedText.next_question(request.template.language, None)
+            return LocalizedText.next_question(request.template.language, skill)
         return LocalizedText.closing(request.template.language)
 
     @staticmethod

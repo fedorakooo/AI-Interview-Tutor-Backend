@@ -7,7 +7,11 @@ FALLBACK_HINTS = {
 
 class LocalizedText:
     @staticmethod
-    def next_question(language: str, skill: str) -> str:
+    def next_question(language: str, skill: str | None) -> str:
+        if not skill:
+            if language[:2] == "ru":
+                return "Какую техническую задачу вы недавно решили и как проверили результат?"
+            return "What technical problem did you solve recently and how did you verify the result?"
         if language[:2] == "ru":
             return f"Как вы применяли на практике навык «{skill}»?"
         return f"How have you used {skill} in practice?"

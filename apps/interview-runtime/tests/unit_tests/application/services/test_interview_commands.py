@@ -149,6 +149,21 @@ async def test_hint_for_the_next_topic_cannot_reveal_the_skipped_answer() -> Non
     assert hint.text == FALLBACK_HINTS["en"]
 
 
+async def test_fallback_does_not_repeat_a_short_answer_in_the_next_skill_name() -> None:
+    context = build_context(CvPolicy.REQUIRED, "personal", TEST_CV)
+    template = context.template
+    answer = "PostgreSQL"
+    skipped = replace(template.custom_questions[0], reference_answer=answer)
+    criteria = tuple(replace(focus, skill=f"{answer} indexing") for focus in template.criteria)
+    template = replace(template, criteria=criteria, custom_questions=(skipped,))
+    harness = Harness(context=replace(context, template=template))
+    await harness.open()
+    harness.interviewer.chunks = (answer,)
+    outputs = await harness.skip()
+    assert answer not in outputs[-1].text
+    assert outputs[-1].text.endswith("?")
+
+
 async def test_safe_reply_after_skip_is_preserved() -> None:
     harness = Harness(kind="personal")
     await harness.open()
