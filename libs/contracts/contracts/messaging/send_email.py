@@ -2,7 +2,7 @@ from enum import StrEnum
 from types import MappingProxyType
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, model_validator
 
 
 class EmailTemplate(StrEnum):
@@ -58,6 +58,9 @@ class SendEmailRequested(BaseModel):
     template: EmailTemplate
     params: dict[str, str] = Field(repr=False)
     category: EmailCategory
+    expires_at: AwareDatetime | None = Field(
+        default=None, description="Exclusive delivery deadline, preserved across retries. Older tasks may omit it."
+    )
 
     @model_validator(mode="after")
     def _check_params(self) -> "SendEmailRequested":
