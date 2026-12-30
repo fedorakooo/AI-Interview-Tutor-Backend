@@ -6,6 +6,7 @@ from uuid import UUID
 from src.domain.events.candidate_message import CandidateMessage
 from src.domain.events.core_event import CoreEvent
 from src.domain.events.interviewer_message import InterviewerMessage
+from src.domain.events.model_usage_recorded import ModelUsageRecorded
 from src.domain.events.session_abandoned import SessionAbandoned
 from src.domain.events.session_completed import SessionCompleted
 from src.domain.events.session_event import SessionEvent
@@ -15,6 +16,7 @@ from src.domain.exceptions.dependency_errors import DependencyUnavailableError
 from src.domain.exceptions.session_errors import EventSeqConflictError, SessionErasedError, SessionReplacedError
 from src.domain.interfaces.repositories.event_outbox_repository import IEventOutboxRepository
 from src.domain.interfaces.repositories.interview_event_repository import IInterviewEventRepository
+from src.domain.interfaces.repositories.pending_model_usage import IPendingModelUsage
 from src.domain.interfaces.repositories.session_activity_repository import ISessionActivityRepository
 from src.domain.interfaces.repositories.session_data_repository import ISessionDataRepository
 from src.domain.value_objects.candidate_cv import CandidateCv
@@ -144,6 +146,27 @@ class InMemorySessionActivityRepository(ISessionActivityRepository):
     def _require_available(self) -> None:
         if self._events.unavailable:
             raise DependencyUnavailableError()
+
+
+class InMemoryPendingModelUsage(IPendingModelUsage):
+    def __init__(self) -> None:
+        self.events: dict[UUID, ModelUsageRecorded] = {}
+        self.fail_save = False
+        self.fail_remove = False
+
+    async def save(self, events: Sequence[ModelUsageRecorded]) -> None:
+        if self.fail_save:
+            raise DependencyUnavailableError()
+        self.events.update((event.event_id, event) for event in events)
+
+    async def read(self, limit: int) -> list[ModelUsageRecorded]:
+        return list(self.events.values())[:limit]
+
+    async def remove(self, events: Sequence[ModelUsageRecorded]) -> None:
+        if self.fail_remove:
+            raise DependencyUnavailableError()
+        for event in events:
+            self.events.pop(event.event_id, None)
 
 
 class InMemoryEventOutboxRepository(IEventOutboxRepository):

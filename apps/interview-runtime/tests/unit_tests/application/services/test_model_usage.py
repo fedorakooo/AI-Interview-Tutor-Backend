@@ -18,7 +18,7 @@ from src.domain.value_objects.interviewer_request import InterviewerRequest
 from src.domain.value_objects.model_operation import ModelOperation
 
 from tests.fakes.builders import build_template
-from tests.fakes.repositories import InMemoryEventOutboxRepository
+from tests.fakes.repositories import InMemoryEventOutboxRepository, InMemoryPendingModelUsage
 
 NOW = datetime(2026, 11, 2, 10, 0, tzinfo=UTC)
 OPERATION = ModelOperation(session_id=uuid4(), workspace_id=uuid4(), step_id=uuid4())
@@ -43,8 +43,13 @@ def outbox() -> InMemoryEventOutboxRepository:
 
 
 @pytest.fixture
-def writer(outbox: InMemoryEventOutboxRepository) -> ModelUsageWriter:
-    return ModelUsageWriter(outbox)
+def pending() -> InMemoryPendingModelUsage:
+    return InMemoryPendingModelUsage()
+
+
+@pytest.fixture
+def writer(outbox: InMemoryEventOutboxRepository, pending: InMemoryPendingModelUsage) -> ModelUsageWriter:
+    return ModelUsageWriter(outbox, pending)
 
 
 @pytest.fixture
@@ -95,6 +100,62 @@ async def test_usage_waits_for_the_database_and_is_stored_once(
     await writer.stop()
 
     assert len(usage(outbox)) == 1
+
+
+async def test_shutdown_preserves_all_batches_until_the_outbox_commits(
+    recorder: UsageRecorder,
+    writer: ModelUsageWriter,
+    outbox: InMemoryEventOutboxRepository,
+    pending: InMemoryPendingModelUsage,
+) -> None:
+    outbox.unavailable = True
+    for tokens in range(201):
+        recorder.record(model_call(input_tokens=tokens))
+    await writer.stop()
+    restarted = ModelUsageWriter(outbox, pending)
+    with pytest.raises(DependencyUnavailableError):
+        await restarted.recover()
+
+    outbox.unavailable = False
+    await restarted.recover()
+    assert {event.input_tokens for event in usage(outbox)} == set(range(201))
+    assert not pending.events
+
+
+async def test_shutdown_reports_a_double_outage_and_keeps_unstored_calls_for_retry(
+    recorder: UsageRecorder,
+    writer: ModelUsageWriter,
+    outbox: InMemoryEventOutboxRepository,
+    pending: InMemoryPendingModelUsage,
+) -> None:
+    outbox.unavailable = pending.fail_save = True
+    recorder.record(model_call())
+    with pytest.raises(DependencyUnavailableError):
+        await writer.stop()
+    outbox.unavailable = False
+    await writer.stop()
+    assert len(usage(outbox)) == 1
+
+
+async def test_interrupted_recovery_reuses_the_original_event_id(
+    recorder: UsageRecorder,
+    writer: ModelUsageWriter,
+    outbox: InMemoryEventOutboxRepository,
+    pending: InMemoryPendingModelUsage,
+) -> None:
+    outbox.unavailable = True
+    recorder.record(model_call())
+    await writer.stop()
+    outbox.unavailable = False
+    pending.fail_remove = True
+    with pytest.raises(DependencyUnavailableError):
+        await ModelUsageWriter(outbox, pending).recover()
+    assert len(usage(outbox)) == 1
+
+    pending.fail_remove = False
+    await ModelUsageWriter(outbox, pending).recover()
+    assert len(usage(outbox)) == 1
+    assert not pending.events
 
 
 async def test_running_writer_stores_a_call_at_once(

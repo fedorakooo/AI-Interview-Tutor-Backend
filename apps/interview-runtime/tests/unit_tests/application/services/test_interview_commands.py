@@ -136,6 +136,56 @@ async def test_skip_gives_one_weak_evidence_without_an_evaluation_and_moves_on(k
     assert len(harness.interviewer.requests) == 2
 
 
+async def test_hint_for_the_next_topic_cannot_reveal_the_skipped_answer() -> None:
+    harness = Harness(kind="personal")
+    await harness.open()
+    skipped = harness.interviewer.requests[-1].focus
+    await harness.skip()
+    assert skipped and harness.interviewer.requests[-1].focus != skipped
+    reference = next(q.reference_answer for q in harness.context.template.custom_questions if q.focus_id == skipped.id)
+    assert reference
+    harness.hint_writer.text = reference
+    [hint] = await harness.hint()
+    assert hint.text == FALLBACK_HINTS["en"]
+
+
+async def test_fallback_does_not_repeat_a_short_answer_in_the_next_skill_name() -> None:
+    context = build_context(CvPolicy.REQUIRED, "personal", TEST_CV)
+    template = context.template
+    answer = "PostgreSQL"
+    skipped = replace(template.custom_questions[0], reference_answer=answer)
+    criteria = tuple(replace(focus, skill=f"{answer} indexing") for focus in template.criteria)
+    template = replace(template, criteria=criteria, custom_questions=(skipped,))
+    harness = Harness(context=replace(context, template=template))
+    await harness.open()
+    harness.interviewer.chunks = (answer,)
+    outputs = await harness.skip()
+    assert answer not in outputs[-1].text
+    assert outputs[-1].text.endswith("?")
+
+
+async def test_safe_reply_after_skip_is_preserved() -> None:
+    harness = Harness(kind="personal")
+    await harness.open()
+    harness.interviewer.chunks = ("How would you ", "measure latency?")
+    outputs = await harness.skip()
+    assert outputs[-1].text == "How would you measure latency?"
+    assert (await harness.state()).messages[outputs[-1].seq].text == outputs[-1].text
+
+
+async def test_skip_protects_the_closing_message_too() -> None:
+    context = build_context(CvPolicy.REQUIRED, "personal", TEST_CV)
+    reference = context.template.custom_questions[0].reference_answer
+    assert reference
+    harness = Harness(context=replace(context, template=replace(context.template, question_count=1)))
+    await harness.open()
+    harness.interviewer.chunks = (reference[:8], reference[8:])
+    outputs = await harness.skip()
+    assert reference not in str(outputs)
+    assert reference not in (await harness.state()).messages[outputs[-2].seq].text
+    assert (await harness.state()).completion_reason is not None
+
+
 async def test_skip_as_the_first_answer_starts_the_interview() -> None:
     harness = Harness(kind="personal")
     await harness.open()

@@ -50,6 +50,7 @@ class ScriptedInterviewer(IInterviewerAgent):
         self.empty = False
         self.fail = False
         self.open_streams = 0
+        self.chunks: tuple[str, ...] | None = None
         # Holds every reply after its first part until a test opens it.
         self.gate: asyncio.Event | None = None
 
@@ -65,6 +66,10 @@ class ScriptedInterviewer(IInterviewerAgent):
         )
         self.open_streams += 1
         try:
+            if self.chunks is not None:
+                for chunk in self.chunks:
+                    yield chunk
+                return
             yield f"Question about {subject}"
             if self.gate is not None:
                 await self.gate.wait()
