@@ -1,0 +1,10 @@
+{
+  "message_id": "00000000-0000-4000-8000-000000000002",
+  "to": "robin@example.com",
+  "template": "password_reset",
+  "params": {
+    "link": "https://example.com/reset"
+  },
+  "category": "security",
+  "expires_at": "2026-01-01T10:30:00Z"
+}

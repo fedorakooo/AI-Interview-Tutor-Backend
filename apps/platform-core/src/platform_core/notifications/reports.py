@@ -39,12 +39,13 @@ class ReportEmails(IReportNotifier):
         if not (await get_preferences([user_id], uow.session))[user_id].email_interview_complete:
             return
         query = urlencode({"workspace_id": workspace_id, "session_id": assessment.session_id})
+        expires_at = datetime.now(UTC) + EMAIL_LIFETIME
         email = SendEmailRequested(
             message_id=uuid5(assessment.id, "report_ready"),
             to=account.email,
             template=EmailTemplate.REPORT_READY,
             params={"link": f"{self._page_url}?{query}"},
             category=EmailCategory.NOTIFICATION,
+            expires_at=expires_at,
         )
-        expires_at = datetime.now(UTC) + EMAIL_LIFETIME
         await SqlAlchemyOutbox(uow.session).add_task(self._queue, email, email.message_id, secret_expires_at=expires_at)

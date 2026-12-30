@@ -22,6 +22,7 @@ class InvitationEmails(IInvitationSender):
             template=EmailTemplate.WORKSPACE_INVITATION,
             params={"workspace_name": workspace_name, "link": f"{self._page_url}?token={token.get_secret_value()}"},
             category=EmailCategory.SERVICE,
+            expires_at=invitation.expires_at,
         )
         await SqlAlchemyOutbox(uow.session).add_task(
             self._queue, email, email.message_id, secret_expires_at=invitation.expires_at
