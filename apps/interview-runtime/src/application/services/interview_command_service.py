@@ -136,7 +136,8 @@ class InterviewCommandService(IInterviewCommandService):
             )
         )
         # The model does not get the reference answers, but it can come to the same words itself.
-        references = [item.reference_answer for item in template.custom_questions if item.focus_id == focus.id]
+        # A hint on a new topic can still repeat the answer to a skipped question.
+        references = (item.reference_answer for item in template.custom_questions)
         if text and not AnswerLeakDetector.has_leak(text, references):
             return text[:MAX_HINT_LENGTH]
         logger.warning("The hint of session %s was empty or repeated a reference answer", connection.session_id)

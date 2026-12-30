@@ -1,4 +1,5 @@
 import re
+import unicodedata
 from collections.abc import Iterable
 
 # So many words in a row from the reference answer are not a coincidence.
@@ -26,4 +27,5 @@ class AnswerLeakDetector:
 
     @staticmethod
     def _words(text: str) -> list[str]:
-        return re.findall(r"\w+", text.casefold())
+        visible = "".join(char for char in unicodedata.normalize("NFKC", text) if unicodedata.category(char) != "Cf")
+        return re.findall(r"\w+", visible.casefold())

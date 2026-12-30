@@ -136,6 +136,19 @@ async def test_skip_gives_one_weak_evidence_without_an_evaluation_and_moves_on(k
     assert len(harness.interviewer.requests) == 2
 
 
+async def test_hint_for_the_next_topic_cannot_reveal_the_skipped_answer() -> None:
+    harness = Harness(kind="personal")
+    await harness.open()
+    skipped = harness.interviewer.requests[-1].focus
+    await harness.skip()
+    assert skipped and harness.interviewer.requests[-1].focus != skipped
+    reference = next(q.reference_answer for q in harness.context.template.custom_questions if q.focus_id == skipped.id)
+    assert reference
+    harness.hint_writer.text = reference
+    [hint] = await harness.hint()
+    assert hint.text == FALLBACK_HINTS["en"]
+
+
 async def test_safe_reply_after_skip_is_preserved() -> None:
     harness = Harness(kind="personal")
     await harness.open()

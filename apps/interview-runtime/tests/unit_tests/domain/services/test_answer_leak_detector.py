@@ -15,6 +15,10 @@ def test_reference_answer_and_its_half_are_leaks_and_the_neutral_hint_is_not(ite
     assert not AnswerLeakDetector.has_leak(FALLBACK_HINTS[item.language], [item.reference_answer])
 
 
+def test_invisible_characters_and_width_changes_do_not_hide_a_reference_phrase() -> None:
+    assert AnswerLeakDetector.has_leak("Ａwait the ta\u200bsk first.", ["Await the task first."])
+
+
 def test_common_words_are_not_a_leak() -> None:
     reference = "Use a semaphore around the call and gather the tasks"
 
