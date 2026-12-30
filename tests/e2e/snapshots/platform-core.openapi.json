@@ -6386,6 +6386,9 @@
             },
             "description": "Successful Response"
           },
+          "401": {
+            "description": "Not authenticated"
+          },
           "403": {
             "description": "Only for the platform team"
           },
@@ -6437,6 +6440,9 @@
               }
             },
             "description": "Successful Response"
+          },
+          "401": {
+            "description": "Not authenticated"
           },
           "403": {
             "description": "Only for the platform team and only with the permission of the author"
@@ -7459,6 +7465,9 @@
             },
             "description": "Successful Response"
           },
+          "401": {
+            "description": "Not authenticated"
+          },
           "403": {
             "description": "Only for the platform team"
           },
@@ -7509,6 +7518,9 @@
               }
             },
             "description": "Successful Response"
+          },
+          "401": {
+            "description": "Not authenticated"
           },
           "403": {
             "description": "Only for the platform team"
@@ -7594,6 +7606,9 @@
             },
             "description": "Successful Response"
           },
+          "401": {
+            "description": "Not authenticated"
+          },
           "403": {
             "description": "Only for the platform team"
           },
@@ -7655,6 +7670,9 @@
               }
             },
             "description": "Successful Response"
+          },
+          "401": {
+            "description": "Not authenticated"
           },
           "403": {
             "description": "Only for the platform team"
@@ -7723,6 +7741,9 @@
               }
             },
             "description": "Successful Response"
+          },
+          "401": {
+            "description": "Not authenticated"
           },
           "403": {
             "description": "Only for the platform team"

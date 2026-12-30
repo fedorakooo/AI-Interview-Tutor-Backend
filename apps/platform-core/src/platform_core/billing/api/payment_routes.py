@@ -229,7 +229,11 @@ def create_payment_webhook_router(handle_event: HandlePaymentEvent) -> APIRouter
 
 
 def create_payment_admin_router(list_issues: ListPaymentIssues, resolve_issue: ResolvePaymentIssue) -> APIRouter:
-    router = APIRouter(prefix="/billing/admin/payment-issues", tags=["Billing administration"])
+    router = APIRouter(
+        prefix="/billing/admin/payment-issues",
+        tags=["Billing administration"],
+        responses={401: {"description": "Not authenticated"}},
+    )
     responses: dict[int | str, dict[str, Any]] = {403: {"description": "Only for the platform team"}}
 
     @router.get("", responses=responses)
