@@ -7,6 +7,18 @@ FALLBACK_HINTS = {
 
 class LocalizedText:
     @staticmethod
+    def next_question(language: str, skill: str) -> str:
+        if language[:2] == "ru":
+            return f"Как вы применяли на практике навык «{skill}»?"
+        return f"How have you used {skill} in practice?"
+
+    @staticmethod
+    def closing(language: str) -> str:
+        if language[:2] == "ru":
+            return "Спасибо за участие. Собеседование завершено."
+        return "Thank you for your time. The interview is complete."
+
+    @staticmethod
     def skip(language: str) -> str:
         return SKIP_TEXTS.get(language[:2], SKIP_TEXTS["en"])
 

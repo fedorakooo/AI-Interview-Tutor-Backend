@@ -136,6 +136,28 @@ async def test_skip_gives_one_weak_evidence_without_an_evaluation_and_moves_on(k
     assert len(harness.interviewer.requests) == 2
 
 
+async def test_safe_reply_after_skip_is_preserved() -> None:
+    harness = Harness(kind="personal")
+    await harness.open()
+    harness.interviewer.chunks = ("How would you ", "measure latency?")
+    outputs = await harness.skip()
+    assert outputs[-1].text == "How would you measure latency?"
+    assert (await harness.state()).messages[outputs[-1].seq].text == outputs[-1].text
+
+
+async def test_skip_protects_the_closing_message_too() -> None:
+    context = build_context(CvPolicy.REQUIRED, "personal", TEST_CV)
+    reference = context.template.custom_questions[0].reference_answer
+    assert reference
+    harness = Harness(context=replace(context, template=replace(context.template, question_count=1)))
+    await harness.open()
+    harness.interviewer.chunks = (reference[:8], reference[8:])
+    outputs = await harness.skip()
+    assert reference not in str(outputs)
+    assert reference not in (await harness.state()).messages[outputs[-2].seq].text
+    assert (await harness.state()).completion_reason is not None
+
+
 async def test_skip_as_the_first_answer_starts_the_interview() -> None:
     harness = Harness(kind="personal")
     await harness.open()
