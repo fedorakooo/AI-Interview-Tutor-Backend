@@ -2,6 +2,7 @@ import asyncio
 import sys
 from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
+from unittest.mock import patch
 from uuid import UUID, uuid4
 
 import pytest
@@ -189,6 +190,27 @@ async def test_a_task_expires_in_the_queue_and_an_event_waits_for_its_consumer(
     await OutboxDispatcher(orders.session_factory, broker).dispatch()
     [task], [event] = await rabbit.get_all(queue), await rabbit.get_all(rabbit.name("billing"))
     assert (task.expiration, event.expiration) == (MESSAGE_LIFETIME.total_seconds(), None)
+
+
+async def test_secret_that_expires_after_selection_is_discarded_before_publication(
+    orders: Orders, rabbit: Rabbit, broker: BrokerConnection
+) -> None:
+    await rabbit.channel.declare_queue(queue := rabbit.name("expired"))
+    deadline = datetime.now(UTC) + timedelta(minutes=30)
+    async with orders.unit_of_work() as uow:
+        await SqlAlchemyOutbox(uow.session).add_task(
+            queue, OrderPlaced(order_id=uuid4()), uuid4(), secret_expires_at=deadline
+        )
+    dispatcher = OutboxDispatcher(orders.session_factory, broker)
+    selected = dispatcher.pending_messages(100)
+    with (
+        patch.object(dispatcher, "pending_messages", return_value=selected),
+        patch("platform_core.platform.messaging.dispatcher.datetime") as clock,
+    ):
+        clock.now.return_value = deadline
+        await dispatcher.dispatch()
+    assert await rabbit.get_all(queue) == []
+    assert await orders.query("SELECT id FROM outbox_messages") == []
 
 
 async def test_only_sensitive_bodies_are_erased_after_the_publication(

@@ -108,5 +108,6 @@ class WorkspaceEmails(IWorkspaceEmails):
                 template=template,
                 params={**params, "workspace_name": workspace.name},
                 category=EmailCategory.SERVICE,
+                expires_at=expires_at,
             )
             await outbox.add_task(self._queue, email, email.message_id, secret_expires_at=expires_at)
