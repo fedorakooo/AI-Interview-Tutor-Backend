@@ -14,7 +14,7 @@ from platform_core.candidate_profile.errors import (
     CvStorageError,
 )
 from platform_core.candidate_profile.interfaces import ICvStorage
-from platform_core.candidate_profile.policies import MAX_CVS_IN_WORKSPACE, check_file, clean_filename, object_key
+from platform_core.candidate_profile.policies import MAX_CVS_IN_WORKSPACE, build_object_key, check_file, clean_filename
 from platform_core.candidate_profile.unit_of_work import CandidateProfileUnitOfWork
 from platform_core.identity.public import ConsentKind, get_account, has_current_consent
 from platform_core.workspaces.public import Permission, require_access
@@ -60,7 +60,7 @@ class UploadCv:
             workspace_id=workspace_id,
             user_id=user_id,
             correlation_id=correlation_id,
-            object_key=object_key(user_id, correlation_id),
+            object_key=build_object_key(user_id, correlation_id),
             original_filename=clean_filename(file.filename),
         )
         await self._storage.put(cv.object_key, file.content)

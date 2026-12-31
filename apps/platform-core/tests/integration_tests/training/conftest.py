@@ -9,6 +9,7 @@ import httpx
 import pytest
 import pytest_asyncio
 from ai_providers.testing import FakeAiModels
+from contracts.interview import InterviewContext
 from contracts.messaging.envelope import EventEnvelope
 from contracts.messaging.interview_events import (
     InterviewAbandoned,
@@ -165,6 +166,13 @@ class Interviews(Training):
         response = await by.request("PATCH", f"/workspaces/{workspace_id}", json=changes)
         assert response.status_code == 200, response.text
 
+    async def create_self_training_organization(self) -> tuple[Session, str]:
+        """Return the owner and the organization, whose members may start interviews for themselves."""
+        owner = await self.person("alice")
+        organization_id = await self.organization(owner)
+        await self.allow_self_training(organization_id, owner)
+        return owner, organization_id
+
     async def accept(self, session: Session) -> None:
         response = await session.request("POST", "/user/me/consents", json=CONSENT)
         assert response.status_code == 201, response.text
@@ -213,6 +221,11 @@ class Interviews(Training):
         headers = {"X-Internal-Service-Token": token} if token is not None else {}
         path = f"/api/internal/interview-sessions/{session_id}/context"
         return await self.identity.client.get(path, headers=headers)
+
+    async def get_context(self, session_id: str) -> InterviewContext:
+        response = await self.context(session_id)
+        assert response.status_code == 200, response.text
+        return InterviewContext.model_validate_json(response.content)
 
     async def status(self, session_id: str) -> str:
         [row] = await self.query("SELECT status FROM interview_sessions WHERE id = :id", id=UUID(session_id))

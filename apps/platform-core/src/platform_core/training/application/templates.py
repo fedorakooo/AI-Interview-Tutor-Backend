@@ -30,7 +30,7 @@ class ListTemplates(_UseCase):
         self, workspace_id: UUID, user_id: UUID, *, include_archived: bool = False
     ) -> list[TemplateDetails]:
         async with self._unit_of_work() as uow:
-            visible = await _visible_statuses(workspace_id, user_id, uow)
+            visible = await _get_visible_statuses(workspace_id, user_id, uow)
             found = await uow.templates.find(workspace_id)
         if not include_archived:
             visible -= {TemplateStatus.ARCHIVED}
@@ -40,11 +40,11 @@ class ListTemplates(_UseCase):
 class GetTemplate(_UseCase):
     async def __call__(self, workspace_id: UUID, user_id: UUID, template_id: UUID) -> TemplateDetails:
         async with self._unit_of_work() as uow:
-            visible = await _visible_statuses(workspace_id, user_id, uow)
+            visible = await _get_visible_statuses(workspace_id, user_id, uow)
             template = await _get(workspace_id, template_id, uow)
             if template.status not in visible:
                 raise TemplateNotFoundError()
-            return await _with_latest_version(template, uow)
+            return await _add_latest_version(template, uow)
 
 
 class GetDraft(_UseCase):
@@ -136,10 +136,10 @@ class ArchiveTemplate(_UseCase):
             if template.archive(datetime.now(UTC)):
                 await uow.templates.save(template)
                 _record(uow, "training.template_archived", template, user_id)
-            return await _with_latest_version(template, uow)
+            return await _add_latest_version(template, uow)
 
 
-async def _visible_statuses(workspace_id: UUID, user_id: UUID, uow: ITrainingUnitOfWork) -> set[TemplateStatus]:
+async def _get_visible_statuses(workspace_id: UUID, user_id: UUID, uow: ITrainingUnitOfWork) -> set[TemplateStatus]:
     access = await require_access(workspace_id, user_id, Permission.VIEW, uow)
     if is_allowed(access.workspace.kind, access.role, Permission.MANAGE_TEMPLATES):
         return set(TemplateStatus)
@@ -155,7 +155,7 @@ async def _get(
     return template
 
 
-async def _with_latest_version(template: Template, uow: ITrainingUnitOfWork) -> TemplateDetails:
+async def _add_latest_version(template: Template, uow: ITrainingUnitOfWork) -> TemplateDetails:
     number = template.latest_version
     current = await uow.templates.get_version(template.workspace_id, template.id, number) if number else None
     return TemplateDetails(template, current)

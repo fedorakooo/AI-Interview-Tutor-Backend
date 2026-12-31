@@ -100,7 +100,8 @@ class StartPlanCheckout:
         provider = self._tools.get_provider()
         async with self._tools.lock.hold(workspace_id) as unit_of_work:
             async with unit_of_work() as uow:
-                seats = await self._check(workspace_id, user_id, plan, seats, uow)
+                await self._check_plan(workspace_id, user_id, plan, uow)
+                seats = _resolve_seats(plan, seats, await count_seats(workspace_id, uow))
                 customer = await uow.payments.get_customer(workspace_id)
             if customer is None:
                 customer = PaymentCustomer(workspace_id, await provider.create_customer(workspace_id))
@@ -110,9 +111,7 @@ class StartPlanCheckout:
             await save_checkout(customer, opened, user_id, provider, unit_of_work)
         return checkout.url
 
-    async def _check(
-        self, workspace_id: UUID, user_id: UUID, plan: Plan, seats: int | None, uow: IBillingUnitOfWork
-    ) -> int:
+    async def _check_plan(self, workspace_id: UUID, user_id: UUID, plan: Plan, uow: IBillingUnitOfWork) -> None:
         access = await require_access(workspace_id, user_id, Permission.MANAGE_PAYMENTS, uow)
         check_plan_is_available(plan, is_organization=access.workspace.kind == WorkspaceKind.ORGANIZATION)
         if plan not in self._tools.prices:
@@ -120,7 +119,6 @@ class StartPlanCheckout:
         await check_not_paid_online(workspace_id, uow)
         if (await uow.subscriptions.get(workspace_id)).is_given_by_hand(self._tools.clock()):
             raise PlanAlreadyActiveError()
-        return _check_seats(plan, seats, await count_seats(workspace_id, uow))
 
 
 class OpenPaymentPortal:
@@ -173,7 +171,12 @@ class ChangePaidSeats:
                 try:
                     return await self._change_in_two_steps(found, covered, seats, provider)
                 except SeatsNotRestoredError:
-                    await self._report(paid, found.seats, covered, unit_of_work)
+                    details = {"agreed_seats": found.seats, "seats": covered}
+                    issue = PaymentIssue(
+                        PaymentIssueKind.SEATS_NOT_RESTORED, paid.id, workspace_id, details, self._tools.clock()
+                    )
+                    async with unit_of_work() as uow:
+                        await report_payment_issue(issue, uow)
                     raise SeatsNotPaidError() from None
             return await provider.change_seats(paid.id, seats, charge=seats > covered)
 
@@ -198,16 +201,6 @@ class ChangePaidSeats:
         except PaymentProviderError:
             raise SeatsNotRestoredError() from None
         raise failure
-
-    async def _report(
-        self, paid: PaidSubscription, agreed: int, covered: int, unit_of_work: Callable[[], IBillingUnitOfWork]
-    ) -> None:
-        kind, details = PaymentIssueKind.SEATS_NOT_RESTORED, {"agreed_seats": agreed, "seats": covered}
-        logger.error("Payment issue kind=%s external_id=%s", kind, paid.id)
-        async with unit_of_work() as uow:
-            await uow.payment_issues.report(
-                PaymentIssue(kind, paid.id, paid.workspace_id, details, self._tools.clock())
-            )
 
     async def _count_covered_seats(self, subscription: Subscription, uow: IBillingUnitOfWork) -> int:
         """The most seats that were paid for in the current month."""
@@ -299,6 +292,11 @@ async def close_plan_checkout(
             await uow.payments.delete_checkout(checkout.id)
 
 
+async def report_payment_issue(issue: PaymentIssue, uow: IBillingUnitOfWork) -> None:
+    logger.error("Payment issue kind=%s external_id=%s", issue.kind, issue.external_id)
+    await uow.payment_issues.report(issue)
+
+
 async def _get_from_provider(subscription_id: str, provider: IPaymentProvider) -> ProviderSubscription:
     found = await provider.get_subscription(subscription_id)
     if found is None:
@@ -313,7 +311,7 @@ async def _get_live(subscription: Subscription, uow: IBillingUnitOfWork) -> Paid
     return found
 
 
-def _check_seats(plan: Plan, seats: int | None, taken: int) -> int:
+def _resolve_seats(plan: Plan, seats: int | None, taken: int) -> int:
     if plan != Plan.TEAM:
         if seats is not None:
             raise PlanTermsError(f"The number of seats of {plan} is fixed")

@@ -71,7 +71,7 @@ class SessionEvents:
             active_id = await training.sessions.get_active_id(session.workspace_id, session.user_id)
         if session.start(event.occurred_at, has_other_active=active_id not in (None, session_id)):
             await training.sessions.save(session)
-        await _with_reservation(session_id, self._usage.settle(session_id, uow, started_at=event.occurred_at))
+        await _change_reservation(session_id, self._usage.settle(session_id, uow, started_at=event.occurred_at))
 
     async def record_completion(
         self, event: EventEnvelope[InterviewCompletedPayload], uow: SqlAlchemyUnitOfWork
@@ -79,7 +79,7 @@ class SessionEvents:
         session_id = event.payload.session_id
         is_known = await self._finish(event, session_id, SessionStatus.COMPLETED, uow)
         if is_known and not event.payload.has_answers:
-            await _with_reservation(session_id, self._usage.release(session_id, uow))
+            await _change_reservation(session_id, self._usage.release(session_id, uow))
 
     async def record_abandonment(
         self, event: EventEnvelope[InterviewAbandonedPayload], uow: SqlAlchemyUnitOfWork
@@ -92,7 +92,7 @@ class SessionEvents:
         session_id = event.payload.session_id
         if await self._finish(event, session_id, SessionStatus.FAILED, uow):
             logger.error("Interview failed session_id=%s error_code=%s", session_id, event.payload.error_code)
-            await _with_reservation(session_id, self._usage.refund(session_id, uow))
+            await _change_reservation(session_id, self._usage.refund(session_id, uow))
 
     async def record_model_usage(
         self, event: EventEnvelope[ModelUsageRecordedPayload], uow: SqlAlchemyUnitOfWork
@@ -143,7 +143,7 @@ def _to_event(session: Session) -> InterviewSessionEnded:
     )
 
 
-async def _with_reservation(session_id: UUID, change: Awaitable[Reservation]) -> None:
+async def _change_reservation(session_id: UUID, change: Awaitable[Reservation]) -> None:
     try:
         await change
     except ReservationNotFoundError:

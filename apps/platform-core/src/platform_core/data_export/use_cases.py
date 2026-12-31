@@ -7,7 +7,7 @@ from datetime import datetime
 from uuid import UUID, uuid4
 
 from platform_core.assessment.public import RuntimeUnavailableError
-from platform_core.candidate_profile.public import CvStorageError, ICvStorage, export_key, forget_file
+from platform_core.candidate_profile.public import CvStorageError, ICvStorage, build_export_key, forget_file
 from platform_core.data_export.contents import PersonalData
 from platform_core.data_export.entities import DataExport, ExportStatus
 from platform_core.data_export.errors import ExportNotFoundError, ExportNotReadyError, ExportUnavailableError
@@ -46,7 +46,7 @@ class RequestExport:
             export = DataExport(
                 id=export_id,
                 user_id=user_id,
-                object_key=export_key(user_id, export_id),
+                object_key=build_export_key(user_id, export_id),
                 requested_at=now,
                 next_attempt_at=now,
             )
@@ -82,7 +82,7 @@ class CreateExportLink:
                 raise ExportNotFoundError()
             if not export.is_ready(now):
                 raise ExportNotReadyError()
-            expires_at = export.set_link(_hash(token), now)
+            expires_at = export.set_link(_hash_token(token), now)
             await uow.exports.save(export)
             uow.audit.record("data_export.link_created", actor_user_id=user_id, target_type="user", target_id=user_id)
         return ExportLink(token, expires_at)
@@ -96,7 +96,7 @@ class DownloadExport:
 
     async def __call__(self, token: str) -> bytes:
         async with self._unit_of_work() as uow:
-            export = await uow.exports.get_by_token(_hash(token))
+            export = await uow.exports.get_by_token(_hash_token(token))
         if export is None or not export.is_link_valid(self._clock()):
             raise ExportNotFoundError()
         try:
@@ -189,5 +189,5 @@ async def _delete(export: DataExport, uow: IDataExportUnitOfWork) -> None:
     await forget_file(export.object_key, uow)
 
 
-def _hash(token: str) -> str:
+def _hash_token(token: str) -> str:
     return hashlib.sha256(token.encode()).hexdigest()

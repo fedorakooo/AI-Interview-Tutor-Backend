@@ -101,9 +101,9 @@ def classify(error: Exception) -> SendError:
         return TemporarySendError(f"SMTP_{error.smtp_code}")
     if isinstance(error, smtplib.SMTPRecipientsRefused):
         code = next((item[0] for item in error.recipients.values()), 0)
-        return _by_code(code)
+        return _classify_code(code)
     if isinstance(error, smtplib.SMTPResponseException):
-        return _by_code(error.smtp_code)
+        return _classify_code(error.smtp_code)
     name = type(error).__name__
     # The rest needs a change of the settings or of the email: a server without TLS or login, or a wrong address.
     is_permanent = isinstance(error, smtplib.SMTPException | ValueError)
@@ -113,6 +113,6 @@ def classify(error: Exception) -> SendError:
     return PermanentSendError(name)
 
 
-def _by_code(code: int) -> SendError:
+def _classify_code(code: int) -> SendError:
     is_permanent = 500 <= code < 600 and code not in LOGIN_CODES
     return PermanentSendError(f"SMTP_{code}") if is_permanent else TemporarySendError(f"SMTP_{code}")

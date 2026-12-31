@@ -35,7 +35,7 @@ class Source:
     language: InterviewLanguage
 
 
-def suitable_levels(level: InterviewLevel) -> Sequence[InterviewLevel]:
+def get_suitable_levels(level: InterviewLevel) -> Sequence[InterviewLevel]:
     """A weak answer can come from a gap in the basics, so easier materials fit too. Harder ones do not."""
     return LEVELS[: LEVELS.index(level) + 1]
 

@@ -5,7 +5,7 @@ import pytest
 from contracts.assessment import SessionResultView
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
-from src.api.exception_handler import exception_container
+from src.api.exception_handler import register_exception_handlers
 from src.api.internal.router import router as internal_router
 from src.config import settings
 from src.domain.enums.cv_policy import CvPolicy
@@ -42,7 +42,7 @@ def api(session_id: UUID, events: list[SessionEvent]) -> TestClient:
     stack.event_repository.events[session_id] = events
     app = FastAPI()
     app.include_router(internal_router)
-    exception_container(app)
+    register_exception_handlers(app)
     app.state.container = stack.container
     return TestClient(app, headers={"X-Internal-Service-Token": TOKEN})
 

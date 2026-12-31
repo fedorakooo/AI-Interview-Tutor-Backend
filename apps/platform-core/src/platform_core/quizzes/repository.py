@@ -68,7 +68,7 @@ class QuizRepository(IQuizRepository):
             execution_options=FRESH,
         )
         questions: dict[UUID, list[QuestionProgress]] = {item.id: [] for item in quizzes}
-        for item in await self._with_attempts(rows.all()):
+        for item in await self._add_attempts(rows.all()):
             questions[item.question.quiz_id].append(item)
         return [QuizProgress(item, questions[item.id]) for item in quizzes]
 
@@ -82,7 +82,7 @@ class QuizRepository(IQuizRepository):
             .order_by(QuizQuestionORM.review_at, QuizQuestionORM.id)
             .limit(limit)
         )
-        return await self._with_attempts(rows.all())
+        return await self._add_attempts(rows.all())
 
     async def take_overdue(self, now: datetime) -> Quiz | None:
         row = await self._session.scalar(
@@ -110,14 +110,14 @@ class QuizRepository(IQuizRepository):
                 idempotency_key=quiz.idempotency_key,
                 request_hash=quiz.request_hash,
                 created_at=quiz.created_at,
-                **_changing_values(quiz),
+                **_get_changing_values(quiz),
             )
         )
         await self._session.flush()
 
     async def save(self, quiz: Quiz) -> None:
         await self._session.execute(
-            update(QuizORM).where(QuizORM.id == quiz.id).values(**_changing_values(quiz)),
+            update(QuizORM).where(QuizORM.id == quiz.id).values(**_get_changing_values(quiz)),
             execution_options=IN_DATABASE_ONLY,
         )
 
@@ -167,7 +167,7 @@ class QuizRepository(IQuizRepository):
         deleted = await self._session.scalars(query.returning(QuizORM.id), execution_options=IN_DATABASE_ONLY)
         return len(deleted.all())
 
-    async def _with_attempts(self, rows: Sequence[QuizQuestionORM]) -> list[QuestionProgress]:
+    async def _add_attempts(self, rows: Sequence[QuizQuestionORM]) -> list[QuestionProgress]:
         found = await self._session.scalars(
             select(QuizAttemptORM)
             .where(QuizAttemptORM.question_id.in_([row.id for row in rows]))
@@ -210,19 +210,21 @@ class AttemptRepository(IAttemptRepository):
                 idempotency_key=attempt.idempotency_key,
                 request_hash=attempt.request_hash,
                 created_at=attempt.created_at,
-                **_changing_attempt_values(attempt),
+                **_get_changing_attempt_values(attempt),
             )
         )
         await self._session.flush()
 
     async def save(self, attempt: Attempt) -> None:
         await self._session.execute(
-            update(QuizAttemptORM).where(QuizAttemptORM.id == attempt.id).values(**_changing_attempt_values(attempt)),
+            update(QuizAttemptORM)
+            .where(QuizAttemptORM.id == attempt.id)
+            .values(**_get_changing_attempt_values(attempt)),
             execution_options=IN_DATABASE_ONLY,
         )
 
 
-def _changing_values(quiz: Quiz) -> dict[str, Any]:
+def _get_changing_values(quiz: Quiz) -> dict[str, Any]:
     return {
         "status": quiz.status,
         "failure": quiz.failure,
@@ -233,7 +235,7 @@ def _changing_values(quiz: Quiz) -> dict[str, Any]:
     }
 
 
-def _changing_attempt_values(attempt: Attempt) -> dict[str, Any]:
+def _get_changing_attempt_values(attempt: Attempt) -> dict[str, Any]:
     grade = attempt.grade
     return {
         "status": attempt.status,

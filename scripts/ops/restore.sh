@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
 [[ $# -eq 2 && -f "$1" && "$2" == --yes ]] || { echo "Usage: $0 <file> --yes" >&2; exit 2; }
-file="$1" name="$(database_name)" postgres="$(container postgres)"
+file="$1" name="$(get_database_name)" postgres="$(find_container postgres)"
 old="${name}_before_$(date -u +%Y%m%d%H%M%S)"
 
 admin() {

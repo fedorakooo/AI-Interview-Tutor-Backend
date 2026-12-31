@@ -18,7 +18,7 @@ from platform_core.learning.entities import (
     SourceFormat,
     SourceLink,
     TopicMatch,
-    suitable_levels,
+    get_suitable_levels,
 )
 from platform_core.learning.interfaces import (
     IDemandRepository,
@@ -281,7 +281,7 @@ def _is_suitable(level: InterviewLevel, language: InterviewLanguage) -> tuple[Co
     return (
         SourceORM.hidden_at.is_(None),
         SourceORM.language == language,
-        SourceORM.level.in_(suitable_levels(level)),
+        SourceORM.level.in_(get_suitable_levels(level)),
     )
 
 

@@ -17,7 +17,7 @@ class ExtensionError(Exception):
     """An extension from the configuration cannot be used, so Core does not start."""
 
 
-def _no_service_access() -> SqlAlchemyUnitOfWork:
+def _refuse_service_access() -> SqlAlchemyUnitOfWork:
     raise ExtensionError("Core has given no access to the rows of all workspaces")
 
 
@@ -34,7 +34,7 @@ class ExtensionContext:
 
     unit_of_work: Callable[[], SqlAlchemyUnitOfWork]
     services: Mapping[type[Any], object] = field(default_factory=dict)
-    service_unit_of_work: Callable[[], SqlAlchemyUnitOfWork] = _no_service_access
+    service_unit_of_work: Callable[[], SqlAlchemyUnitOfWork] = _refuse_service_access
 
     def service[T](self, interface: type[T]) -> T:
         implementation = self.services.get(interface)
@@ -73,7 +73,7 @@ class Extension:
 
 def load_extensions(packages: Iterable[str]) -> list[Extension]:
     extensions = [_load(package) for package in packages]
-    if repeated := _repeated(item.name for item in extensions):
+    if repeated := _find_repeated(item.name for item in extensions):
         raise ExtensionError(f"Extensions loaded twice: {repeated}")
     return extensions
 
@@ -114,9 +114,9 @@ def check_steps(steps: Iterable[object], interfaces: tuple[type[Any], ...]) -> N
 
 def check_queues(subscriptions: Iterable[Subscription]) -> None:
     """Two subscriptions with one queue would divide its events between them."""
-    if repeated := _repeated(item.queue for item in subscriptions):
+    if repeated := _find_repeated(item.queue for item in subscriptions):
         raise ExtensionError(f"Queues with several subscriptions: {repeated}")
 
 
-def _repeated(names: Iterable[str]) -> list[str]:
+def _find_repeated(names: Iterable[str]) -> list[str]:
     return sorted(name for name, count in Counter(names).items() if count > 1)

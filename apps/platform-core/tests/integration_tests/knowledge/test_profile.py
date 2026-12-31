@@ -45,13 +45,6 @@ async def profiles(reports: Reports) -> set[tuple[str, UUID]]:
     return {(row.workspace_id, row.user_id) for row in found}
 
 
-async def self_trainings(reports: Reports) -> tuple[Session, str]:
-    owner = await reports.person("alice")
-    acme = await reports.organization(owner)
-    await reports.allow_self_training(acme, owner)
-    return owner, acme
-
-
 async def test_report_shows_level_change_evidence_and_gaps(reports: Reports) -> None:
     robin = await reports.person("robin")
     personal = await reports.personal(robin)
@@ -148,7 +141,7 @@ async def test_reading_material_does_not_raise_the_level(reports: Reports) -> No
 
 
 async def test_synonyms_of_templates_are_one_skill(reports: Reports) -> None:
-    owner, acme = await self_trainings(reports)
+    owner, acme = await reports.create_self_training_organization()
     for name, topic_id in (("Postgres", "db"), ("PostgreSQL", "database")):
         topic = {**content()["template"]["topics"][0], "id": topic_id, "skill": name}
         version = await reports.own_version(acme, owner, topics=[topic], custom_questions=[])
@@ -168,7 +161,7 @@ async def test_synonyms_of_templates_are_one_skill(reports: Reports) -> None:
 
 
 async def test_personal_and_corporate_profiles_are_independent(reports: Reports) -> None:
-    owner, acme = await self_trainings(reports)
+    owner, acme = await reports.create_self_training_organization()
     personal = await reports.personal(owner)
     await train(reports, owner, personal, levels=WEAK)
     before = (await read(personal, owner)).content
@@ -181,7 +174,7 @@ async def test_personal_and_corporate_profiles_are_independent(reports: Reports)
 
 
 async def test_administrator_and_stranger_do_not_see_the_profile_of_a_member(reports: Reports) -> None:
-    owner, acme = await self_trainings(reports)
+    owner, acme = await reports.create_self_training_organization()
     robin = await reports.join(acme, owner, "robin")
     await train(reports, robin, acme, levels=WEAK)
     assert len(await skills(acme, robin)) == 5
@@ -217,7 +210,7 @@ async def test_event_after_the_deletion_of_the_interview_is_ignored(reports: Rep
 
 
 async def test_retention_of_the_organization_applies_to_the_evidence(reports: Reports) -> None:
-    owner, acme = await self_trainings(reports)
+    owner, acme = await reports.create_self_training_organization()
     await train(reports, owner, acme, levels=WEAK)
     await train(reports, owner, levels=STRONG)
     reports.wait(days=366)
@@ -231,7 +224,7 @@ async def test_retention_of_the_organization_applies_to_the_evidence(reports: Re
 
 async def test_profile_of_a_former_member_goes_with_the_last_interview(reports: Reports) -> None:
     """The application itself has the step, and it runs after the one that deletes the interviews."""
-    owner, acme = await self_trainings(reports)
+    owner, acme = await reports.create_self_training_organization()
     robin = await reports.join(acme, owner, "robin")
     old = await train(reports, robin, acme)
     await train(reports, owner, acme)
@@ -254,7 +247,7 @@ async def test_profile_of_a_former_member_goes_with_the_last_interview(reports: 
 
 async def prepare_empty_profile(reports: Reports) -> tuple[str, InterviewReportReady]:
     """Return the workspace of a profile without skills and the event that fills it again."""
-    owner, acme = await self_trainings(reports)
+    owner, acme = await reports.create_self_training_organization()
     session_id = await train(reports, owner, acme)
     await reports.query("DELETE FROM skill_evidence")
     assert (len(await profiles(reports)), await rows(reports)) == (1, (0, 0))
@@ -291,7 +284,7 @@ async def test_report_creates_the_profile_again_after_a_parallel_deletion(report
 
 
 async def test_deleted_account_leaves_no_profile_in_an_organization(reports: Reports) -> None:
-    owner, acme = await self_trainings(reports)
+    owner, acme = await reports.create_self_training_organization()
     robin = await reports.join(acme, owner, "robin")
     session_id = await train(reports, robin, acme)
     await train(reports, robin)
@@ -305,7 +298,7 @@ async def test_deleted_account_leaves_no_profile_in_an_organization(reports: Rep
 
 
 async def test_closed_organization_leaves_no_profile(reports: Reports) -> None:
-    owner, acme = await self_trainings(reports)
+    owner, acme = await reports.create_self_training_organization()
     await train(reports, owner, acme)
     assert await rows(reports) == (5, 5)
     assert (await owner.request("DELETE", f"/workspaces/{acme}")).status_code == 204

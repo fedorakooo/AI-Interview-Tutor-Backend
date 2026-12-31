@@ -119,9 +119,9 @@ def test_coverage_status_after_answer(evidence_total: int, asked: int, expected:
         e.evidence for e in events if isinstance(e, EvidenceRecorded) and e.evidence.focus_id == "databases"
     ][:evidence_total]
     planner = InterviewPlanner(template)
-    planner.questions_asked_for = lambda focus_id, state: asked  # type: ignore[method-assign]
+    planner.count_questions_asked = lambda focus_id, state: asked  # type: ignore[method-assign]
 
-    status, count, covered = planner.coverage_after_answer(state, "databases", ("indexes", "unknown topic"))
+    status, count, covered = planner.compute_coverage(state, "databases", ("indexes", "unknown topic"))
 
     assert (status, count) == (expected, evidence_total)
     assert "unknown topic" not in covered

@@ -11,7 +11,7 @@ from platform_core.knowledge.public import export_profile
 from tests.integration_tests.assessment.conftest import STRONG, WEAK, Reports
 from tests.integration_tests.assessment.test_history import answer
 from tests.integration_tests.identity.conftest import Session
-from tests.integration_tests.knowledge.test_profile import DATA_STRUCTURES, self_trainings, skills, train
+from tests.integration_tests.knowledge.test_profile import DATA_STRUCTURES, skills, train
 from tests.integration_tests.training.test_interview_drafts import begin
 
 # The model leaves some topics out and adds a wrong one.
@@ -165,7 +165,7 @@ async def test_fresh_confirmed_skills_are_not_offered_until_they_are_outdated(re
 
 
 async def test_only_the_current_workspace_counts(reports: Reports) -> None:
-    owner, acme = await self_trainings(reports)
+    owner, acme = await reports.create_self_training_organization()
     personal = await with_gaps(reports, owner)
 
     assert (await look(acme, owner))["refusal"] == "not_enough_data"
@@ -180,7 +180,7 @@ async def test_only_the_current_workspace_counts(reports: Reports) -> None:
 async def test_organization_that_turned_self_training_off_gets_no_adaptive_interview(
     reports: Reports, draft_models: FakeAiModels
 ) -> None:
-    owner, acme = await self_trainings(reports)
+    owner, acme = await reports.create_self_training_organization()
     await with_gaps(reports, owner, acme)
     changes = {"personal_features_enabled": False}
     assert (await owner.request("PATCH", f"/workspaces/{acme}", json=changes)).status_code == 200
@@ -208,7 +208,7 @@ async def test_drafts_share_the_limit_with_the_pasted_texts(reports: Reports) ->
 
 
 async def test_nobody_else_sees_the_reasons(reports: Reports) -> None:
-    owner, acme = await self_trainings(reports)
+    owner, acme = await reports.create_self_training_organization()
     robin = await reports.join(acme, owner, "robin")
     await with_gaps(reports, robin, acme)
     session_id, _ = await started(reports, robin, acme)
@@ -226,7 +226,7 @@ async def test_usual_interview_has_no_reasons(reports: Reports) -> None:
 
 
 async def test_reasons_disappear_with_the_person(reports: Reports) -> None:
-    owner, acme = await self_trainings(reports)
+    owner, acme = await reports.create_self_training_organization()
     robin = await reports.join(acme, owner, "robin")
     await with_gaps(reports, robin, acme)
     session_id, _ = await started(reports, robin, acme)
@@ -241,7 +241,7 @@ async def test_reasons_disappear_with_the_person(reports: Reports) -> None:
 
 
 async def test_reasons_of_a_former_member_are_erased_with_the_texts(reports: Reports) -> None:
-    owner, acme = await self_trainings(reports)
+    owner, acme = await reports.create_self_training_organization()
     robin = await reports.join(acme, owner, "robin")
     await with_gaps(reports, robin, acme)
     session_id, _ = await started(reports, robin, acme)
@@ -265,7 +265,7 @@ async def test_model_gets_no_result_of_the_person(reports: Reports, draft_models
 
 
 async def test_copy_of_the_data_holds_the_profile_and_the_reasons_of_the_personal_workspace(reports: Reports) -> None:
-    owner, acme = await self_trainings(reports)
+    owner, acme = await reports.create_self_training_organization()
     personal = await with_gaps(reports, owner)
     await with_gaps(reports, owner, acme)
     session_id, created = await started(reports, owner, personal)

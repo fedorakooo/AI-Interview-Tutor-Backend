@@ -100,7 +100,7 @@ async def _close_with_error(websocket: WebSocket, exc: BaseException) -> None:
     await websocket.close(code=spec.ws_close_code or status.WS_1011_INTERNAL_ERROR)
 
 
-async def _connected_or_closed(
+async def _connect_or_close(
     websocket: WebSocket, connecting: Awaitable[InterviewConnection]
 ) -> InterviewConnection | None:
     try:
@@ -243,13 +243,13 @@ async def interview_ws(websocket: WebSocket) -> None:
     if hello is None:
         return
     service = container.interview_session_service
-    connection = await _connected_or_closed(websocket, service.open_connection(hello.token))
+    connection = await _connect_or_close(websocket, service.open_connection(hello.token))
     if connection is None:
         return
 
     registered: InterviewConnection | None = None
     try:
-        registered = await _connected_or_closed(websocket, service.register_connection(connection))
+        registered = await _connect_or_close(websocket, service.register_connection(connection))
         if registered is not None:
             await _send(
                 websocket,

@@ -18,6 +18,11 @@ class PaymentStatus(StrEnum):
     # The first payment never succeeded, and it is too late for it.
     EXPIRED = "expired"
 
+    @property
+    def is_live(self) -> bool:
+        """The provider still charges for the subscription, or tries to."""
+        return self in (PaymentStatus.ACTIVE, PaymentStatus.PAST_DUE)
+
 
 @dataclass(frozen=True)
 class ProviderSubscription:
@@ -91,8 +96,7 @@ class PaidSubscription:
 
     @property
     def is_live(self) -> bool:
-        """The provider still charges for it, or tries to."""
-        return self.status in (PaymentStatus.ACTIVE, PaymentStatus.PAST_DUE)
+        return self.status.is_live
 
     @property
     def was_paid(self) -> bool:

@@ -20,7 +20,7 @@ from contracts.assessment import (
     SessionQuoteView,
     SessionResultView,
 )
-from contracts.interview import InterviewContext, TrainingTemplateSnapshot
+from contracts.interview import TrainingTemplateSnapshot
 from contracts.messaging.envelope import EventEnvelope
 from contracts.messaging.interview_events import (
     InterviewAbandoned,
@@ -163,11 +163,6 @@ class Reports(Interviews):
         """Start an interview with the system template about Python and return its id."""
         workspace_id = workspace_id or await self.personal(person)
         return await self.started(workspace_id, person, await self.system_version(workspace_id, person), **CHOICE)
-
-    async def get_context(self, session_id: str) -> InterviewContext:
-        response = await self.context(session_id)
-        assert response.status_code == 200, response.text
-        return InterviewContext.model_validate_json(response.content)
 
     async def conduct(
         self,

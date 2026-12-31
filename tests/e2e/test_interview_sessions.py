@@ -15,11 +15,8 @@ def test_interview_from_the_creation_to_the_first_question(api: ApiClient) -> No
     invite_and_accept(api, organization_id, owner_token, member["email"], token, "member")
     workspace = f"/api/v1/workspaces/{organization_id}"
 
-    def catalogue() -> list[dict[str, Any]]:
-        return api.call("GET", f"{workspace}/training-catalogue", token=token)
-
-    wait_until(catalogue, description="the system templates", timeout=30)
-    template = next(item for item in catalogue() if item["key"] == "python")
+    catalogue = api.wait_for_catalogue(token, organization_id)
+    template = next(item for item in catalogue if item["key"] == "python")
     request: dict[str, Any] = {
         "headers": {"Idempotency-Key": str(uuid4())},
         "json": {"template_version_id": template["version_id"], "level": "junior", "language": "ru"},

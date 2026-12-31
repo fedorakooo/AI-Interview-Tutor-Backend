@@ -73,11 +73,8 @@ def start_own_interview(api: ApiClient, email: str, token: str) -> Interview:
     workspace_id = next(item["id"] for item in workspaces if item["kind"] == "personal")
     path = f"/api/v1/workspaces/{workspace_id}"
 
-    def catalogue() -> list[dict[str, Any]]:
-        return api.call("GET", f"{path}/training-catalogue", token=token)
-
-    wait_until(catalogue, description="the system templates", timeout=30)
-    template = next(item for item in catalogue() if item["key"] == "python")
+    catalogue = api.wait_for_catalogue(token, workspace_id)
+    template = next(item for item in catalogue if item["key"] == "python")
     session = api.call(
         "POST",
         f"{path}/interview-sessions",

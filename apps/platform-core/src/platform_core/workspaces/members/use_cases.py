@@ -7,7 +7,7 @@ from platform_core.workspaces.access import require_access
 from platform_core.workspaces.entities import Member, MemberStatus, WorkspaceAccess, WorkspaceRole
 from platform_core.workspaces.errors import MemberNotFoundError, OwnerRequiredError
 from platform_core.workspaces.members.membership import leave, record_member_change
-from platform_core.workspaces.policies import Permission, permission_over
+from platform_core.workspaces.policies import Permission, get_permission_over
 from platform_core.workspaces.steps import IWorkspaceStep
 from platform_core.workspaces.unit_of_work import WorkspacesUnitOfWork
 
@@ -59,7 +59,7 @@ class RemoveMember:
         async with self._unit_of_work() as uow:
             await require_access(workspace_id, user_id, Permission.MANAGE_MEMBERS, uow, for_update=True)
             member = await get_active_member(uow, workspace_id, member_user_id)
-            await require_access(workspace_id, user_id, permission_over(member.role), uow)
+            await require_access(workspace_id, user_id, get_permission_over(member.role), uow)
             if member.role == WorkspaceRole.OWNER:
                 raise OwnerRequiredError()
             await leave(uow, member, self._steps, actor_user_id=user_id)

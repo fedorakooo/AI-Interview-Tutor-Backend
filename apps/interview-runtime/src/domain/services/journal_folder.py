@@ -1,4 +1,5 @@
 from collections.abc import Sequence
+from datetime import datetime
 
 from src.domain.entities.session_state import SessionState
 from src.domain.enums.message_kind import MessageKind
@@ -41,6 +42,10 @@ class JournalFolder:
             last_event_id=first.event_id,
         )
         for event in events[1:]:
+            JournalFolder._check_order(state, event)
+            # Any event after a pause means that the interview goes on.
+            if state.status == SessionStatus.PAUSED:
+                JournalFolder._resume(state, event.occurred_at)
             JournalFolder._apply(state, event)
         return state
 
@@ -50,7 +55,7 @@ class JournalFolder:
         return first.context if isinstance(first, SessionStarted) else None
 
     @staticmethod
-    def _apply(state: SessionState, event: SessionEvent) -> None:
+    def _check_order(state: SessionState, event: SessionEvent) -> None:
         if state.status in TERMINAL_STATUSES:
             raise InconsistentJournalError("No events are allowed after a terminal event")
         if event.session_id != state.session_id:
@@ -60,11 +65,15 @@ class JournalFolder:
         if isinstance(event, SessionStarted):
             raise InconsistentJournalError("SessionStarted may appear only once")
 
-        if state.status == SessionStatus.PAUSED:
-            state.status = SessionStatus.IN_PROGRESS
-            if state.paused_at is not None:
-                state.paused_seconds += (event.occurred_at - state.paused_at).total_seconds()
-                state.paused_at = None
+    @staticmethod
+    def _resume(state: SessionState, at: datetime) -> None:
+        state.status = SessionStatus.IN_PROGRESS
+        if state.paused_at is not None:
+            state.paused_seconds += (at - state.paused_at).total_seconds()
+            state.paused_at = None
+
+    @staticmethod
+    def _apply(state: SessionState, event: SessionEvent) -> None:
         state.last_seq = event.seq
         state.last_event_id = event.event_id
 

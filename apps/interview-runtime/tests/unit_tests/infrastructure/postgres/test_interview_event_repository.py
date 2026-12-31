@@ -6,7 +6,7 @@ from src.domain.enums.cv_policy import CvPolicy
 from src.domain.events.session_event import SessionEvent
 from src.domain.events.session_started import SessionStarted
 from src.infrastructure.mappers.session_event_row_mapper import SessionEventRowMapper
-from src.infrastructure.postgres.json_document import storable
+from src.infrastructure.postgres.json_document import replace_zero_characters
 from src.infrastructure.postgres.repositories.interview_event_repository import InterviewEventRepository
 
 from tests.fakes.builders import build_context, build_events
@@ -52,7 +52,12 @@ def test_event_is_inserted_into_the_schema_of_the_runtime() -> None:
 def test_zero_character_is_replaced_at_every_depth() -> None:
     document = {"text": "a\x00b", "items": [{"text": "\x00"}], "number": 1, "nothing": None}
 
-    assert storable(document) == {"text": "a\ufffdb", "items": [{"text": "\ufffd"}], "number": 1, "nothing": None}
+    assert replace_zero_characters(document) == {
+        "text": "a\ufffdb",
+        "items": [{"text": "\ufffd"}],
+        "number": 1,
+        "nothing": None,
+    }
 
 
 def test_journal_written_before_the_hints_and_skips_is_still_read() -> None:

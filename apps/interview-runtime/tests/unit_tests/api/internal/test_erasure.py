@@ -4,7 +4,7 @@ from uuid import UUID, uuid4
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
-from src.api.exception_handler import exception_container
+from src.api.exception_handler import register_exception_handlers
 from src.api.internal.router import router as internal_router
 from src.config import settings
 from src.domain.events.session_started import SessionStarted
@@ -19,7 +19,7 @@ TOKEN = "internal-secret"
 def api(stack: FakeStack) -> TestClient:
     app = FastAPI()
     app.include_router(internal_router)
-    exception_container(app)
+    register_exception_handlers(app)
     app.state.container = stack.container
     return TestClient(app, headers={"X-Internal-Service-Token": TOKEN})
 

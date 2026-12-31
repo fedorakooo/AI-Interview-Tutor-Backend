@@ -26,7 +26,7 @@ from platform_core.workspaces.errors import (
     InvitationNotPendingError,
 )
 from platform_core.workspaces.members.membership import join
-from platform_core.workspaces.policies import INVITATION_LIFETIME, Permission, permission_over
+from platform_core.workspaces.policies import INVITATION_LIFETIME, Permission, get_permission_over
 from platform_core.workspaces.steps import IInvitationSender, IWorkspaceStep
 from platform_core.workspaces.unit_of_work import WorkspacesUnitOfWork
 
@@ -55,7 +55,7 @@ class CreateInvitation:
             expires_at=now + INVITATION_LIFETIME,
         )
         async with self._unit_of_work() as uow:
-            access = await require_access(workspace_id, user_id, permission_over(role), uow, for_update=True)
+            access = await require_access(workspace_id, user_id, get_permission_over(role), uow, for_update=True)
             await _check_address_is_free(uow, workspace_id, email, now)
             await uow.invitations.add(invitation)
             _record(uow, "workspace.invitation_created", invitation, user_id)
@@ -85,7 +85,7 @@ class RevokeInvitation:
             invitation = await uow.invitations.get(workspace_id, invitation_id)
             if invitation is None:
                 raise InvitationNotFoundError()
-            await require_access(workspace_id, user_id, permission_over(invitation.role), uow)
+            await require_access(workspace_id, user_id, get_permission_over(invitation.role), uow)
             if invitation.status != InvitationStatus.PENDING:
                 raise InvitationNotPendingError()
             invitation.status = InvitationStatus.REVOKED

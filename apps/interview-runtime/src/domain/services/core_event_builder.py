@@ -15,7 +15,7 @@ CORE_EVENT_NAMESPACE = UUID("f0a4c1de-6b8e-4a53-9d17-3c2b5e7f9a61")
 # Every event of a session has one possible id, so a repeated one is stored and handled once.
 class CoreEventBuilder:
     @staticmethod
-    def correlation_id(session_id: UUID) -> UUID:
+    def build_correlation_id(session_id: UUID) -> UUID:
         return uuid5(CORE_EVENT_NAMESPACE, str(session_id))
 
     @staticmethod
@@ -43,7 +43,7 @@ class CoreEventBuilder:
         return {
             "event_id": uuid5(CORE_EVENT_NAMESPACE, f"{context.session_id}/{name}"),
             "occurred_at": at,
-            "correlation_id": CoreEventBuilder.correlation_id(context.session_id),
+            "correlation_id": CoreEventBuilder.build_correlation_id(context.session_id),
             "workspace_id": context.workspace_id,
             "session_id": context.session_id,
         }

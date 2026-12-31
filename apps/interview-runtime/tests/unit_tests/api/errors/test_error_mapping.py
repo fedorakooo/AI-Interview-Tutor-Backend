@@ -8,7 +8,7 @@ import pytest
 from fastapi import FastAPI, status
 from fastapi.testclient import TestClient
 from src.api.errors.error_mapping import ERROR_MAPPING, INTERNAL_ERROR_SPEC, resolve_error_spec
-from src.api.exception_handler import exception_container
+from src.api.exception_handler import register_exception_handlers
 from src.api.v1.router import router
 from src.api.v1.schemas.interview_protocol import ErrorCode
 from src.config import settings
@@ -73,7 +73,7 @@ def test_unmapped_error_is_logged_and_becomes_internal_error(caplog: pytest.LogC
 
 def test_http_handler_uses_the_mapping() -> None:
     app = FastAPI()
-    exception_container(app)
+    register_exception_handlers(app)
 
     @app.get("/busy")
     async def busy() -> None:
