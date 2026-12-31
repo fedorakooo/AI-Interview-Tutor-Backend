@@ -133,7 +133,7 @@ Run the live checks from the component with a provider key:
 | Path | Purpose |
 | --- | --- |
 | `scripts/create_env.sh` | Writes a new `.env` |
-| `scripts/run_e2e.sh`, `run_failures.sh`, `run_load.sh` | Disposable test stacks. Each accepts `--help` |
+| `scripts/run_e2e.sh`, `run_failures.sh`, `run_load.sh` | Disposable test stacks. Each accepts `--help`. `test_stack.sh` holds what they share |
 | `scripts/ops/` | Backup, restore, CV files, monitoring and tracing. `common.sh` holds shared functions |
 | `scripts/release/build_images.sh` | Builds and checks versioned images without publishing them |
 | `scripts/release/check_open_edition.py` | Rejects paid modules in sources and images |
