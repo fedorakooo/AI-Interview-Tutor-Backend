@@ -1,7 +1,4 @@
 #!/usr/bin/env bash
-# Follows one interview from its creation to the report by the id of the session. It prints no texts and no addresses.
-#
-# Usage: scripts/ops/trace_interview.sh <session id>
 source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
 id="${1:-}"
 [[ "$id" =~ ^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$ ]] || { echo "Usage: $0 <session id>" >&2; exit 2; }

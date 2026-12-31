@@ -1,8 +1,4 @@
 #!/usr/bin/env bash
-# Writes .env from .env.example with new keys and passwords. It never changes a file that exists.
-#
-# Usage: scripts/create_env.sh [openai|openrouter|google] [file]
-# The provider answers for every AI task. The models are the ones that .env.example names for it.
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 provider="${1:-openai}" file="${2:-.env}"

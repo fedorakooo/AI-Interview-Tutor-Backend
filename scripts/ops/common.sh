@@ -1,4 +1,3 @@
-# Shared by the operation scripts. Set COMPOSE_PROJECT_NAME when the stack has another name.
 set -euo pipefail
 # Git Bash must not change the paths inside the containers.
 export MSYS_NO_PATHCONV=1

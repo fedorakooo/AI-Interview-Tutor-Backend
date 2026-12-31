@@ -1,9 +1,4 @@
 #!/usr/bin/env bash
-# Saves the CV files from the S3 storage to a tar file, or puts them back. It works with every storage that the
-# application is configured for, so it also moves the files to another one: save, change S3_*, start, restore.
-#
-# Usage: scripts/ops/files.sh save <file.tar> | restore <file.tar>
-# Platform Core must run, because it has the settings of the storage. The file holds personal data like the CVs do.
 source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
 [[ $# -eq 2 && ( "$1" == save || ( "$1" == restore && -f "$2" ) ) ]] ||
   { echo "Usage: $0 save|restore <file.tar>" >&2; exit 2; }

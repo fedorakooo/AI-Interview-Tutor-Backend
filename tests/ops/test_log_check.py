@@ -1,5 +1,3 @@
-"""The log check of the e2e run must find every kind of secret and stay quiet about ordinary lines."""
-
 import json
 import subprocess
 import sys

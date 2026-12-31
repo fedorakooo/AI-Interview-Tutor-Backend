@@ -1,11 +1,3 @@
-"""Proves that the sources and the images of the open edition hold no paid module.
-
-``python scripts/release/check_open_edition.py [<service>=<image>...]``
-
-The sources may not name the paid package, except in this script. An image may hold only Python files that Git tracks
-here, and only packages of the public index or of ``libs``. Needs Python 3.11 and, for images, Docker.
-"""
-
 import hashlib
 import json
 import subprocess
@@ -86,6 +78,7 @@ def check_sources() -> list[str]:
 
 
 def check_image(service: str, image: str) -> list[str]:
+    """Allow only Python files that Git tracks here, and packages of the public index or of ``libs``."""
     command = ["docker", "run", "--rm", "--interactive", "--network", "none", "--entrypoint", "python", image]
     result = subprocess.run([*command, "-", PAID_PACKAGE], input=INSPECT.encode(), capture_output=True)
     if result.returncode:
