@@ -12,10 +12,10 @@ from contracts.interview import (
 )
 from pydantic import BaseModel, Field
 
-from platform_core.training.application.content import TemplateContent, required_evidence
+from platform_core.training.application.content import TemplateContent, count_required_evidence
 from platform_core.training.application.pasted_text import drop_orders
 from platform_core.training.domain.errors import EmptyDraftError
-from platform_core.training.domain.weights import share_weights
+from platform_core.training.domain.weights import choose_required, share_weights
 
 MAX_GENERATED_TOPICS = 10
 # With ten required topics, the evidence still fits into the 30 questions that a template can have.
@@ -108,26 +108,25 @@ def build_content(
     duration_minutes: TrainingDuration | None,
 ) -> TemplateContent:
     """The level and the language come from the person, and so does the duration when it is set."""
-    found = _unique_topics(draft.topics)
+    found = _find_unique_topics(draft.topics)
     if not draft.is_technical or not found:
         raise EmptyDraftError()
-    ids = _topic_ids(found)
+    ids = _build_topic_ids(found)
     weights = share_weights([topic.weight for topic in found.values()])
-    # The template needs a required topic. When the model names none, it is the heaviest one.
-    main = None if any(topic.required for topic in found.values()) else weights.index(max(weights))
+    required = choose_required([topic.required for topic in found.values()], weights)
     topics = [
-        _to_topic(topic, ids[name], weights[index], required=topic.required or index == main)
-        for index, (name, topic) in enumerate(found.items())
+        _to_topic(topic, ids[name], weight, required=is_required)
+        for (name, topic), weight, is_required in zip(found.items(), weights, required, strict=True)
     ]
     questions = [
         CustomQuestion(
-            focus_id=ids[_name(question.topic_skill)],
+            focus_id=ids[_normalize_name(question.topic_skill)],
             text=_cut(question.text, 1000),
             reference_answer=_cut(question.reference_answer or "", 2000) or None,
             required=question.required,
         )
         for question in draft.custom_questions
-        if _cut(question.text, 1000) and _name(question.topic_skill) in ids
+        if _cut(question.text, 1000) and _normalize_name(question.topic_skill) in ids
     ]
     return TemplateContent(
         title=_cut(draft.title, 200) or topics[0].skill,
@@ -135,22 +134,22 @@ def build_content(
         template=TrainingTemplateSnapshot(
             level=level,
             language=language,
-            duration_minutes=duration_minutes or closest_duration(draft.duration_minutes),
+            duration_minutes=duration_minutes or find_closest_duration(draft.duration_minutes),
             mode=draft.mode,
-            question_count=_limit(draft.question_count, max(len(topics), required_evidence(topics)), 30),
+            question_count=_clamp(draft.question_count, max(len(topics), count_required_evidence(topics)), 30),
             topics=topics,
-            skip=_texts(draft.skip, 20),
+            skip=_clean_texts(draft.skip, 20),
             custom_questions=questions[:20],
         ),
     )
 
 
-def closest_duration(minutes: int) -> TrainingDuration:
+def find_closest_duration(minutes: int) -> TrainingDuration:
     return cast(TrainingDuration, min(get_args(TrainingDuration), key=lambda allowed: abs(allowed - minutes)))
 
 
 def _to_topic(topic: GeneratedTopic, topic_id: str, weight: int, *, required: bool) -> TrainingTopic:
-    max_questions = _limit(topic.max_questions, 1, 10)
+    max_questions = _clamp(topic.max_questions, 1, 10)
     return TrainingTopic(
         id=topic_id,
         skill=_cut(topic.skill, 120),
@@ -159,27 +158,27 @@ def _to_topic(topic: GeneratedTopic, topic_id: str, weight: int, *, required: bo
         what_to_learn=_cut(topic.what_to_learn, 1000),
         guidance=_cut(topic.guidance, 1000),
         method=topic.method,
-        strong_signals=_texts(topic.strong_signals, 10),
-        weak_signals=_texts(topic.weak_signals, 10),
-        must_cover=_texts(topic.must_cover, 10),
-        min_evidence=_limit(topic.min_evidence, 1, min(MAX_GENERATED_EVIDENCE, max_questions)),
+        strong_signals=_clean_texts(topic.strong_signals, 10),
+        weak_signals=_clean_texts(topic.weak_signals, 10),
+        must_cover=_clean_texts(topic.must_cover, 10),
+        min_evidence=_clamp(topic.min_evidence, 1, min(MAX_GENERATED_EVIDENCE, max_questions)),
         max_questions=max_questions,
     )
 
 
-def _unique_topics(topics: Iterable[GeneratedTopic]) -> dict[str, GeneratedTopic]:
+def _find_unique_topics(topics: Iterable[GeneratedTopic]) -> dict[str, GeneratedTopic]:
     found: dict[str, GeneratedTopic] = {}
     for topic in topics:
-        if _name(topic.skill) and len(found) < MAX_GENERATED_TOPICS:
-            found.setdefault(_name(topic.skill), topic)
+        if _normalize_name(topic.skill) and len(found) < MAX_GENERATED_TOPICS:
+            found.setdefault(_normalize_name(topic.skill), topic)
     return found
 
 
-def _topic_ids(topics: dict[str, GeneratedTopic]) -> dict[str, str]:
+def _build_topic_ids(topics: dict[str, GeneratedTopic]) -> dict[str, str]:
     """Names without Latin letters all give the same id, so the repeated ones get a number."""
     ids: dict[str, str] = {}
     for name, topic in topics.items():
-        base = candidate = _slug(topic.skill)
+        base = candidate = _build_slug(topic.skill)
         number = 1
         while candidate in ids.values():
             number += 1
@@ -188,15 +187,15 @@ def _topic_ids(topics: dict[str, GeneratedTopic]) -> dict[str, str]:
     return ids
 
 
-def _slug(skill: str) -> str:
+def _build_slug(skill: str) -> str:
     return re.sub(r"[^a-z0-9]+", "_", skill.lower()).strip("_")[:48] or "focus"
 
 
-def _name(skill: str) -> str:
+def _normalize_name(skill: str) -> str:
     return _cut(skill, 120).casefold()
 
 
-def _texts(items: Iterable[str], limit: int) -> list[str]:
+def _clean_texts(items: Iterable[str], limit: int) -> list[str]:
     return list(dict.fromkeys(text for item in items if (text := _cut(item, 300))))[:limit]
 
 
@@ -205,5 +204,5 @@ def _cut(text: str, limit: int) -> str:
     return text.replace("\x00", "").strip()[:limit].strip()
 
 
-def _limit(value: int, lowest: int, highest: int) -> int:
+def _clamp(value: int, lowest: int, highest: int) -> int:
     return min(max(value, lowest), highest)

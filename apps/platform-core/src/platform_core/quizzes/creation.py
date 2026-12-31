@@ -91,7 +91,7 @@ class CreateQuiz:
             if account is None or account.is_blocked:
                 raise WorkspaceAccessDeniedError()
 
-            request_hash = _hash(new)
+            request_hash = _hash_request(new)
             if existing := await uow.quizzes.get_by_key(new.workspace_id, new.user_id, new.idempotency_key):
                 if existing.request_hash != request_hash:
                     raise IdempotencyConflictError()
@@ -140,7 +140,7 @@ async def _find_topic(new: NewQuiz, uow: IQuizzesUnitOfWork) -> QuizTopic:
     raise QuizTopicNotFoundError()
 
 
-def _hash(new: NewQuiz) -> str:
+def _hash_request(new: NewQuiz) -> str:
     """Tell a repeated request from another one with the same key."""
     topic = [str(new.topic.session_id), new.topic.topic_id] if isinstance(new.topic, InterviewTopic) else new.topic
     content = [topic, new.level, new.language, new.question_count]

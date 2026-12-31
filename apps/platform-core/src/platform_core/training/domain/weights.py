@@ -14,3 +14,11 @@ def share_weights(raw: Sequence[int]) -> list[int]:
     while sum(shares) > 100:
         shares[shares.index(max(shares))] -= 1
     return shares
+
+
+def choose_required(required: Sequence[bool], weights: Sequence[int]) -> list[bool]:
+    """A template needs a required topic. When none is marked, the heaviest one becomes required."""
+    if any(required):
+        return list(required)
+    heaviest = weights.index(max(weights))
+    return [index == heaviest for index in range(len(weights))]

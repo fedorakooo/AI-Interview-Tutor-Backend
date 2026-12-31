@@ -23,7 +23,7 @@ from platform_core.platform.clock import Clock
 from platform_core.platform.db.unit_of_work import SqlAlchemyUnitOfWork
 from platform_core.platform.messaging.consumer import EventHandler, Subscription
 from platform_core.quizzes.content import build_questions
-from platform_core.quizzes.entities import AttemptStatus, Quiz, QuizFailure, QuizStatus
+from platform_core.quizzes.entities import Attempt, AttemptStatus, Question, Quiz, QuizFailure, QuizStatus
 from platform_core.quizzes.errors import MalformedQuizError, QuizNotFoundError
 from platform_core.quizzes.grading import grade_open_answer
 from platform_core.quizzes.interfaces import IQuizzesUnitOfWork
@@ -65,8 +65,7 @@ class GetWorkerInput:
             quiz = await uow.quizzes.get(attempt.quiz_id)
             if quiz is None:
                 raise QuizNotFoundError()
-            [progress] = await uow.quizzes.read_progress([quiz])
-        question = next(item.question for item in progress.questions if item.question.id == attempt.question_id)
+            question = await _get_question(attempt, quiz, uow)
         assert question.reference_answer is not None and attempt.answer.text is not None
         return QuizAnswerInput(
             attempt_id=attempt.id,
@@ -146,8 +145,7 @@ class WorkerResults:
             return
         quiz = await own.quizzes.get(attempt.quiz_id)
         assert quiz is not None
-        [progress] = await own.quizzes.read_progress([quiz])
-        question = next(item.question for item in progress.questions if item.question.id == attempt.question_id)
+        question = await _get_question(attempt, quiz, own)
         grade = grade_open_answer(
             question, attempt.answer.text, payload.covered, payload.false_statements, payload.feedback
         )
@@ -212,3 +210,8 @@ class FinishOverdueTasks:
                 attempt.finish(now, None)
             await uow.attempts.save(attempt)
         return True
+
+
+async def _get_question(attempt: Attempt, quiz: Quiz, uow: IQuizzesUnitOfWork) -> Question:
+    [progress] = await uow.quizzes.read_progress([quiz])
+    return next(item.question for item in progress.questions if item.question.id == attempt.question_id)

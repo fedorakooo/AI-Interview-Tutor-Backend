@@ -9,7 +9,7 @@ from platform_core.training.domain.errors import (
     TemplateDraftNotFoundError,
 )
 from platform_core.training.domain.template import OrganizationTemplate, TemplateStatus
-from platform_core.training.domain.weights import share_weights
+from platform_core.training.domain.weights import choose_required, share_weights
 
 NOW = datetime(2026, 1, 1, tzinfo=UTC)
 USER = uuid4()
@@ -80,3 +80,15 @@ def test_archived_template_cannot_change() -> None:
 )
 def test_weights_total_100_and_every_topic_counts(raw: list[int], expected: list[int]) -> None:
     assert share_weights(raw) == expected
+
+
+@pytest.mark.parametrize(
+    ("required", "expected"),
+    [
+        ([False, False, False], [False, True, False]),
+        ([True, False, False], [True, False, False]),
+        ([True, True, True], [True, True, True]),
+    ],
+)
+def test_heaviest_topic_is_required_only_when_none_is_marked(required: list[bool], expected: list[bool]) -> None:
+    assert choose_required(required, [20, 40, 40]) == expected

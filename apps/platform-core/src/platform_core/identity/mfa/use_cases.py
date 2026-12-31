@@ -23,14 +23,14 @@ ISSUER = "AI-Interview-Tutor"
 RECOVERY_CODES_PER_SET = 10
 
 
-def recovery_digest(code: str) -> str:
+def hash_recovery_code(code: str) -> str:
     """Only store a digest. Each code has 128 independent random bits."""
     return sha256(code.strip().replace("-", "").lower().encode()).hexdigest()
 
 
 async def _issue_codes(uow: IIdentityUnitOfWork, user_id: UUID) -> list[str]:
     codes = [token_hex(16) for _ in range(RECOVERY_CODES_PER_SET)]
-    await uow.users.replace_recovery_codes(user_id, [recovery_digest(code) for code in codes])
+    await uow.users.replace_recovery_codes(user_id, [hash_recovery_code(code) for code in codes])
     return ["-".join(code[i : i + 8] for i in range(0, len(code), 8)) for code in codes]
 
 

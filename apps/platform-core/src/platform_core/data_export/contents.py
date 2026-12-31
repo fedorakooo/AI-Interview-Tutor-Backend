@@ -1,13 +1,13 @@
 import asyncio
 import json
 import zipfile
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from io import BytesIO
 from typing import Any, Final
 from uuid import UUID
 
 from platform_core.assessment.public import IInterviewResults, SessionResultNotFoundError, export_interviews
-from platform_core.candidate_profile.public import ICvStorage, find_cvs
+from platform_core.candidate_profile.public import CvDocument, ICvStorage, find_cvs
 from platform_core.identity.public import export_account
 from platform_core.knowledge.public import export_profile
 from platform_core.learning.public import get_preferred_format
@@ -48,22 +48,7 @@ class PersonalData:
             knowledge_profile = await export_profile(workspace.id, user_id, uow, self._clock())
             quizzes = await export_quizzes(workspace.id, user_id, uow)
 
-        files: dict[str, bytes] = {}
-        documents: list[dict[str, Any]] = []
-        for cv in cvs:
-            name, content = f"cvs/{cv.id}.pdf", await self._storage.get(cv.object_key)
-            if content is not None:
-                files[name] = content
-            documents.append(
-                {
-                    "id": str(cv.id),
-                    "file": name if content is not None else None,
-                    "original_filename": cv.original_filename,
-                    "status": cv.status.value,
-                    "uploaded_at": cv.created_at.isoformat(),
-                    "data": cv.data,
-                }
-            )
+        documents, files = await self._read_cvs(cvs)
         data = {
             "format_version": FORMAT_VERSION,
             "created_at": self._clock().isoformat(),
@@ -82,6 +67,26 @@ class PersonalData:
             "quizzes": quizzes,
         }
         return await asyncio.to_thread(_zip, data, files)
+
+    async def _read_cvs(self, cvs: Iterable[CvDocument]) -> tuple[list[dict[str, Any]], dict[str, bytes]]:
+        """Return the descriptions of the CVs and the stored files by their names in the archive."""
+        documents: list[dict[str, Any]] = []
+        files: dict[str, bytes] = {}
+        for cv in cvs:
+            name, content = f"cvs/{cv.id}.pdf", await self._storage.get(cv.object_key)
+            if content is not None:
+                files[name] = content
+            documents.append(
+                {
+                    "id": str(cv.id),
+                    "file": name if content is not None else None,
+                    "original_filename": cv.original_filename,
+                    "status": cv.status.value,
+                    "uploaded_at": cv.created_at.isoformat(),
+                    "data": cv.data,
+                }
+            )
+        return documents, files
 
     async def _get_transcript(self, session_id: UUID) -> list[dict[str, Any]] | None:
         try:

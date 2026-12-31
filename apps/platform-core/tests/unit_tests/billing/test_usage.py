@@ -8,7 +8,7 @@ from platform_core.billing.domain.credits import ModelPrice, ModelUsage
 from platform_core.billing.domain.plans import Plan, PlanLimits
 from platform_core.billing.domain.reservation import Reservation, ReservationStatus
 from platform_core.billing.domain.subscription import PlanTerms, Subscription
-from platform_core.billing.domain.usage_period import UsageChange, UsagePeriod, month_around
+from platform_core.billing.domain.usage_period import UsageChange, UsagePeriod, find_month_around
 from platform_core.config import BillingSettings
 
 JANUARY = datetime(2027, 1, 31, 12, 30, tzinfo=UTC)
@@ -30,8 +30,8 @@ def subscription(plan: Plan, seats: int | None = None, end: datetime | None = No
 def test_months_count_from_the_activation_and_use_the_last_day_of_a_short_month() -> None:
     boundaries = [JANUARY, day(2, 28), day(3, 31), day(4, 30), day(5, 31)]
     for start, end in zip(boundaries, boundaries[1:], strict=False):
-        assert month_around(JANUARY, start) == (start, end)
-        assert month_around(JANUARY, end - timedelta(microseconds=1)) == (start, end)
+        assert find_month_around(JANUARY, start) == (start, end)
+        assert find_month_around(JANUARY, end - timedelta(microseconds=1)) == (start, end)
 
 
 @pytest.mark.parametrize(
@@ -44,12 +44,12 @@ def test_months_count_from_the_activation_and_use_the_last_day_of_a_short_month(
     ],
 )
 def test_months_at_unusual_dates(activation: datetime, now: datetime, expected: tuple[datetime, datetime]) -> None:
-    assert month_around(activation, now) == expected
+    assert find_month_around(activation, now) == expected
 
 
 def test_months_do_not_depend_on_the_time_zone_of_the_values() -> None:
     east = timezone(timedelta(hours=14))
-    assert month_around(JANUARY.astimezone(east), day(3, 1).astimezone(east)) == (day(2, 28), day(3, 31))
+    assert find_month_around(JANUARY.astimezone(east), day(3, 1).astimezone(east)) == (day(2, 28), day(3, 31))
 
 
 @pytest.mark.parametrize(

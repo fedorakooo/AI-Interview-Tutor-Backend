@@ -360,7 +360,7 @@ async def test_added_seats_that_wait_for_a_payment_are_visible(billing: Billing,
     assert (body["status"], body["seats"], body["pending_seats"]) == ("pending", 3, 5)
     assert body["pay_url"] and body["pending_until"]
     assert await pending() == (3, 5, True)
-    assert await payments.check.check(provider) == []
+    assert await payments.check.check_subscriptions(provider) == []
     # The same number as now gives up the change, like the route for it.
     assert (await add_seats(3))["status"] == "accepted"
     assert await pending() == (3, None, False)
@@ -511,7 +511,7 @@ async def test_the_daily_check_finds_every_difference(
     personal, acme = await billing.personal(owner), await billing.organization(owner, seats=None)
     provider = payments.provider
     pro, team = await payments.buy(personal, owner), await payments.buy(acme, owner, "team", 5)
-    assert await payments.check.check(provider) == []
+    assert await payments.check.check_subscriptions(provider) == []
 
     # Two messages were lost, somebody changed the plan by hand, and one subscription is new to Core.
     await provider.change_seats(team, 8, charge=True)
@@ -557,7 +557,7 @@ async def test_a_message_during_the_check_is_not_a_difference(
         return await find_all(self)
 
     monkeypatch.setattr(PaymentRepository, "find_all", find_after_a_message)
-    assert await payments.check.check(provider) == []
+    assert await payments.check.check_subscriptions(provider) == []
 
 
 async def test_a_deleted_workspace_stops_paying(billing: Billing, payments: Payments) -> None:
@@ -569,7 +569,7 @@ async def test_a_deleted_workspace_stops_paying(billing: Billing, payments: Paym
     late = payments.provider.report(pro)
     assert (await owner.request("DELETE", f"/workspaces/{acme}")).status_code == 204
     assert (await leaver.request("DELETE", "/user/me/")).status_code == 204
-    assert [item.fields for item in await payments.check.check(payments.provider)] == [("workspace_closed",)] * 2
+    assert [item.fields for item in await payments.check.check_subscriptions(payments.provider)] == [("workspace_closed",)] * 2
     # One that the provider refuses does not stop the others.
     refused = payments.provider.subscriptions.pop(team)
     await payments.stop_payments()
@@ -579,7 +579,7 @@ async def test_a_deleted_workspace_stops_paying(billing: Billing, payments: Paym
     states = {key: item.status for key, item in payments.provider.subscriptions.items()}
     assert states == {kept: PaymentStatus.ACTIVE, team: PaymentStatus.ENDED, pro: PaymentStatus.ENDED}
     await payments.send(late)
-    assert await payments.check.check(payments.provider) == []
+    assert await payments.check.check_subscriptions(payments.provider) == []
 
 
 @pytest.mark.parametrize("news_comes_before_the_task", [True, False])
@@ -691,13 +691,13 @@ async def test_a_payment_does_not_replace_a_plan_of_the_platform_team(billing: B
     await payments.send(paid)
     assert await payments.plan(acme, owner) == (Plan.TEAM, True, 9)
     assert await payments.issues() == [("manual_plan_conflict", subscription_id, {"plan": "team"}, True)]
-    assert [item.fields for item in await payments.check.check(provider)] == [("workspace_plan",)]
+    assert [item.fields for item in await payments.check.check_subscriptions(provider)] == [("workspace_plan",)]
     await billing.identity.query("UPDATE payment_issues SET resolved_at = now()")
     await payments.send(provider.end(subscription_id))
     # The end of the subscription is the way out of the conflict, so it is not reported again.
     assert not any(is_open for _, _, _, is_open in await payments.issues())
     assert await payments.plan(acme, owner) == (Plan.TEAM, True, 9)
-    assert await payments.check.check(provider) == []
+    assert await payments.check.check_subscriptions(provider) == []
 
 
 async def test_a_paid_plan_of_the_other_kind_changes_nothing(billing: Billing, payments: Payments) -> None:
@@ -715,7 +715,7 @@ async def test_a_paid_plan_of_the_other_kind_changes_nothing(billing: Billing, p
         ("wrong_plan", pro, {"plan": "team"}, True),
         ("wrong_plan", team, {"plan": "pro"}, True),
     ]
-    assert [item.fields for item in await payments.check.check(provider)] == [("workspace_plan",)] * 2
+    assert [item.fields for item in await payments.check.check_subscriptions(provider)] == [("workspace_plan",)] * 2
 
 
 async def test_without_a_provider_the_payments_are_off(settings: Settings, billing: Billing) -> None:

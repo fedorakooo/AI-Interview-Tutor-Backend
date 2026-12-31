@@ -46,7 +46,7 @@ class UsagePeriod:
         return self.notified_percent
 
 
-def month_around(activation: datetime, now: datetime) -> tuple[datetime, datetime]:
+def find_month_around(activation: datetime, now: datetime) -> tuple[datetime, datetime]:
     """Return the month that contains ``now``, counted in UTC from the activation.
 
     Every boundary is calculated from the activation itself, so after 31 January and the last day of February comes

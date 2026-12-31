@@ -54,13 +54,13 @@ class TemplateContent(BaseModel):
         return self.template
 
 
-def required_evidence(topics: Iterable[TrainingTopic]) -> int:
+def count_required_evidence(topics: Iterable[TrainingTopic]) -> int:
     return sum(topic.min_evidence for topic in topics if topic.required)
 
 
 def check_evidence_fits(template: TrainingTemplateSnapshot) -> None:
     """Not a validator of the snapshot, because templates and sessions from before this rule must still load."""
-    needed = required_evidence(template.topics)
+    needed = count_required_evidence(template.topics)
     if needed > template.question_count:
         raise EvidenceDoesNotFitError(needed, template.question_count)
 

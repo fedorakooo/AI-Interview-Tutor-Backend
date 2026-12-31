@@ -6,7 +6,7 @@ from platform_core.candidate_profile.errors import (
     CvNotReadyError,
     CvStorageError,
 )
-from platform_core.candidate_profile.files import export_key, find_cvs, forget_file
+from platform_core.candidate_profile.files import build_export_key, find_cvs, forget_file
 from platform_core.candidate_profile.interfaces import ICvStorage
 
 __all__ = [
@@ -16,7 +16,7 @@ __all__ = [
     "CvNotReadyError",
     "CvStorageError",
     "ICvStorage",
-    "export_key",
+    "build_export_key",
     "find_cvs",
     "forget_file",
     "get_cv_snapshot",

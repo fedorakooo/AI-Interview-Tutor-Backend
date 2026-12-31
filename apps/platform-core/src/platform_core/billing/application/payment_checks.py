@@ -17,7 +17,6 @@ from platform_core.billing.domain.payments import (
     PaymentCheckout,
     PaymentIssue,
     PaymentIssueKind,
-    PaymentStatus,
     ProviderSubscription,
     choose_subscription,
 )
@@ -29,7 +28,6 @@ logger = logging.getLogger(__name__)
 PACK_CHECK_PERIOD = timedelta(days=30)
 # A page of the provider lives for a day, so an older one cannot be paid.
 CHECKOUT_LIFETIME = timedelta(days=2)
-LIVE = (PaymentStatus.ACTIVE, PaymentStatus.PAST_DUE)
 
 
 class StopPaymentsOfClosedWorkspaces:
@@ -48,25 +46,25 @@ class StopPaymentsOfClosedWorkspaces:
             return False
         async with self._tools.unit_of_work() as uow:
             checkouts = await uow.payments.find_checkouts()
-            open_ids = await _find_open({item.workspace_id for item in checkouts}, uow)
+            open_ids = await _find_open_workspace_ids({item.workspace_id for item in checkouts}, uow)
         for checkout in checkouts:
             if checkout.workspace_id not in open_ids:
                 with _skip_failure(checkout.id):
-                    await self._close(checkout, provider)
+                    await self._close_checkout(checkout, provider)
             elif checkout.kind == CheckoutKind.PACK and checkout.created_at < self._tools.clock() - CHECKOUT_LIFETIME:
                 async with self._tools.unit_of_work() as uow:
                     await uow.payments.delete_checkout(checkout.id)
 
         async with self._tools.unit_of_work() as uow:
             running = await uow.payments.find_not_ended()
-            open_ids = await _find_open({item.workspace_id for item in running}, uow)
+            open_ids = await _find_open_workspace_ids({item.workspace_id for item in running}, uow)
         for item in running:
             if item.workspace_id not in open_ids:
                 with _skip_failure(item.id):
-                    await self._end(item, provider)
+                    await self._end_subscription(item, provider)
         return False
 
-    async def _close(self, checkout: PaymentCheckout, provider: IPaymentProvider) -> None:
+    async def _close_checkout(self, checkout: PaymentCheckout, provider: IPaymentProvider) -> None:
         async with self._tools.lock.hold(checkout.workspace_id) as unit_of_work:
             bought_id = await provider.close_checkout(checkout.id)
             subscription = payment = None
@@ -81,7 +79,7 @@ class StopPaymentsOfClosedWorkspaces:
                     await save_pack(payment, self._tools, uow)
                 await uow.payments.delete_checkout(checkout.id)
 
-    async def _end(self, item: PaidSubscription, provider: IPaymentProvider) -> None:
+    async def _end_subscription(self, item: PaidSubscription, provider: IPaymentProvider) -> None:
         async with self._tools.lock.hold(item.workspace_id) as unit_of_work:
             ended = await provider.end_now(item.id)
             async with unit_of_work() as uow:
@@ -117,11 +115,11 @@ class CheckPayments:
 
     async def __call__(self) -> bool:
         if self._tools.provider is not None:
-            await self.check(self._tools.provider)
+            await self.check_subscriptions(self._tools.provider)
             await self.check_packs(self._tools.provider)
         return False
 
-    async def check(self, provider: IPaymentProvider) -> list[SubscriptionMismatch]:
+    async def check_subscriptions(self, provider: IPaymentProvider) -> list[SubscriptionMismatch]:
         remote = {item.id: item async for item in provider.list_subscriptions()}
         async with self._tools.unit_of_work() as uow:
             copies = {item.id for item in await uow.payments.find_all()}
@@ -129,10 +127,10 @@ class CheckPayments:
         compared = remote.keys() | copies | reported
         found = []
         for subscription_id in sorted(compared):
-            if await self._compare(subscription_id, remote.get(subscription_id)) is None:
+            if await self._compare_subscription(subscription_id, remote.get(subscription_id)) is None:
                 continue
             fresh = await provider.get_subscription(subscription_id)
-            if mismatch := await self._compare(subscription_id, fresh):
+            if mismatch := await self._compare_subscription(subscription_id, fresh):
                 found.append(mismatch)
 
         now = self._tools.clock()
@@ -183,7 +181,7 @@ class CheckPayments:
                 return ["missing_at_provider"] if pack else []
             if pack is None:
                 # The packs of a deleted workspace are deleted too.
-                is_expected = await _find_open({payment.workspace_id}, uow)
+                is_expected = await _find_open_workspace_ids({payment.workspace_id}, uow)
                 return ["missing_in_core"] if is_expected else []
         differences = {
             "workspace_id": pack.workspace_id != payment.workspace_id,
@@ -192,12 +190,14 @@ class CheckPayments:
         }
         return [name for name, differs in differences.items() if differs]
 
-    async def _compare(self, subscription_id: str, remote: ProviderSubscription | None) -> SubscriptionMismatch | None:
+    async def _compare_subscription(
+        self, subscription_id: str, remote: ProviderSubscription | None
+    ) -> SubscriptionMismatch | None:
         async with self._tools.unit_of_work() as uow:
             copy = await uow.payments.get(subscription_id)
             if copy is None:
                 is_ours = remote is not None and remote.workspace_id is not None
-                if remote is None or not is_ours or remote.status not in LIVE:
+                if remote is None or not is_ours or not remote.status.is_live:
                     return None
                 return SubscriptionMismatch(subscription_id, remote.workspace_id, ("missing_in_core",))
             fields = _compare_copy(copy, remote)
@@ -206,7 +206,7 @@ class CheckPayments:
 
     async def _compare_plan(self, copy: PaidSubscription, uow: IBillingUnitOfWork) -> list[str]:
         """Check the plan of the workspace against the subscription that should give it."""
-        if not await _find_open({copy.workspace_id}, uow):
+        if not await _find_open_workspace_ids({copy.workspace_id}, uow):
             return ["workspace_closed"] if copy.is_live else []
         plan = await uow.subscriptions.get(copy.workspace_id)
         every = await uow.payments.find_by_workspace(copy.workspace_id)
@@ -276,6 +276,6 @@ def _compare_copy(copy: PaidSubscription, remote: ProviderSubscription | None) -
     return [name for name in names if getattr(copy, name) != getattr(expected, name)]
 
 
-async def _find_open(workspace_ids: set[UUID], uow: IBillingUnitOfWork) -> set[UUID]:
+async def _find_open_workspace_ids(workspace_ids: set[UUID], uow: IBillingUnitOfWork) -> set[UUID]:
     found = await get_workspaces(workspace_ids, uow)
     return {item.id for item in found.values() if item.status == WorkspaceStatus.ACTIVE}

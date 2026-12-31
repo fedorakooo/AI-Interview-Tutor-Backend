@@ -41,7 +41,7 @@ async def find_own_sessions(
     workspace_id: UUID, user_id: UUID, uow: SqlAlchemyUnitOfWork, *, limit: int, after: Cursor | None = None
 ) -> Sequence[SessionSummary]:
     """Return the sessions of one person, the newest first. The caller has checked the access to the workspace."""
-    query = _own_sessions(workspace_id, user_id)
+    query = _select_own_sessions(workspace_id, user_id)
     if after is not None:
         position = tuple_(InterviewSessionORM.created_at, InterviewSessionORM.id)
         last = tuple_(
@@ -59,7 +59,9 @@ async def get_own_session(
     workspace_id: UUID, user_id: UUID, session_id: UUID, uow: SqlAlchemyUnitOfWork
 ) -> SessionSummary | None:
     """A session of another person or another workspace looks missing."""
-    rows = await uow.session.execute(_own_sessions(workspace_id, user_id).where(InterviewSessionORM.id == session_id))
+    rows = await uow.session.execute(
+        _select_own_sessions(workspace_id, user_id).where(InterviewSessionORM.id == session_id)
+    )
     row = rows.one_or_none()
     return _to_summary(row) if row else None
 
@@ -93,7 +95,7 @@ async def find_own_finished_sessions(
     ]
 
 
-def _own_sessions(workspace_id: UUID, user_id: UUID) -> Select[Any]:
+def _select_own_sessions(workspace_id: UUID, user_id: UUID) -> Select[Any]:
     # The context holds a copy of the CV and the whole template, so only two of its values are read.
     return select(
         InterviewSessionORM.id,

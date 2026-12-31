@@ -3,7 +3,7 @@ from contracts.interview import InterviewLanguage, InterviewLevel, TrainingDurat
 from pydantic import ValidationError
 
 from platform_core.training.application.content import TemplateContent, check_evidence_fits
-from platform_core.training.application.generated_draft import GeneratedDraft, build_content, closest_duration
+from platform_core.training.application.generated_draft import GeneratedDraft, build_content, find_closest_duration
 from platform_core.training.domain.errors import EmptyDraftError
 
 
@@ -57,7 +57,7 @@ def test_choices_of_the_person_win_over_the_model() -> None:
 
 @pytest.mark.parametrize(("minutes", "expected"), [(0, 15), (20, 15), (25, 30), (45, 45), (50, 45), (600, 60)])
 def test_duration_is_one_of_the_allowed(minutes: int, expected: int) -> None:
-    assert closest_duration(minutes) == expected
+    assert find_closest_duration(minutes) == expected
 
 
 def test_no_more_than_ten_topics() -> None:

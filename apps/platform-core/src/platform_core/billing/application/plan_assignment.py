@@ -7,7 +7,13 @@ from platform_core.billing.application.interfaces import IBillingUnitOfWork
 from platform_core.billing.application.payments import PaymentTools, check_not_paid_online, close_plan_checkout
 from platform_core.billing.domain.plans import Plan, PlanLimits
 from platform_core.billing.domain.subscription import PlanTerms, Subscription, check_plan_is_available
-from platform_core.workspaces.public import Workspace, WorkspaceKind, count_seats, get_open_workspace
+from platform_core.workspaces.public import (
+    Workspace,
+    WorkspaceKind,
+    WorkspaceNotFoundError,
+    count_seats,
+    get_open_workspace,
+)
 
 
 class AssignPlan:
@@ -43,6 +49,13 @@ async def stop_checkout(
 async def lock_workspace(workspace_id: UUID, uow: IBillingUnitOfWork) -> Workspace:
     """Stop the invitations and the other changes of the seats until the end of the transaction."""
     return await get_open_workspace(workspace_id, uow, for_update=True)
+
+
+async def lock_workspace_if_open(workspace_id: UUID, uow: IBillingUnitOfWork) -> Workspace | None:
+    try:
+        return await lock_workspace(workspace_id, uow)
+    except WorkspaceNotFoundError:
+        return None
 
 
 async def assign_plan(

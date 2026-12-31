@@ -62,7 +62,7 @@ class SubmitAnswer:
             if progress is None:
                 raise QuizNotFoundError()
 
-            request_hash = _hash(new.answer)
+            request_hash = _hash_answer(new.answer)
             for item in progress.attempts:
                 if item.idempotency_key == new.idempotency_key:
                     if item.request_hash != request_hash:
@@ -140,6 +140,6 @@ async def read_own_quiz(
     return progress
 
 
-def _hash(answer: Answer) -> str:
+def _hash_answer(answer: Answer) -> str:
     content = [sorted(set(answer.choice_ids)), answer.text]
     return hashlib.sha256(json.dumps(content).encode()).hexdigest()

@@ -14,7 +14,7 @@ from platform_core.training.application.generated_draft import (
 from platform_core.training.application.interfaces import ChosenTopics
 from platform_core.training.application.pasted_text import clean_guidance, clean_phrase, clean_signals
 from platform_core.training.domain.errors import UnknownDraftTopicError
-from platform_core.training.domain.weights import share_weights
+from platform_core.training.domain.weights import choose_required, share_weights
 
 QUESTION_COUNT: Final = 10
 # About half of the questions must give evidence, so an interview about one topic does not end after one answer.
@@ -45,7 +45,7 @@ def build_interview_content(
         topic.model_copy(update={"id": f"{TOPIC_ID_PREFIX}{draft_id.hex[:12]}-{number}"})
         for number, topic in enumerate(content.template.topics, start=1)
     ]
-    return _with_topics(content, topics)
+    return _replace_topics(content, topics)
 
 
 def build_chosen_content(
@@ -77,17 +77,17 @@ def keep_topics(content: TemplateContent, topic_ids: Collection[str]) -> Templat
     if not topics or len(topics) != len(set(topic_ids)):
         raise UnknownDraftTopicError()
     weights = share_weights([topic.weight for topic in topics])
-    main = None if any(topic.required for topic in topics) else weights.index(max(weights))
-    return _with_topics(
+    required = choose_required([topic.required for topic in topics], weights)
+    return _replace_topics(
         content,
         [
-            topic.model_copy(update={"weight": weights[index], "required": topic.required or index == main})
-            for index, topic in enumerate(topics)
+            topic.model_copy(update={"weight": weight, "required": is_required})
+            for topic, weight, is_required in zip(topics, weights, required, strict=True)
         ],
     )
 
 
-def _with_topics(content: TemplateContent, topics: Sequence[TrainingTopic]) -> TemplateContent:
+def _replace_topics(content: TemplateContent, topics: Sequence[TrainingTopic]) -> TemplateContent:
     rules = {
         "min_evidence": min(_divide_up(EVIDENCE_COUNT, len(topics)), 3),
         "max_questions": max(_divide_up(QUESTION_COUNT, len(topics)), 3),
