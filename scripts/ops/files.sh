@@ -63,7 +63,7 @@ asyncio.run(main())
 PYTHON
 )"
 
-core="$(container platform-core)"
+core="$(find_container platform-core)"
 if [[ "$1" == save ]]; then
   docker exec "$core" python -c "$program" save > "$2.part"
   mv "$2.part" "$2"

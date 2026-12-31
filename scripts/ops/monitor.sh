@@ -20,7 +20,7 @@ for service in ${MONITOR_SERVICES:-platform-core interview-service analyze-servi
 done
 
 echo "== Queues"
-queues="$(docker exec "$(container rabbitmq)" rabbitmqctl --quiet list_queues name messages consumers)" ||
+queues="$(docker exec "$(find_container rabbitmq)" rabbitmqctl --quiet list_queues name messages consumers)" ||
   alert "the queues cannot be read"
 dead="$(awk '$1 ~ /[.]dlq$/ && $2 > 0 {print $1, $2}' <<< "$queues")"
 [[ -z "$dead" ]] || alert "messages in the dead letter queues: $dead"
