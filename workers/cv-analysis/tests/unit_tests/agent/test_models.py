@@ -13,7 +13,7 @@ def settings_of(monkeypatch: pytest.MonkeyPatch, **variables: str) -> Settings:
 
 
 def described(models: AiModels) -> list[tuple[str, str, str]]:
-    return [(item.provider, item.name, type(item.model).__name__) for item in models._configured()]
+    return [(item.provider, item.name, type(item.model).__name__) for item in models._get_configured()]
 
 
 @pytest.mark.parametrize(
@@ -65,7 +65,7 @@ def test_addresses_come_from_the_environment(
 ) -> None:
     models = create_models(settings_of(monkeypatch, **KEYS, **variables))
 
-    assert models._configured()[0].model.base_url == expected
+    assert models._get_configured()[0].model.base_url == expected
 
 
 def test_a_missing_key_fails_at_start(monkeypatch: pytest.MonkeyPatch) -> None:

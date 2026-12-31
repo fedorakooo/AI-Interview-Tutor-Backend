@@ -148,15 +148,15 @@ class AiModels:
 
     def ensure_configured(self) -> None:
         """Raise AiConfigurationError when a model is unknown or its key is missing."""
-        self._configured()
+        self._get_configured()
 
-    def for_operation(self, operation: Operation) -> Model:
-        metered = [MeteredModel(configured, operation) for configured in self._configured()]
+    def create_for_operation(self, operation: Operation) -> Model:
+        metered = [MeteredModel(configured, operation) for configured in self._get_configured()]
         if len(metered) == 1:
             return metered[0]
         return FallbackModel(*metered, fallback_on=(ModelAPIError, AiError))
 
-    def call_settings(self, *, stream: bool) -> ModelSettings:
+    def build_call_settings(self, *, stream: bool) -> ModelSettings:
         settings = ModelSettings(
             timeout=self._settings.ai_attempt_timeout_seconds, max_retries=self._settings.ai_max_retries
         )
@@ -166,7 +166,7 @@ class AiModels:
             settings["request_timeout"] = self._settings.ai_call_timeout_seconds
         return settings
 
-    def _configured(self) -> list[ConfiguredModel]:
+    def _get_configured(self) -> list[ConfiguredModel]:
         if self._models is None:
             self._models = self._create()
         return self._models
@@ -179,10 +179,10 @@ class AiModels:
     def _create_model(self, spec: str) -> ConfiguredModel:
         provider, _, name = spec.partition(":")
         builders: dict[str, tuple[str, Callable[[str], Model]]] = {
-            "openai": (self._settings.openai_api_key, self._openai_responses),
-            "openai-chat": (self._settings.openai_api_key, self._openai_chat),
-            "openrouter": (self._settings.openrouter_api_key, self._openrouter),
-            "google": (self._settings.google_api_key, self._google),
+            "openai": (self._settings.openai_api_key, self._create_openai_responses),
+            "openai-chat": (self._settings.openai_api_key, self._create_openai_chat),
+            "openrouter": (self._settings.openrouter_api_key, self._create_openrouter),
+            "google": (self._settings.google_api_key, self._create_google),
         }
         if provider not in builders or not name:
             raise AiConfigurationError(f"Unknown model {spec!r}, expected provider:model with {', '.join(builders)}")
@@ -195,18 +195,18 @@ class AiModels:
         except UserError as exc:
             raise AiConfigurationError(f"The model {spec!r} is not valid: {exc}") from exc
 
-    def _openai_provider(self) -> OpenAIProvider:
+    def _create_openai_provider(self) -> OpenAIProvider:
         return OpenAIProvider(
             base_url=self._settings.openai_base_url or OPENAI_URL, api_key=self._settings.openai_api_key
         )
 
-    def _openai_responses(self, name: str) -> Model:
-        return OpenAIResponsesModel(name, provider=self._openai_provider())
+    def _create_openai_responses(self, name: str) -> Model:
+        return OpenAIResponsesModel(name, provider=self._create_openai_provider())
 
-    def _openai_chat(self, name: str) -> Model:
-        return OpenAIChatModel(name, provider=self._openai_provider())
+    def _create_openai_chat(self, name: str) -> Model:
+        return OpenAIChatModel(name, provider=self._create_openai_provider())
 
-    def _openrouter(self, name: str) -> Model:
+    def _create_openrouter(self, name: str) -> Model:
         provider = OpenRouterProvider(
             base_url=self._settings.openrouter_base_url or OPENROUTER_URL, api_key=self._settings.openrouter_api_key
         )
@@ -221,7 +221,7 @@ class AiModels:
             settings=OpenRouterModelSettings(openrouter_provider=routing),
         )
 
-    def _google(self, name: str) -> Model:
+    def _create_google(self, name: str) -> Model:
         provider = GoogleProvider(
             api_key=self._settings.google_api_key, base_url=self._settings.google_base_url or None
         )
