@@ -63,8 +63,8 @@ class DelayedRetryPolicy:
             raise ValueError(f"At most {MAX_RETRIES} retries are allowed")
         self.queue_name = queue_name
         self.dlq_name = f"{queue_name}.dlq"
-        self._delays = tuple(_milliseconds(delay) for delay in delays)
-        self._arguments = {"x-message-ttl": _milliseconds(message_ttl)} if message_ttl else None
+        self._delays = tuple(_to_milliseconds(delay) for delay in delays)
+        self._arguments = {"x-message-ttl": _to_milliseconds(message_ttl)} if message_ttl else None
 
     async def declare(self, channel: AbstractChannel) -> AbstractQueue:
         """Create the main, retry and dead-letter queues and return the main one."""
@@ -73,7 +73,7 @@ class DelayedRetryPolicy:
             await self._limit_old_dead_letters(channel, dead_letters)
         for delay in self._delays:
             await channel.declare_queue(
-                self._retry_queue(delay),
+                self._get_retry_queue_name(delay),
                 durable=True,
                 arguments={
                     "x-message-ttl": delay,
@@ -104,7 +104,10 @@ class DelayedRetryPolicy:
             )
             if retry_count < len(self._delays):
                 await self._publish(
-                    channel, message, self._retry_queue(self._delays[retry_count]), {RETRY_HEADER: retry_count + 1}
+                    channel,
+                    message,
+                    self._get_retry_queue_name(self._delays[retry_count]),
+                    {RETRY_HEADER: retry_count + 1},
                 )
             else:
                 await self._move_to_dlq(channel, message, type(error).__name__, retry_count)
@@ -132,7 +135,7 @@ class DelayedRetryPolicy:
             await _publish_copy(channel, copy, self.dlq_name)
             await message.ack()
 
-    def _retry_queue(self, delay: int) -> str:
+    def _get_retry_queue_name(self, delay: int) -> str:
         return f"{self.queue_name}.retry.{delay}ms"
 
     async def _move_to_dlq(
@@ -183,5 +186,5 @@ async def _publish_copy(channel: AbstractChannel, copy: Message, queue_name: str
         raise ConnectionError("Queue transfer requires publisher confirms")
 
 
-def _milliseconds(delay: timedelta) -> int:
+def _to_milliseconds(delay: timedelta) -> int:
     return int(delay.total_seconds() * 1000)
