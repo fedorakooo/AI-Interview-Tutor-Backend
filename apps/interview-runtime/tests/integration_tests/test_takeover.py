@@ -5,7 +5,7 @@ from uuid import UUID, uuid4
 import pytest
 import pytest_asyncio
 from redis.asyncio import Redis
-from src.app.storage import Storage, postgres_storage
+from src.app.storage import Storage, create_postgres_storage
 from src.application.dtos.message_completed import MessageCompleted
 from src.config import PostgresSettings
 from src.domain.entities.interview_connection import InterviewConnection
@@ -59,7 +59,7 @@ async def redis() -> AsyncIterator[Redis]:
 @pytest_asyncio.fixture
 async def instances(postgres: Storage, redis: Redis) -> AsyncIterator[tuple[Instance, Instance]]:
     context = build_context()
-    second_storage = postgres_storage(create_engine(PostgresSettings()))
+    second_storage = create_postgres_storage(create_engine(PostgresSettings()))
     await redis.delete(lock_key(context))
     yield Instance(context, postgres, redis), Instance(context, second_storage, redis)
     await redis.delete(lock_key(context))

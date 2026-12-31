@@ -23,7 +23,7 @@ from src.domain.exceptions.session_errors import (
 from src.domain.interfaces.repositories.interview_event_repository import IInterviewEventRepository
 from src.infrastructure.mappers.session_event_row_mapper import SessionEventRowMapper
 from src.infrastructure.postgres.errors import is_unique_violation, storage_errors
-from src.infrastructure.postgres.json_document import storable
+from src.infrastructure.postgres.json_document import replace_zero_characters
 from src.infrastructure.postgres.statements import insert_messages
 from src.infrastructure.postgres.tables import session_events, sessions
 
@@ -43,7 +43,7 @@ class InterviewEventRepository(IInterviewEventRepository):
     async def require_epoch(self, session_id: UUID, epoch: int) -> None:
         with storage_errors():
             async with self._engine.connect() as connection:
-                refusal = await self._refusal(connection, session_id, epoch)
+                refusal = await self._find_refusal(connection, session_id, epoch)
         if refusal is not None:
             raise refusal
 
@@ -55,7 +55,7 @@ class InterviewEventRepository(IInterviewEventRepository):
                 async with self._engine.begin() as connection:
                     # Only a connection creates the row of a session, so a late write cannot bring an erased one back.
                     if await connection.scalar(self.touch_session(session_id, epoch, events)) is None:
-                        raise await self._refusal(connection, session_id, epoch) or SessionReplacedError()
+                        raise await self._find_refusal(connection, session_id, epoch) or SessionReplacedError()
                     if events:
                         await connection.execute(self.insert_events(events))
                     if messages:
@@ -111,14 +111,16 @@ class InterviewEventRepository(IInterviewEventRepository):
     @staticmethod
     def insert_events(events: Sequence[SessionEvent]) -> Insert:
         rows = [SessionEventRowMapper.to_row(event) for event in events]
-        return insert(session_events).values([{**row, "payload": storable(row["payload"])} for row in rows])
+        return insert(session_events).values(
+            [{**row, "payload": replace_zero_characters(row["payload"])} for row in rows]
+        )
 
     @staticmethod
     def select_events(session_id: UUID) -> Select:
         return select(session_events).where(session_events.c.session_id == session_id).order_by(session_events.c.seq)
 
     @staticmethod
-    async def _refusal(connection: AsyncConnection, session_id: UUID, epoch: int) -> SessionError | None:
+    async def _find_refusal(connection: AsyncConnection, session_id: UUID, epoch: int) -> SessionError | None:
         query = select(sessions.c.connection_epoch, sessions.c.erased_at).where(sessions.c.session_id == session_id)
         row = (await connection.execute(query)).one_or_none()
         if row is not None and row.erased_at is not None:

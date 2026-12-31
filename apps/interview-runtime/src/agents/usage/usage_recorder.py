@@ -27,7 +27,7 @@ class UsageRecorder(IUsageRecorder):
                 # operation would make them one, so every call gets its own id once, and only its message is repeated.
                 event_id=uuid4(),
                 occurred_at=self._clock(),
-                correlation_id=CoreEventBuilder.correlation_id(operation.session_id),
+                correlation_id=CoreEventBuilder.build_correlation_id(operation.session_id),
                 workspace_id=operation.workspace_id,
                 session_id=operation.session_id,
                 agent=call.agent,

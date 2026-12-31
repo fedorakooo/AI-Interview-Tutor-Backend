@@ -30,9 +30,9 @@ def render_evaluator_context(template: InterviewTemplate, target: FocusArea) -> 
         f"Target focus id: {target.id}",
         f"Skill: {target.skill} (expected level: {target.expected_level})",
         f"What the interview wants to find out: {target.what_to_learn or target.skill}",
-        f"Strong signals: {_join(target.strong_signals)}",
-        f"Weak signals: {_join(target.weak_signals)}",
-        f"Subtopics: {_join(target.must_cover)}",
+        f"Strong signals: {_join_or_none(target.strong_signals)}",
+        f"Weak signals: {_join_or_none(target.weak_signals)}",
+        f"Subtopics: {_join_or_none(target.must_cover)}",
         "",
         "Other topics that the answer may also give evidence for:",
     ]
@@ -40,8 +40,8 @@ def render_evaluator_context(template: InterviewTemplate, target: FocusArea) -> 
         if focus.id == target.id:
             continue
         lines.append(
-            f"- {focus.id}: {focus.skill}; strong: {_join(focus.strong_signals)}; "
-            f"weak: {_join(focus.weak_signals)}; subtopics: {_join(focus.must_cover)}"
+            f"- {focus.id}: {focus.skill}; strong: {_join_or_none(focus.strong_signals)}; "
+            f"weak: {_join_or_none(focus.weak_signals)}; subtopics: {_join_or_none(focus.must_cover)}"
         )
     lines.append("")
     lines.append(
@@ -52,5 +52,5 @@ def render_evaluator_context(template: InterviewTemplate, target: FocusArea) -> 
     return "\n".join(lines)
 
 
-def _join(items: tuple[str, ...]) -> str:
+def _join_or_none(items: tuple[str, ...]) -> str:
     return "; ".join(items) if items else "none"
