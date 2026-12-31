@@ -10,7 +10,7 @@ MODEL_PREFIXES = {
 }
 
 
-def _selected(settings: Settings) -> LLMConfig:
+def _get_selected_llm(settings: Settings) -> LLMConfig:
     return {
         LLMProvider.OPENAI: settings.openai_llm,
         LLMProvider.OPENROUTER: settings.openrouter_llm,
@@ -31,11 +31,11 @@ def create_models(settings: Settings) -> AiModels:
             if address
         }
     )
-    primary = f"{MODEL_PREFIXES[settings.llm_provider]}:{_selected(settings).model}"
+    primary = f"{MODEL_PREFIXES[settings.llm_provider]}:{_get_selected_llm(settings).model}"
     models = AiModels([primary, *settings.analyze_llm_fallback_models.split(",")], providers)
     models.ensure_configured()
     return models
 
 
 def analysis_temperature(settings: Settings) -> float:
-    return settings.analyze_llm_temperature or _selected(settings).temperature
+    return settings.analyze_llm_temperature or _get_selected_llm(settings).temperature
