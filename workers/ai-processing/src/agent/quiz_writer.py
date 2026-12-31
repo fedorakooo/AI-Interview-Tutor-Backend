@@ -80,7 +80,7 @@ class QuizWriter(IQuizWriter):
             self._models,
             name="quiz_writer",
             instructions=INSTRUCTIONS,
-            output_type=_schema_with(quiz.question_count),
+            output_type=_create_schema(quiz.question_count),
             temperature=0.5,
         )
         try:
@@ -96,7 +96,7 @@ class QuizWriter(IQuizWriter):
         return WrittenQuiz(questions, PROMPT_VERSION, name_author(result.calls), result.calls)
 
 
-def _schema_with(question_count: int) -> type[QuizSchema]:
+def _create_schema(question_count: int) -> type[QuizSchema]:
     """Too few questions break this schema, so the model is asked again. Surplus ones are allowed and cut off later."""
     questions = Field(min_length=question_count, max_length=max(MAX_QUESTIONS, question_count))
     return create_model("QuizSchema", __base__=QuizSchema, questions=(list[QuestionSchema], questions))
