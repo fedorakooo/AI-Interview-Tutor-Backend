@@ -1,5 +1,3 @@
-"""Platform Core owns the plans: the platform team assigns them, and the seats limit an organization."""
-
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 

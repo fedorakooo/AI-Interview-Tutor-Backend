@@ -1,5 +1,3 @@
-"""Core loads the system templates after its start, and an organization publishes its own ones."""
-
 from typing import Any
 
 from api_client import ApiClient, wait_until

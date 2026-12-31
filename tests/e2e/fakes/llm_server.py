@@ -1,13 +1,3 @@
-"""Deterministic replacement for the OpenAI API.
-
-It implements only what the services call: chat completions with a JSON schema (analyze-service), and responses
-with an output tool, a JSON schema or streamed text (platform-core, interview-service, ai-processing-service).
-A reply depends only on the request and on scenario.py.
-A request that does not match the scenario gets HTTP 400 and is listed at GET /unexpected.
-GET /calls lists the usage of every reply that was sent to the end.
-GET /interview-requests lists the level and the language of every request about a question of an interview.
-"""
-
 import json
 import re
 import time
@@ -200,6 +190,12 @@ def record_call(model: str) -> None:
 
 
 class LlmHandler(FakeHandler):
+    """Replaces the OpenAI API. A reply depends only on the request and on scenario.py.
+
+    A request outside the scenario gets HTTP 400 and is listed at GET /unexpected. GET /calls lists the usage of every
+    finished reply. GET /interview-requests lists the level and the language of every question request.
+    """
+
     def do_GET(self) -> None:
         if self.path == "/health":
             self.send_json({"status": "ok"})

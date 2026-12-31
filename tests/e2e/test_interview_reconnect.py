@@ -1,5 +1,3 @@
-"""An interview about a template of an organization that loses its connection twice, up to its report."""
-
 from typing import Any
 from uuid import uuid4
 

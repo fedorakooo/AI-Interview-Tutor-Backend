@@ -1,5 +1,3 @@
-"""Core creates an interview, and the first connection of Interview Runtime reads its context from Core."""
-
 from typing import Any
 from uuid import uuid4
 

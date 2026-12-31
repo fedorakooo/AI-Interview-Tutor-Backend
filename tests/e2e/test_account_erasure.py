@@ -1,5 +1,3 @@
-"""A deleted account leaves nothing personal in any database schema, in the storage of the files and in Redis."""
-
 import os
 import socket
 from collections import Counter

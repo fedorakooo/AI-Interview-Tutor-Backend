@@ -1,5 +1,4 @@
 #!/usr/bin/env bash
-# Runs tests/e2e against a disposable Compose stack. See tests/e2e/README.md.
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 
