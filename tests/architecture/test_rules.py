@@ -1,5 +1,3 @@
-"""Every rule has an example of broken code, so a rule that stops working is noticed."""
-
 from collections.abc import Callable
 from pathlib import Path
 
