@@ -81,3 +81,27 @@ async def test_error_text_is_not_logged(caplog: pytest.LogCaptureFixture) -> Non
 def test_more_than_three_retries_are_refused() -> None:
     with pytest.raises(ValueError, match="At most 3"):
         DelayedRetryPolicy("orders", delays=[timedelta(seconds=1)] * 4)
+
+
+@pytest.mark.parametrize("error", [ValueError(), RejectedMessageError("invalid")])
+async def test_missing_confirm_never_acknowledges_original(error: Exception) -> None:
+    channel, message = AsyncMock(), incoming()
+    channel.default_exchange.publish.return_value = None
+    with pytest.raises(ConnectionError):
+        await POLICY.process(channel, message, AsyncMock(side_effect=error))
+    message.ack.assert_not_awaited()
+
+
+async def test_old_dead_letter_waits_for_a_bounded_mandatory_confirm() -> None:
+    channel, message = AsyncMock(), incoming()
+    message.expiration = None
+    channel.declare_queue.return_value.get.side_effect = [message, None]
+    channel.default_exchange.publish.side_effect = TimeoutError
+    with pytest.raises(TimeoutError):
+        await POLICY.declare(channel)
+    assert channel.default_exchange.publish.await_args.kwargs == {
+        "routing_key": "orders.dlq",
+        "mandatory": True,
+        "timeout": 10,
+    }
+    message.ack.assert_not_awaited()
