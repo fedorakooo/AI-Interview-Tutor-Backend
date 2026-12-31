@@ -37,5 +37,5 @@ def create_models(settings: Settings) -> AiModels:
     return models
 
 
-def analysis_temperature(settings: Settings) -> float:
+def get_analysis_temperature(settings: Settings) -> float:
     return settings.analyze_llm_temperature or _get_selected_llm(settings).temperature

@@ -1,6 +1,6 @@
 import pytest
 from ai_providers import AiConfigurationError, AiModels, AiProviderSettings
-from src.agent.models import analysis_temperature, create_models
+from src.agent.models import create_models, get_analysis_temperature
 from src.config import Settings
 
 KEYS = {"OPENAI_API_KEY": "stub", "OPENROUTER_API_KEY": "stub", "GOOGLE_API_KEY": "stub"}
@@ -74,6 +74,6 @@ def test_a_missing_key_fails_at_start(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 def test_the_temperature_of_the_analysis_has_priority(monkeypatch: pytest.MonkeyPatch) -> None:
-    assert analysis_temperature(settings_of(monkeypatch)) == 0.2
+    assert get_analysis_temperature(settings_of(monkeypatch)) == 0.2
     monkeypatch.setenv("ANALYZE_LLM__TEMPERATURE", "0.4")
-    assert analysis_temperature(Settings()) == 0.4
+    assert get_analysis_temperature(Settings()) == 0.4
