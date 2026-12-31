@@ -1,5 +1,4 @@
 import asyncio
-import contextlib
 import logging
 from collections.abc import Sequence
 from datetime import timedelta
@@ -57,12 +56,19 @@ class EmailConsumer:
                 logger.warning("Consumer failed failures=%s error=%s", failures, details)
             await asyncio.sleep(min(2**failures, 10))
 
-    async def stop(self, task: asyncio.Task[None]) -> None:
-        """Cancel the task between two messages, so a restart does not interrupt an email that is being sent."""
-        async with self._is_busy:
+    async def stop(self, task: asyncio.Task[None], *, grace_seconds: float = 60) -> None:
+        """Allow the current attempt to finish within the delivery reservation, then cancel the consumer."""
+        try:
+            async with asyncio.timeout(grace_seconds):
+                await self._is_busy.acquire()
+                self._is_busy.release()
+        except TimeoutError:
+            logger.warning("Email delivery exceeded the shutdown grace period")
+        finally:
             task.cancel()
-        with contextlib.suppress(asyncio.CancelledError):
-            await task
+            await asyncio.wait((task,))
+            if not task.cancelled():
+                task.result()
 
     async def _consume(self) -> None:
         connection = await aio_pika.connect(
