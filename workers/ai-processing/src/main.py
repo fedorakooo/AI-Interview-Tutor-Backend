@@ -1,9 +1,9 @@
 import asyncio
 import logging
-import signal
 
 from ai_providers import AiModels
 from contracts.messaging import QuizAnswerCheckRequested, QuizRequested, ReportTextsRequested, TextRequested
+from contracts.messaging.worker_consumer import run_consumers
 
 from src.adapters.event_publisher import EventPublisher
 from src.adapters.platform_core import PlatformCoreTasks, create_client
@@ -43,13 +43,8 @@ async def main(settings: Settings) -> None:
         check_answer = CheckQuizAnswer(tasks, AnswerChecker(quiz_models), publisher)
         quizzes = TaskConsumer(queues, queues.quiz_writer_queue_name, QuizRequested, write_quiz)
         answers = TaskConsumer(queues, queues.quiz_checker_queue_name, QuizAnswerCheckRequested, check_answer)
-        task = asyncio.gather(reports.run(), texts.run(), quizzes.run(), answers.run())
-        for name in (signal.SIGINT, signal.SIGTERM):
-            asyncio.get_running_loop().add_signal_handler(name, task.cancel)
         try:
-            await task
-        except asyncio.CancelledError:
-            logging.getLogger(__name__).info("The worker is stopped")
+            await run_consumers(reports.run, texts.run, quizzes.run, answers.run)
         finally:
             await publisher.close()
 

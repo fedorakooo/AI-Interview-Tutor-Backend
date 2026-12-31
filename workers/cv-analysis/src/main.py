@@ -1,6 +1,7 @@
 import asyncio
 import logging
-import signal
+
+from contracts.messaging.worker_consumer import run_consumers
 
 from src.adapters.file_storage import S3FileStorage
 from src.adapters.job_consumer import JobConsumer
@@ -28,13 +29,9 @@ async def main(settings: Settings) -> None:
         publisher,
         settings.s3_settings.cv_max_upload_bytes,
     )
-    task = asyncio.create_task(JobConsumer(settings.rabbitmq_settings, analyze_cv).run())
-    for name in (signal.SIGINT, signal.SIGTERM):
-        asyncio.get_running_loop().add_signal_handler(name, task.cancel)
+    consumer = JobConsumer(settings.rabbitmq_settings, analyze_cv)
     try:
-        await task
-    except asyncio.CancelledError:
-        logging.getLogger(__name__).info("The worker is stopped")
+        await run_consumers(consumer.run)
     finally:
         await publisher.close()
 

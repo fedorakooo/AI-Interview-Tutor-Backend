@@ -1,9 +1,8 @@
 import asyncio
 import logging
-import signal
-from contextlib import ExitStack
 
 import asyncpg
+from contracts.messaging.worker_consumer import shutdown_signal
 
 from src.adapters.delivery_repository import PostgresDeliveryRepository
 from src.adapters.email_consumer import EmailConsumer
@@ -51,21 +50,7 @@ async def main(settings: Settings) -> None:
 
 
 async def run_consumer(consumer: EmailConsumer) -> None:
-    loop = asyncio.get_running_loop()
-    stopped: asyncio.Future[None] = loop.create_future()
-
-    def request_stop() -> None:
-        if not stopped.done():
-            stopped.set_result(None)
-
-    with ExitStack() as handlers:
-        for name in (signal.SIGINT, signal.SIGTERM):
-            try:
-                loop.add_signal_handler(name, request_stop)
-            except NotImplementedError:
-                # On Windows asyncio.run handles Ctrl+C by cancelling main.
-                break
-            handlers.callback(loop.remove_signal_handler, name)
+    with shutdown_signal() as stopped:
         task = asyncio.create_task(consumer.run())
         try:
             await asyncio.wait((task, stopped), return_when=asyncio.FIRST_COMPLETED)

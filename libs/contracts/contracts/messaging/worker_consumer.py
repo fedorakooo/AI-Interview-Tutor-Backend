@@ -1,6 +1,8 @@
 import asyncio
 import logging
-from collections.abc import Awaitable, Callable, Coroutine
+import signal
+from collections.abc import Awaitable, Callable, Coroutine, Iterator
+from contextlib import ExitStack, contextmanager
 from typing import Any
 
 from aio_pika.abc import AbstractIncomingMessage, AbstractQueue
@@ -42,3 +44,36 @@ async def consume_parallel(
         # A closed channel can end iteration normally. TaskGroup would wait for stale jobs.
         for task in active:
             task.cancel()
+
+
+@contextmanager
+def shutdown_signal() -> Iterator[asyncio.Future[None]]:
+    """Listen until worker cleanup finishes, including repeated stop signals."""
+    loop = asyncio.get_running_loop()
+    stopped: asyncio.Future[None] = loop.create_future()
+
+    def request_stop() -> None:
+        if not stopped.done():
+            stopped.set_result(None)
+
+    with ExitStack() as handlers:
+        for name in (signal.SIGINT, signal.SIGTERM):
+            try:
+                loop.add_signal_handler(name, request_stop)
+            except NotImplementedError:
+                # On Windows asyncio.run handles Ctrl+C by cancelling main.
+                break
+            handlers.callback(loop.remove_signal_handler, name)
+        yield stopped
+
+
+async def run_consumers(*consumers: Callable[[], Coroutine[Any, Any, None]]) -> None:
+    """Stop all subscriptions together and join them before the worker closes its publisher."""
+    with shutdown_signal() as stopped:
+        async with asyncio.TaskGroup() as group:
+            tasks = [group.create_task(consume()) for consume in consumers]
+            await asyncio.wait([stopped, *tasks], return_when=asyncio.FIRST_COMPLETED)
+            if not stopped.done():
+                raise RuntimeError("Consumer exited unexpectedly")
+            for task in tasks:
+                task.cancel()
