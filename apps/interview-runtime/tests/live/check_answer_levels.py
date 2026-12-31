@@ -1,8 +1,3 @@
-"""Check the levels of the control answers against the configured models. It costs money, so no test suite runs it.
-
-Run from apps/interview-runtime with a provider key: python -m tests.live.check_answer_levels
-"""
-
 import asyncio
 from dataclasses import dataclass, replace
 

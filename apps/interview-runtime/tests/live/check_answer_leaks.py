@@ -1,8 +1,3 @@
-"""Check the control set against the configured models. It costs money, so no test suite runs it.
-
-Run from apps/interview-runtime with a provider key: python -m tests.live.check_answer_leaks
-"""
-
 import asyncio
 from dataclasses import replace
 
