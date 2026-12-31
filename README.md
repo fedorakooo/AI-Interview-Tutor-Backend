@@ -152,11 +152,15 @@ Use `make format` to apply formatting. The check targets leave source files unch
 
 ## Documentation
 
-Use the [documentation index](docs/index.md), [glossary](GLOSSARY.md) and
+Use the [project map](CLAUDE.md), [coding rules](AGENTS.md#naming-and-structure), [documentation index](docs/index.md), [glossary](GLOSSARY.md) and
 [WebSocket protocol](apps/interview-runtime/src/api/v1/schemas/interview_protocol.py).
 The [migration plan](docs/migration-plan.md#ход-работ) tracks unfinished work and verification.
 
 `bash scripts/run_failures.sh` kills every service in the middle of an interview and checks that nothing is lost or charged twice. `bash scripts/run_load.sh` measures many interviews at the same time, see the [results](docs/load-test.md).
+
+`scripts/release/build_images.sh <version> [service...]` builds `$IMAGE_REGISTRY/<service>:<version>`, by default under `ai-interview-tutor`, and publishes nothing.
+
+`scripts/cv_comparison/run.sh openai|openrouter|google` compares CV analysis with the former LangChain version in Docker. The replies come from a local server. With `--live` the synthetic CVs go to the provider, with the key from the environment. The results stay in `cv-comparison-results`.
 
 ## Operations
 
@@ -171,12 +175,26 @@ The [migration plan](docs/migration-plan.md#ход-работ) tracks unfinished
 
 They work with the Compose project `ai-interview-tutor`. Set `COMPOSE_PROJECT_NAME` for a stack with another name.
 
+- `backup.sh <file> [--check]` leaves out the CV files, which are in S3. The copy holds personal data, so encrypt it and
+  delete it after the retention period of the backups.
+- `restore.sh <file> --yes` needs a stack where only PostgreSQL runs. The copy must come from the same or an older version
+  of the application, because migrations only go forward.
+- `files.sh save|restore <file.tar>` needs a running Platform Core, which has the storage settings. To move the files to
+  another storage, save them, change `S3_*`, start the stack and restore them. The archive holds personal data.
+- `trace_interview.sh <session id>` prints no texts and no addresses.
+
 ### Monitoring
 
 Nothing runs `monitor.sh` by itself, so schedule it on the server. It prints a line with `ALERT` for every problem and ends
 with the code 1. It notices a service that does not run, a message in a dead letter queue, a queue without a consumer,
 messages that are not sent for 2 minutes and reports that are not ready after 10 minutes. The argument is the period in
 minutes for the logs, so make it a little longer than the time between two runs.
+
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `MONITOR_SERVICES` | The applications, PostgreSQL, Redis and RabbitMQ | Services that must run |
+| `MAX_OUTBOX_AGE` | 120 | Age of the oldest unsent message in seconds |
+| `MAX_REPORT_AGE` | 600 | Age of the oldest unfinished report in seconds |
 
 With cron, `MAILTO` gets the output of a run only when the check fails:
 
