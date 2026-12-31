@@ -1,5 +1,3 @@
-"""An interview about the gaps of the profile: a rule chooses the topics and the person sees why."""
-
 import json
 from typing import Any
 from uuid import UUID, uuid4

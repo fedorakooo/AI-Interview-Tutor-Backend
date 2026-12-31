@@ -1,8 +1,6 @@
 class TokenError(Exception):
     """Base exception for token errors."""
 
-    pass
-
 
 class InvalidTokenError(TokenError):
     """Exception raised when a token is invalid."""

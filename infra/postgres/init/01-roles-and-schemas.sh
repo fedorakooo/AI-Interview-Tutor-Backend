@@ -1,6 +1,4 @@
 #!/bin/bash
-# Creates the database roles and schemas. The postgres image runs this only when the data volume is empty.
-# The migrator role owns every table, so row-level security applies to the application roles.
 set -eo pipefail
 
 : "${POSTGRES_MIGRATOR_PASSWORD:?}" "${POSTGRES_CORE_APP_PASSWORD:?}"
@@ -14,6 +12,7 @@ psql --no-psqlrc --set ON_ERROR_STOP=1 --single-transaction \
 \getenv interview_app_password POSTGRES_INTERVIEW_APP_PASSWORD
 \getenv notification_app_password POSTGRES_NOTIFICATION_APP_PASSWORD
 
+-- The migrator owns every table, so row-level security applies to the application roles.
 CREATE ROLE migrator LOGIN PASSWORD :'migrator_password';
 CREATE ROLE core_app LOGIN PASSWORD :'core_app_password';
 CREATE ROLE core_service LOGIN PASSWORD :'core_service_password';

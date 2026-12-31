@@ -1,5 +1,3 @@
-"""create_env.sh must give a complete .env that Compose can read, and never touch an existing one."""
-
 import re
 import subprocess
 from pathlib import Path

@@ -76,14 +76,15 @@ class FinishAccountDeletions:
     async def _finish(self, deletion: AccountDeletion, uow: IdentityUnitOfWork) -> None:
         now = self._clock()
         for step in self._steps:
-            if not await step.is_finished(deletion.user_id, uow):
-                if deletion.requested_at < now - EXPECTED_DURATION:
-                    logger.error(
-                        "Account deletion is stuck deletion_id=%s step=%s requested_at=%s",
-                        deletion.id,
-                        type(step).__name__,
-                        deletion.requested_at,
-                    )
-                return
+            if await step.is_finished(deletion.user_id, uow):
+                continue
+            if deletion.requested_at < now - EXPECTED_DURATION:
+                logger.error(
+                    "Account deletion is stuck deletion_id=%s step=%s requested_at=%s",
+                    deletion.id,
+                    type(step).__name__,
+                    deletion.requested_at,
+                )
+            return
         await uow.deletions.complete(deletion.id, now)
         logger.info("Account deletion completed deletion_id=%s", deletion.id)

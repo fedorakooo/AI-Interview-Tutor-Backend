@@ -1,11 +1,4 @@
 #!/usr/bin/env bash
-# Compares CV analysis before and after the move from LangChain to libs/ai_providers. Needs only Docker.
-#
-#   scripts/cv_comparison/run.sh openai          replies come from a local server, no key is needed
-#   scripts/cv_comparison/run.sh openai --live   the synthetic CVs go to the provider, the key comes from the
-#                                                environment: OPENAI_API_KEY, OPENROUTER_API_KEY or GOOGLE_API_KEY
-#
-# More arguments go to compare.py, for example --model gpt-4o. The results stay in cv-comparison-results.
 set -euo pipefail
 
 provider="${1:?usage: run.sh openai|openrouter|google [--live] [--model NAME]}"

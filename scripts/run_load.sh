@@ -1,5 +1,4 @@
 #!/usr/bin/env bash
-# Runs the load test of tests/load against a disposable Compose stack, the one of the e2e suite.
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 

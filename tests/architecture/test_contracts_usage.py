@@ -1,5 +1,3 @@
-"""A name lives in ``contracts`` only while two components need it. A name of one component belongs to its own code."""
-
 import ast
 from collections import defaultdict
 from collections.abc import Iterable, Mapping
@@ -48,11 +46,12 @@ class Contracts:
         """Return the definitions that the code names, directly or as an attribute of an imported module."""
         used = set()
         for node in ast.walk(tree):
-            if isinstance(node, ast.Name | ast.Attribute):
-                first, *rest = ast.unparse(node).split(".")
-                target = ".".join([imported.get(first, f"{module}.{first}"), *rest])
-                if (found := self.resolve(target)) in self.definitions:
-                    used.add(found)
+            if not isinstance(node, ast.Name | ast.Attribute):
+                continue
+            first, *rest = ast.unparse(node).split(".")
+            target = ".".join([imported.get(first, f"{module}.{first}"), *rest])
+            if (found := self.resolve(target)) in self.definitions:
+                used.add(found)
         return used
 
     def find_related(self) -> dict[str, set[str]]:

@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# Stands for Docker with a running stack. $STAND holds the answers:
+set -euo pipefail
+# The folder holds the answers:
 #   containers       lines "service|status", the newest container first
 #   queues, outbox   the answers of RabbitMQ and PostgreSQL
 #   late             the number of late reports
 #   <service>.log    the log of a service
-set -euo pipefail
 cd "$STAND"
 command="$*"
 case "$1" in

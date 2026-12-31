@@ -13,7 +13,6 @@ class ITokenHandler(ABC):
         expire_minutes: float,
     ) -> str:
         """Encodes the given payload into a JWT token."""
-        pass
 
     @abstractmethod
     def decode_jwt(
@@ -21,4 +20,3 @@ class ITokenHandler(ABC):
         token: str | bytes,
     ) -> AccessTokenPayload | RefreshTokenPayload:
         """Decodes the given JWT and returns its payload."""
-        pass

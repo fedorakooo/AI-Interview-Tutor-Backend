@@ -37,11 +37,12 @@ def render_evaluator_context(template: InterviewTemplate, target: FocusArea) -> 
         "Other topics that the answer may also give evidence for:",
     ]
     for focus in template.criteria:
-        if focus.id != target.id:
-            lines.append(
-                f"- {focus.id}: {focus.skill}; strong: {_join(focus.strong_signals)}; "
-                f"weak: {_join(focus.weak_signals)}; subtopics: {_join(focus.must_cover)}"
-            )
+        if focus.id == target.id:
+            continue
+        lines.append(
+            f"- {focus.id}: {focus.skill}; strong: {_join(focus.strong_signals)}; "
+            f"weak: {_join(focus.weak_signals)}; subtopics: {_join(focus.must_cover)}"
+        )
     lines.append("")
     lines.append(
         "Return evidence with the focus id, a level, the matched signals, verbatim quotes and short reasoning about "

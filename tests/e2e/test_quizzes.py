@@ -1,5 +1,3 @@
-"""A quiz goes through the worker twice, for its questions and for an open answer, and hides the solutions till then."""
-
 import json
 from typing import Any
 from uuid import uuid4

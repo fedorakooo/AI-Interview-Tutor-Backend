@@ -1,9 +1,3 @@
-"""Searches the logs of the services for secrets and personal data of the tests.
-
-scripts/run_e2e.sh calls it after the tests with the output of "docker compose logs" on stdin and the names of the
-services as arguments. It names the kind and the line of a finding and never prints the value.
-"""
-
 import json
 import re
 import sys

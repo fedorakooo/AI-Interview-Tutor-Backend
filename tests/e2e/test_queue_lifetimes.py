@@ -1,5 +1,3 @@
-"""RabbitMQ deletes the messages that can lead to a person after 7 days, also in the queues of an older version."""
-
 import os
 
 import httpx

@@ -1,5 +1,3 @@
-"""The result of an interview, and the verdicts that the rules must give for its variants."""
-
 import json
 from pathlib import Path
 from typing import Any

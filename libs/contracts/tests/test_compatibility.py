@@ -1,10 +1,3 @@
-"""Architecture rule 7: the current contracts read the messages that earlier versions sent.
-
-``message_samples`` holds bodies in the form that the services send, with invented values. The files are named
-``<contract>.v<version>[.<case>].json``. A stored sample never changes: a message that looks like it can still wait
-in a queue. When a contract changes, add a sample of the new form.
-"""
-
 import json
 from datetime import datetime
 from pathlib import Path
@@ -25,6 +18,8 @@ from contracts.messaging.cv_analysis import CVAnalysisJobMessage
 from contracts.messaging.envelope import EventEnvelope
 from pydantic import BaseModel, ValidationError, create_model
 
+# Bodies as the services send them, named <contract>.v<version>[.<case>].json. A stored sample never changes, because
+# such a message can still wait in a queue. Add a sample when a contract changes.
 SAMPLES = sorted(Path(__file__).with_name("message_samples").glob("*.json"))
 MODULES = (
     cv_analysis,

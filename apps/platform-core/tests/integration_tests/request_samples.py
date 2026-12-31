@@ -1,5 +1,3 @@
-"""Build a valid request for any operation from the OpenAPI schema, so a test can call a route that it does not know."""
-
 from typing import Any
 from uuid import uuid4
 

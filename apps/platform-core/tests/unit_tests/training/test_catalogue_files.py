@@ -1,5 +1,3 @@
-"""Checks the form of the system templates. Only an expert can check what they say."""
-
 from collections import Counter
 
 import pytest

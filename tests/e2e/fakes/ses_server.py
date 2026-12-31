@@ -1,5 +1,3 @@
-"""Test email sink that implements the SES SendEmail call and never delivers anything."""
-
 from urllib.parse import parse_qs, urlsplit
 
 from fakes.http import FakeHandler, serve

@@ -1,8 +1,3 @@
-"""Makes an account an administrator of the platform. No route can do it, so it needs access to the server.
-
-``python -m platform_core.make_administrator <username>``
-"""
-
 import argparse
 import asyncio
 
@@ -24,7 +19,10 @@ async def make_administrator(username: str) -> bool:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(prog="python -m platform_core.make_administrator")
+    parser = argparse.ArgumentParser(
+        prog="python -m platform_core.make_administrator",
+        description="Make an account an administrator of the platform. No route can do it.",
+    )
     parser.add_argument("username", help="the username of an existing account")
     username = parser.parse_args().username
     try:

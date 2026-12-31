@@ -1,5 +1,3 @@
-"""monitor.sh must end with an error and an ALERT line for everything that a person has to look at."""
-
 import os
 import shutil
 import subprocess

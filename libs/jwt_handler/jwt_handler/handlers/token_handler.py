@@ -32,12 +32,11 @@ class JWTTokenHandler(ITokenHandler):
             "iat": now,
         }
 
-        encoded = jwt.encode(
+        return jwt.encode(
             payload=to_encode,
             key=self.private_key,
             algorithm=self.algorithm,
         )
-        return encoded
 
     def decode_jwt(
         self,

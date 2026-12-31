@@ -42,10 +42,8 @@ class EvidenceRecorder:
         self, connection: InterviewConnection, events: list[SessionEvent], answer: CandidateMessage
     ) -> None:
         state = JournalFolder.fold(events)
-        question = next(
-            (state.messages[seq] for seq in sorted(state.messages, reverse=True) if seq < answer.seq),
-            None,
-        )
+        previous_seq = max((seq for seq in state.messages if seq < answer.seq), default=None)
+        question = state.messages[previous_seq] if previous_seq is not None else None
         if question is None or question.role != "interviewer" or question.kind not in ASKING_KINDS:
             return
 
@@ -87,14 +85,9 @@ class EvidenceRecorder:
 
         planner = InterviewPlanner(template)
         state = JournalFolder.fold([*events, *new_events])
-        # The planner keeps only the subtopics of the given topic. An equal name in two topics counts for the asked one.
-        others = tuple(topic for topic in result.covered_must_cover if topic not in focus.must_cover)
-        touched = [item.focus_id for item in items]
-        touched += [area.id for area in template.criteria if not set(others).isdisjoint(area.must_cover)]
-        for focus_id in dict.fromkeys([focus.id, *touched]):
-            status, count, covered = planner.coverage_after_answer(
-                state, focus_id, result.covered_must_cover if focus_id == focus.id else others
-            )
+        topics_by_focus = planner.topics_by_focus(focus, items, result.covered_must_cover)
+        for focus_id, topics in topics_by_focus.items():
+            status, count, covered = planner.coverage_after_answer(state, focus_id, topics)
             new_events.append(
                 FocusCoverageChanged(
                     event_id=uuid4(),

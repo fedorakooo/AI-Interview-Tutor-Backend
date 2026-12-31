@@ -1,5 +1,3 @@
-"""Scripted data shared by the tests and the fake LLM server."""
-
 from dataclasses import dataclass
 
 

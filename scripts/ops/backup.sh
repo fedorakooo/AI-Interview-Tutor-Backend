@@ -1,9 +1,4 @@
 #!/usr/bin/env bash
-# Saves PostgreSQL to a file. With --check the copy is restored next to the original, compared with it and removed.
-#
-# Usage: scripts/ops/backup.sh <file> [--check]
-# The copy holds personal data: keep it encrypted and delete it after the period of the backups.
-# The files of the CVs are in S3 and are not in the copy.
 source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
 [[ $# -ge 1 && "$1" != -* ]] || { echo "Usage: $0 <file> [--check]" >&2; exit 2; }
 file="$1" name="$(database_name)"

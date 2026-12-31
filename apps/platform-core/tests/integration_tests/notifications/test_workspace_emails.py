@@ -1,5 +1,3 @@
-"""The sender that an extension gets. The plan emails use it too."""
-
 from uuid import UUID, uuid4
 
 from contracts.messaging.send_email import EmailTemplate

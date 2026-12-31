@@ -1,5 +1,3 @@
-"""Interview Runtime dies while it writes a reply, and the interview goes on after its restart."""
-
 import time
 from collections import Counter
 from uuid import uuid4

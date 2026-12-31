@@ -1,5 +1,3 @@
-"""The reports of the interviews become the knowledge profile, and its gaps become an adaptive interview."""
-
 from typing import Any
 from uuid import uuid4
 

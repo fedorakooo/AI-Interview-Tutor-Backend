@@ -227,7 +227,8 @@ async def _serve_until_refused(
         with CancelScope(shield=True):
             await asyncio.gather(serving, watching, return_exceptions=True)
     if is_served:
-        return serving.result()
+        serving.result()
+        return
     refusal = watching.exception()
     # The refused write of a turn may have closed the socket already.
     if refusal is not None and websocket.application_state == WebSocketState.CONNECTED:

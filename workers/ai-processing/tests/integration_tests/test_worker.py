@@ -1,5 +1,3 @@
-"""The worker with a real broker. Only Platform Core and the model are replaced."""
-
 import asyncio
 import json
 from collections.abc import AsyncIterator

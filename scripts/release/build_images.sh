@@ -1,8 +1,4 @@
 #!/usr/bin/env bash
-# Builds the versioned images of the open edition and checks them. It publishes nothing.
-#
-# Usage: scripts/release/build_images.sh <version> [service...]
-# The images get the name $IMAGE_REGISTRY/<service>:<version>, by default ai-interview-tutor/<service>:<version>.
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/../.."
 

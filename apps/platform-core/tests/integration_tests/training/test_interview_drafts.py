@@ -1,5 +1,3 @@
-"""An interview from the description of a job: the text becomes topics, the person keeps some and starts."""
-
 import asyncio
 import logging
 from datetime import UTC, datetime, timedelta

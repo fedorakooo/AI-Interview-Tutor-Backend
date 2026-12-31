@@ -1,5 +1,3 @@
-"""The self-hosted installation counts the quizzes and never limits them."""
-
 import asyncio
 
 import pytest

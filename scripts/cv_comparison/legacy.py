@@ -1,5 +1,3 @@
-"""The LangChain implementation of CV analysis that was replaced by libs/ai_providers, kept only for comparison."""
-
 import asyncio
 from typing import Any
 

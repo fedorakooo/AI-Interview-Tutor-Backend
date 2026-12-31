@@ -1,5 +1,3 @@
-"""The copy of the personal data. The storage is in memory, and Interview Runtime is the fake of the reports."""
-
 import json
 import zipfile
 from collections.abc import AsyncIterator

@@ -1,5 +1,3 @@
-"""Uploads a CV and kills the process right after the commit, before anything is published. A test runs this file."""
-
 import asyncio
 import os
 import sys

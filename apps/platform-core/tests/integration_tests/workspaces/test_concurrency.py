@@ -1,8 +1,3 @@
-"""Parallel transactions on a real PostgreSQL.
-
-Every transaction waits between its checks and its changes, so without the locks they would all act on an old state.
-"""
-
 import asyncio
 from collections.abc import Awaitable, Callable
 from typing import Any

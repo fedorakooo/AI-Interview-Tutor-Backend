@@ -38,8 +38,12 @@ fix = true
 
 
 [tool.ruff.lint]
-select = ["E", "F", "I", "B", "UP"]
+select = ["E", "F", "I", "B", "UP", "N", "PIE", "RET"]
 ignore = ["B008"]
+
+[tool.ruff.lint.pep8-naming]
+# http.server calls the handlers by these names.
+extend-ignore-names = ["do_GET", "do_POST"]
 
 [tool.ruff.lint.isort]
 known-first-party = ["platform_core", "sample_extension"]

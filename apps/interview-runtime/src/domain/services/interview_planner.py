@@ -7,6 +7,7 @@ from src.domain.enums.message_kind import MessageKind
 from src.domain.value_objects.ask_focus import AskFocus
 from src.domain.value_objects.ask_intro import AskIntro
 from src.domain.value_objects.complete import Complete
+from src.domain.value_objects.evidence_item import EvidenceItem
 from src.domain.value_objects.focus_area import FocusArea
 from src.domain.value_objects.focus_coverage import FocusCoverage
 from src.domain.value_objects.interview_template import InterviewTemplate
@@ -41,6 +42,20 @@ class InterviewPlanner:
         kind = MessageKind.QUESTION if asked == 0 else MessageKind.FOLLOW_UP
         return AskFocus(focus_id=focus.id, kind=kind, custom_question_index=custom_index)
 
+    def topics_by_focus(
+        self, asked_focus: FocusArea, evidence: list[EvidenceItem], covered_topics: tuple[str, ...]
+    ) -> dict[str, tuple[str, ...]]:
+        # A shared subtopic counts only for the focus that was asked about.
+        side_topics = tuple(topic for topic in covered_topics if topic not in asked_focus.must_cover)
+        side_topic_names = set(side_topics)
+        topics = {asked_focus.id: covered_topics}
+        for item in evidence:
+            topics.setdefault(item.focus_id, side_topics)
+        for area in self._template.criteria:
+            if not side_topic_names.isdisjoint(area.must_cover):
+                topics.setdefault(area.id, side_topics)
+        return topics
+
     def coverage_after_answer(
         self, state: SessionState, focus_id: str, covered_topics: tuple[str, ...]
     ) -> tuple[CoverageStatus, int, tuple[str, ...]]:
@@ -50,7 +65,7 @@ class InterviewPlanner:
         for topic in covered_topics:
             if topic in focus.must_cover and topic not in covered:
                 covered.append(topic)
-        evidence_count = len([item for item in state.evidence if item.focus_id == focus_id])
+        evidence_count = sum(item.focus_id == focus_id for item in state.evidence)
         if evidence_count >= focus.min_evidence:
             status = CoverageStatus.COVERED
         elif self.questions_asked_for(focus_id, state) >= focus.max_questions:
@@ -69,12 +84,10 @@ class InterviewPlanner:
 
     @staticmethod
     def questions_asked_for(focus_id: str, state: SessionState) -> int:
-        return len(
-            [
-                message
-                for message in state.messages.values()
-                if message.role == "interviewer" and message.kind in ASKING_KINDS and message.focus_id == focus_id
-            ]
+        return sum(
+            1
+            for message in state.messages.values()
+            if message.role == "interviewer" and message.kind in ASKING_KINDS and message.focus_id == focus_id
         )
 
     @staticmethod

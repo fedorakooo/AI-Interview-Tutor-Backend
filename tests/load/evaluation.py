@@ -1,5 +1,3 @@
-"""Compares the results of a run with the thresholds of step 4.4 of the migration plan."""
-
 import math
 import re
 import statistics

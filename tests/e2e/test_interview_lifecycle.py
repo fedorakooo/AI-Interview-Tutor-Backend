@@ -1,5 +1,3 @@
-"""The answers of a person reach Core as events: the charge, the end, the cost of the models and then the report."""
-
 import time
 from dataclasses import dataclass
 from typing import Any

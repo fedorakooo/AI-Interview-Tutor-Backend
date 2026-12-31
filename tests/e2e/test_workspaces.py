@@ -1,5 +1,3 @@
-"""The roles of a person in different organizations."""
-
 from api_client import ApiClient
 from platform_admin import give_team_plan, sign_up_platform_admin
 

@@ -1,9 +1,4 @@
 #!/usr/bin/env bash
-# Replaces the database with a copy of backup.sh. The replaced database stays under another name until you drop it.
-#
-# Usage: scripts/ops/restore.sh <file> --yes
-# Stop everything except PostgreSQL first. The copy must come from the same or an older version of the application:
-# the migrations that run at the next start can only go forward.
 source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
 [[ $# -eq 2 && -f "$1" && "$2" == --yes ]] || { echo "Usage: $0 <file> --yes" >&2; exit 2; }
 file="$1" name="$(database_name)" postgres="$(container postgres)"
