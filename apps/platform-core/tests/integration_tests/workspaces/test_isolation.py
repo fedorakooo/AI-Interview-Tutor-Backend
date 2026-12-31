@@ -1,5 +1,3 @@
-"""Nobody reads the data of a foreign workspace: not through a route, and not with a query that forgot its filter."""
-
 import asyncio
 from collections.abc import AsyncIterator
 from uuid import UUID, uuid4

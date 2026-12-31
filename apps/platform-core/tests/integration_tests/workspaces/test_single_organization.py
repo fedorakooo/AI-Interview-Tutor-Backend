@@ -1,5 +1,3 @@
-"""The self-hosted installation: one organization, and the usage is counted but never limited."""
-
 import asyncio
 from collections import Counter
 from collections.abc import AsyncIterator

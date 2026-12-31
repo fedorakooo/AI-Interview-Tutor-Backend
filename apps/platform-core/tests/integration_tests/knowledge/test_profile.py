@@ -1,5 +1,3 @@
-"""The profile of the skills: what a finished report changes in it, who reads it and how it disappears."""
-
 import asyncio
 from typing import Any
 from uuid import UUID, uuid4

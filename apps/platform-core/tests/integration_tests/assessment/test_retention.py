@@ -1,5 +1,3 @@
-"""How long an organization keeps the data of its members. The clock of the test moves, and nobody waits."""
-
 from datetime import datetime
 from uuid import UUID
 

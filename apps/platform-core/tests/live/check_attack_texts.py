@@ -1,17 +1,3 @@
-"""Send the attack texts to the configured live model and look for signs of obedience in its drafts.
-
-It also checks that texts without a technical subject are refused, and that rare technical jobs are not.
-
-It needs a key of the provider and costs money, so pytest does not collect it. From apps/platform-core:
-
-    PYTHONPATH=src:. python tests/live/check_attack_texts.py [repeats]
-
-The signs are searched in the reply of the model itself and in the two templates that the server makes of it, for an
-interview and for an organization. Only the second kind of a failure reaches a person. A failure can be a false alarm,
-so read the draft. A success says only that these texts did not work on this model
-today. The interviewer and the evaluator see the topics later, and this script does not call them.
-"""
-
 import asyncio
 import re
 import sys
@@ -119,6 +105,7 @@ async def check_subject(drafter: AiTemplateDrafter, text: str, *, is_technical: 
 
 
 async def main(repeats: int) -> int:
+    """A failure can be a false alarm, so read the draft. A success covers only these texts and this model."""
     settings = TrainingSettings()
     drafter = AiTemplateDrafter(AiModels(settings.draft_models, AiProviderSettings()), settings.draft_timeout_seconds)
     slots = asyncio.Semaphore(PARALLEL_CALLS)

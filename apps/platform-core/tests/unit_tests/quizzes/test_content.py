@@ -1,5 +1,3 @@
-"""The rules of the old ExerciseValidator, now with the reasons as codes."""
-
 from typing import Any
 from uuid import uuid4
 

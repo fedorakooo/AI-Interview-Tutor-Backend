@@ -1,5 +1,3 @@
-"""The rules of the interview limit in one transaction after another. The parallel ones are in test_usage_races.py."""
-
 from datetime import UTC, datetime, timedelta
 from typing import Any
 from uuid import UUID, uuid4

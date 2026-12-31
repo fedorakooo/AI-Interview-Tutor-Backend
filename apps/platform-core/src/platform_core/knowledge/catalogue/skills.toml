@@ -1,8 +1,6 @@
-# The names that mean the same skill. The case, the spaces and the punctuation make no difference.
-# Join only full synonyms: a part of a skill, such as indexes of PostgreSQL, is a skill of its own.
-
 [[skills]]
 name = "PostgreSQL"
+# Join only full synonyms. A part of a skill, such as indexes, is a skill of its own.
 synonyms = ["Postgres", "Postgre SQL", "PSQL", "PgSQL", "Постгрес", "СУБД PostgreSQL"]
 
 [[skills]]

@@ -1,8 +1,3 @@
-"""The verdict rules of the former report in Interview Runtime, kept only to compare them with the current ones.
-
-They are FocusVerdictCalculator from commit b0032f5^ without the confidence, which the new report does not have.
-"""
-
 from collections.abc import Sequence
 from typing import Final
 
@@ -16,6 +11,7 @@ ADEQUATE_THRESHOLD: Final = 0.75
 
 
 def compute_old_verdict(topic: Topic, evidence: Sequence[Evidence]) -> Verdict:
+    """Repeat FocusVerdictCalculator from commit b0032f5^ without the confidence, which new reports do not have."""
     count = len(evidence)
     if count < topic.min_evidence:
         return Verdict.NOT_ASSESSED

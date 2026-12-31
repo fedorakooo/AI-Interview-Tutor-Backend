@@ -1,5 +1,4 @@
-# Content of a system template. Change "version" together with the content.
-version = 1
+version = 1  # Raise it with every change of the content.
 kind = "technology"
 mode = "technical"
 question_count = 10

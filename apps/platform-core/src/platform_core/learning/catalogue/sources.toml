@@ -1,9 +1,4 @@
-# The sources for the weak topics of a report. Only this file can add a link, so no address ever comes from a model.
-# "topics" holds the key of a system template and the id of its topic. Every topic needs a source for juniors in every
-# language, because easier sources are shown at the higher levels too.
-# Change "version" together with the content. The regular check hides a link that does not open. After a person has
-# reviewed such a link, add reviewed_on = YYYY-MM-DD to its entry and raise "version" to show it again.
-version = 1
+version = 1  # Raise it with every change of the content.
 
 [[sources]]
 url = "https://docs.python.org/3/tutorial/datastructures.html"

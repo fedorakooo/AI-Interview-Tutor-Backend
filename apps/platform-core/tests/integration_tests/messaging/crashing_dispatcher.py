@@ -1,5 +1,3 @@
-"""Publishes one batch and kills the process before the messages are marked. The outbox test runs this file."""
-
 import asyncio
 import os
 

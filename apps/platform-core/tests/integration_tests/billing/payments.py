@@ -1,5 +1,3 @@
-"""Steps and fixtures of the customers who pay online, shared by the tests of the plans and of the packs."""
-
 from collections.abc import AsyncIterator
 from dataclasses import dataclass, field
 from typing import Any

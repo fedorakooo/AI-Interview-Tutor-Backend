@@ -1,5 +1,3 @@
-"""The deletion of an account goes on until Interview Runtime has erased every interview of the person."""
-
 import logging
 from uuid import UUID
 

@@ -1,5 +1,3 @@
-"""The data of a CV disappears at once, and its file disappears even when the storage is down at that moment."""
-
 import httpx
 import pytest
 

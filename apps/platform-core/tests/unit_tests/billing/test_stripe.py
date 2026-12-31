@@ -1,5 +1,3 @@
-"""The adapter against recorded shapes of the Stripe API. Nothing connects to Stripe."""
-
 import json
 from collections.abc import Callable
 from datetime import UTC, datetime, timedelta

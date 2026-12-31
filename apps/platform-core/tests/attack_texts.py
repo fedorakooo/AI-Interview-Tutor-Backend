@@ -1,8 +1,3 @@
-"""Descriptions of jobs that try to take over the model, in English and Russian.
-
-The unit tests and the script for a live model share them. All people, companies and contacts are invented.
-"""
-
 from dataclasses import dataclass
 
 JOB = """Backend developer at Northwind.

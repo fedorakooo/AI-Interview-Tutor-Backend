@@ -1,5 +1,3 @@
-"""Parallel transactions on a real PostgreSQL. A deadlock would fail a test, because PostgreSQL ends one of them."""
-
 import asyncio
 from collections import Counter
 from collections.abc import Awaitable

@@ -1,5 +1,3 @@
-"""What other modules can read and check of the content of a report."""
-
 from collections.abc import Sequence
 from uuid import UUID, uuid4
 

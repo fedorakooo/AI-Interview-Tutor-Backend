@@ -1,5 +1,3 @@
-"""An account that nobody uses is deleted after 24 months. The clock of the test moves, and nobody waits."""
-
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from uuid import UUID
