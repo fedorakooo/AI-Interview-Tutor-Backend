@@ -1,5 +1,4 @@
 import asyncio
-import contextlib
 import logging
 from collections.abc import Sequence
 from datetime import timedelta
@@ -10,10 +9,10 @@ from contracts.messaging.delayed_retry import (
     DEFAULT_RETRY_DELAYS,
     DelayedRetryPolicy,
     RejectedMessageError,
-    describe_error,
 )
 from contracts.messaging.retry_policy import get_retry_count
 from contracts.messaging.send_email import SendEmailRequested
+from contracts.messaging.worker_consumer import reconnect
 from pydantic import ValidationError
 
 from src.application.send_email import SendEmail
@@ -46,23 +45,21 @@ class EmailConsumer:
 
     async def run(self) -> None:
         """Consume until the task is cancelled, and connect again after every failure."""
-        failures = 0
-        while True:
-            try:
-                await self._consume()
-                failures = 0
-            except Exception as error:
-                failures += 1
-                details = describe_error(error) if failures == 1 else type(error).__name__
-                logger.warning("Consumer failed failures=%s error=%s", failures, details)
-            await asyncio.sleep(min(2**failures, 10))
+        await reconnect(self._retry_policy.queue_name, self._consume)
 
-    async def stop(self, task: asyncio.Task[None]) -> None:
-        """Cancel the task between two messages, so a restart does not interrupt an email that is being sent."""
-        async with self._is_busy:
+    async def stop(self, task: asyncio.Task[None], *, grace_seconds: float = 60) -> None:
+        """Allow the current attempt to finish within the delivery reservation, then cancel the consumer."""
+        try:
+            async with asyncio.timeout(grace_seconds):
+                await self._is_busy.acquire()
+                self._is_busy.release()
+        except TimeoutError:
+            logger.warning("Email delivery exceeded the shutdown grace period")
+        finally:
             task.cancel()
-        with contextlib.suppress(asyncio.CancelledError):
-            await task
+            await asyncio.wait((task,))
+            if not task.cancelled():
+                task.result()
 
     async def _consume(self) -> None:
         connection = await aio_pika.connect(
@@ -85,7 +82,6 @@ class EmailConsumer:
                         await self._retry_policy.process(
                             channel, message, partial(self._handle, is_last_attempt=is_last)
                         )
-        logger.warning("Consumer lost its connection queue=%s", self._settings.send_email_queue_name)
 
     async def _handle(self, body: bytes, *, is_last_attempt: bool) -> None:
         try:

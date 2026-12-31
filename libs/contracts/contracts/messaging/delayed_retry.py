@@ -129,7 +129,7 @@ class DelayedRetryPolicy:
                 delivery_mode=DeliveryMode.PERSISTENT,
                 expiration=MESSAGE_LIFETIME,
             )
-            await channel.default_exchange.publish(copy, routing_key=self.dlq_name, mandatory=True)
+            await _publish_copy(channel, copy, self.dlq_name)
             await message.ack()
 
     def _retry_queue(self, delay: int) -> str:
@@ -173,7 +173,14 @@ class DelayedRetryPolicy:
             delivery_mode=DeliveryMode.PERSISTENT,
             expiration=expiration,
         )
-        await channel.default_exchange.publish(copy, routing_key=queue_name, mandatory=True)
+        await _publish_copy(channel, copy, queue_name)
+
+
+async def _publish_copy(channel: AbstractChannel, copy: Message, queue_name: str) -> None:
+    # aio-pika raises for returns and negative confirms, but returns None when confirms are disabled.
+    confirmation = await channel.default_exchange.publish(copy, routing_key=queue_name, mandatory=True, timeout=10)
+    if confirmation is None:
+        raise ConnectionError("Queue transfer requires publisher confirms")
 
 
 def _milliseconds(delay: timedelta) -> int:
