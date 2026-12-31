@@ -1,10 +1,3 @@
-"""Duration of event writes, taken from the statement log of PostgreSQL.
-
-A write is a transaction that inserts into the journal. Its duration runs from the start of BEGIN to the end of COMMIT,
-so it includes the flush of the WAL and the round trips between the statements. It does not include the wait for a free
-connection of the pool, the round trip of BEGIN itself and the serialization of the event.
-"""
-
 import json
 import re
 from collections.abc import Iterable, Iterator
@@ -75,6 +68,11 @@ def _parse(record: dict[str, Any]) -> LogEntry | None:
 
 
 def measure_writes(entries: Iterable[LogEntry]) -> WriteTimings:
+    """Measure the transactions that insert into the journal, from the start of BEGIN to the end of COMMIT.
+
+    This includes the flush of the WAL and the round trips between the statements. It leaves out the wait for a free
+    connection, the round trip of BEGIN and the serialization of the event.
+    """
     timings = WriteTimings()
     open_transactions: dict[str, _Transaction] = {}
     for entry in entries:
@@ -93,14 +91,15 @@ def measure_writes(entries: Iterable[LogEntry]) -> WriteTimings:
             continue
         transaction.server_ms += entry.duration_ms
         transaction.inserts += is_insert
-        if runs and command in ("COMMIT", "END", "ROLLBACK") and " TO " not in entry.sql.upper():
-            del open_transactions[entry.backend]
-            if not transaction.inserts:
-                continue
-            if command == "ROLLBACK":
-                timings.rolled_back += 1
-            else:
-                elapsed = (entry.logged_at - transaction.begun_at).total_seconds() * 1000
-                timings.transaction_ms.append(elapsed)
-                timings.server_ms.append(transaction.server_ms)
+        if not runs or command not in ("COMMIT", "END", "ROLLBACK") or " TO " in entry.sql.upper():
+            continue
+        del open_transactions[entry.backend]
+        if not transaction.inserts:
+            continue
+        if command == "ROLLBACK":
+            timings.rolled_back += 1
+            continue
+        elapsed = (entry.logged_at - transaction.begun_at).total_seconds() * 1000
+        timings.transaction_ms.append(elapsed)
+        timings.server_ms.append(transaction.server_ms)
     return timings

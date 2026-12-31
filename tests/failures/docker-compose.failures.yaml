@@ -1,4 +1,3 @@
-# Overlay of the failure check. The services restart by themselves as they do in production.
 x-restart: &restart
   restart: unless-stopped
 

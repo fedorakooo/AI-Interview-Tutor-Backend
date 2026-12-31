@@ -1,6 +1,3 @@
-# Load test overlay on top of docker-compose.e2e.yaml. Start it with scripts/run_load.sh.
-# Paths are relative to the root of the repository, the folder of the first Compose file.
-
 services:
   postgres:
     # The load test reads the duration of event writes from this log. It holds no parameter values.
@@ -26,6 +23,7 @@ services:
     environment:
       PYTHONPATH: /tests:/e2e
     volumes:
+      # Paths start at the root of the repository, the folder of the first Compose file.
       - ./tests/load:/tests/load:ro
 
   load-runner:

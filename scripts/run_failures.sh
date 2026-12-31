@@ -1,5 +1,4 @@
 #!/usr/bin/env bash
-# Kills every service in the middle of an interview and checks that no event is lost and nothing is charged twice.
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 # Git Bash must not change the paths inside the containers.

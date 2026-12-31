@@ -1,5 +1,3 @@
-"""Seeded texts of both sides. A marker in every answer lets the fake LLM tell sessions and turns apart."""
-
 import random
 import re
 
