@@ -1,5 +1,3 @@
-"""Runs in the image of the migration job, so it must not import the worker or a library that Core does not have."""
-
 import asyncio
 import os
 from logging.config import fileConfig
@@ -9,6 +7,7 @@ from sqlalchemy import URL, pool
 from sqlalchemy.engine import Connection
 from sqlalchemy.ext.asyncio import create_async_engine
 
+# This file runs in the image of the migration job, so it cannot import the worker or a library that Core lacks.
 SCHEMA = "notification"
 
 if context.config.config_file_name is not None:
