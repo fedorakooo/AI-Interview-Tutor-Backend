@@ -14,9 +14,9 @@ from platform_core.config import Settings
 from platform_core.notifications.plans import PlanEmails
 from platform_core.platform.db.unit_of_work import SqlAlchemyUnitOfWork
 from platform_core.workspaces.repository import WorkspaceRepository
+from tests.integration_tests.delays import add_delay
 from tests.integration_tests.identity.conftest import Session, running_identity
 from tests.integration_tests.workspaces.conftest import Workspaces
-from tests.integration_tests.workspaces.test_concurrency import slow
 
 MANY = 25
 
@@ -73,7 +73,9 @@ async def test_one_of_parallel_requests_creates_the_organization(
     installation: Workspaces, monkeypatch: pytest.MonkeyPatch, attempt: int
 ) -> None:
     people = [await installation.person(f"person{letter}") for letter in "abcdefgh"]
-    monkeypatch.setattr(WorkspaceRepository, "has_open_organization", slow(WorkspaceRepository.has_open_organization))
+    monkeypatch.setattr(
+        WorkspaceRepository, "has_open_organization", add_delay(WorkspaceRepository.has_open_organization)
+    )
     responses = await asyncio.gather(
         *(person.request("POST", "/workspaces", json={"name": "Acme"}) for person in people)
     )

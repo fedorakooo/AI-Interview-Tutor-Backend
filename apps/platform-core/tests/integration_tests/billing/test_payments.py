@@ -18,7 +18,7 @@ from platform_core.main import create_app
 from platform_core.workspaces.repository import WorkspaceRepository
 from tests.integration_tests.billing.conftest import NEXT_YEAR, Billing, answer
 from tests.integration_tests.billing.payments import Payments, payments, settings
-from tests.integration_tests.billing.test_seats import slow
+from tests.integration_tests.delays import add_delay
 
 __all__ = ["payments", "settings"]
 
@@ -111,7 +111,7 @@ async def test_one_message_in_parallel_is_processed_once(
     alice = await billing.person("alice")
     personal = await billing.personal(alice)
     paid = payments.provider.pay_checkout(await payments.checkout(personal, alice))
-    monkeypatch.setattr(PaymentRepository, "add_event", slow(PaymentRepository.add_event))
+    monkeypatch.setattr(PaymentRepository, "add_event", add_delay(PaymentRepository.add_event))
     responses = await asyncio.gather(*(payments.deliver(paid) for _ in range(8)))
     assert {item.status_code for item in responses} == {204}
     assert len([row for row in await billing.audit(personal) if row.action == "billing.plan_paid"]) == 1
@@ -126,7 +126,7 @@ async def test_parallel_messages_end_in_the_last_state(
     acme = await billing.organization(owner, seats=None)
     provider = payments.provider
     subscription_id = await payments.buy(acme, owner, "team", 3)
-    monkeypatch.setattr(LocalPaymentProvider, "get_subscription", slow(LocalPaymentProvider.get_subscription))
+    monkeypatch.setattr(LocalPaymentProvider, "get_subscription", add_delay(LocalPaymentProvider.get_subscription))
 
     async def change(seats: int) -> None:
         await asyncio.sleep(0.02 * seats)
@@ -453,7 +453,7 @@ async def test_parallel_purchases_leave_one_open_page(
 ) -> None:
     alice = await billing.person("alice")
     personal = await billing.personal(alice)
-    monkeypatch.setattr(WorkspaceRepository, "count_seats", slow(WorkspaceRepository.count_seats))
+    monkeypatch.setattr(WorkspaceRepository, "count_seats", add_delay(WorkspaceRepository.count_seats))
     pages = await asyncio.gather(*(payments.checkout(personal, alice) for _ in range(5)))
     still_open = [page for page in pages if not payments.provider.checkouts[page].is_closed]
     assert len(still_open) == 1
@@ -569,7 +569,9 @@ async def test_a_deleted_workspace_stops_paying(billing: Billing, payments: Paym
     late = payments.provider.report(pro)
     assert (await owner.request("DELETE", f"/workspaces/{acme}")).status_code == 204
     assert (await leaver.request("DELETE", "/user/me/")).status_code == 204
-    assert [item.fields for item in await payments.check.check_subscriptions(payments.provider)] == [("workspace_closed",)] * 2
+    assert [item.fields for item in await payments.check.check_subscriptions(payments.provider)] == [
+        ("workspace_closed",)
+    ] * 2
     # One that the provider refuses does not stop the others.
     refused = payments.provider.subscriptions.pop(team)
     await payments.stop_payments()

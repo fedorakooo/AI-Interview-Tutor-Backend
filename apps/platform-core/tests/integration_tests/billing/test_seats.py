@@ -1,6 +1,5 @@
 import asyncio
 from collections import Counter
-from collections.abc import Awaitable, Callable
 from uuid import UUID
 
 import pytest
@@ -9,21 +8,13 @@ from sqlalchemy import text
 from platform_core.workspaces.entities import Workspace
 from platform_core.workspaces.repository import WorkspaceRepository
 from tests.integration_tests.billing.conftest import Billing, answer
-
-
-def slow[**P, T](read: Callable[P, Awaitable[T]]) -> Callable[P, Awaitable[T]]:
-    async def read_and_wait(*args: P.args, **options: P.kwargs) -> T:
-        found = await read(*args, **options)
-        await asyncio.sleep(0.05)
-        return found
-
-    return read_and_wait
+from tests.integration_tests.delays import add_delay
 
 
 @pytest.fixture
 def slow_count(billing: Billing, monkeypatch: pytest.MonkeyPatch) -> None:
     """Every transaction waits between the count of the seats and its commit, so without the lock all would succeed."""
-    monkeypatch.setattr(WorkspaceRepository, "count_seats", slow(WorkspaceRepository.count_seats))
+    monkeypatch.setattr(WorkspaceRepository, "count_seats", add_delay(WorkspaceRepository.count_seats))
 
 
 def start_together(monkeypatch: pytest.MonkeyPatch, parties: int) -> None:

@@ -11,13 +11,6 @@ from tests.integration_tests.assessment.conftest import Reports
 from tests.integration_tests.identity.conftest import Session
 
 
-async def prepare(reports: Reports) -> tuple[Session, str]:
-    owner = await reports.person("alice")
-    acme = await reports.organization(owner)
-    await reports.allow_self_training(acme, owner)
-    return owner, acme
-
-
 async def finish(reports: Reports, person: Session, workspace_id: str) -> str:
     """Return the id of an interview with a report, a text and a complaint."""
     session_id = await reports.finished_report(person, workspace_id)
@@ -49,7 +42,7 @@ async def has_texts(reports: Reports, session_id: str) -> bool:
 
 
 async def test_interview_lives_until_the_term_of_the_organization(reports: Reports) -> None:
-    owner, acme = await prepare(reports)
+    owner, acme = await reports.create_self_training_organization()
     old = await finish(reports, owner, acme)
     personal = await finish(reports, owner, await reports.personal(owner))
     reports.wait(days=10)
@@ -68,7 +61,7 @@ async def test_interview_lives_until_the_term_of_the_organization(reports: Repor
 
 
 async def test_organization_can_shorten_the_term(reports: Reports) -> None:
-    owner, acme = await prepare(reports)
+    owner, acme = await reports.create_self_training_organization()
     await finish(reports, owner, acme)
     await reports.add_cv(acme, owner)
     kept = await reports.add_cv(await reports.personal(owner), owner)
@@ -83,7 +76,7 @@ async def test_organization_can_shorten_the_term(reports: Reports) -> None:
 
 
 async def test_former_member_leaves_only_the_scores_until_the_term(reports: Reports) -> None:
-    owner, acme = await prepare(reports)
+    owner, acme = await reports.create_self_training_organization()
     robin = await reports.join(acme, owner, "robin")
     await reports.accept(robin)
     cv_id = await reports.add_cv(acme, robin)
@@ -127,7 +120,7 @@ async def test_former_member_leaves_only_the_scores_until_the_term(reports: Repo
 
 
 async def test_return_within_30_days_keeps_the_reports(reports: Reports) -> None:
-    owner, acme = await prepare(reports)
+    owner, acme = await reports.create_self_training_organization()
     robin = await reports.join(acme, owner, "robin")
     session_id = await finish(reports, robin, acme)
     await remove(reports, acme, owner, robin)
@@ -146,7 +139,7 @@ async def test_return_within_30_days_keeps_the_reports(reports: Reports) -> None
 
 
 async def test_return_after_30_days_finds_only_the_scores(reports: Reports) -> None:
-    owner, acme = await prepare(reports)
+    owner, acme = await reports.create_self_training_organization()
     robin = await reports.join(acme, owner, "robin")
     session_id = await finish(reports, robin, acme)
     await remove(reports, acme, owner, robin)
@@ -170,7 +163,7 @@ async def test_return_after_30_days_finds_only_the_scores(reports: Reports) -> N
 
 
 async def test_unfinished_report_ends_with_the_texts(reports: Reports) -> None:
-    owner, acme = await prepare(reports)
+    owner, acme = await reports.create_self_training_organization()
     robin = await reports.join(acme, owner, "robin")
     generating = await reports.report(robin, acme)
     late_texts = await reports.texts(generating)
@@ -186,7 +179,7 @@ async def test_unfinished_report_ends_with_the_texts(reports: Reports) -> None:
 
 
 async def test_closed_organization_is_erased_after_30_days(reports: Reports) -> None:
-    owner, acme = await prepare(reports)
+    owner, acme = await reports.create_self_training_organization()
     robin = await reports.join(acme, owner, "robin")
     interviews = {await finish(reports, person, acme) for person in (owner, robin)}
     personal = await finish(reports, robin, await reports.personal(robin))
