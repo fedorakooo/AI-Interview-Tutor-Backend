@@ -1,5 +1,5 @@
 from collections.abc import Collection
-from datetime import UTC, datetime, timedelta
+from datetime import datetime, timedelta
 from uuid import UUID
 
 from sqlalchemy import Delete, delete, func, select, update
@@ -131,7 +131,7 @@ class CvFileDeletionRepository(ICvFileDeletionRepository):
         return list(
             await self._session.scalars(
                 select(CvFileDeletionORM.object_key)
-                .where(CvFileDeletionORM.next_attempt_at <= datetime.now(UTC))
+                .where(CvFileDeletionORM.next_attempt_at <= func.statement_timestamp())
                 .order_by(CvFileDeletionORM.next_attempt_at)
                 .limit(limit)
                 .with_for_update(skip_locked=True)
@@ -147,10 +147,11 @@ class CvFileDeletionRepository(ICvFileDeletionRepository):
         )
         attempts = (attempts or 0) + 1
         delay = min(timedelta(seconds=5 * 2 ** min(attempts, 12)), MAX_DELETION_DELAY)
+        # A storage call can outlast the retry delay, so measure the delay from this update.
         await self._session.execute(
             update(CvFileDeletionORM)
             .where(CvFileDeletionORM.object_key == object_key)
-            .values(attempts=attempts, next_attempt_at=datetime.now(UTC) + delay)
+            .values(attempts=attempts, next_attempt_at=func.statement_timestamp() + delay)
         )
 
     async def has_any(self, prefix: str) -> bool:
