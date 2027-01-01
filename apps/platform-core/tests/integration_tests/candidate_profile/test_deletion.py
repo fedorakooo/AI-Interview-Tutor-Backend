@@ -1,6 +1,12 @@
+from datetime import timedelta
+from unittest.mock import Mock
+
 import httpx
 import pytest
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from platform_core.candidate_profile import repository
 from platform_core.candidate_profile.deletion import files
 from platform_core.candidate_profile.deletion.files import DeleteCvFiles, DeleteOrphanCvFiles
 from platform_core.candidate_profile.deletion.steps import DeleteCvsOfAccount
@@ -14,6 +20,29 @@ from tests.integration_tests.candidate_profile.conftest import Cvs, completed
 from tests.integration_tests.tcp_proxy import TcpProxy
 
 WAITING = "SELECT object_key, attempts FROM cv_file_deletions ORDER BY object_key"
+
+
+@pytest.mark.parametrize("skew", [timedelta(days=-1), timedelta(days=1)])
+async def test_file_deletion_uses_database_time(
+    session_factory: async_sessionmaker[AsyncSession], monkeypatch: pytest.MonkeyPatch, skew: timedelta
+) -> None:
+    async with session_factory() as session:
+        queue = repository.CvFileDeletionRepository(session)
+        await queue.add("queued.pdf")
+        before = (await session.execute(text("SELECT clock_timestamp()"))).scalar_one()
+        host_clock = Mock()
+        host_clock.now.return_value = before + skew
+        monkeypatch.setattr(repository, "datetime", host_clock)
+
+        assert await queue.take(1) == ["queued.pdf"]
+        await queue.postpone("queued.pdf")
+        due, after = (
+            await session.execute(
+                text("SELECT next_attempt_at, clock_timestamp() FROM cv_file_deletions WHERE object_key = 'queued.pdf'")
+            )
+        ).one()
+        delay = timedelta(seconds=10)
+        assert before + delay <= due <= after + delay
 
 
 async def delete_files(cvs: Cvs) -> None:
