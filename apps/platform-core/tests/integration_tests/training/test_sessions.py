@@ -7,7 +7,7 @@ from uuid import UUID, uuid4
 
 import httpx
 import pytest
-from contracts.interview import INTERVIEW_SESSION_AUDIENCE, InterviewContext, TrainingTemplateSnapshot
+from contracts.interview import INTERVIEW_SESSION_AUDIENCE, TrainingTemplateSnapshot
 from jwt_handler.handlers import InterviewSessionTokenVerifier
 from sqlalchemy.exc import IntegrityError
 
@@ -33,12 +33,6 @@ async def prepare(interviews: Interviews, name: str = "robin") -> tuple[Session,
     return person, personal, await interviews.system_version(personal, person)
 
 
-async def get_context(interviews: Interviews, session_id: str) -> InterviewContext:
-    response = await interviews.context(session_id)
-    assert response.status_code == 200, response.text
-    return InterviewContext.model_validate_json(response.content)
-
-
 async def test_session_without_a_cv_reserves_one_interview(interviews: Interviews) -> None:
     robin, personal, version = await prepare(interviews)
 
@@ -50,7 +44,7 @@ async def test_session_without_a_cv_reserves_one_interview(interviews: Interview
     window = datetime.fromisoformat(created["start_deadline"]) - datetime.fromisoformat(created["created_at"])
     assert window == timedelta(minutes=30)
     assert await interviews.counters(personal) == (0, 1)
-    assert (await get_context(interviews, created["id"])).cv is None
+    assert (await interviews.get_context(created["id"])).cv is None
     [record] = [row for row in await interviews.audit(personal) if row.action == "training.session_created"]
     assert (record.actor_user_id, str(record.target_id)) == (robin.user_id, created["id"])
     assert record.details == {"template_version_id": version, "with_cv": False, "source_kind": None}
@@ -62,7 +56,7 @@ async def test_chosen_level_and_language_reach_the_context(interviews: Interview
 
     session_id = await interviews.started(personal, robin, version, level=level, language=language)
 
-    context = await get_context(interviews, session_id)
+    context = await interviews.get_context(session_id)
     assert (str(context.session_id), str(context.workspace_id)) == (session_id, personal)
     assert isinstance(context.template, TrainingTemplateSnapshot)
     assert (context.level, context.language) == (level, language)
@@ -88,7 +82,7 @@ async def test_template_of_an_organization_sets_the_level_and_the_language(inter
 
     refused = await interviews.start(acme, robin, version, level="junior")
     assert answer(refused) == (422, "TRAINING_TEMPLATE_CHOICE_FIXED")
-    context = await get_context(interviews, await interviews.started(acme, robin, version))
+    context = await interviews.get_context(await interviews.started(acme, robin, version))
     assert (context.level, context.language) == ("middle", "en")
 
 

@@ -1,8 +1,3 @@
-"""Parallel transactions on a real PostgreSQL.
-
-Every transaction waits between its checks and its changes, so without the locks they would all act on an old state.
-"""
-
 import asyncio
 from collections.abc import Awaitable, Callable
 from typing import Any
@@ -13,18 +8,10 @@ import pytest
 from sqlalchemy.exc import IntegrityError
 
 from platform_core.workspaces.repository import InvitationRepository, WorkspaceRepository
+from tests.integration_tests.delays import add_delay
 from tests.integration_tests.workspaces.conftest import Workspaces
 
 repeated = pytest.mark.parametrize("attempt", range(3))
-
-
-def slow[**P, T](read: Callable[P, Awaitable[T]]) -> Callable[P, Awaitable[T]]:
-    async def read_and_wait(*args: P.args, **options: P.kwargs) -> T:
-        found = await read(*args, **options)
-        await asyncio.sleep(0.05)
-        return found
-
-    return read_and_wait
 
 
 @pytest.fixture
@@ -38,7 +25,7 @@ def slow_reads(workspaces: Workspaces, monkeypatch: pytest.MonkeyPatch) -> Calla
             (InvitationRepository, "get_active"),
         ]
         for repository, name in reads:
-            monkeypatch.setattr(repository, name, slow(getattr(repository, name)))
+            monkeypatch.setattr(repository, name, add_delay(getattr(repository, name)))
 
     return slow_down
 

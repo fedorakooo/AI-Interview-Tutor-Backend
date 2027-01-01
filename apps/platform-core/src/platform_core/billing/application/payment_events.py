@@ -1,11 +1,10 @@
-import logging
 from collections.abc import Mapping
 from uuid import UUID
 
 from platform_core.billing.application.interfaces import IBillingUnitOfWork
 from platform_core.billing.application.packs import save_pack
-from platform_core.billing.application.payments import PaymentTools
-from platform_core.billing.application.plan_assignment import change_subscription, lock_workspace
+from platform_core.billing.application.payments import PaymentTools, report_payment_issue
+from platform_core.billing.application.plan_assignment import change_subscription, lock_workspace_if_open
 from platform_core.billing.domain.payments import (
     DisputeStatus,
     PaidSubscription,
@@ -17,10 +16,7 @@ from platform_core.billing.domain.payments import (
     choose_subscription,
 )
 from platform_core.billing.domain.plans import Plan
-from platform_core.workspaces.public import Workspace, WorkspaceKind, WorkspaceNotFoundError
-
-# The only place where a payment changes a plan or a pack.
-logger = logging.getLogger(__name__)
+from platform_core.workspaces.public import Workspace, WorkspaceKind
 
 
 class HandlePaymentEvent:
@@ -100,19 +96,19 @@ class HandlePaymentEvent:
         last = await uow.payment_issues.find_last(kind, dispute.id)
         if last is None or last.details != details:
             # The provider sends several messages about one state, and somebody may have resolved the issue already.
-            await _report(uow, PaymentIssue(kind, dispute.id, workspace_id, details, now))
+            await report_payment_issue(PaymentIssue(kind, dispute.id, workspace_id, details, now), uow)
 
 
 async def save_subscription(
     found: ProviderSubscription, workspace_id: UUID, tools: PaymentTools, uow: IBillingUnitOfWork
 ) -> None:
     """Follow this state of the subscription, which was read under the lock of the payments."""
-    workspace = await _lock_if_open(workspace_id, uow)
+    workspace = await lock_workspace_if_open(workspace_id, uow)
     now = tools.clock()
     known = await uow.payments.get(found.id)
     plan = found.plan or (known.plan if known else None)
     if plan not in (Plan.PRO, Plan.TEAM):
-        await _report(uow, PaymentIssue(PaymentIssueKind.UNKNOWN_PLAN, found.id, workspace_id, {}, now))
+        await report_payment_issue(PaymentIssue(PaymentIssueKind.UNKNOWN_PLAN, found.id, workspace_id, {}, now), uow)
         return
     paid = PaidSubscription.copy(found, workspace_id, plan, known, now)
     await uow.payments.save(paid)
@@ -122,7 +118,7 @@ async def save_subscription(
         # The page was open when the workspace was closed. The payments stop by themselves, but the money stays.
         details = {"plan": paid.plan, "seats": paid.seats}
         issue = PaymentIssue(PaymentIssueKind.SUBSCRIPTION_WITHOUT_WORKSPACE, paid.id, workspace_id, details, now)
-        await _report(uow, issue)
+        await report_payment_issue(issue, uow)
 
 
 async def _change_plan(workspace: Workspace, tools: PaymentTools, uow: IBillingUnitOfWork) -> None:
@@ -132,7 +128,7 @@ async def _change_plan(workspace: Workspace, tools: PaymentTools, uow: IBillingU
     if len(live) > 1:
         details = {"subscription_ids": live}
         issue = PaymentIssue(PaymentIssueKind.DUPLICATE_SUBSCRIPTION, live[0], workspace.id, details, now)
-        await _report(uow, issue)
+        await report_payment_issue(issue, uow)
 
     subscription = await uow.subscriptions.get(workspace.id)
     chosen = choose_subscription(every, subscription.paid_subscription_id, subscription.period_start)
@@ -145,7 +141,7 @@ async def _change_plan(workspace: Workspace, tools: PaymentTools, uow: IBillingU
         problem = PaymentIssueKind.MANUAL_PLAN_CONFLICT
     if problem:
         if chosen.is_live:
-            await _report(uow, PaymentIssue(problem, chosen.id, workspace.id, {"plan": chosen.plan}, now))
+            await report_payment_issue(PaymentIssue(problem, chosen.id, workspace.id, {"plan": chosen.plan}, now), uow)
         return
     await change_subscription(
         uow,
@@ -157,15 +153,3 @@ async def _change_plan(workspace: Workspace, tools: PaymentTools, uow: IBillingU
         actor_user_id=workspace.owner_user_id,
         now=now,
     )
-
-
-async def _lock_if_open(workspace_id: UUID, uow: IBillingUnitOfWork) -> Workspace | None:
-    try:
-        return await lock_workspace(workspace_id, uow)
-    except WorkspaceNotFoundError:
-        return None
-
-
-async def _report(uow: IBillingUnitOfWork, issue: PaymentIssue) -> None:
-    logger.error("Payment issue kind=%s external_id=%s", issue.kind, issue.external_id)
-    await uow.payment_issues.report(issue)

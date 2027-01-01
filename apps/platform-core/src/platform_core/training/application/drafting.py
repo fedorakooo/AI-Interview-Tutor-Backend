@@ -1,11 +1,11 @@
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from datetime import timedelta
-from uuid import UUID, uuid4
+from uuid import UUID
 
 from ai_providers import ModelCall
 
-from platform_core.billing.public import IInterviewUsage, ModelUsage
+from platform_core.billing.public import IInterviewUsage, record_model_calls
 from platform_core.identity.public import get_account
 from platform_core.platform.clock import Clock
 from platform_core.training.application.generated_draft import GeneratedDraft
@@ -62,19 +62,6 @@ class Drafting:
             return await question(calls)
         finally:
             if calls:
-                await self._record(workspace_id, calls)
-
-    async def _record(self, workspace_id: UUID, calls: list[ModelCall]) -> None:
-        now = self._clock()
-        async with self._unit_of_work() as uow:
-            for call in calls:
-                usage = ModelUsage(
-                    usage_id=uuid4(),
-                    workspace_id=workspace_id,
-                    provider=call.provider,
-                    model=call.model,
-                    input_tokens=call.input_tokens,
-                    output_tokens=call.output_tokens,
-                    occurred_at=now,
-                )
-                await self._usage.record_model_usage(usage, uow)
+                now = self._clock()
+                async with self._unit_of_work() as uow:
+                    await record_model_calls(calls, workspace_id, self._usage, uow, occurred_at=now)

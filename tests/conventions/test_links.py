@@ -15,9 +15,10 @@ def missing_links(document: Path) -> list[str]:
             continue
         for match in re.finditer(r"\]\(<?([^\s)>]+)>?(?: \"[^\"]*\")?\)", line):
             target = urlsplit(match[1])
-            if not target.scheme and not target.netloc and target.path:
-                if not (document.parent / unquote(target.path)).exists():
-                    errors.append(f"{document}:{number}: fix broken link to {match[1]}")
+            if target.scheme or target.netloc or not target.path:
+                continue
+            if not (document.parent / unquote(target.path)).exists():
+                errors.append(f"{document}:{number}: fix broken link to {match[1]}")
     return errors
 
 
@@ -28,7 +29,8 @@ def test_relative_links(tmp_path: Path) -> None:
 
 
 def test_documentation_links() -> None:
-    documents = [ROOT / "README.md", ROOT / "AGENTS.md", ROOT / "apps/interview-runtime/AGENTS.md"]
+    names = ("README.md", "AGENTS.md", "CLAUDE.md", "apps/interview-runtime/AGENTS.md")
+    documents = [ROOT / name for name in names]
     for path in (ROOT / "docs").rglob("*.md"):
         # Check managed documents and the generated index. Legacy snapshots may link to retired code.
         if path.name == "index.md" or path.read_text(encoding="utf-8").startswith("---\n"):

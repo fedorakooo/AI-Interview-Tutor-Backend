@@ -9,4 +9,3 @@ class IAccessTokenGenerator(ABC):
         self, user_id: str, username: str, user_role: str, is_blocked: bool, auth_version: int = 0
     ) -> str:
         """Generate a new access token."""
-        pass

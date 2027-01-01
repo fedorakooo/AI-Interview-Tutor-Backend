@@ -49,7 +49,7 @@ def render_interviewer_context(request: InterviewerRequest) -> str:
             "further question and do not comment on the answers."
         )
     elif isinstance(action, AskFocus) and request.focus is not None:
-        lines.extend(_focus_task(request, action))
+        lines.extend(_describe_focus_task(request, action))
     # The language of the first line loses to a candidate who asks for another one in the conversation.
     lines.append(
         f"Write this message in the language of the interview, {request.template.language}, even if the candidate "
@@ -73,7 +73,7 @@ def render_cv_summary(cv: CandidateCv) -> str:
     return "\n".join(parts) or "No details available."
 
 
-def _focus_task(request: InterviewerRequest, action: AskFocus) -> list[str]:
+def _describe_focus_task(request: InterviewerRequest, action: AskFocus) -> list[str]:
     focus = request.focus
     assert focus is not None
     covered = set(request.coverage.covered_must_cover) if request.coverage else set()
@@ -93,7 +93,7 @@ def _focus_task(request: InterviewerRequest, action: AskFocus) -> list[str]:
     else:
         lines.append("Task: ask one open question about this topic.")
     if remaining:
-        lines.append(f"Prefer touching one of these subtopics: {_join(remaining)}.")
+        lines.append(f"Prefer touching one of these subtopics: {'; '.join(remaining)}.")
     lines.append(f"Interview technique: {focus.method.value}.")
     if focus.guidance:
         lines.append(
@@ -101,7 +101,3 @@ def _focus_task(request: InterviewerRequest, action: AskFocus) -> list[str]:
             f"name in the question what it expects to hear: {focus.guidance}"
         )
     return lines
-
-
-def _join(items: list[str]) -> str:
-    return "; ".join(items) if items else "none"

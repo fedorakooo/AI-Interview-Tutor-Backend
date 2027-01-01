@@ -75,7 +75,7 @@ class RecordReport:
     ) -> list[SkillEvidence]:
         evidence = []
         for topic in report.topics:
-            topic_key = session.topic_key(topic.topic_id)
+            topic_key = session.get_topic_key(topic.topic_id)
             if session.catalogue_key:
                 skill_key = topic_key
             elif reason := reasons.get(topic.topic_id):

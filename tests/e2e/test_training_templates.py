@@ -1,20 +1,13 @@
-"""Core loads the system templates after its start, and an organization publishes its own ones."""
-
-from typing import Any
-
-from api_client import ApiClient, wait_until
+from api_client import ApiClient
 from test_workspaces import create_organization
 
 
 def test_catalogue_and_templates_of_an_organization(api: ApiClient) -> None:
     (_, token), (_, stranger_token) = api.sign_up_verified(), api.sign_up_verified()
-    workspace = f"/api/v1/workspaces/{create_organization(api, token, 'Templates')}"
+    workspace_id = create_organization(api, token, "Templates")
+    workspace = f"/api/v1/workspaces/{workspace_id}"
 
-    def catalogue() -> list[dict[str, Any]]:
-        return api.call("GET", f"{workspace}/training-catalogue", token=token)
-
-    wait_until(catalogue, description="the system templates", timeout=30)
-    kinds = [item["kind"] for item in catalogue()]
+    kinds = [item["kind"] for item in api.wait_for_catalogue(token, workspace_id)]
     assert min(kinds.count("speciality"), kinds.count("technology")) >= 3
 
     content = {

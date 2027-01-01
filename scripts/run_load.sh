@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Runs the load test of tests/load against a disposable Compose stack, the one of the e2e suite.
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
+source scripts/test_stack.sh
 
 usage() {
   cat <<'USAGE'
@@ -37,15 +37,12 @@ while (($#)); do
   shift
 done
 
-# Development keys from the repository; the stack is disposable and not reachable from outside.
-PUBLIC_KEY="$(tr -d '\r' < tests/fixtures/dev_rsa_public.pem)"
-PRIVATE_KEY="$(tr -d '\r' < tests/fixtures/dev_rsa_private.pem)"
 LOAD_STARTED_AT="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 LOAD_RUN_ID="$(date -u +%Y%m%d-%H%M%S)"
 LOAD_COMMIT="$(git rev-parse --short HEAD)$(git diff --quiet HEAD || echo ' with uncommitted changes')"
 LOAD_HOST="$(uname -srm)"
 LOAD_DOCKER="$(docker version --format '{{.Server.Version}}')"
-export PUBLIC_KEY PRIVATE_KEY LOAD_STARTED_AT LOAD_RUN_ID LOAD_COMMIT LOAD_HOST LOAD_DOCKER
+export LOAD_STARTED_AT LOAD_RUN_ID LOAD_COMMIT LOAD_HOST LOAD_DOCKER
 
 # The interviews have no CV here, so the CV analysis and its large images are not needed.
 services=(platform-core interview-service ai-processing-service notification-service fake-llm fake-ses)
@@ -65,10 +62,6 @@ compose() {
 runner() {
   compose run --rm --no-deps -T load-runner "$@"
 }
-
-# The rules that remove secrets from logs have one owner, the e2e script.
-eval "$(sed -n '/^redact() {$/,/^}$/p' scripts/run_e2e.sh)"
-declare -F redact > /dev/null || { echo "scripts/run_e2e.sh has no redact function" >&2; exit 2; }
 
 save_logs() {
   local service

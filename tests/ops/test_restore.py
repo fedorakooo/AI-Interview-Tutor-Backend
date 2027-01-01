@@ -1,5 +1,3 @@
-"""restore.sh must bring the replaced database back after every failure, or say where it is."""
-
 import os
 import shutil
 import signal

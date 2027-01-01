@@ -1,5 +1,3 @@
-"""The product trains people and hires nobody, so the words of the removed hiring flow must not come back."""
-
 import os
 import re
 from collections.abc import Iterator

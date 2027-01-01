@@ -5,7 +5,7 @@ from fastapi import FastAPI, Request, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
-from src.api.exception_handler import exception_container
+from src.api.exception_handler import register_exception_handlers
 from src.api.internal.router import router as internal_router
 from src.api.v1.router import router
 from src.app.lifespan import lifespan
@@ -31,7 +31,7 @@ app.add_middleware(
 app.include_router(router)
 app.include_router(internal_router)
 
-exception_container(app)
+register_exception_handlers(app)
 
 
 @app.get("/health")

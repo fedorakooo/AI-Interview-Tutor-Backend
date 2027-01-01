@@ -1,5 +1,3 @@
-"""Entry point inside the stack. Use scripts/run_load.sh, which starts the stack and calls these commands."""
-
 import json
 import os
 import platform

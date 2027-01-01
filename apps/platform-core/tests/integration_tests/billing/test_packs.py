@@ -16,7 +16,7 @@ from platform_core.billing.domain.plans import Plan
 from platform_core.billing.domain.reservation import Reservation, ReservationStatus
 from tests.integration_tests.billing.conftest import Billing, answer
 from tests.integration_tests.billing.payments import Payments, payments, settings
-from tests.integration_tests.billing.test_seats import slow
+from tests.integration_tests.delays import add_delay
 
 __all__ = ["payments", "settings"]
 
@@ -68,7 +68,7 @@ async def test_parallel_messages_give_the_pack_once(
     alice = await billing.person("alice")
     personal, provider = await billing.personal(alice), payments.provider
     payment_id = provider.pay_pack(await payments.pack_checkout(personal, alice))
-    monkeypatch.setattr(PackRepository, "get_by_payment", slow(PackRepository.get_by_payment))
+    monkeypatch.setattr(PackRepository, "get_by_payment", add_delay(PackRepository.get_by_payment))
     same, others = provider.report_pack(payment_id), [provider.report_pack(payment_id) for _ in range(4)]
     responses = await asyncio.gather(*(payments.deliver(item) for item in [same] * 4 + others))
     assert {item.status_code for item in responses} == {204}
@@ -115,7 +115,7 @@ async def test_twenty_parallel_requests_at_the_limit(
     await payments.buy_pack(personal, alice)
     await usage.use(personal, 2)
     for repository, name in ((UsagePeriodRepository, "open"), (PackRepository, "find_active")):
-        monkeypatch.setattr(repository, name, slow(getattr(repository, name)))
+        monkeypatch.setattr(repository, name, add_delay(getattr(repository, name)))
     found = await outcomes(*(usage.reserve(personal) for _ in range(20)))
     assert found == {"period": 1, "pack": 6, "refused": 13}
     assert await usage.counters(personal, alice) == (3, 2, 1)
@@ -131,7 +131,7 @@ async def test_a_refund_in_parallel_with_the_last_interviews(
     personal, usage = await billing.personal(alice), payments.usage
     payment_id = await payments.buy_pack(personal, alice)
     await usage.use(personal, 3)
-    monkeypatch.setattr(PackRepository, "find_active", slow(PackRepository.find_active))
+    monkeypatch.setattr(PackRepository, "find_active", add_delay(PackRepository.find_active))
     refund = payments.provider.refund_pack(payment_id, 300)
     found, _ = await asyncio.gather(outcomes(*(usage.reserve(personal) for _ in range(6))), payments.send(refund))
     # The interviews that were faster than the refund are the shortfall.

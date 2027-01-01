@@ -1,12 +1,3 @@
-"""Architecture rules of section 5.11 of docs/architecture-review-summary.md, checked on the syntax tree.
-
-Rule 7, the compatibility of messages, is checked in libs/contracts/tests/test_compatibility.py.
-
-Only the standard library is needed, so a closed repository can run this file from a checkout of the core:
-    python tests/architecture/checker.py                         checks this repository
-    python tests/architecture/checker.py --extension <package>   checks a package that extends Platform Core
-"""
-
 import argparse
 import ast
 import sys
@@ -49,6 +40,8 @@ STORAGE_FILES = {"models", "orm", "repository", "repositories"}
 
 
 class Rule(IntEnum):
+    """Rules of section 5.11 of docs/architecture-review-summary.md. The tests of libs/contracts check rule 7."""
+
     DOMAIN = 1
     CYCLES = 2
     PUBLIC = 3
@@ -202,12 +195,11 @@ class Checker:
                 if component.owns(item.module) and target and target != unit:
                     edges[unit].add(target)
                     crossing.append((file, unit, target, item))
-        if Rule.CYCLES in component.rules:
-            for file, unit, target, item in crossing:
-                if path_back := _find_path(edges, target, unit):
-                    yield Violation(
-                        Rule.CYCLES, file, item.module, item.line, f"Cycle: {' -> '.join([unit, *path_back])}."
-                    )
+        if Rule.CYCLES not in component.rules:
+            return
+        for file, unit, target, item in crossing:
+            if path_back := _find_path(edges, target, unit):
+                yield Violation(Rule.CYCLES, file, item.module, item.line, f"Cycle: {' -> '.join([unit, *path_back])}.")
 
     def _check_import(self, component: Component, path: Path, item: Import) -> Iterator[tuple[Rule, str]]:
         if (domain := _domain_of(component, path)) and not _is_inside(item.module, domain):
@@ -234,6 +226,8 @@ class Checker:
     def _check_modules(self, component: Component, path: Path, item: Import) -> Iterator[tuple[Rule, str]]:
         if not component.has_modules:
             return
+        if not component.owns(item.module) and not self._core.owns(item.module):
+            return
         if component.owns(item.module):
             owner, parts = component, path.relative_to(component.source).parts
             unit = _unit(item.module)
@@ -242,11 +236,9 @@ class Checker:
                 return
             public = {f"{component.package}.{unit}.public"}
             is_free = component is self._core and unit == CORE_PLATFORM
-        elif self._core.owns(item.module):
+        else:
             owner, unit, is_free = self._core, _unit(item.module), False
             public = {f"{self._core.package}.public", f"{self._core.package}.{unit}.public"}
-        else:
-            return
         if _is_storage(owner, item.module, item.name):
             yield Rule.STORAGE, "Ask the owner of the data through a function in its public.py."
         elif not is_free and item.module not in public:
@@ -348,6 +340,7 @@ def _core_of(components: Iterable[Component]) -> Component:
 
 
 def read_exceptions(path: Path = EXCEPTIONS_FILE) -> set[tuple[int, str, str]]:
+    """Read the tables ``[rule-N]``, which map a file to the modules that it imports against the rule."""
     rules = tomllib.loads(path.read_text(encoding="utf-8"))
     return {
         (int(rule.removeprefix("rule-")), file, imported)
@@ -369,8 +362,9 @@ def find_problems(violations: Iterable[Violation], exceptions: set[tuple[int, st
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser()
-    parser.add_argument("--extension", type=Path, help="package folder of an extension of Platform Core")
+    """Need only the standard library, because a closed repository runs this file from a checkout of the core."""
+    parser = argparse.ArgumentParser(description="Check the architecture rules of this repository.")
+    parser.add_argument("--extension", type=Path, help="check this package folder of an extension of Platform Core")
     extension: Path | None = parser.parse_args().extension
     if extension is None:
         problems = find_problems(check_repository(REPOSITORY), read_exceptions())

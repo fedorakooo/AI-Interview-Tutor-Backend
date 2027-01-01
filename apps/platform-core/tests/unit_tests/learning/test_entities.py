@@ -13,8 +13,8 @@ from platform_core.learning.entities import (
     Source,
     SourceFormat,
     SourceLink,
+    get_suitable_levels,
     order_sources,
-    suitable_levels,
 )
 
 NOW = datetime(2026, 12, 23, 12, tzinfo=UTC)
@@ -51,8 +51,8 @@ def test_closest_level_comes_first() -> None:
 
 
 def test_harder_sources_do_not_suit() -> None:
-    assert [len(suitable_levels(level)) for level in ("junior", "middle", "senior")] == [1, 2, 3]
-    assert suitable_levels(InterviewLevel.MIDDLE) == (InterviewLevel.JUNIOR, InterviewLevel.MIDDLE)
+    assert [len(get_suitable_levels(level)) for level in ("junior", "middle", "senior")] == [1, 2, 3]
+    assert get_suitable_levels(InterviewLevel.MIDDLE) == (InterviewLevel.JUNIOR, InterviewLevel.MIDDLE)
 
 
 def test_one_failure_hides_nothing_and_a_success_starts_again() -> None:

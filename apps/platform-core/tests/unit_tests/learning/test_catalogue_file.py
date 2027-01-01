@@ -1,5 +1,3 @@
-"""Checks the form of the source catalogue. Only a person can check that a link is useful."""
-
 from typing import Any
 
 import pytest

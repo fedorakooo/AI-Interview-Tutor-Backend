@@ -5,7 +5,7 @@ from collections.abc import Callable, Collection
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Final
-from uuid import UUID, uuid4
+from uuid import UUID
 
 from ai_providers import ModelCall
 from contracts.messaging.envelope import EventEnvelope
@@ -17,7 +17,7 @@ from contracts.messaging.interview_events import (
 )
 
 from platform_core.assessment.public import WeakTopic, get_weak_topics
-from platform_core.billing.public import IInterviewUsage, ModelUsage
+from platform_core.billing.public import IInterviewUsage, record_model_calls
 from platform_core.learning.entities import MatchRequest, TopicMatch
 from platform_core.learning.interfaces import ILearningUnitOfWork, ITopicMatcher, TopicMatchError
 from platform_core.platform.clock import Clock
@@ -115,7 +115,7 @@ class MatchTopics:
             request.plan_retry(now)
             await uow.matches.plan_request(request)
             return None
-        topics = {session.topic_key(item.topic_id): item for item in weak or []} if session else {}
+        topics = {session.get_topic_key(item.topic_id): item for item in weak or []} if session else {}
         if session is None or not topics:
             await uow.matches.delete_request(request.session_id)
             return None
@@ -147,7 +147,9 @@ class MatchTopics:
             choices = await self._matcher.match(list(task.unknown.values()), task.offered, calls)
         finally:
             if calls:
-                await self._record_usage(task.session.workspace_id, calls)
+                now = self._clock()
+                async with self._unit_of_work() as uow:
+                    await record_model_calls(calls, task.session.workspace_id, self._usage, uow, occurred_at=now)
         session, offer = task.session, identify_offer(task.offered)
         matches = []
         for number, key in enumerate(keys):
@@ -176,22 +178,6 @@ class MatchTopics:
             await uow.matches.save(matches, now)
             demand = Counter(_name_demand(session, key) for key in task.gaps)
             await uow.demand.add(demand, session.level, session.language, now.date())
-
-    async def _record_usage(self, workspace_id: UUID, calls: list[ModelCall]) -> None:
-        """It has no operation, so it never changes the number of the interviews."""
-        now = self._clock()
-        async with self._unit_of_work() as uow:
-            for call in calls:
-                usage = ModelUsage(
-                    usage_id=uuid4(),
-                    workspace_id=workspace_id,
-                    provider=call.provider,
-                    model=call.model,
-                    input_tokens=call.input_tokens,
-                    output_tokens=call.output_tokens,
-                    occurred_at=now,
-                )
-                await self._usage.record_model_usage(usage, uow)
 
 
 def identify_offer(topic_keys: Collection[str]) -> str:

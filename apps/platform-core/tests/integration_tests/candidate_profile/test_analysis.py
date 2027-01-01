@@ -1,5 +1,3 @@
-"""The way of a CV through the real broker: the task to the worker and the result back."""
-
 import asyncio
 import json
 import os

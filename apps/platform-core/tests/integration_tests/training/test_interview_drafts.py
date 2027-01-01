@@ -1,5 +1,3 @@
-"""An interview from the description of a job: the text becomes topics, the person keeps some and starts."""
-
 import asyncio
 import logging
 from datetime import UTC, datetime, timedelta
@@ -20,10 +18,10 @@ from platform_core.training.application.interfaces import DraftRequest, ITemplat
 from platform_core.training.application.interview_drafts import DeleteOldDrafts, DraftInterview
 from platform_core.training.application.pasted_text import MAX_TEXT_LENGTH
 from platform_core.training.domain.session import SessionStatus
-from tests.integration_tests.billing.test_seats import slow
+from tests.integration_tests.delays import add_delay
 from tests.integration_tests.identity.conftest import Session
 from tests.integration_tests.training.conftest import Interviews
-from tests.integration_tests.training.test_sessions import answer, get_context
+from tests.integration_tests.training.test_sessions import answer
 
 SECRET = "Call Robin Vale about the zebra project"
 TEXT = f"Backend developer. SQL, REST and Docker. {SECRET}"
@@ -110,7 +108,7 @@ async def test_person_removes_a_topic_and_starts(interviews: Interviews) -> None
     session = started.json()
     assert (session["title"], session["template_version_id"]) == ("Backend developer", None)
     assert await interviews.counters(personal) == (0, 1)
-    context = await get_context(interviews, session["id"])
+    context = await interviews.get_context(session["id"])
     template = context.template
     assert isinstance(template, TrainingTemplateSnapshot)
     assert (context.level, context.language, template.duration_minutes) == ("senior", "en", 30)
@@ -280,7 +278,7 @@ async def test_cv_follows_the_usual_rules(interviews: Interviews) -> None:
     started = await begin(robin, personal, draft, cv_id=cv_id)
 
     assert started.status_code == 201, started.text
-    cv = (await get_context(interviews, started.json()["id"])).cv
+    cv = (await interviews.get_context(started.json()["id"])).cv
     assert cv is not None and cv.skills == ["Python"]
 
 
@@ -332,7 +330,7 @@ async def test_drafts_are_limited_for_a_person_in_all_workspaces(interviews: Int
 async def test_parallel_requests_do_not_pass_the_limit(
     interviews: Interviews, models: FakeAiModels, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(DraftAttemptRepository, "get_latest", slow(DraftAttemptRepository.get_latest))
+    monkeypatch.setattr(DraftAttemptRepository, "get_latest", add_delay(DraftAttemptRepository.get_latest))
     robin = await interviews.person("robin")
     personal = await interviews.personal(robin)
 

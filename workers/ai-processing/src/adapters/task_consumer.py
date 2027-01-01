@@ -1,4 +1,3 @@
-import asyncio
 import logging
 from collections.abc import Sequence
 from datetime import timedelta
@@ -11,7 +10,7 @@ from contracts.messaging import (
     RejectedMessageError,
     get_retry_count,
 )
-from contracts.messaging.delayed_retry import describe_error
+from contracts.messaging.worker_consumer import consume_parallel, reconnect
 from pydantic import BaseModel, ValidationError
 
 from src.adapters.broker import connect
@@ -37,7 +36,6 @@ class TaskConsumer[TaskT: BaseModel]:
         parallel_tasks: int = 5,
     ) -> None:
         self._settings = settings
-        self._queue_name = queue_name
         self._task_type = task_type
         self._handler = handler
         self._retry_count = len(retry_delays)
@@ -46,16 +44,7 @@ class TaskConsumer[TaskT: BaseModel]:
 
     async def run(self) -> None:
         """Consume until the task is cancelled, and connect again after every failure."""
-        failures = 0
-        while True:
-            try:
-                await self._consume()
-                failures = 0
-            except Exception as error:
-                failures += 1
-                details = describe_error(error) if failures == 1 else type(error).__name__
-                logger.warning("Consumer failed failures=%s error=%s", failures, details)
-            await asyncio.sleep(min(2**failures, 10))
+        await reconnect(self._retry_policy.queue_name, self._consume)
 
     async def _consume(self) -> None:
         async with await connect(self._settings) as connection:
@@ -63,10 +52,7 @@ class TaskConsumer[TaskT: BaseModel]:
             await channel.set_qos(prefetch_count=self._parallel_tasks)
             queue = await self._retry_policy.declare(channel)
             logger.info("Consumer started queue=%s", queue.name)
-            async with asyncio.TaskGroup() as tasks, queue.iterator() as messages:
-                async for message in messages:
-                    tasks.create_task(self._process(channel, message))
-        logger.warning("Consumer lost its connection queue=%s", self._queue_name)
+            await consume_parallel(queue, partial(self._process, channel))
 
     async def _process(self, channel: AbstractChannel, message: AbstractIncomingMessage) -> None:
         is_last_attempt = get_retry_count(message.headers) >= self._retry_count

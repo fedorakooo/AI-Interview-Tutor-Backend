@@ -1,5 +1,3 @@
-"""The seam that Billing uses: a step sees the change, shares its transaction and can refuse it."""
-
 from collections.abc import AsyncIterator
 from uuid import UUID
 

@@ -1,5 +1,3 @@
-"""A change of the account acts on the next request, although the tokens are still valid."""
-
 from typing import Any
 
 from tests.integration_tests.identity.conftest import NEW_PASSWORD, PASSWORD, Identity

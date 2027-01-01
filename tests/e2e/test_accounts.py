@@ -1,5 +1,3 @@
-"""Every request reads the account, so a change does not wait for the end of a token."""
-
 from api_client import ApiClient, has_file, wait_until
 from cv_pdf import build_cv_pdf
 from test_database_roles import run

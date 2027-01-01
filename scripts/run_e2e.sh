@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Runs tests/e2e against a disposable Compose stack. See tests/e2e/README.md.
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
+source scripts/test_stack.sh
 
 usage() {
   cat <<'USAGE'
@@ -36,28 +36,12 @@ if ! [[ "$runs" =~ ^[1-9][0-9]*$ ]]; then
   exit 2
 fi
 
-# Development keys from the repository; the stack is disposable and not reachable from outside.
-PUBLIC_KEY="$(tr -d '\r' < tests/fixtures/dev_rsa_public.pem)"
-PRIVATE_KEY="$(tr -d '\r' < tests/fixtures/dev_rsa_private.pem)"
-export PUBLIC_KEY PRIVATE_KEY
-
 log_dir=e2e-logs
 
 # --env-file keeps Compose from reading the developer's own .env file.
 compose() {
   docker compose --project-name ait-e2e --env-file .env.example \
     --file docker-compose.yaml --file docker-compose.e2e.yaml --profile tests "$@"
-}
-
-redact() {
-  sed -E \
-    -e 's/-----BEGIN.*-----END[^-]*-----/[redacted key]/g' \
-    -e '/-----BEGIN/,/-----END/c\[redacted key]' \
-    -e 's/eyJ[A-Za-z0-9_-]+(\.[A-Za-z0-9_-]+)*/[redacted token]/g' \
-    -e 's/([Bb]earer )[^[:space:]"]+/\1[redacted]/g' \
-    -e 's#(/(workspace-)?invitations/)[^/ ?"]+#\1[redacted]#g' \
-    -e 's#(://[^:/ ]+:)[^@/ ]+@#\1[redacted]@#g' \
-    -e 's/[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+/[redacted email]/g'
 }
 
 save_logs() {
@@ -197,7 +181,7 @@ start_stack() {
 }
 
 # Tests that notice the loss of the service soon. Without a choice here the whole suite runs.
-tests_of() {
+find_outage_tests() {
   case "$1" in
     platform-core) echo test_platform_core.py ;;
     interview-service) echo test_openapi_snapshots.py ;;
@@ -206,7 +190,7 @@ tests_of() {
 
 check_outage() {
   local service="$1" output="$log_dir/outage.txt" status=0 tests
-  tests="$(tests_of "$service")"
+  tests="$(find_outage_tests "$service")"
   echo "=== the tests pass with $service"
   # shellcheck disable=SC2086
   compose run --rm --no-deps -T e2e-tests pytest $tests 2>&1 | redact

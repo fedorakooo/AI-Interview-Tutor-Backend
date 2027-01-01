@@ -28,13 +28,13 @@ INTERVIEW = 1
 class InterviewUsage(IInterviewUsage):
     def __init__(
         self,
-        share: Callable[[SqlAlchemyUnitOfWork], IBillingUnitOfWork],
+        join: Callable[[SqlAlchemyUnitOfWork], IBillingUnitOfWork],
         limits: PlanLimits,
         notifier: IPlanNotifier,
         clock: Clock,
     ) -> None:
-        """``share`` opens the transaction of the caller with the repositories of Billing."""
-        self._share = share
+        """``join`` opens the transaction of the caller with the repositories of Billing."""
+        self._join = join
         self._limits = limits
         self._notifier = notifier
         self._clock = clock
@@ -52,7 +52,7 @@ class InterviewUsage(IInterviewUsage):
     async def reserve(
         self, workspace_id: UUID, operation_id: UUID, uow: SqlAlchemyUnitOfWork, *, expires_at: datetime
     ) -> Reservation:
-        own = self._share(uow)
+        own = self._join(uow)
         if found := await _find(own, workspace_id, operation_id):
             return found
         workspace = await hold_open_workspace(workspace_id, uow)
@@ -79,28 +79,28 @@ class InterviewUsage(IInterviewUsage):
         return found
 
     async def settle(self, operation_id: UUID, uow: SqlAlchemyUnitOfWork, *, started_at: datetime) -> Reservation:
-        own = self._share(uow)
+        own = self._join(uow)
         reservation = await _lock(own, operation_id)
         if change := reservation.settle(started_at):
             await self._apply(own, reservation, change, LedgerEntryKind.INTERVIEW_SETTLED)
         return reservation
 
     async def release(self, operation_id: UUID, uow: SqlAlchemyUnitOfWork) -> Reservation:
-        own = self._share(uow)
+        own = self._join(uow)
         reservation = await _lock(own, operation_id)
         if change := reservation.release():
             await self._apply(own, reservation, change)
         return reservation
 
     async def refund(self, operation_id: UUID, uow: SqlAlchemyUnitOfWork) -> Reservation:
-        own = self._share(uow)
+        own = self._join(uow)
         reservation = await _lock(own, operation_id)
         if change := reservation.refund():
             await self._apply(own, reservation, change, LedgerEntryKind.INTERVIEW_REFUNDED)
         return reservation
 
     async def record_model_usage(self, usage: ModelUsage, uow: SqlAlchemyUnitOfWork) -> None:
-        own = self._share(uow)
+        own = self._join(uow)
         reservation = await own.reservations.get(usage.operation_id) if usage.operation_id else None
         price = await own.ledger.get_price(usage.provider, usage.model, usage.occurred_at)
         await own.ledger.add(
@@ -120,7 +120,7 @@ class InterviewUsage(IInterviewUsage):
         )
 
     async def _count_left(self, workspace_id: UUID, uow: SqlAlchemyUnitOfWork) -> int:
-        own = self._share(uow)
+        own = self._join(uow)
         current = await self._get_current_period(await get_open_workspace(workspace_id, uow), own)
         period = await own.usage_periods.find(current) or current
         packs = await own.packs.find_active(workspace_id, self._clock())

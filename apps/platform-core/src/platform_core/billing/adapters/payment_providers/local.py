@@ -17,7 +17,7 @@ from platform_core.billing.domain.payments import (
     ProviderSubscription,
 )
 from platform_core.billing.domain.plans import Plan
-from platform_core.billing.domain.usage_period import month_around
+from platform_core.billing.domain.usage_period import find_month_around
 from platform_core.platform.clock import Clock
 from platform_core.platform.links import link_to_workspace
 
@@ -145,7 +145,7 @@ class LocalPaymentProvider(IPaymentProvider):
             seats=checkout.seats,
             status=PaymentStatus.ACTIVE,
             started_at=now,
-            paid_period_end=month_around(now, now)[1],
+            paid_period_end=find_month_around(now, now)[1],
         )
         return self.report(checkout.subscription_id)
 
@@ -193,13 +193,13 @@ class LocalPaymentProvider(IPaymentProvider):
 
     def renew(self, subscription_id: str) -> Webhook:
         """Charge for the month that contains the current time. It also pays an overdue month."""
-        _, end = month_around(self._get(subscription_id).started_at, self.clock())
+        _, end = find_month_around(self._get(subscription_id).started_at, self.clock())
         self._change(subscription_id, status=PaymentStatus.ACTIVE, paid_period_end=end)
         return self.report(subscription_id)
 
     def fail_renewal(self, subscription_id: str) -> Webhook:
         """The new month has started, but its payment failed."""
-        _, end = month_around(self._get(subscription_id).started_at, self.clock())
+        _, end = find_month_around(self._get(subscription_id).started_at, self.clock())
         self._change(subscription_id, status=PaymentStatus.PAST_DUE, paid_period_end=end)
         return self.report(subscription_id)
 

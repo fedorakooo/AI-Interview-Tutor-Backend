@@ -1,5 +1,3 @@
-"""The provider can be slow. Only the other operations with the payments of the same workspace wait for it."""
-
 import asyncio
 from collections.abc import Awaitable, Callable
 from typing import Any

@@ -95,6 +95,14 @@ class ApiClient:
         self.call("POST", f"/api/v1/auth/verify-email/{self.wait_for_email_token(user['email'])}")
         return user, self.log_in(user["username"])["access_token"]
 
+    def wait_for_catalogue(self, token: str, workspace_id: str) -> list[dict[str, Any]]:
+        """Return the system templates, which Core loads after its start."""
+
+        def read() -> list[dict[str, Any]]:
+            return self.call("GET", f"/api/v1/workspaces/{workspace_id}/training-catalogue", token=token)
+
+        return wait_until(read, description="the system templates", timeout=30)
+
     def submit_cv(self, token: str, workspace_id: str, file: tuple[str, bytes, str]) -> str:
         """Agree to the analysis, upload a CV and return its id without waiting."""
         [consent] = self.call("GET", "/api/v1/user/me/consents", token=token)

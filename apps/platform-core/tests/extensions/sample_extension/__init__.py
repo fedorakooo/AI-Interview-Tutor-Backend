@@ -1,5 +1,3 @@
-"""A small external package. It uses only the public names of Core, as a paid module does."""
-
 from pathlib import Path
 
 from platform_core.public import ErrorResponse, EventHandler, Extension, ExtensionContext, Registration, Subscription

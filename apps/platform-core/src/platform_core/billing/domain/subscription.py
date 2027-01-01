@@ -12,7 +12,7 @@ from platform_core.billing.domain.errors import (
 )
 from platform_core.billing.domain.payments import PaidSubscription
 from platform_core.billing.domain.plans import UNLIMITED, InterviewLimit, Plan, PlanLimits
-from platform_core.billing.domain.usage_period import UsagePeriod, month_around
+from platform_core.billing.domain.usage_period import UsagePeriod, find_month_around
 
 # The usage without limits is counted by calendar months, so it starts at the beginning of a month.
 UNLIMITED_SINCE = datetime(2026, 1, 1, tzinfo=UTC)
@@ -140,7 +140,7 @@ class Subscription:
         if self.plan is None or self.period_start is None or not self.is_in_force(now):
             return None
         limit = self.interview_limit(limits, now)
-        start, end = month_around(self.period_start, now) if limit.is_monthly else (self.period_start, None)
+        start, end = find_month_around(self.period_start, now) if limit.is_monthly else (self.period_start, None)
         return UsagePeriod(self.workspace_id, self.plan, start, end, limit.amount)
 
     def renews_at(self, period: UsagePeriod) -> datetime | None:

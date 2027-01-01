@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Stands for Docker and PostgreSQL. Every file of $DATABASES is a database, and its text tells where it comes from.
 set -euo pipefail
+# Every file here is a database, and its text tells where the database comes from.
 cd "$DATABASES"
 if [[ "$1" == ps ]]; then
   echo container

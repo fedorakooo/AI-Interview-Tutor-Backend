@@ -1,13 +1,14 @@
 import asyncio
 import logging
-import signal
+
+from contracts.messaging.worker_consumer import run_consumers
 
 from src.adapters.file_storage import S3FileStorage
 from src.adapters.job_consumer import JobConsumer
 from src.adapters.pdf_reader import DoclingPdfReader
 from src.adapters.result_publisher import EventPublisher
 from src.agent.cv_analyzer import CVAnalyzer
-from src.agent.models import analysis_temperature, create_models
+from src.agent.models import create_models, get_analysis_temperature
 from src.application.analyze_cv import AnalyzeCV
 from src.config import Settings
 
@@ -24,17 +25,13 @@ async def main(settings: Settings) -> None:
     analyze_cv = AnalyzeCV(
         S3FileStorage(settings.s3_settings),
         DoclingPdfReader(settings.docling_settings.do_ocr, settings.docling_settings.do_table_structure),
-        CVAnalyzer(create_models(settings), analysis_temperature(settings)),
+        CVAnalyzer(create_models(settings), get_analysis_temperature(settings)),
         publisher,
         settings.s3_settings.cv_max_upload_bytes,
     )
-    task = asyncio.create_task(JobConsumer(settings.rabbitmq_settings, analyze_cv).run())
-    for name in (signal.SIGINT, signal.SIGTERM):
-        asyncio.get_running_loop().add_signal_handler(name, task.cancel)
+    consumer = JobConsumer(settings.rabbitmq_settings, analyze_cv)
     try:
-        await task
-    except asyncio.CancelledError:
-        logging.getLogger(__name__).info("The worker is stopped")
+        await run_consumers(consumer.run)
     finally:
         await publisher.close()
 

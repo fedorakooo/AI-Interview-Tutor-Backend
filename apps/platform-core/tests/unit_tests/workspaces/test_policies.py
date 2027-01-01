@@ -1,7 +1,7 @@
 import pytest
 
 from platform_core.workspaces.entities import WorkspaceKind, WorkspaceRole
-from platform_core.workspaces.policies import Permission, is_allowed, permission_over
+from platform_core.workspaces.policies import Permission, get_permission_over, is_allowed
 
 EVERYBODY = {WorkspaceRole.OWNER, WorkspaceRole.ADMIN, WorkspaceRole.MEMBER}
 MANAGERS = {WorkspaceRole.OWNER, WorkspaceRole.ADMIN}
@@ -36,5 +36,5 @@ def test_roles_have_the_rights_of_the_specification(
 
 
 def test_only_ordinary_members_are_managed_by_admins() -> None:
-    assert permission_over(WorkspaceRole.MEMBER) == Permission.MANAGE_MEMBERS
-    assert {permission_over(role) for role in MANAGERS} == {Permission.MANAGE_ADMINS}
+    assert get_permission_over(WorkspaceRole.MEMBER) == Permission.MANAGE_MEMBERS
+    assert {get_permission_over(role) for role in MANAGERS} == {Permission.MANAGE_ADMINS}

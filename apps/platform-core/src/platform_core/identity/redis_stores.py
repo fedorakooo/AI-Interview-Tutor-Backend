@@ -15,13 +15,13 @@ class RedisRefreshTokenStore(IRefreshTokenStore):
 
     async def is_revoked(self, token: str) -> bool:
         # The first versions stored the token itself.
-        return bool(await self._redis.exists(self.key(token), f"refresh-key:{token}"))
+        return bool(await self._redis.exists(self._build_key(token), f"refresh-key:{token}"))
 
     async def revoke(self, token: str, ttl_seconds: int) -> bool:
-        return bool(await self._redis.set(self.key(token), "1", ex=ttl_seconds, nx=True))
+        return bool(await self._redis.set(self._build_key(token), "1", ex=ttl_seconds, nx=True))
 
     @staticmethod
-    def key(token: str) -> str:
+    def _build_key(token: str) -> str:
         return f"refresh-key:{sha256(token.encode()).hexdigest()}"
 
 
@@ -30,28 +30,28 @@ class RedisPendingMfaStore(IPendingMfaStore):
         self._redis = redis
 
     @staticmethod
-    def _key(user_id: UUID, auth_version: int) -> str:
+    def _build_key(user_id: UUID, auth_version: int) -> str:
         return f"mfa-setup:{user_id}:{auth_version}"
 
     async def authorize_replacement(self, user_id: UUID, auth_version: int, token: str) -> None:
         await self.discard(user_id, auth_version)
-        key = self._key(user_id, auth_version) + ":recovery"
+        key = self._build_key(user_id, auth_version) + ":recovery"
         await self._redis.set(key, sha256(token.encode()).hexdigest(), ex=MFA_SETUP_TTL_SECONDS)
 
     async def permits_replacement(self, user_id: UUID, auth_version: int, token: str) -> bool:
-        key = self._key(user_id, auth_version) + ":recovery"
+        key = self._build_key(user_id, auth_version) + ":recovery"
         digest: str | None = await self._redis.get(key)
         return digest == sha256(token.encode()).hexdigest()
 
     async def save(self, user_id: UUID, auth_version: int, secret: str) -> None:
-        await self._redis.set(self._key(user_id, auth_version), secret, ex=MFA_SETUP_TTL_SECONDS)
+        await self._redis.set(self._build_key(user_id, auth_version), secret, ex=MFA_SETUP_TTL_SECONDS)
 
     async def get(self, user_id: UUID, auth_version: int) -> str | None:
-        secret: str | None = await self._redis.get(self._key(user_id, auth_version))
+        secret: str | None = await self._redis.get(self._build_key(user_id, auth_version))
         return secret
 
     async def discard(self, user_id: UUID, auth_version: int) -> None:
-        key = self._key(user_id, auth_version)
+        key = self._build_key(user_id, auth_version)
         await self._redis.delete(key, key + ":recovery")
 
 

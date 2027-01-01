@@ -1,5 +1,3 @@
-"""An installation of one organization has nothing about plans and payments."""
-
 from uuid import uuid4
 
 import pytest

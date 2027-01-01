@@ -8,7 +8,7 @@ from alembic import command
 from alembic.config import Config
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine
-from src.app.storage import Storage, postgres_storage
+from src.app.storage import Storage, create_postgres_storage
 from src.config import PostgresSettings
 from src.infrastructure.postgres.engine import create_engine
 from src.infrastructure.postgres.tables import metadata
@@ -55,7 +55,7 @@ async def engine(migrated_database: None) -> AsyncIterator[AsyncEngine]:
 
 @pytest_asyncio.fixture
 async def postgres(engine: AsyncEngine) -> Storage:
-    return postgres_storage(engine)
+    return create_postgres_storage(engine)
 
 
 @pytest.fixture
@@ -65,7 +65,9 @@ def fake() -> Storage:
 
 @pytest_asyncio.fixture
 async def unavailable_postgres() -> AsyncIterator[Storage]:
-    storage = postgres_storage(create_engine(PostgresSettings(host="localhost", port=CLOSED_PORT, timeout_seconds=2)))
+    storage = create_postgres_storage(
+        create_engine(PostgresSettings(host="localhost", port=CLOSED_PORT, timeout_seconds=2))
+    )
     yield storage
     await storage.close()
 

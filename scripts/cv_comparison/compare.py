@@ -1,12 +1,3 @@
-"""Compare CV analysis through LangChain with CV analysis through libs/ai_providers.
-
-run     analyse every synthetic CV with one implementation and save the results as JSON
-report  compare two saved results with each other and with the expected data
-
-Without --live the replies come from a local server: the expected data of each CV and a set of faulty replies.
-With --live the CVs go to the provider named in --provider, with the key from its usual environment variable.
-"""
-
 import argparse
 import asyncio
 import json
@@ -24,6 +15,15 @@ FAULT_MARK = "FAULT:"
 TEMPERATURE = 0.2
 MODELS = {"openai": "gpt-4o-mini", "openrouter": "openai/gpt-4o-mini", "google": "gemini-2.0-flash"}
 KEY_VARIABLES = {"openai": "OPENAI_API_KEY", "openrouter": "OPENROUTER_API_KEY", "google": "GOOGLE_API_KEY"}
+
+DESCRIPTION = """Compare CV analysis through LangChain with CV analysis through libs/ai_providers.
+
+run     analyse every synthetic CV with one implementation and save the results as JSON
+report  compare two saved results with each other and with the expected data
+
+Without --live the replies come from a local server: the expected data of each CV and a set of faulty replies.
+With --live the CVs go to the provider named in --provider, with the key from its usual environment variable.
+"""
 
 REPLIES: dict[str, str | int] = {
     "missing-keys": json.dumps({"user_name": "Casey Example"}),
@@ -192,7 +192,7 @@ def report(arguments: argparse.Namespace) -> None:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser = argparse.ArgumentParser(description=DESCRIPTION, formatter_class=argparse.RawDescriptionHelpFormatter)
     commands = parser.add_subparsers(required=True)
     run_parser = commands.add_parser("run")
     run_parser.add_argument("implementation", choices=["legacy", "current"])

@@ -1,5 +1,3 @@
-"""One interview per stopped service. The phases are separate processes, so a stopped service cannot take them down."""
-
 import json
 import sys
 from concurrent.futures import ThreadPoolExecutor

@@ -15,7 +15,7 @@ from src.infrastructure.postgres.repositories.session_activity_repository import
 from src.infrastructure.postgres.repositories.session_data_repository import SessionDataRepository
 
 
-async def _nothing() -> None:
+async def _do_nothing() -> None:
     return None
 
 
@@ -25,15 +25,15 @@ class Storage:
     activity: ISessionActivityRepository
     event_outbox: IEventOutboxRepository
     session_data: ISessionDataRepository
-    ping: Callable[[], Awaitable[None]] = _nothing
-    close: Callable[[], Awaitable[None]] = _nothing
+    ping: Callable[[], Awaitable[None]] = _do_nothing
+    close: Callable[[], Awaitable[None]] = _do_nothing
 
 
 def create_storage(settings: Settings) -> Storage:
-    return postgres_storage(create_engine(settings.postgres_settings))
+    return create_postgres_storage(create_engine(settings.postgres_settings))
 
 
-def postgres_storage(engine: AsyncEngine) -> Storage:
+def create_postgres_storage(engine: AsyncEngine) -> Storage:
     async def ping() -> None:
         async with engine.connect() as connection:
             await connection.execute(text("SELECT 1"))

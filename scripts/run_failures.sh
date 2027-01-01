@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Kills every service in the middle of an interview and checks that no event is lost and nothing is charged twice.
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
+source scripts/test_stack.sh
 # Git Bash must not change the paths inside the containers.
 export MSYS_NO_PATHCONV=1
 
@@ -26,11 +26,6 @@ while (($#)); do
 done
 ((${#victims[@]})) || victims=(rabbitmq redis platform-core interview-service ai-processing-service
   notification-service analyze-service)
-
-# Development keys from the repository; the stack is disposable and not reachable from outside.
-PUBLIC_KEY="$(tr -d '\r' < tests/fixtures/dev_rsa_public.pem)"
-PRIVATE_KEY="$(tr -d '\r' < tests/fixtures/dev_rsa_private.pem)"
-export PUBLIC_KEY PRIVATE_KEY
 
 # --env-file keeps Compose from reading the developer's own .env file.
 compose() {

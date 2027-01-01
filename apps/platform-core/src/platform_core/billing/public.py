@@ -1,5 +1,6 @@
 from platform_core.billing.adapters.reservation_statuses import get_reservation_statuses
 from platform_core.billing.application.interfaces import EndingPlan, IInterviewUsage, IPlanNotifier, IQuizUsage
+from platform_core.billing.application.model_calls import record_model_calls
 from platform_core.billing.domain.credits import ModelUsage
 from platform_core.billing.domain.errors import (
     OperationConflictError,
@@ -30,4 +31,5 @@ __all__ = [
     "UsageLimitExceededError",
     "UsagePeriod",
     "get_reservation_statuses",
+    "record_model_calls",
 ]

@@ -1,5 +1,3 @@
-"""The current verdicts differ from the former ones only by the two changes of scoring-2."""
-
 from collections import Counter
 from collections.abc import Iterator, Sequence
 from dataclasses import replace
@@ -87,12 +85,13 @@ def test_side_remark_makes_no_difference_except_that_it_does_not_lower_a_topic(m
 
     for evidence in variants(OWN + SIDE, 3):
         old, new = limit_strong(topic, evidence), compute_verdict(topic, evidence)
-        if old != new:
-            own = [answer for answer in evidence if not answer.is_side]
-            assert len(own) < len(evidence), evidence
-            assert VERDICT_ORDER.index(new) > VERDICT_ORDER.index(old), evidence
-            assert new == limit_strong(topic, own), evidence
-            raised += 1
+        if old == new:
+            continue
+        own = [answer for answer in evidence if not answer.is_side]
+        assert len(own) < len(evidence), evidence
+        assert VERDICT_ORDER.index(new) > VERDICT_ORDER.index(old), evidence
+        assert new == limit_strong(topic, own), evidence
+        raised += 1
 
     assert raised
 

@@ -1,5 +1,3 @@
-"""The worker with a real broker and a real object storage. Only Docling and the model are replaced."""
-
 import asyncio
 import json
 from collections.abc import AsyncIterator

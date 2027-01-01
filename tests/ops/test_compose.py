@@ -1,5 +1,3 @@
-"""The order in which the Compose file runs the migrations."""
-
 import re
 from pathlib import Path
 

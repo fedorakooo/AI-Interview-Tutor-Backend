@@ -93,15 +93,15 @@ class AiAgent[DepsT, OutputT]:
         calls: list[ModelCall] | None = None,
     ) -> AiResult[OutputT]:
         """``calls`` receives every call as soon as it ends, so the caller keeps them when it cancels the run."""
-        operation = self._operation(operation_id)
+        operation = self._create_operation(operation_id)
         if calls is not None:
             operation.calls = calls
         try:
             result = await self._agent.run(
                 prompt,
                 deps=deps,
-                model=self._models.for_operation(operation),
-                model_settings=self._models.call_settings(stream=False),
+                model=self._models.create_for_operation(operation),
+                model_settings=self._models.build_call_settings(stream=False),
             )
         except Exception as exc:
             self._raise_translated(exc, operation)
@@ -112,13 +112,13 @@ class AiAgent[DepsT, OutputT]:
     async def stream_text(
         self, prompt: str, deps: DepsT | None = None, *, operation_id: str | None = None
     ) -> AsyncGenerator[TextStream]:
-        operation = self._operation(operation_id)
+        operation = self._create_operation(operation_id)
         try:
             async with self._agent.run_stream(
                 prompt,
                 deps=deps,
-                model=self._models.for_operation(operation),
-                model_settings=self._models.call_settings(stream=True),
+                model=self._models.create_for_operation(operation),
+                model_settings=self._models.build_call_settings(stream=True),
             ) as result:
                 # By default the SDK collects text for 0.1 s before it passes it on, also the first words of a reply.
                 async with aclosing(result.stream_text(delta=True, debounce_by=None)) as deltas:
@@ -127,7 +127,7 @@ class AiAgent[DepsT, OutputT]:
             self._raise_translated(exc, operation)
             raise
 
-    def _operation(self, operation_id: str | None) -> Operation:
+    def _create_operation(self, operation_id: str | None) -> Operation:
         return Operation(id=operation_id or str(uuid4()), agent=self._name, recorder=self._models.recorder)
 
     @staticmethod

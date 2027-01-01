@@ -1,8 +1,8 @@
 import asyncio
 import logging
-import signal
 
 import asyncpg
+from contracts.messaging.worker_consumer import shutdown_signal
 
 from src.adapters.delivery_repository import PostgresDeliveryRepository
 from src.adapters.email_consumer import EmailConsumer
@@ -46,12 +46,21 @@ async def main(settings: Settings) -> None:
     sender = create_sender(settings.email_provider)
     async with create_pool(settings.postgres) as pool:
         consumer = EmailConsumer(settings.rabbitmq, SendEmail(PostgresDeliveryRepository(pool), sender))
-        stopped = asyncio.Event()
-        for name in (signal.SIGINT, signal.SIGTERM):
-            asyncio.get_running_loop().add_signal_handler(name, stopped.set)
+        await run_consumer(consumer)
+
+
+async def run_consumer(consumer: EmailConsumer) -> None:
+    with shutdown_signal() as stopped:
         task = asyncio.create_task(consumer.run())
-        await stopped.wait()
-        await consumer.stop(task)
+        try:
+            await asyncio.wait((task, stopped), return_when=asyncio.FIRST_COMPLETED)
+        finally:
+            if task.done():
+                await task
+            else:
+                await consumer.stop(task)
+        if not stopped.done():
+            raise RuntimeError("Email consumer exited unexpectedly")
 
 
 if __name__ == "__main__":

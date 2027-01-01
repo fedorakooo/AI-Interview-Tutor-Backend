@@ -1,5 +1,3 @@
-"""A person deletes one own interview of the personal workspace."""
-
 from uuid import UUID, uuid4
 
 import httpx

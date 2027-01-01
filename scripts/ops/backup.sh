@@ -1,12 +1,7 @@
 #!/usr/bin/env bash
-# Saves PostgreSQL to a file. With --check the copy is restored next to the original, compared with it and removed.
-#
-# Usage: scripts/ops/backup.sh <file> [--check]
-# The copy holds personal data: keep it encrypted and delete it after the period of the backups.
-# The files of the CVs are in S3 and are not in the copy.
 source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
 [[ $# -ge 1 && "$1" != -* ]] || { echo "Usage: $0 <file> [--check]" >&2; exit 2; }
-file="$1" name="$(database_name)"
+file="$1" name="$(get_database_name)"
 umask 077
 
 in_postgres sh -c 'pg_dump --username "$POSTGRES_USER" --format custom "$POSTGRES_DB"' > "$file.part"
@@ -20,7 +15,7 @@ in_postgres sh -c 'createdb --username "$POSTGRES_USER" "$1"' sh "$copy"
 in_postgres sh -c 'pg_restore --username "$POSTGRES_USER" --exit-on-error --dbname "$1"' sh "$copy" < "$file"
 
 # The number of rows and the hash of the content of every table.
-counts() {
+hash_tables() {
   local tables
   tables="$(query "$1" <<'SQL'
 SELECT string_agg(format('SELECT %L, count(*), md5(coalesce(string_agg(x::text, ''|'' ORDER BY x::text), '''')) FROM %I.%I x',
@@ -30,8 +25,8 @@ SQL
 )"
   query "$1" <<< "$tables ORDER BY 1;"
 }
-restored="$(counts "$copy")"
-if diff <(counts "$name") <(echo "$restored"); then
+restored="$(hash_tables "$copy")"
+if diff <(hash_tables "$name") <(echo "$restored"); then
   echo "The copy is equal to the database, $(wc -l <<< "$restored") tables"
 else
   echo "The copy differs. A stack in use changes during the check, so stop the applications first." >&2

@@ -1,10 +1,3 @@
-"""Alembic with the migrations of the configured extensions. Core stays the only application that runs migrations.
-
-``python -m platform_core.migrate upgrade heads`` takes the same arguments as ``alembic``. An extension adds its own
-branch, so the target is ``heads``. Before an extension is switched off, remove its tables with
-``downgrade <extension name>@base``.
-"""
-
 import os
 from argparse import Namespace
 from collections.abc import Iterable
@@ -52,6 +45,12 @@ def _check_branch(script: ScriptDirectory, name: str, folder: Path) -> None:
 
 
 class ExtensionCommandLine(CommandLine):
+    """Run Alembic with the migrations of Core and of the configured extensions.
+
+    Every extension adds a branch, so upgrade to ``heads``. Run ``downgrade <extension name>@base`` before an
+    extension is switched off.
+    """
+
     def run_cmd(self, config: Config, options: Namespace) -> None:
         add_extension_migrations(config, load_extensions(ExtensionSettings().extensions))
         super().run_cmd(config, options)

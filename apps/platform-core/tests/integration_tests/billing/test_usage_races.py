@@ -1,5 +1,3 @@
-"""Parallel transactions on a real PostgreSQL. A deadlock would fail a test, because PostgreSQL ends one of them."""
-
 import asyncio
 from collections import Counter
 from collections.abc import Awaitable
@@ -16,7 +14,7 @@ from platform_core.billing.domain.plans import Plan
 from platform_core.billing.domain.reservation import Reservation
 from platform_core.workspaces.public import WorkspaceNotFoundError
 from tests.integration_tests.billing.conftest import Billing, Usage
-from tests.integration_tests.billing.test_seats import slow
+from tests.integration_tests.delays import add_delay
 
 # Far from the real time, because the tests also use organizations that start at the real time.
 JANUARY = datetime(2035, 1, 31, 12, tzinfo=UTC)
@@ -30,7 +28,7 @@ def slow_reads(monkeypatch: pytest.MonkeyPatch) -> None:
     """Every transaction waits after it reads, so without the locks the others would act on the same old state."""
     reads: list[tuple[type[Any], str]] = [(ReservationRepository, "get"), (UsagePeriodRepository, "open")]
     for repository, name in reads:
-        monkeypatch.setattr(repository, name, slow(getattr(repository, name)))
+        monkeypatch.setattr(repository, name, add_delay(getattr(repository, name)))
 
 
 async def outcomes(*calls: Awaitable[Reservation]) -> Counter[str]:

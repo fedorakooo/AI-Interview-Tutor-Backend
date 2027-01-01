@@ -34,7 +34,7 @@ class GetReportSources:
             weak = await get_weak_topics(session_id, uow)
             if not weak:
                 return []
-            keys = {item.topic_id: session.topic_key(item.topic_id) for item in weak}
+            keys = {item.topic_id: session.get_topic_key(item.topic_id) for item in weak}
             matches = await uow.matches.find(keys.values(), session.level, session.language)
             matched = {key: item.matched_key for key, item in matches.items() if item.matched_key is not None}
             found = await uow.sources.find({*keys.values(), *matched.values()}, session.level, session.language)

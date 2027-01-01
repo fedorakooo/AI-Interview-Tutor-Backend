@@ -1,5 +1,3 @@
-"""What another module can learn about the interviews that it started, and about those that people started alone."""
-
 from datetime import timedelta
 from uuid import UUID, uuid4
 

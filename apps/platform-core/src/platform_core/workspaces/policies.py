@@ -71,6 +71,6 @@ def is_allowed(kind: WorkspaceKind, role: WorkspaceRole, permission: Permission)
     return permission in _PERMISSIONS.get((kind, role), frozenset())
 
 
-def permission_over(role: WorkspaceRole) -> Permission:
+def get_permission_over(role: WorkspaceRole) -> Permission:
     """The right that is needed to invite or remove a person with this role."""
     return Permission.MANAGE_MEMBERS if role == WorkspaceRole.MEMBER else Permission.MANAGE_ADMINS

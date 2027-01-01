@@ -1,12 +1,10 @@
-"""Parallel transactions on a real PostgreSQL. A deadlock would fail a test, because PostgreSQL ends one of them."""
-
 import asyncio
 from datetime import UTC, datetime
 
 import pytest
 
 from platform_core.training.adapters.session_repository import SessionRepository
-from tests.integration_tests.billing.test_seats import slow
+from tests.integration_tests.delays import add_delay
 from tests.integration_tests.training.conftest import LATE, Interviews
 from tests.integration_tests.training.test_sessions import CHOICE, prepare
 
@@ -17,7 +15,7 @@ repeated = pytest.mark.parametrize("attempt", range(3))
 def slow_reads(monkeypatch: pytest.MonkeyPatch) -> None:
     """Every transaction waits after it reads, so without the locks the others would act on the same old state."""
     for name in ("get_by_key", "get_active_id", "take_overdue"):
-        monkeypatch.setattr(SessionRepository, name, slow(getattr(SessionRepository, name)))
+        monkeypatch.setattr(SessionRepository, name, add_delay(getattr(SessionRepository, name)))
 
 
 @repeated

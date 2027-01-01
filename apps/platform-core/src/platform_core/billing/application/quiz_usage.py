@@ -13,15 +13,15 @@ from platform_core.workspaces.public import get_open_workspace, hold_open_worksp
 
 class QuizUsage(IQuizUsage):
     def __init__(
-        self, share: Callable[[SqlAlchemyUnitOfWork], IBillingUnitOfWork], limits: PlanLimits, clock: Clock
+        self, join: Callable[[SqlAlchemyUnitOfWork], IBillingUnitOfWork], limits: PlanLimits, clock: Clock
     ) -> None:
-        """``share`` opens the transaction of the caller with the repositories of Billing."""
-        self._share = share
+        """``join`` opens the transaction of the caller with the repositories of Billing."""
+        self._join = join
         self._limits = limits
         self._clock = clock
 
     async def is_available(self, workspace_id: UUID, uow: SqlAlchemyUnitOfWork) -> bool:
-        own = self._share(uow)
+        own = self._join(uow)
         workspace = await get_open_workspace(workspace_id, uow)
         subscription = await read_subscription(workspace_id, own, self._limits)
         try:
@@ -33,7 +33,7 @@ class QuizUsage(IQuizUsage):
         return used < subscription.quiz_limit(self._limits, self._clock())
 
     async def use(self, workspace_id: UUID, quiz_id: UUID, uow: SqlAlchemyUnitOfWork) -> None:
-        own = self._share(uow)
+        own = self._join(uow)
         workspace = await hold_open_workspace(workspace_id, uow)
         # The plan cannot change any more, so its state and the time are read only now.
         subscription = await read_subscription(workspace_id, own, self._limits)
@@ -45,4 +45,4 @@ class QuizUsage(IQuizUsage):
         await own.quiz_uses.add(quiz_id, period.id)
 
     async def give_back(self, quiz_id: UUID, uow: SqlAlchemyUnitOfWork) -> None:
-        await self._share(uow).quiz_uses.give_back(quiz_id)
+        await self._join(uow).quiz_uses.give_back(quiz_id)

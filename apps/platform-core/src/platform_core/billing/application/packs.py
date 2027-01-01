@@ -1,10 +1,8 @@
-import logging
-from typing import Any
 from uuid import UUID
 
 from platform_core.billing.application.interfaces import IBillingUnitOfWork
-from platform_core.billing.application.payments import PaymentTools, check_payer, save_checkout
-from platform_core.billing.application.plan_assignment import lock_workspace
+from platform_core.billing.application.payments import PaymentTools, check_payer, report_payment_issue, save_checkout
+from platform_core.billing.application.plan_assignment import lock_workspace_if_open
 from platform_core.billing.application.subscriptions import read_subscription
 from platform_core.billing.domain.errors import PaymentsUnavailableError, PlanRequiredError
 from platform_core.billing.domain.packs import InterviewPack, PackPayment
@@ -15,9 +13,7 @@ from platform_core.billing.domain.payments import (
     PaymentIssue,
     PaymentIssueKind,
 )
-from platform_core.workspaces.public import Permission, WorkspaceNotFoundError, require_access
-
-logger = logging.getLogger(__name__)
+from platform_core.workspaces.public import Permission, require_access
 
 
 class StartPackCheckout:
@@ -54,35 +50,22 @@ async def save_pack(payment: PackPayment, tools: PaymentTools, uow: IBillingUnit
     """
     if not payment.is_paid:
         return
-    is_open = await _lock_if_open(payment.workspace_id, uow)
+    workspace = await lock_workspace_if_open(payment.workspace_id, uow)
     pack = await uow.packs.get_by_payment(payment.id, for_update=True)
     if pack is None:
-        if is_open:
+        if workspace is not None:
             pack = InterviewPack.buy(payment)
             pack.refunded = payment.refunded_interviews
             await uow.packs.add(pack)
         elif payment.refunded_amount < payment.amount:
             # The workspace was closed while its page of the payment was open, so the money has to be returned.
-            await _report(PaymentIssueKind.PACK_WITHOUT_WORKSPACE, payment, {}, tools, uow)
+            kind = PaymentIssueKind.PACK_WITHOUT_WORKSPACE
+            await report_payment_issue(PaymentIssue(kind, payment.id, payment.workspace_id, {}, tools.clock()), uow)
         return
     grew = payment.refunded_interviews > pack.refunded
     pack.refunded = payment.refunded_interviews
     await uow.packs.save_refunded(pack)
     if grew and pack.shortfall:
         details = {"pack_id": str(pack.id), "interviews": pack.shortfall}
-        await _report(PaymentIssueKind.PACK_REFUND_SHORTFALL, payment, details, tools, uow)
-
-
-async def _lock_if_open(workspace_id: UUID, uow: IBillingUnitOfWork) -> bool:
-    try:
-        await lock_workspace(workspace_id, uow)
-    except WorkspaceNotFoundError:
-        return False
-    return True
-
-
-async def _report(
-    kind: PaymentIssueKind, payment: PackPayment, details: dict[str, Any], tools: PaymentTools, uow: IBillingUnitOfWork
-) -> None:
-    logger.error("Payment issue kind=%s external_id=%s", kind, payment.id)
-    await uow.payment_issues.report(PaymentIssue(kind, payment.id, payment.workspace_id, details, tools.clock()))
+        kind = PaymentIssueKind.PACK_REFUND_SHORTFALL
+        await report_payment_issue(PaymentIssue(kind, payment.id, payment.workspace_id, details, tools.clock()), uow)

@@ -78,4 +78,4 @@ async def test_event_ids_depend_only_on_the_session_and_the_event() -> None:
     ids = [event.event_id for event in build(now)]
     assert ids == [event.event_id for event in build(later)]
     assert len(set(ids)) == 4
-    assert {event.correlation_id for event in build(now)} == {CoreEventBuilder.correlation_id(context.session_id)}
+    assert {event.correlation_id for event in build(now)} == {CoreEventBuilder.build_correlation_id(context.session_id)}

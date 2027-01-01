@@ -6,7 +6,7 @@ from pydantic_ai.models.fallback import FallbackModel
 
 
 def configured(models: AiModels) -> list[ConfiguredModel]:
-    return models._configured()
+    return models._get_configured()
 
 
 def test_specs_select_the_provider_and_the_api(settings: AiProviderSettings) -> None:
@@ -64,8 +64,8 @@ def test_the_environment_sets_the_treatment_of_data(monkeypatch: pytest.MonkeyPa
 def test_one_model_needs_no_fallback_wrapper(settings: AiProviderSettings) -> None:
     operation = Operation("operation", "agent", FakeUsageRecorder())
 
-    assert not isinstance(AiModels("openai:gpt-4o-mini", settings).for_operation(operation), FallbackModel)
-    chain = AiModels(["openai:gpt-4o-mini", "google:gemini-2.0-flash"], settings).for_operation(operation)
+    assert not isinstance(AiModels("openai:gpt-4o-mini", settings).create_for_operation(operation), FallbackModel)
+    chain = AiModels(["openai:gpt-4o-mini", "google:gemini-2.0-flash"], settings).create_for_operation(operation)
     assert isinstance(chain, FallbackModel)
 
 

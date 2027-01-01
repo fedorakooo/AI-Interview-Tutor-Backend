@@ -1,5 +1,3 @@
-"""Platform Core decides who gets an email, and the worker keeps only the fact of the delivery."""
-
 from api_client import ApiClient, wait_until
 from test_database_roles import run
 

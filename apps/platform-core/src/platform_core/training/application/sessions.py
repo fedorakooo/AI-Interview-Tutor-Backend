@@ -89,7 +89,7 @@ class InterviewSessions(IInterviewSessions):
         if account is None or account.is_blocked:
             raise WorkspaceAccessDeniedError()
 
-        request_hash = _hash(request)
+        request_hash = _hash_request(request)
         if existing := await training.sessions.get_by_key(workspace_id, user_id, request.idempotency_key):
             if existing.request_hash != request_hash:
                 raise IdempotencyConflictError()
@@ -280,7 +280,7 @@ async def _copy_cv(request: NewInterviewSession, policy: CvPolicy, uow: ITrainin
     return await get_cv_snapshot(request.cv_id, request.workspace_id, request.user_id, uow)
 
 
-def _hash(request: NewInterviewSession) -> str:
+def _hash_request(request: NewInterviewSession) -> str:
     """Tell a repeated request from another one with the same key."""
     source = request.source
     content: dict[str, Any] = {

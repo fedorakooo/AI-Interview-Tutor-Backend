@@ -1,5 +1,3 @@
-"""A template describes a training interview, so the module knows nothing about vacancies and hiring."""
-
 import re
 from importlib.resources import files
 from pathlib import Path

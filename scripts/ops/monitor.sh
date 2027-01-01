@@ -1,11 +1,4 @@
 #!/usr/bin/env bash
-# Prints the state of a running stack. Exit code 1 means that a person has to look, so cron or a timer can alert.
-# Every reason is on a line that starts with ALERT.
-#
-# Usage: scripts/ops/monitor.sh [minutes]   the period for the logs and the durations, 60 by default
-# MONITOR_SERVICES services that must run (default: the applications, PostgreSQL, Redis and RabbitMQ)
-# MAX_OUTBOX_AGE   oldest unsent message in seconds (default 120)
-# MAX_REPORT_AGE   oldest unfinished report in seconds (default 600)
 source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
 minutes="${1:-60}" status=0
 [[ "$minutes" =~ ^[0-9]+$ ]] || { echo "The period is a number of minutes" >&2; exit 2; }
@@ -27,7 +20,7 @@ for service in ${MONITOR_SERVICES:-platform-core interview-service analyze-servi
 done
 
 echo "== Queues"
-queues="$(docker exec "$(container rabbitmq)" rabbitmqctl --quiet list_queues name messages consumers)" ||
+queues="$(docker exec "$(find_container rabbitmq)" rabbitmqctl --quiet list_queues name messages consumers)" ||
   alert "the queues cannot be read"
 dead="$(awk '$1 ~ /[.]dlq$/ && $2 > 0 {print $1, $2}' <<< "$queues")"
 [[ -z "$dead" ]] || alert "messages in the dead letter queues: $dead"

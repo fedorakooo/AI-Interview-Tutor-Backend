@@ -1,14 +1,13 @@
-"""The worker with a real broker. Only Platform Core and the model are replaced."""
-
 import asyncio
 import json
 from collections.abc import AsyncIterator
 from datetime import timedelta
 from uuid import uuid4
 
+import pytest
 import pytest_asyncio
 from aio_pika import ExchangeType, Message
-from aio_pika.abc import AbstractChannel, AbstractIncomingMessage, AbstractQueue
+from aio_pika.abc import AbstractChannel, AbstractConnection, AbstractIncomingMessage, AbstractQueue
 from contracts.messaging import (
     QuizGenerated,
     QuizRequested,
@@ -150,3 +149,43 @@ async def test_quiz_goes_through_the_broker_in_both_directions(stand: Stand) -> 
     await stand.stop()
     for queue in (name, f"{name}.dlq", f"{name}.retry.100ms", f"{name}.retry.200ms"):
         await stand.channel.queue_delete(queue)
+
+
+async def test_disconnect_cancels_stale_work_and_redelivers(stand: Stand, monkeypatch: pytest.MonkeyPatch) -> None:
+    from src.adapters import task_consumer
+
+    connections = []
+    started = asyncio.Event()
+    cancelled = asyncio.Event()
+    attempts = []
+
+    async def tracked_connect(settings: RabbitMQSettings) -> AbstractConnection:
+        connection = await connect(settings)
+        connections.append(connection)
+        return connection
+
+    async def handle(task: ReportTextsRequested, *, is_last_attempt: bool) -> None:
+        attempts.append(task.assessment_id)
+        if len(attempts) == 1:
+            started.set()
+            try:
+                await asyncio.Future()
+            finally:
+                cancelled.set()
+        else:
+            await write(task, is_last_attempt=is_last_attempt)
+
+    monkeypatch.setattr(task_consumer, "connect", tracked_connect)
+    write = WriteReportTexts(FakeSource(REPORT), FakeWriter(), stand.publisher)
+    name = stand.settings.report_writer_queue_name
+    consumer = TaskConsumer(stand.settings, name, ReportTextsRequested, handle, DELAYS)
+    stand.task = asyncio.create_task(consumer.run())
+    await stand.send(BODY)
+    async with asyncio.timeout(10):
+        await started.wait()
+        await connections[0].close()
+        await cancelled.wait()
+        result = await stand.result()
+    assert result.routing_key == "report_texts.completed"
+    assert attempts == [REPORT.assessment_id] * 2
+    assert len(connections) == 2

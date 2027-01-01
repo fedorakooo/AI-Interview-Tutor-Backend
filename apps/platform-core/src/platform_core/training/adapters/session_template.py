@@ -28,14 +28,14 @@ class SessionTemplate:
     template_id: UUID | None
     catalogue_key: str | None
 
-    def topic_key(self, topic_id: str) -> str:
+    def get_topic_key(self, topic_id: str) -> str:
         """The id of a topic is unique only within its template, so another template can use it for another subject."""
         if self.template_id is None:
             return topic_id
-        return catalogue_topic_key(self.catalogue_key or str(self.template_id), topic_id)
+        return build_catalogue_topic_key(self.catalogue_key or str(self.template_id), topic_id)
 
 
-def catalogue_topic_key(template_key: str, topic_id: str) -> str:
+def build_catalogue_topic_key(template_key: str, topic_id: str) -> str:
     return f"{template_key}.{topic_id}"
 
 
@@ -74,7 +74,7 @@ async def get_session_template(session_id: UUID, uow: SqlAlchemyUnitOfWork) -> S
 async def get_catalogue_topic_names(language: InterviewLanguage, uow: SqlAlchemyUnitOfWork) -> dict[str, str]:
     """Return every topic of the system templates by its key. The name starts with the title of the template."""
     return {
-        catalogue_topic_key(entry.key, topic.id): f"{content.title_in(language)}: {topic.texts[language].skill}"
+        build_catalogue_topic_key(entry.key, topic.id): f"{content.title_in(language)}: {topic.texts[language].skill}"
         for entry in await CatalogueRepository(uow.session).find()
         for content in [entry.current.content]
         for topic in content.topics

@@ -1,5 +1,3 @@
-"""Another module chooses the topics, and the model only words them."""
-
 from uuid import UUID
 
 from ai_providers import ModelCall

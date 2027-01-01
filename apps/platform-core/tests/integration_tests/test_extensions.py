@@ -1,5 +1,3 @@
-"""Runs Core with ``sample_extension`` in its own processes: the package is found only through the configuration."""
-
 import asyncio
 import os
 import socket

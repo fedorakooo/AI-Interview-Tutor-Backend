@@ -1,5 +1,3 @@
-"""The quizzes in the deletion of an account, of a workspace and of old data, and in the copy of the data."""
-
 import asyncio
 from typing import Any
 from uuid import UUID

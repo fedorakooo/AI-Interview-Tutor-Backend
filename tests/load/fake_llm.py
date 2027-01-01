@@ -1,8 +1,3 @@
-"""The fake LLM of the e2e suite with seeded latency, paced streaming and a record of the time of every call.
-
-It listens before the parameters of a run are known, so the runner sends them to POST /configure.
-"""
-
 import json
 import random
 import re
@@ -49,6 +44,7 @@ class State:
         self.config = PRESETS["smoke"]
 
     def configure(self, seed: int, latencies: dict[str, Latency]) -> None:
+        """The server listens before the parameters of a run are known, so the runner sends them later."""
         with self._lock:
             self.config = replace(self.config, seed=seed, **latencies)  # type: ignore[arg-type]
             self._occurrences.clear()

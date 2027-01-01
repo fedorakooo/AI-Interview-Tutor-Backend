@@ -6,7 +6,7 @@ from jwt_handler.exceptions import InvalidTokenError
 
 from platform_core.identity.errors import InvalidCredentialsError, UserBlockedError
 from platform_core.identity.interfaces import IIdentityUnitOfWork, IPendingMfaStore, IRefreshTokenStore
-from platform_core.identity.mfa.use_cases import recovery_digest, require_mfa_code
+from platform_core.identity.mfa.use_cases import hash_recovery_code, require_mfa_code
 from platform_core.identity.password_hashing import is_password_correct
 from platform_core.identity.profile.inactivity import RecordActivity
 from platform_core.identity.tokens import TokenService
@@ -50,7 +50,7 @@ class LogIn:
                 current = await uow.users.get(user.id, for_update=True)
                 if current is None or current.auth_version != user.auth_version or not current.mfa_secret:
                     raise InvalidCredentialsError()
-                if not await uow.users.consume_recovery_code(user.id, recovery_digest(recovery_code)):
+                if not await uow.users.consume_recovery_code(user.id, hash_recovery_code(recovery_code)):
                     raise InvalidCredentialsError()
                 uow.audit.record(
                     "user.mfa_recovery_code_used", actor_user_id=user.id, target_type="user", target_id=user.id
